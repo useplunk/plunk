@@ -69,7 +69,11 @@ export function ProjectSettings({project}: {project: ProjectRecord}) {
           </Field>
 
           {config?.features.email.trackingToggleEnabled && (
-            <Field id="project-tracking" label="Email tracking" hint="Opens and clicks.">
+            <Field
+              id="project-tracking"
+              label="Email tracking"
+              hint="Opens and clicks. Templates and campaigns can override it."
+            >
               <Select value={form.tracking} onValueChange={(tracking: TrackingMode) => set({tracking})}>
                 <SelectTrigger id="project-tracking">
                   <SelectValue />

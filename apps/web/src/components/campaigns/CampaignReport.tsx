@@ -247,6 +247,7 @@ export function CampaignReport({
               <CardDescription>
                 {`Sent to ${pluralize(s.sentCount, 'contact')}`}
                 {c.sentAt ? ` on ${formatFullDateTime(new Date(c.sentAt))}` : ''}.
+                {c.tracking === false && ' Opens and clicks aren’t tracked for this campaign.'}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">

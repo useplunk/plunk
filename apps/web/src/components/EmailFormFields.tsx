@@ -8,6 +8,7 @@ import type {EmailForm} from '../lib/emailForm';
 import {EmailDomainInput} from './EmailDomainInput';
 import {EmailEditor} from './EmailEditor';
 import {EMAIL_TYPES} from './EmailTypeBadge';
+import {TrackingOverrideSelect} from './TrackingOverrideSelect';
 
 const PLACEHOLDERS = {
   template: {
@@ -153,6 +154,8 @@ export function EmailFormFields({
               placeholder={form.from.split('@')[0] || 'hello'}
             />
           </div>
+
+          <TrackingOverrideSelect value={form.tracking} onChange={tracking => set({tracking})} appliesTo={kind} />
         </CardContent>
       </Card>
 
