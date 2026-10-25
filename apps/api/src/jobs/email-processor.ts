@@ -102,8 +102,8 @@ function loadEmail(emailId: string) {
     include: {
       contact: true,
       project: true,
-      template: {select: {type: true}},
-      campaign: {select: {type: true, status: true}},
+      template: {select: {type: true, tracking: true}},
+      campaign: {select: {type: true, status: true, tracking: true}},
     },
   });
 }
@@ -170,7 +170,13 @@ export async function processEmailJob(emailId: string): Promise<void> {
       raw: message.raw,
       source: email.from,
       destination: message.recipient,
-      tracking: EmailService.shouldTrackEmail(email.project.tracking, email.sourceType),
+      tracking: EmailService.resolveTracking({
+        trackingMode: email.project.tracking,
+        sourceType: email.sourceType,
+        emailOverride: email.trackingOverride,
+        campaignTracking: email.campaign?.tracking,
+        templateTracking: email.template?.tracking,
+      }),
       projectId: email.projectId,
     }));
   } catch (error) {

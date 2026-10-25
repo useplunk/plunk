@@ -34,6 +34,8 @@ export type OutboundEmail = EmailContent &
         toName?: string;
         headers?: Record<string, string>;
         attachments?: MimeAttachment[];
+        /** Track opens and clicks, whatever the template and the project say */
+        tracking?: boolean;
         /** Hold the email until then (`delivery.at`) */
         scheduledFor?: Date;
         /** The secret key that sent it (/v1/send, SMTP) */
@@ -120,7 +122,11 @@ export class EmailService {
       replyTo: email.replyTo,
       templateId: email.templateId,
       sourceType,
-      ...(email.kind === 'transactional' && {toName: email.toName, apiKeyId: email.apiKeyId}),
+      ...(email.kind === 'transactional' && {
+        toName: email.toName,
+        apiKeyId: email.apiKeyId,
+        trackingOverride: email.tracking,
+      }),
       ...(email.kind === 'campaign' && {campaignId: email.campaignId}),
       ...(email.kind === 'workflow' && {
         workflowExecutionId: email.workflowExecutionId,
@@ -291,6 +297,27 @@ export class EmailService {
       subject: renderTemplate(subject, data),
       body: renderTemplate(body, data),
     };
+  }
+
+  /**
+   * Decide whether one email is tracked. The most specific setting wins: the `tracking`
+   * field of the `POST /v1/send` call that created it, then its campaign's or template's
+   * own setting, then the project's tracking mode for its source type. Null at any level
+   * means "no opinion", so the decision falls through to the next.
+   */
+  public static resolveTracking(params: {
+    trackingMode: TrackingMode;
+    sourceType: EmailSourceType;
+    emailOverride?: boolean | null;
+    campaignTracking?: boolean | null;
+    templateTracking?: boolean | null;
+  }): boolean {
+    return (
+      params.emailOverride ??
+      params.campaignTracking ??
+      params.templateTracking ??
+      this.shouldTrackEmail(params.trackingMode, params.sourceType)
+    );
   }
 
   public static shouldTrackEmail(trackingMode: TrackingMode, sourceType: EmailSourceType): boolean {

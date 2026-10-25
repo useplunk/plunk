@@ -218,6 +218,7 @@ export const TemplateSchemas = {
     fromName: z.string().nullish(),
     replyTo: z.string().nullish(),
     type: z.nativeEnum(TemplateType).nullish(),
+    tracking: z.boolean().nullish(),
   }),
   update: z.object({
     name: z.string().optional(),
@@ -228,6 +229,7 @@ export const TemplateSchemas = {
     fromName: z.string().nullish(),
     replyTo: z.string().nullish(),
     type: z.nativeEnum(TemplateType).optional(),
+    tracking: z.boolean().nullish(),
   }),
   // Bulk operation payload for POST /templates/bulk-update. The only supported
   // operation is `delete: true`; the object shape lets further operations stack onto
@@ -469,6 +471,7 @@ export const CampaignSchemas = {
     fromName: z.string().max(100).nullish(),
     replyTo: email.nullish(),
     type: z.nativeEnum(TemplateType).default(TemplateType.MARKETING),
+    tracking: z.boolean().nullish(),
     audienceType: z.nativeEnum(CampaignAudienceType),
     audienceCondition: filterCondition.optional(),
     segmentId: uuid.optional(),
@@ -486,6 +489,7 @@ export const CampaignSchemas = {
     fromName: z.string().nullish(),
     replyTo: z.string().nullish(),
     type: z.nativeEnum(TemplateType).optional(),
+    tracking: z.boolean().nullish(),
     audienceType: z.nativeEnum(CampaignAudienceType).optional(),
     audienceCondition: filterCondition.nullish(),
     segmentId: z.string().nullish(),
@@ -635,6 +639,7 @@ export const ActionSchemas = {
         )
         .optional(),
       reply: email.optional(),
+      tracking: z.boolean().optional(),
       headers: z
         .record(
           // The field-name rule of RFC 5322 §3.6.8 (printable ASCII but the colon), which the send also enforces

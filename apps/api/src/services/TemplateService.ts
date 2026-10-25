@@ -85,6 +85,7 @@ export class TemplateService {
         fromName: data.fromName,
         replyTo: data.replyTo,
         type: data.type ?? 'MARKETING',
+        tracking: data.tracking,
       },
     });
   }
@@ -232,6 +233,7 @@ export class TemplateService {
         fromName: template.fromName,
         replyTo: template.replyTo,
         type: template.type,
+        tracking: template.tracking,
       },
     });
   }
