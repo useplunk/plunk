@@ -20,7 +20,11 @@ const isRoundTrippedStyle = (tag: string, property: string, value: string): bool
 const hasUnsupportedInlineStyle = (html: string): boolean => {
   const matches = html.matchAll(/<(span|a|p|h[1-3])\b[^>]*?\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi);
   for (const match of matches) {
-    const tag = match[1].toLowerCase();
+    // noUncheckedIndexedAccess: the capture is string | undefined even though
+    // the group is required when the regex matches.
+    const rawTag = match[1];
+    if (!rawTag) continue;
+    const tag = rawTag.toLowerCase();
     const declarations = (match[2] ?? match[3] ?? '').split(';');
     for (const declaration of declarations) {
       const separator = declaration.indexOf(':');
