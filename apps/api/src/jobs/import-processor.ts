@@ -215,9 +215,11 @@ export function createImportWorker() {
 
 /**
  * Basic email validation
+ *
+ * Domain labels exclude '.', so the pattern cannot backtrack over a long run of dots.
  */
 function isValidEmail(email: string): boolean {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const emailRegex = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
   return emailRegex.test(email);
 }
 
