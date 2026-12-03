@@ -31,3 +31,47 @@ export interface AccountUser {
  * Returned by GET /users/@me/projects.
  */
 export type ProjectWithRole = Project & {role: Role};
+
+/**
+ * The current user's two-factor setup, as returned by GET /users/@me/mfa.
+ */
+export interface MfaStatus {
+  /** Whether this instance lets users set up two-factor authentication (TWO_FACTOR_ENABLED). */
+  available: boolean;
+  /** Whether the user has a confirmed authenticator app. */
+  totpEnabled: boolean;
+  /** When the authenticator app was confirmed. */
+  totpEnabledAt: Date | null;
+  /** Unused recovery codes left. */
+  recoveryCodesRemaining: number;
+}
+
+/**
+ * Returned by POST /users/@me/mfa/totp: what the user adds to their authenticator app.
+ */
+export interface MfaTotpSetup {
+  /** The base32 secret, for typing into the app by hand. */
+  secret: string;
+  /** The otpauth:// URI the QR code encodes. */
+  uri: string;
+}
+
+/**
+ * Returned when recovery codes are issued. Shown once: only their hashes are stored.
+ */
+export interface MfaRecoveryCodes {
+  recoveryCodes: string[];
+}
+
+/**
+ * POST /auth/login when the password was right and the account has a second factor. No session
+ * cookie is set; the client sends `challenge` with a code to POST /auth/login/mfa.
+ */
+export interface LoginMfaRequired {
+  success: 'mfa';
+  data: {
+    challenge: string;
+    /** Second factors the user can answer with. Passkeys would join this list. */
+    methods: ('totp' | 'recovery')[];
+  };
+}

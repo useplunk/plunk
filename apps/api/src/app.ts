@@ -24,6 +24,7 @@ import {
   STRIPE_ENABLED,
   TRACKING_TOGGLE_ENABLED,
   TURNSTILE_ENABLED,
+  TWO_FACTOR_ENABLED,
 } from './app/constants.js';
 import {ALLOWED_ORIGINS, isAllowedOrigin} from './app/origins.js';
 import {Actions} from './controllers/Actions.js';
@@ -41,6 +42,7 @@ import {Segments} from './controllers/Segments.js';
 import {Templates} from './controllers/Templates.js';
 import {Unsubscribe} from './controllers/Unsubscribe.js';
 import {Uploads} from './controllers/Uploads.js';
+import {Mfa} from './controllers/Mfa.js';
 import {Users} from './controllers/Users.js';
 import {Webhooks} from './controllers/Webhooks.js';
 import {Workflows} from './controllers/Workflows.js';
@@ -159,6 +161,7 @@ const server = new (class extends Server {
       new Campaigns(),
       new Oauth(),
       new Users(),
+      new Mfa(),
       new Contacts(),
       new Domains(),
       new Emails(),
@@ -438,6 +441,11 @@ void prisma.$connect().then(async () => {
       name: 'Captcha (Turnstile)',
       enabled: TURNSTILE_ENABLED,
       details: TURNSTILE_ENABLED ? 'Turnstile on login and signup' : 'Turnstile keys not configured',
+    },
+    {
+      name: 'Two-factor authentication',
+      enabled: TWO_FACTOR_ENABLED,
+      details: TWO_FACTOR_ENABLED ? 'Authenticator apps for password logins' : 'TWO_FACTOR_ENABLED not set',
     },
     {
       name: 'Tracking toggle',

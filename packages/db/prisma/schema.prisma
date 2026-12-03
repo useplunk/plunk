@@ -27,13 +27,53 @@ model User {
   termsVersion    String?
 
   // Relations
-  memberships Membership[]
+  memberships      Membership[]
+  mfaFactors       MfaFactor[]
+  mfaRecoveryCodes MfaRecoveryCode[]
 
   // Timestamps
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@map("users")
+}
+
+/// A second factor a user signs in with. Kept off the User row because UserService caches whole
+/// users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
+/// added later as another type with their own columns.
+model MfaFactor {
+  id     String        @id @default(uuid())
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  type   MfaFactorType
+
+  // TOTP: the shared secret, AES-256-GCM encrypted with TWO_FACTOR_ENCRYPTION_KEY ("v1:iv:tag:ciphertext")
+  secret       String?
+  // TOTP: the last 30-second time step accepted, so a code cannot be used twice
+  lastUsedStep Int?
+
+  // Null while setup is unfinished: the user has scanned the secret but not yet confirmed a code
+  verifiedAt DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@map("mfa_factors")
+}
+
+/// Single-use codes for signing in without the second factor. Stored as an HMAC keyed with
+/// TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe
+/// and lets a submitted code be found with one indexed lookup.
+model MfaRecoveryCode {
+  id        String    @id @default(uuid())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("mfa_recovery_codes")
 }
 
 model Project {
@@ -802,6 +842,10 @@ enum CardVerificationStatus {
   REQUIRES_ACTION // SCA demanded or soft decline. Sending paused until the owner updates the card.
   // The sweep also parks stalled verifications here, without pausing them.
   FAILED // Hard decline. Sending paused until the owner updates the card.
+}
+
+enum MfaFactorType {
+  TOTP
 }
 
 enum AuthMethod {

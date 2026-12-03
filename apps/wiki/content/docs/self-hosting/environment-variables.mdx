@@ -137,6 +137,23 @@ Adds a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) chec
   When Turnstile is enabled, the API rejects logins and signups it cannot verify, including when Cloudflare's verification endpoint is unreachable.
 </Callout>
 
+## Two-Factor Authentication
+
+Lets users who sign in with email and password protect their account with an authenticator app (TOTP) and single-use recovery codes. They turn it on from their account page. Google and GitHub logins are not affected: those accounts rely on the provider's own two-factor settings.
+
+| Variable                    | Required | Description                                                                                                                         | Default |
+| --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `TWO_FACTOR_ENABLED`        | No       | When `true`, users can set up two-factor authentication. The API refuses to start if it is `true` without a valid encryption key.   | `false` |
+| `TWO_FACTOR_ENCRYPTION_KEY` | No       | 32 random bytes, base64-encoded. Encrypts the stored authenticator secrets and recovery codes. Generate with `openssl rand -base64 32`. | —       |
+
+<Callout type="warn">
+  Never change `TWO_FACTOR_ENCRYPTION_KEY` once users have set up two-factor authentication: the stored secrets can no longer be read, and those users cannot log in. Turning `TWO_FACTOR_ENABLED` off does not remove anyone's second factor either; users who set one up are still asked for it at login.
+</Callout>
+
+<Callout type="info">
+  A user who loses both their authenticator and their recovery codes cannot sign in. To let them back in, delete their rows from the `mfa_factors` and `mfa_recovery_codes` tables; they can then log in with their password and set up two-factor authentication again.
+</Callout>
+
 ## Stripe
 
 Required if you want to enable billing features. All Stripe variables must be set together for billing to activate.

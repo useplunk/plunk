@@ -185,6 +185,28 @@ export const EMAIL_VERIFICATION_RATE_WINDOW = 3600; // 1 hour in seconds
 export const PASSWORD_CHANGE_RATE_LIMIT = 5; // Max 5 attempts per window
 export const PASSWORD_CHANGE_RATE_WINDOW = 900; // 15 minutes in seconds
 
+// Two-factor authentication (optional)
+// TWO_FACTOR_ENABLED lets password users set up an authenticator app. Users who already set one up
+// are always asked for it at login, even if the flag is turned off later, so turning it off never
+// silently drops anyone's second factor.
+export const TWO_FACTOR_ENABLED = process.env.TWO_FACTOR_ENABLED === 'true';
+// 32 random bytes, base64-encoded (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the
+// recovery-code hashes, so changing it invalidates every user's 2FA setup.
+export const TWO_FACTOR_ENCRYPTION_KEY = validateEnv('TWO_FACTOR_ENCRYPTION_KEY', '');
+
+if (
+  (TWO_FACTOR_ENABLED || TWO_FACTOR_ENCRYPTION_KEY !== '') &&
+  Buffer.from(TWO_FACTOR_ENCRYPTION_KEY, 'base64').length !== 32
+) {
+  throw new Error(
+    'TWO_FACTOR_ENCRYPTION_KEY must be 32 base64-encoded bytes when two-factor authentication is enabled. Generate one with `openssl rand -base64 32`.',
+  );
+}
+
+// Second-factor attempts per user, across login challenges and account settings
+export const TWO_FACTOR_ATTEMPT_LIMIT = 10;
+export const TWO_FACTOR_ATTEMPT_WINDOW = 900; // 15 minutes in seconds
+
 // Phishing Detection (optional)
 // OpenRouter API integration for content safety checks
 export const OPENROUTER_API_KEY = validateEnv('OPENROUTER_API_KEY', '');

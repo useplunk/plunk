@@ -21,6 +21,7 @@ import {
   TRACKING_TOGGLE_ENABLED,
   TURNSTILE_ENABLED,
   TURNSTILE_SITE_KEY,
+  TWO_FACTOR_ENABLED,
   WIKI_URI,
 } from '../app/constants.js';
 
@@ -56,6 +57,9 @@ export class Config {
         },
         captcha: {
           turnstileSiteKey: TURNSTILE_ENABLED ? TURNSTILE_SITE_KEY : null,
+        },
+        twoFactor: {
+          enabled: TWO_FACTOR_ENABLED,
         },
         email: {
           trackingToggleEnabled: TRACKING_TOGGLE_ENABLED,
