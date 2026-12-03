@@ -1,3 +1,4 @@
+import {EASE_OUT} from '@plunk/ui';
 import {motion} from 'framer-motion';
 import {ArrowRight, Code2, Megaphone, Workflow} from 'lucide-react';
 import {NextSeo} from 'next-seo';
@@ -77,7 +78,7 @@ export default function OnboardingWelcome() {
                   onClick={() => handleSelect(path.id)}
                   initial={{opacity: 0, y: 8}}
                   animate={{opacity: 1, y: 0}}
-                  transition={{duration: 0.35, delay: 0.08 + index * 0.06, ease: [0.22, 1, 0.36, 1]}}
+                  transition={{duration: 0.35, delay: 0.08 + index * 0.06, ease: EASE_OUT}}
                   whileHover={{y: -2}}
                   whileTap={{scale: 0.995}}
                   className="group flex flex-col gap-5 rounded-xl border border-neutral-200 bg-white p-6 text-left shadow-sm transition-colors hover:border-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

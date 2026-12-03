@@ -41,11 +41,11 @@ import {
 } from '@plunk/ui';
 import {MembershipSchemas} from '@plunk/shared';
 import {MoreVertical, Trash2, UserMinus, UserPlus} from 'lucide-react';
-import {AnimatePresence, motion} from 'framer-motion';
 import {useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {z} from 'zod';
 import {network} from '../lib/network';
+import {StatusMessage} from './StatusMessage';
 
 interface Member {
   userId: string;
@@ -174,30 +174,7 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
 
   return (
     <div className="space-y-6">
-      <AnimatePresence mode="wait">
-        {success && (
-          <motion.div
-            key="success"
-            initial={{opacity: 0, y: -10}}
-            animate={{opacity: 1, y: 0}}
-            exit={{opacity: 0}}
-            className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800"
-          >
-            {success}
-          </motion.div>
-        )}
-        {error && (
-          <motion.div
-            key="error"
-            initial={{opacity: 0, y: -10}}
-            animate={{opacity: 1, y: 0}}
-            exit={{opacity: 0}}
-            className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800"
-          >
-            {error}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <StatusMessage success={success} error={error} />
 
       <Card>
         <CardHeader>

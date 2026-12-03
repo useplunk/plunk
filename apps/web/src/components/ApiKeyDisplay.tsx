@@ -1,7 +1,7 @@
-import {AnimatePresence, motion} from 'framer-motion';
 import {Check, Copy, Eye, EyeOff, RefreshCw} from 'lucide-react';
 import {useState} from 'react';
 import {Button} from '@plunk/ui';
+import {CopiedSwap} from './CopiedSwap';
 
 interface ApiKeyDisplayProps {
   label: string;
@@ -75,29 +75,11 @@ export function ApiKeyDisplay({
             title="Copy to clipboard"
             className="h-9 w-9 overflow-hidden"
           >
-            <AnimatePresence mode="wait" initial={false}>
-              {copied ? (
-                <motion.span
-                  key="copied"
-                  initial={{opacity: 0, y: 6}}
-                  animate={{opacity: 1, y: 0}}
-                  exit={{opacity: 0, y: -6}}
-                  transition={{duration: 0.15}}
-                >
-                  <Check className="h-4 w-4 text-green-600" />
-                </motion.span>
-              ) : (
-                <motion.span
-                  key="idle"
-                  initial={{opacity: 0, y: 6}}
-                  animate={{opacity: 1, y: 0}}
-                  exit={{opacity: 0, y: -6}}
-                  transition={{duration: 0.15}}
-                >
-                  <Copy className="h-4 w-4" />
-                </motion.span>
-              )}
-            </AnimatePresence>
+            <CopiedSwap
+              copied={copied}
+              idle={<Copy className="h-4 w-4" />}
+              done={<Check className="h-4 w-4 text-green-600" />}
+            />
           </Button>
           {onRegenerate && (
             <Button

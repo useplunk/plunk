@@ -1093,7 +1093,7 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
                 </div>
                 <div className="w-full bg-neutral-200 rounded-full h-1.5">
                   <div
-                    className="bg-neutral-900 h-1.5 rounded-full transition-all duration-300"
+                    className="bg-neutral-900 h-1.5 rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none"
                     style={{width: `${progress}%`}}
                   />
                 </div>

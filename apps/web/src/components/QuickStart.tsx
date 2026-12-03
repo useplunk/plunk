@@ -1,11 +1,11 @@
 import {Button, Card, CardContent, CardHeader, CardTitle} from '@plunk/ui';
-import {AnimatePresence, motion} from 'framer-motion';
 import {BookOpen, Check, CheckCircle2, Mail, MessageCircle, Shield, Users, Zap} from 'lucide-react';
 import Link from 'next/link';
 import {useMemo, useState} from 'react';
 import {LANDING_URI, WIKI_URI} from '../lib/constants';
 import type {ProjectSetupState} from '../lib/hooks/useProjectSetupState';
 import {useConfig} from '../lib/hooks/useConfig';
+import {CopiedSwap} from './CopiedSwap';
 
 interface QuickStartStep {
   id: string;
@@ -48,39 +48,27 @@ function HelpResources() {
             Join Discord
           </Link>
         </Button>
-        <motion.button
+        <button
+          type="button"
           onClick={copyEmail}
-          whileTap={{scale: 0.97}}
-          className="flex-1 relative flex items-center justify-center gap-1.5 h-9 rounded-md border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 overflow-hidden transition-colors hover:bg-neutral-50 hover:text-neutral-900 hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex-1 relative flex items-center justify-center gap-1.5 h-9 rounded-md border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 overflow-hidden transition-[color,background-color,border-color,scale] duration-150 ease-out motion-safe:active:scale-[0.97] hover:bg-neutral-50 hover:text-neutral-900 hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          <AnimatePresence mode="wait" initial={false}>
-            {copied ? (
-              <motion.span
-                key="copied"
-                className="flex items-center gap-1.5"
-                initial={{opacity: 0, y: 6}}
-                animate={{opacity: 1, y: 0}}
-                exit={{opacity: 0, y: -6}}
-                transition={{duration: 0.15}}
-              >
-                <Check className="h-3.5 w-3.5 text-green-600" />
-                <span className="text-green-600">Copied!</span>
-              </motion.span>
-            ) : (
-              <motion.span
-                key="idle"
-                className="flex items-center gap-1.5"
-                initial={{opacity: 0, y: 6}}
-                animate={{opacity: 1, y: 0}}
-                exit={{opacity: 0, y: -6}}
-                transition={{duration: 0.15}}
-              >
+          <CopiedSwap
+            copied={copied}
+            idle={
+              <span className="flex items-center gap-1.5">
                 <Mail className="h-3.5 w-3.5" />
                 Email support
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </motion.button>
+              </span>
+            }
+            done={
+              <span className="flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-green-600" />
+                <span className="text-green-600">Copied!</span>
+              </span>
+            }
+          />
+        </button>
       </div>
     </div>
   );
@@ -253,7 +241,7 @@ export function QuickStart({setupState, isLoading}: QuickStartProps) {
             return (
               <div
                 key={step.id}
-                className="group relative flex items-start gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 hover:bg-neutral-50 hover:border-neutral-300 transition-all duration-200"
+                className="group relative flex items-start gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 hover:bg-neutral-50 hover:border-neutral-300 transition-[color,background-color,border-color,box-shadow] duration-200"
               >
                 <div
                   className={`h-10 w-10 rounded-lg ${step.isCompleted ? 'bg-green-100 border border-green-200' : 'bg-white border border-neutral-200'} flex items-center justify-center flex-shrink-0 transition-colors`}

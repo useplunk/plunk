@@ -61,6 +61,8 @@
     /* Decelerating curves for overlay motion: arrive with confidence, no bounce. */
     --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+    /* Edge drawers: fast start, long soft landing (iOS sheet curve). */
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
@@ -244,13 +246,25 @@
     }
 }
 
+/* Reduced motion drops movement, not feedback: overlays still fade, spinners
+   still turn (they are the only sign work is happening), but nothing slides,
+   zooms or pulses outward. */
 @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
+        --tw-enter-scale: 1 !important;
+        --tw-exit-scale: 1 !important;
+        --tw-enter-translate-x: 0 !important;
+        --tw-enter-translate-y: 0 !important;
+        --tw-exit-translate-x: 0 !important;
+        --tw-exit-translate-y: 0 !important;
         scroll-behavior: auto !important;
+    }
+
+    .animate-settle,
+    .animate-ping,
+    .animate-bounce {
+        animation: none !important;
     }
 }

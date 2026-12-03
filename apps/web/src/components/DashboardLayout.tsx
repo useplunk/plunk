@@ -256,16 +256,18 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
         {getSidebarContent()}
       </div>
 
-      {/* Mobile Sidebar Overlay */}
-      {showMobileMenu && (
-        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setShowMobileMenu(false)}>
-          <div className="absolute inset-0 bg-black/50" />
-        </div>
-      )}
+      {/* Mobile Sidebar Overlay: always mounted so it can fade out with the drawer instead of vanishing. */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 ease-drawer lg:hidden ${
+          showMobileMenu ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        onClick={() => setShowMobileMenu(false)}
+        aria-hidden="true"
+      />
 
       {/* Mobile Sidebar */}
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white transform transition-transform duration-300 ease-in-out lg:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white transition-transform duration-300 ease-drawer motion-reduce:transition-none lg:hidden ${
           showMobileMenu ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

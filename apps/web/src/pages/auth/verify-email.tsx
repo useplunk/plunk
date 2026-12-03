@@ -1,5 +1,5 @@
 import {AuthenticationSchemas} from '@plunk/shared';
-import {Button, Card, CardContent, IconSpinner} from '@plunk/ui';
+import {Button, Card, CardContent, IconSpinner, transitionBase} from '@plunk/ui';
 import {AnimatePresence, motion} from 'framer-motion';
 import {NextSeo} from 'next-seo';
 import Image from 'next/image';
@@ -155,7 +155,7 @@ export default function VerifyEmail() {
                       initial={{opacity: 0, scale: 0.97}}
                       animate={{opacity: 1, scale: 1}}
                       exit={{opacity: 0}}
-                      transition={{duration: 0.2}}
+                      transition={transitionBase}
                       className="flex flex-col items-center gap-4"
                     >
                       <div className="h-12 w-12 rounded-full bg-neutral-100 flex items-center justify-center">
@@ -203,7 +203,7 @@ export default function VerifyEmail() {
                       initial={{opacity: 0}}
                       animate={{opacity: 1}}
                       exit={{opacity: 0}}
-                      transition={{duration: 0.2}}
+                      transition={transitionBase}
                       className="flex flex-col items-center gap-4"
                     >
                       <div className="h-12 w-12 rounded-full bg-neutral-100 flex items-center justify-center">
@@ -222,7 +222,7 @@ export default function VerifyEmail() {
                       initial={{opacity: 0, scale: 0.97}}
                       animate={{opacity: 1, scale: 1}}
                       exit={{opacity: 0}}
-                      transition={{duration: 0.2}}
+                      transition={transitionBase}
                       className="flex flex-col items-center gap-4"
                     >
                       <div className="h-12 w-12 rounded-full bg-neutral-100 flex items-center justify-center">
@@ -243,7 +243,7 @@ export default function VerifyEmail() {
                       initial={{opacity: 0, scale: 0.97}}
                       animate={{opacity: 1, scale: 1}}
                       exit={{opacity: 0}}
-                      transition={{duration: 0.2}}
+                      transition={transitionBase}
                       className="flex flex-col items-center gap-4"
                     >
                       <div className="h-12 w-12 rounded-full bg-red-50 flex items-center justify-center">

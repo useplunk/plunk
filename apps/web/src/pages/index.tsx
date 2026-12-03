@@ -6,6 +6,8 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  transitionBase,
+  transitionFast,
 } from '@plunk/ui';
 import type {Activity, ActivityStats, CursorPaginatedResponse} from '@plunk/types';
 import {AnimatePresence, motion} from 'framer-motion';
@@ -32,7 +34,7 @@ import {
 } from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import Link from 'next/link';
-import {useEffect, useMemo} from 'react';
+import {type Ref, useEffect, useMemo} from 'react';
 import useSWR from 'swr';
 import {AnimatedNumber} from '../components/AnimatedNumber';
 import {ApiKeyDisplay} from '../components/ApiKeyDisplay';
@@ -221,7 +223,8 @@ function LivePulse({count}: {count: number}) {
   );
 }
 
-function CompactActivityRow({activity}: {activity: Activity}) {
+// `ref` lets AnimatePresence's popLayout lift an exiting row out of the flow.
+function CompactActivityRow({activity, ref}: {activity: Activity; ref?: Ref<HTMLDivElement>}) {
   const visual = activityVisual(activity);
   const Icon = visual.icon;
   const tone = TONE_CLASSES[visual.tone];
@@ -230,11 +233,12 @@ function CompactActivityRow({activity}: {activity: Activity}) {
 
   return (
     <motion.div
+      ref={ref}
       layout
       initial={{opacity: 0, y: -8}}
       animate={{opacity: 1, y: 0}}
-      exit={{opacity: 0, y: 8}}
-      transition={{duration: 0.35, ease: [0.22, 1, 0.36, 1]}}
+      exit={{opacity: 0, transition: transitionFast}}
+      transition={{...transitionBase, duration: 0.3}}
       className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-neutral-50"
     >
       <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md ${tone.bg}`}>
@@ -405,18 +409,13 @@ export default function Index() {
           />
 
           {/* Header */}
-          <motion.div
-            initial={{opacity: 0, y: 8}}
-            animate={{opacity: 1, y: 0}}
-            transition={{duration: 0.5, ease: [0.22, 1, 0.36, 1]}}
-            className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
-          >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">{greeting}</h1>
               <p className="mt-1.5 text-sm text-neutral-500">{subtitle}</p>
             </div>
             <LivePulse count={liveCount} />
-          </motion.div>
+          </div>
 
           {/* Stats Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -427,14 +426,9 @@ export default function Index() {
               return (
                 <motion.div
                   key={stat.name}
-                  initial={{opacity: 0, y: 12}}
+                  initial={{opacity: 0, y: 4}}
                   animate={{opacity: 1, y: 0}}
-                  transition={{
-                    duration: 0.5,
-                    delay: 0.05 + index * 0.06,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  whileHover={{y: -2}}
+                  transition={{...transitionBase, delay: index * 0.04}}
                   className="group"
                 >
                   <Card className="relative overflow-hidden h-full transition-colors duration-200 hover:border-neutral-300">
@@ -462,10 +456,9 @@ export default function Index() {
 
             {/* Deliverability health */}
             <motion.div
-              initial={{opacity: 0, y: 12}}
+              initial={{opacity: 0, y: 4}}
               animate={{opacity: 1, y: 0}}
-              transition={{duration: 0.5, delay: 0.05 + stats.length * 0.06, ease: [0.22, 1, 0.36, 1]}}
-              whileHover={{y: -2}}
+              transition={{...transitionBase, delay: stats.length * 0.04}}
               className="group"
             >
               <Card className="relative overflow-hidden h-full transition-colors duration-200 hover:border-neutral-300">
@@ -562,8 +555,8 @@ export default function Index() {
                       </p>
                     </div>
                   ) : (
-                    <div className="space-y-0.5">
-                      <AnimatePresence initial={false}>
+                    <div className="relative space-y-0.5">
+                      <AnimatePresence initial={false} mode="popLayout">
                         {recentItems.map(activity => (
                           <CompactActivityRow key={activity.id} activity={activity} />
                         ))}

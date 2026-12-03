@@ -1,7 +1,7 @@
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@plunk/ui';
-import {AnimatePresence, motion} from 'framer-motion';
 import {Check, Copy} from 'lucide-react';
 import {useState} from 'react';
+import {CopiedSwap} from '../CopiedSwap';
 
 export interface CodeSnippet {
   id: string;
@@ -51,33 +51,21 @@ export function CodeTabs({snippets, defaultTab}: CodeTabsProps) {
           className="relative flex h-7 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-600 hover:text-neutral-900 hover:border-neutral-300 transition-colors overflow-hidden"
           aria-label={`Copy ${activeSnippet?.label ?? ''} snippet`}
         >
-          <AnimatePresence mode="wait" initial={false}>
-            {copied ? (
-              <motion.span
-                key="copied"
-                initial={{opacity: 0, y: 6}}
-                animate={{opacity: 1, y: 0}}
-                exit={{opacity: 0, y: -6}}
-                transition={{duration: 0.15}}
-                className="flex items-center gap-1.5"
-              >
-                <Check className="h-3.5 w-3.5 text-green-600" />
-                <span className="text-green-600">Copied</span>
-              </motion.span>
-            ) : (
-              <motion.span
-                key="idle"
-                initial={{opacity: 0, y: 6}}
-                animate={{opacity: 1, y: 0}}
-                exit={{opacity: 0, y: -6}}
-                transition={{duration: 0.15}}
-                className="flex items-center gap-1.5"
-              >
+          <CopiedSwap
+            copied={copied}
+            idle={
+              <span className="flex items-center gap-1.5">
                 <Copy className="h-3.5 w-3.5" />
                 <span>Copy</span>
-              </motion.span>
-            )}
-          </AnimatePresence>
+              </span>
+            }
+            done={
+              <span className="flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-green-600" />
+                <span className="text-green-600">Copied</span>
+              </span>
+            }
+          />
         </button>
       </div>
 

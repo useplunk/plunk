@@ -28,7 +28,8 @@ export function Loader({message, showLogo = true}: LoaderProps) {
 
   return (
     <div className="h-screen flex items-center justify-center bg-white">
-      <div className="flex flex-col items-center gap-6 animate-in fade-in duration-500">
+      {/* Held back 150ms so a fast load never flashes a half-faded logo. */}
+      <div className="flex flex-col items-center gap-6 animate-in fade-in duration-200 delay-150 fill-mode-[both]">
         {showLogo && (
           <Image src="/assets/logo.png" alt="Plunk" width={40} height={40} className="rounded-lg" priority />
         )}

@@ -505,7 +505,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
               </div>
               <div className="p-4 bg-neutral-50 flex justify-center items-start overflow-auto min-h-[400px]">
                 <div
-                  className="transition-all duration-300"
                   style={{
                     width: getPreviewContainerWidth(),
                     maxWidth: '100%',
@@ -611,7 +610,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
               </div>
               <div className="p-4 bg-neutral-50 flex justify-center items-start overflow-auto min-h-[400px]">
                 <div
-                  className="transition-all duration-300"
                   style={{
                     width: getPreviewContainerWidth(),
                     maxWidth: '100%',

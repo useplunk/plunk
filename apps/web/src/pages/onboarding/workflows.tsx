@@ -1,4 +1,4 @@
-import {Button, Skeleton} from '@plunk/ui';
+import {Button, Skeleton, EASE_OUT} from '@plunk/ui';
 import {motion} from 'framer-motion';
 import {ArrowLeft, ArrowRight, FileText, ShieldCheck, Workflow, Zap} from 'lucide-react';
 import {NextSeo} from 'next-seo';
@@ -154,7 +154,7 @@ export default function OnboardingWorkflows() {
                   key={step.id}
                   initial={{opacity: 0, y: 6}}
                   animate={{opacity: 1, y: 0}}
-                  transition={{duration: 0.3, delay: 0.05 + index * 0.06, ease: [0.22, 1, 0.36, 1]}}
+                  transition={{duration: 0.3, delay: 0.05 + index * 0.06, ease: EASE_OUT}}
                   className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 shadow-sm"
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

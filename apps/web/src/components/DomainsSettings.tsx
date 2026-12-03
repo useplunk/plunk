@@ -21,36 +21,19 @@ import {
   IconSpinner,
   Input,
 } from '@plunk/ui';
-import {AnimatePresence, motion} from 'framer-motion';
 import {Check, CheckCircle2, ChevronDown, Copy, Globe, RefreshCw, Trash2, XCircle} from 'lucide-react';
 import {useConfig} from '../lib/hooks/useConfig';
 import {useAddDomain, useCheckDomainVerification, useDomains, useRemoveDomain} from '../lib/hooks/useDomains';
+import {StatusMessage} from './StatusMessage';
+import {CopiedSwap} from './CopiedSwap';
 
 function AnimatedCopyIcon({isCopied}: {isCopied: boolean}) {
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      {isCopied ? (
-        <motion.span
-          key="copied"
-          initial={{opacity: 0, y: 4}}
-          animate={{opacity: 1, y: 0}}
-          exit={{opacity: 0, y: -4}}
-          transition={{duration: 0.15}}
-        >
-          <Check className="h-3 w-3 text-green-600" />
-        </motion.span>
-      ) : (
-        <motion.span
-          key="idle"
-          initial={{opacity: 0, y: 4}}
-          animate={{opacity: 1, y: 0}}
-          exit={{opacity: 0, y: -4}}
-          transition={{duration: 0.15}}
-        >
-          <Copy className="h-3 w-3" />
-        </motion.span>
-      )}
-    </AnimatePresence>
+    <CopiedSwap
+      copied={isCopied}
+      idle={<Copy className="h-3 w-3" />}
+      done={<Check className="h-3 w-3 text-green-600" />}
+    />
   );
 }
 
@@ -428,28 +411,7 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
               />
 
               {/* Success/Error Messages */}
-              <AnimatePresence mode="wait">
-                {successMessage && (
-                  <motion.div
-                    initial={{opacity: 0, y: -10}}
-                    animate={{opacity: 1, y: 0}}
-                    exit={{opacity: 0}}
-                    className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800"
-                  >
-                    {successMessage}
-                  </motion.div>
-                )}
-                {errorMessage && (
-                  <motion.div
-                    initial={{opacity: 0, y: -10}}
-                    animate={{opacity: 1, y: 0}}
-                    exit={{opacity: 0}}
-                    className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800"
-                  >
-                    {errorMessage}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <StatusMessage success={successMessage} error={errorMessage} />
 
               <div className="flex justify-end">
                 <Button type="submit" disabled={form.formState.isSubmitting}>

@@ -22,10 +22,10 @@ import {
   Progress,
 } from '@plunk/ui';
 import {AlertCircle, AlertTriangle, Check} from 'lucide-react';
-import {AnimatePresence, motion} from 'framer-motion';
 import type {z} from 'zod';
 import {type BillingLimitsData, type CategoryLimit, useBillingLimits} from '../lib/hooks/useBillingLimits';
 import {network} from '../lib/network';
+import {StatusMessage} from './StatusMessage';
 
 // Price per email in the smallest currency unit (e.g., cents for USD/EUR)
 const PRICE_PER_EMAIL = 0.1; // 0.001 USD/EUR = 0.1 cents
@@ -181,28 +181,7 @@ export function BillingLimits({projectId, tier, billingEnabled}: BillingLimitsPr
           )}
 
           {/* Success/Error Messages */}
-          <AnimatePresence mode="wait">
-            {successMessage && (
-              <motion.div
-                initial={{opacity: 0, y: -10}}
-                animate={{opacity: 1, y: 0}}
-                exit={{opacity: 0}}
-                className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800"
-              >
-                {successMessage}
-              </motion.div>
-            )}
-            {errorMessage && (
-              <motion.div
-                initial={{opacity: 0, y: -10}}
-                animate={{opacity: 1, y: 0}}
-                exit={{opacity: 0}}
-                className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800"
-              >
-                {errorMessage}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <StatusMessage success={successMessage} error={errorMessage} />
 
           {/* Usage Display (when not editing) */}
           {!isEditing && limitsData && (

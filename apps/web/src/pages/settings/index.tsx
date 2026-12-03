@@ -30,7 +30,6 @@ import {
   TabsList,
   TabsTrigger,
 } from '@plunk/ui';
-import {AnimatePresence, motion} from 'framer-motion';
 import {NextSeo} from 'next-seo';
 import {
   AlertTriangle,
@@ -64,6 +63,7 @@ import {useConfig} from '../../lib/hooks/useConfig';
 import {useUser} from '../../lib/hooks/useUser';
 import {useProjectSecurity} from '../../lib/hooks/useProjectSecurity';
 import useSWR from 'swr';
+import {StatusMessage} from '../../components/StatusMessage';
 
 type TabId = 'general' | 'billing' | 'domains' | 'smtp' | 'data' | 'team' | 'security';
 
@@ -501,28 +501,7 @@ export default function Settings() {
                       />
 
                       {/* Success/Error Messages */}
-                      <AnimatePresence mode="wait">
-                        {successMessage && (
-                          <motion.div
-                            initial={{opacity: 0, y: -10}}
-                            animate={{opacity: 1, y: 0}}
-                            exit={{opacity: 0}}
-                            className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800"
-                          >
-                            {successMessage}
-                          </motion.div>
-                        )}
-                        {errorMessage && (
-                          <motion.div
-                            initial={{opacity: 0, y: -10}}
-                            animate={{opacity: 1, y: 0}}
-                            exit={{opacity: 0}}
-                            className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800"
-                          >
-                            {errorMessage}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                      <StatusMessage success={successMessage} error={errorMessage} />
 
                       <div className="flex justify-end">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -646,28 +625,7 @@ export default function Settings() {
                   <CardContent>
                     <div className="space-y-6">
                       {/* Success/Error Messages */}
-                      <AnimatePresence mode="wait">
-                        {successMessage && (
-                          <motion.div
-                            initial={{opacity: 0, y: -10}}
-                            animate={{opacity: 1, y: 0}}
-                            exit={{opacity: 0}}
-                            className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800"
-                          >
-                            {successMessage}
-                          </motion.div>
-                        )}
-                        {errorMessage && (
-                          <motion.div
-                            initial={{opacity: 0, y: -10}}
-                            animate={{opacity: 1, y: 0}}
-                            exit={{opacity: 0}}
-                            className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800"
-                          >
-                            {errorMessage}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                      <StatusMessage success={successMessage} error={errorMessage} />
 
                       {activeProject.subscription ? (
                         // Has subscription - show billing portal button

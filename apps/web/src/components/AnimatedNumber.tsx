@@ -1,3 +1,4 @@
+import {EASE_OUT} from '@plunk/ui';
 import {animate, motion, useMotionValue, useReducedMotion, useTransform} from 'framer-motion';
 import {useEffect} from 'react';
 
@@ -9,27 +10,27 @@ interface AnimatedNumberProps {
 }
 
 /**
- * A figure that counts to its value instead of snapping to it.
+ * A figure that counts from its previous value to its new one instead of snapping.
  *
- * The motion is not decoration: these numbers arrive after the page does (SWR) and
- * change again under the reader while a campaign sends, so the count communicates
- * "this value just moved". Readers who asked for less motion get the final value
- * immediately.
+ * The count means "this value just moved" (a campaign sending, live stats refreshing), so it
+ * only runs on change. On mount the figure shows its value straight away: counting up from 0
+ * on every visit would make readers wait to read a number that did not change.
+ * Readers who asked for less motion always get the final value immediately.
  */
 export function AnimatedNumber({value, format, className}: AnimatedNumberProps) {
   const reduceMotion = useReducedMotion();
-  const motionValue = useMotionValue(reduceMotion ? value : 0);
+  const motionValue = useMotionValue(value);
   const rounded = useTransform(motionValue, latest =>
     format ? format(Math.round(latest)) : Math.round(latest).toLocaleString(),
   );
 
   useEffect(() => {
-    if (reduceMotion) {
+    if (reduceMotion || motionValue.get() === value) {
       motionValue.set(value);
       return;
     }
 
-    const controls = animate(motionValue, value, {duration: 1.1, ease: [0.22, 1, 0.36, 1]});
+    const controls = animate(motionValue, value, {duration: 0.6, ease: EASE_OUT});
     return () => controls.stop();
   }, [value, motionValue, reduceMotion]);
 

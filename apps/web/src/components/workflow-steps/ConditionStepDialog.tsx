@@ -309,7 +309,7 @@ function ConditionModeToggle({
           type="button"
           onClick={() => onChange('binary')}
           disabled={mode === 'multi' && blocksMultiToBinary}
-          className={`flex-1 px-3 py-2 rounded-lg border-2 text-sm font-medium transition-all ${
+          className={`flex-1 px-3 py-2 rounded-lg border-2 text-sm font-medium transition-[color,background-color,border-color,box-shadow] ${
             mode === 'binary'
               ? 'border-neutral-900 bg-neutral-900 text-white'
               : mode === 'multi' && blocksMultiToBinary
@@ -323,7 +323,7 @@ function ConditionModeToggle({
           type="button"
           onClick={() => onChange('multi')}
           disabled={mode === 'binary' && blocksBinaryToMulti}
-          className={`flex-1 px-3 py-2 rounded-lg border-2 text-sm font-medium transition-all ${
+          className={`flex-1 px-3 py-2 rounded-lg border-2 text-sm font-medium transition-[color,background-color,border-color,box-shadow] ${
             mode === 'multi'
               ? 'border-neutral-900 bg-neutral-900 text-white'
               : mode === 'binary' && blocksBinaryToMulti

@@ -148,7 +148,7 @@ function CustomNode({
       />
 
       <div
-        className="px-5 py-4 rounded-xl border-2 bg-white shadow-sm hover:shadow-md transition-all cursor-grab active:cursor-grabbing"
+        className="px-5 py-4 rounded-xl border-2 bg-white shadow-sm hover:shadow-md transition-[color,background-color,border-color,box-shadow] cursor-grab active:cursor-grabbing"
         style={{
           borderColor: color,
           minWidth: '250px',

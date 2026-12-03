@@ -1,3 +1,4 @@
+import {EASE_OUT} from '@plunk/ui';
 import {AnimatePresence, motion} from 'framer-motion';
 import {ArrowRight, Check, Code2, FileText, Mail, ShieldCheck, Users, Workflow, X, Zap} from 'lucide-react';
 import {useRouter} from 'next/router';
@@ -170,7 +171,7 @@ export function OnboardingBanner() {
           initial={{opacity: 0, y: -6}}
           animate={{opacity: 1, y: 0}}
           exit={{opacity: 0, y: -6}}
-          transition={{duration: 0.25, ease: [0.22, 1, 0.36, 1]}}
+          transition={{duration: 0.25, ease: EASE_OUT}}
           className="mb-6 rounded-xl border border-neutral-200 bg-white shadow-sm"
         >
           <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
@@ -196,7 +197,7 @@ export function OnboardingBanner() {
                 const Icon = step.icon;
                 const isCurrent = step.id === currentStepId;
                 const base =
-                  'group relative inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+                  'group relative inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-[color,background-color,border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
                 const variant = step.done
                   ? 'border-green-200 bg-green-50 text-green-900 hover:border-green-300'
                   : isCurrent

@@ -1,4 +1,5 @@
 import '../styles/globals.css';
+import {MotionConfig} from 'framer-motion';
 import type {AppProps} from 'next/app';
 import {Inter} from 'next/font/google';
 import {useRouter} from 'next/router';
@@ -135,9 +136,12 @@ export default function WithProviders(props: AppProps) {
           data-domains="next-app.useplunk.com"
         />
 
-        <ActiveProjectProvider>
-          <Root {...props} />
-        </ActiveProjectProvider>
+        {/* "user": framer-motion drops transform animations (keeps opacity) when the OS asks for reduced motion. */}
+        <MotionConfig reducedMotion="user">
+          <ActiveProjectProvider>
+            <Root {...props} />
+          </ActiveProjectProvider>
+        </MotionConfig>
       </SWRConfig>
     </NuqsAdapter>
   );

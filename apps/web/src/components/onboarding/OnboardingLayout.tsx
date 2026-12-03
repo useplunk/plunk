@@ -1,3 +1,4 @@
+import {EASE_OUT} from '@plunk/ui';
 import {motion} from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -72,7 +73,7 @@ export function OnboardingLayout({step, totalSteps = 2, maxWidthClass = 'max-w-2
         <motion.div
           initial={{opacity: 0, y: 8}}
           animate={{opacity: 1, y: 0}}
-          transition={{duration: 0.35, ease: [0.22, 1, 0.36, 1]}}
+          transition={{duration: 0.35, ease: EASE_OUT}}
           className={`w-full ${maxWidthClass}`}
         >
           {children}
