@@ -48,6 +48,12 @@ export const UtilitySchemas = {
   }),
 } as const;
 
+/**
+ * A second-factor answer: a 6-digit authenticator code or a recovery code (xxxxx-xxxxx). The API
+ * tells them apart by shape, so one field accepts both.
+ */
+const mfaCode = z.string().trim().min(6, 'Enter the code from your authenticator app').max(32, 'That code is too long');
+
 export const AuthenticationSchemas = {
   login: z.object({
     email,
@@ -70,12 +76,31 @@ export const AuthenticationSchemas = {
     token: z.string().length(64, 'Invalid reset token'),
     newPassword: z.string().min(6, 'Password must be at least 6 characters'),
   }),
+  loginMfa: z.object({
+    challenge: z.string().length(64, 'Your sign-in expired. Log in again.'),
+    code: mfaCode,
+  }),
 } as const;
 
 export const UserSchemas = {
   changePassword: z.object({
     currentPassword: z.string().min(1, 'Enter your current password'),
     newPassword: z.string().min(6, 'Password must be at least 6 characters'),
+  }),
+  /** Confirms a new authenticator app with its first code. */
+  mfaTotpStart: z.object({
+    password: z.string().min(1, 'Enter your password'),
+  }),
+  mfaTotpVerify: z.object({
+    code: z
+      .string()
+      .transform(value => value.replace(/\s/g, ''))
+      .pipe(z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your app')),
+  }),
+  /** Re-authentication for turning 2FA off or replacing recovery codes. */
+  mfaConfirm: z.object({
+    password: z.string().min(1, 'Enter your password'),
+    code: mfaCode,
   }),
 } as const;
 

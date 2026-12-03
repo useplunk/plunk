@@ -21,6 +21,14 @@ export const Keys = {
     passwordChangeRateLimit(userId: string): string {
       return `auth:password_change_rate:${userId}`;
     },
+    /** A login that passed the password and still owes a second factor. Hash of userId and attempts. */
+    mfaChallenge(challenge: string): string {
+      return `auth:mfa_challenge:${challenge}`;
+    },
+    /** Failed second-factor attempts per user, across every login challenge and settings action. */
+    mfaAttempts(userId: string): string {
+      return `auth:mfa_attempts:${userId}`;
+    },
   },
   RateLimit: {
     /** Per-project token bucket for an API endpoint group. See middleware/rateLimit.ts. */

@@ -3293,6 +3293,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@noble/hashes@npm:2.4.0":
+  version: 2.4.0
+  resolution: "@noble/hashes@npm:2.4.0"
+  checksum: 10c0/f5820a38c52886073a69722a030688ad188bbacb822d01554545371259961c2b916266c57c013c2ce5a0d78aec977142fc68fd2a79be4c97b0644fcee9bb35f6
+  languageName: node
+  linkType: hard
+
 "@noble/hashes@npm:^1.1.5":
   version: 1.8.0
   resolution: "@noble/hashes@npm:1.8.0"
@@ -8268,6 +8275,7 @@ __metadata:
     mailparser: "npm:^3.9.8"
     morgan: "npm:^1.12.1"
     multer: "npm:^2.5.0"
+    otpauth: "npm:^9.6.0"
     sanitize-html: "npm:^2.17.7"
     signale: "npm:^1.4.0"
     stripe: "npm:^20.0.0"
@@ -15838,6 +15846,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"otpauth@npm:^9.6.0":
+  version: 9.6.0
+  resolution: "otpauth@npm:9.6.0"
+  dependencies:
+    "@noble/hashes": "npm:2.4.0"
+  checksum: 10c0/f6b603b02d84f4e2d897391c5a9f8601e7556fed1743a6fed11d36805b941825155df20811282975eb2aed28833b0ac7c2d448f436f4cfb0e2a8255130e8ca5e
+  languageName: node
+  linkType: hard
+
 "own-keys@npm:^1.0.1":
   version: 1.0.1
   resolution: "own-keys@npm:1.0.1"
@@ -16580,6 +16597,15 @@ __metadata:
   version: 6.1.0
   resolution: "pure-rand@npm:6.1.0"
   checksum: 10c0/1abe217897bf74dcb3a0c9aba3555fe975023147b48db540aa2faf507aee91c03bf54f6aef0eb2bf59cc259a16d06b28eca37f0dc426d94f4692aeff02fb0e65
+  languageName: node
+  linkType: hard
+
+"qrcode.react@npm:^4.2.0":
+  version: 4.2.0
+  resolution: "qrcode.react@npm:4.2.0"
+  peerDependencies:
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/68c691d130e5fda2f57cee505ed7aea840e7d02033100687b764601f9595e1116e34c13876628a93e1a5c2b85e4efc27d30b2fda72e2050c02f3e1c4e998d248
   languageName: node
   linkType: hard
 
@@ -19929,6 +19955,7 @@ __metadata:
     next-sitemap: "npm:^4.2.3"
     nuqs: "npm:^2.7.3"
     postcss: "npm:^8.5.23"
+    qrcode.react: "npm:^4.2.0"
     react: "npm:19.2.3"
     react-dom: "npm:19.2.3"
     react-hook-form: "npm:^7.66.0"

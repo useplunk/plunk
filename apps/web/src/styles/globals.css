@@ -237,6 +237,13 @@
     animation: settle 220ms var(--ease-out-quart) both;
 }
 
+/* The caret drawn in the active box of OneTimeCodeInput, which hides the real one. */
+@keyframes otp-caret {
+    50% {
+        opacity: 0;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     ::before,

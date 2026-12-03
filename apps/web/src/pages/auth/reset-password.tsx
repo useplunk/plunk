@@ -1,225 +1,153 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {AuthenticationSchemas} from '@plunk/shared';
-import {
-  Button,
-  Card,
-  CardContent,
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  IconSpinner,
-  Input,
-} from '@plunk/ui';
-import {AnimatePresence, motion} from 'framer-motion';
+import {Button, Form, FormControl, FormField, FormItem, FormLabel, IconSpinner, Input} from '@plunk/ui';
 import {NextSeo} from 'next-seo';
-import Image from 'next/image';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
-import React, {useEffect, useState} from 'react';
+import React, {useState, useSyncExternalStore} from 'react';
 import {useForm} from 'react-hook-form';
 import type {z} from 'zod';
 
+import {AuthFieldRow, authInputClassName, AuthLayout, switchLinkClassName} from '../../components/auth/AuthLayout';
+import {FieldMessage} from '../../components/FieldMessage';
 import {network} from '../../lib/network';
 
-const dotGrid = {
-  backgroundColor: '#fafafa',
-  backgroundImage: 'radial-gradient(#e5e7eb 1px, transparent 1px)',
-  backgroundSize: '20px 20px',
-};
+type ResetValues = z.infer<typeof AuthenticationSchemas.resetPassword>;
 
+/** The form behind the link in a password-reset email. */
+function NewPasswordForm({token, onDone}: {token: string; onDone: () => void}) {
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-const Wordmark = () => (
-  <div className="flex items-center justify-center gap-2.5">
-    <div className="h-8 w-8 rounded-lg bg-white shadow-sm border border-neutral-200 flex items-center justify-center p-1">
-      <Image src="/assets/logo.svg" alt="" aria-hidden width={24} height={24} />
-    </div>
-    <span className="text-lg font-bold tracking-tight text-neutral-900">Plunk</span>
-  </div>
-);
-
-export default function ResetPassword() {
-  const router = useRouter();
-  const {token} = router.query;
-
-  const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
-  const [errorMessage, setErrorMessage] = useState<string>('');
-
-  const form = useForm<z.infer<typeof AuthenticationSchemas.resetPassword>>({
+  const form = useForm<ResetValues>({
     resolver: zodResolver(AuthenticationSchemas.resetPassword),
-    defaultValues: {
-      token: '',
-      newPassword: '',
-    },
+    defaultValues: {token, newPassword: ''},
   });
 
-  useEffect(() => {
-    if (token && typeof token === 'string') {
-      form.setValue('token', token);
-    }
-  }, [token, form]);
-
-  async function onSubmit(values: z.infer<typeof AuthenticationSchemas.resetPassword>) {
+  async function onSubmit(values: ResetValues) {
     try {
       const response = await network.fetch<{success: boolean}, typeof AuthenticationSchemas.resetPassword>(
         'POST',
         '/auth/reset-password',
         values,
       );
-
       if (response.success) {
-        setStatus('success');
-        setTimeout(() => {
-          void router.push('/auth/login');
-        }, 2000);
+        onDone();
       } else {
-        setStatus('error');
-        setErrorMessage('Couldn’t reset your password. The link may have expired — request a new one.');
+        setErrorMessage('This link has expired. Request a new one from the log in page.');
       }
     } catch (error) {
-      setStatus('error');
-      setErrorMessage(error instanceof Error ? error.message : 'Something went wrong');
+      // The API's message for a spent or expired link says "token", which means nothing to people.
+      const message = error instanceof Error ? error.message : '';
+      setErrorMessage(
+        /token/i.test(message)
+          ? 'This link has expired. Request a new one from the log in page.'
+          : message || 'Something went wrong. Try again.',
+      );
     }
   }
 
-  if (!token) {
-    return (
-      <>
-        <NextSeo title="Reset password" />
-        <div className="min-h-screen flex items-center justify-center py-12" style={dotGrid}>
-          <div className="flex flex-col gap-6 max-w-md w-full px-4">
-            <Wordmark />
-            <Card>
-              <CardContent className="p-8">
-                <div className="flex flex-col items-center gap-4 text-center">
-                  <div className="h-12 w-12 rounded-full bg-neutral-100 flex items-center justify-center">
-                    <svg className="h-6 w-6 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <h1 className="text-xl font-bold tracking-tight">Invalid reset link</h1>
-                    <p className="text-sm text-neutral-500">
-                      This link is invalid or has expired. Request a new one from the login page.
-                    </p>
-                  </div>
-                  <Button asChild className="mt-2">
-                    <Link href="/auth/login">Back to login</Link>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </>
-    );
+  return (
+    <AuthLayout title="Set a new password" description="Choose a new password for your Plunk account.">
+      <Form {...form}>
+        <form
+          noValidate
+          onSubmit={e => {
+            e.preventDefault();
+            void form.handleSubmit(onSubmit)(e);
+          }}
+        >
+          <FormField
+            control={form.control}
+            name="newPassword"
+            render={({field, fieldState}) => (
+              <FormItem className="space-y-1.5">
+                <AuthFieldRow label={<FormLabel>New password</FormLabel>} />
+                <FormControl>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    className={authInputClassName}
+                    autoFocus
+                    {...field}
+                    onChange={e => {
+                      field.onChange(e);
+                      setErrorMessage(null);
+                    }}
+                    aria-invalid={!!fieldState.error || errorMessage !== null}
+                  />
+                </FormControl>
+                <FieldMessage
+                  error={fieldState.error ? 'Use at least 6 characters' : errorMessage}
+                  hint="At least 6 characters."
+                />
+              </FormItem>
+            )}
+          />
+
+          <Button type="submit" className="mt-3 h-10 w-full" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting ? (
+              <>
+                <IconSpinner size="sm" />
+                Saving…
+              </>
+            ) : (
+              'Save new password'
+            )}
+          </Button>
+        </form>
+      </Form>
+
+      <p className="mt-6 text-center text-sm text-neutral-500">
+        Remembered it?{' '}
+        <Link href="/auth/login" className={switchLinkClassName}>
+          Log in
+        </Link>
+      </p>
+    </AuthLayout>
+  );
+}
+
+const noSubscription = () => () => {};
+
+export default function ResetPassword() {
+  const router = useRouter();
+  const token = typeof router.query.token === 'string' ? router.query.token : null;
+  const [done, setDone] = useState(false);
+
+  // False on the server and during hydration, true after. Without it the first browser frame
+  // differs from the server HTML when the URL has no query (the router is ready at once then).
+  const hydrated = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+
+  // The query is empty until the router is ready, so don't call the link broken before then.
+  if (!hydrated || !router.isReady) {
+    return <NextSeo title="Reset password" />;
   }
 
   return (
     <>
       <NextSeo title="Reset password" />
-      <div className="min-h-screen flex items-center justify-center py-12" style={dotGrid}>
-        <div className="flex flex-col gap-6 max-w-md w-full px-4">
-          <Wordmark />
-          <Card>
-            <CardContent className="p-0">
-              <AnimatePresence mode="wait">
-                {status === 'success' ? (
-                  <motion.div
-                    key="success"
-                    initial={{opacity: 0, scale: 0.97}}
-                    animate={{opacity: 1, scale: 1}}
-                    exit={{opacity: 0}}
-                    transition={{duration: 0.2}}
-                    className="p-8"
-                  >
-                    <div className="flex flex-col items-center gap-4 text-center">
-                      <div className="h-12 w-12 rounded-full bg-neutral-100 flex items-center justify-center">
-                        <svg className="h-6 w-6 text-neutral-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <h1 className="text-xl font-bold tracking-tight">Password updated</h1>
-                        <p className="text-sm text-neutral-500">Redirecting you to login...</p>
-                      </div>
-                    </div>
-                  </motion.div>
-                ) : (
-                  <motion.div key="form" initial={{opacity: 1}} exit={{opacity: 0}} className="p-8">
-                    <Form {...form}>
-                      <form
-                        onSubmit={e => {
-                          e.preventDefault();
-                          void form.handleSubmit(onSubmit)(e);
-                        }}
-                      >
-                        <div className="flex flex-col gap-6">
-                          <div className="flex flex-col gap-1.5">
-                            <h1 className="text-2xl font-bold tracking-tight">Reset your password</h1>
-                            <p className="text-sm text-neutral-500">Enter your new password below</p>
-                          </div>
-
-                          <FormField
-                            control={form.control}
-                            name="newPassword"
-                            render={({field}) => (
-                              <FormItem>
-                                <FormLabel>New password</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="At least 6 characters" type="password" autoFocus {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <AnimatePresence>
-                            {status === 'error' && (
-                              <motion.p
-                                initial={{opacity: 0, y: -8}}
-                                animate={{opacity: 1, y: 0}}
-                                exit={{opacity: 0, y: -8}}
-                                transition={{duration: 0.15}}
-                                className="text-sm text-red-500"
-                              >
-                                {errorMessage}
-                              </motion.p>
-                            )}
-                          </AnimatePresence>
-
-                          <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? (
-                              <>
-                                <IconSpinner size="sm" />
-                                Resetting...
-                              </>
-                            ) : (
-                              'Reset password'
-                            )}
-                          </Button>
-
-                          <p className="text-center text-sm text-neutral-500">
-                            Remember your password?{' '}
-                            <Link
-                              href="/auth/login"
-                              className="text-neutral-900 underline underline-offset-4 hover:text-neutral-600 transition-colors"
-                            >
-                              Back to login
-                            </Link>
-                          </p>
-                        </div>
-                      </form>
-                    </Form>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+      {done ? (
+        <AuthLayout title="Password updated" description="Log in with your new password.">
+          <Button asChild className="h-10 w-full">
+            <Link href="/auth/login">Continue to log in</Link>
+          </Button>
+        </AuthLayout>
+      ) : token ? (
+        <NewPasswordForm token={token} onDone={() => setDone(true)} />
+      ) : (
+        <AuthLayout
+          title="This link doesn’t work"
+          description="It may be incomplete or already used. Request a new one with “Forgot password?” on the log in page."
+        >
+          <Button asChild className="h-10 w-full">
+            <Link href="/auth/login">Go to log in</Link>
+          </Button>
+        </AuthLayout>
+      )}
     </>
   );
 }

@@ -1,9 +1,9 @@
-import {avatarGradient} from '../lib/avatar';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {useConfig} from '../lib/hooks/useConfig';
 import {useLogout} from '../lib/hooks/useLogout';
 import {useUser} from '../lib/hooks/useUser';
 import {WIKI_URI} from '../lib/constants';
+import {Avatar} from './Avatar';
 import {OnboardingBanner} from './onboarding/OnboardingBanner';
 import {
   Activity,
@@ -220,12 +220,7 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
 
         <DropdownMenu>
           <DropdownMenuTrigger className="group w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-            <div
-              className="h-5 w-5 rounded-full text-white flex items-center justify-center text-[10px] font-semibold flex-shrink-0"
-              style={{background: avatarGradient(user?.email ?? '')}}
-            >
-              {user?.email?.charAt(0).toUpperCase() ?? '?'}
-            </div>
+            <Avatar seed={user?.email ?? ''} size={20} />
             <span className="flex-1 text-left truncate">Account</span>
             <ChevronDown className="h-4 w-4 text-neutral-500 transition-transform duration-200 group-data-[state=open]:rotate-180" />
           </DropdownMenuTrigger>

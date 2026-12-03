@@ -7,29 +7,36 @@ import type {AccountUser, ProjectWithRole} from '@plunk/types';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   ConfirmDialog,
+  Dialog,
+  DialogContent,
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
-  FormMessage,
+  IconSpinner,
   Input,
   LoadingState,
 } from '@plunk/ui';
-import {AlertTriangle} from 'lucide-react';
+import {LockKeyhole} from 'lucide-react';
+import Link from 'next/link';
 import {NextSeo} from 'next-seo';
 import {toast} from 'sonner';
 import {z} from 'zod';
 
+import {
+  AccountDialogShell,
+  accountDialogClass,
+  accountFieldClass,
+  AccountRow,
+  AccountRows,
+  AccountSection,
+} from '../../components/AccountSection';
+import {Avatar} from '../../components/Avatar';
 import {DashboardLayout} from '../../components/DashboardLayout';
-import {avatarGradient} from '../../lib/avatar';
+import {FieldMessage} from '../../components/FieldMessage';
+import {TwoFactorRows} from '../../components/TwoFactorSettings';
 import {useProjects} from '../../lib/hooks/useProject';
 import {useUser} from '../../lib/hooks/useUser';
 import {network} from '../../lib/network';
@@ -53,7 +60,7 @@ const ROLE_LABELS: Record<Role, string> = {
 const changePasswordForm = UserSchemas.changePassword
   .extend({confirmPassword: z.string()})
   .refine(values => values.newPassword === values.confirmPassword, {
-    message: 'Passwords do not match',
+    message: 'Passwords don’t match',
     path: ['confirmPassword'],
   })
   .refine(values => values.newPassword !== values.currentPassword, {
@@ -91,32 +98,38 @@ function IdentityHeader({user}: {user: AccountUser}) {
   const joined = new Date(user.createdAt).toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
 
   return (
-    <div className="flex items-center gap-4">
-      <div
-        className="h-11 w-11 shrink-0 rounded-full text-white flex items-center justify-center text-base font-semibold"
-        style={{background: avatarGradient(user.email)}}
-        aria-hidden="true"
-      >
-        {user.email.charAt(0).toUpperCase()}
-      </div>
+    <div className="flex items-center gap-4 pb-8">
+      <Avatar seed={user.email} size={48} />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h2 className="truncate text-base font-semibold text-neutral-900">{user.email}</h2>
+          <p className="truncate text-base font-semibold text-neutral-900">{user.email}</p>
           {user.emailVerificationRequired && <Badge variant="warning">Unverified</Badge>}
         </div>
         <p className="mt-0.5 text-sm text-neutral-500">
-          {SIGN_IN_METHODS[user.type]} <span className="text-neutral-300">·</span> Joined {joined}
+          Logs in with {SIGN_IN_METHODS[user.type]} <span className="text-neutral-300">·</span> Joined {joined}
         </p>
       </div>
     </div>
   );
 }
 
-function ChangePasswordCard() {
+const PASSWORD_FIELDS = [
+  {name: 'currentPassword', label: 'Current password', autoComplete: 'current-password'},
+  {name: 'newPassword', label: 'New password', autoComplete: 'new-password', hint: 'At least 6 characters.'},
+  {name: 'confirmPassword', label: 'Confirm new password', autoComplete: 'new-password'},
+] as const;
+
+function ChangePasswordDialog({open, onOpenChange}: {open: boolean; onOpenChange: (open: boolean) => void}) {
   const form = useForm<ChangePasswordForm>({
     resolver: zodResolver(changePasswordForm),
     defaultValues: {currentPassword: '', newPassword: '', confirmPassword: ''},
   });
+  const submitting = form.formState.isSubmitting;
+
+  const close = () => {
+    form.reset();
+    onOpenChange(false);
+  };
 
   const onSubmit = async (values: ChangePasswordForm) => {
     try {
@@ -124,69 +137,71 @@ function ChangePasswordCard() {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       });
-      form.reset();
       toast.success('Password changed');
+      close();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t change your password. Try again.');
+      // Almost always a wrong current password, so the answer goes under that field.
+      form.setError('currentPassword', {
+        message: error instanceof Error ? error.message : 'Couldn’t change your password. Try again.',
+      });
     }
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Password</CardTitle>
-        <CardDescription>You stay signed in on this and your other devices.</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Dialog
+      open={open}
+      onOpenChange={next => {
+        if (!next && !submitting) close();
+      }}
+    >
+      <DialogContent showCloseButton={false} className={accountDialogClass}>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-sm space-y-4">
-            <FormField
-              control={form.control}
-              name="currentPassword"
-              render={({field}) => (
-                <FormItem>
-                  <FormLabel>Current password</FormLabel>
-                  <FormControl>
-                    <Input type="password" autoComplete="current-password" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="newPassword"
-              render={({field}) => (
-                <FormItem>
-                  <FormLabel>New password</FormLabel>
-                  <FormControl>
-                    <Input type="password" autoComplete="new-password" {...field} />
-                  </FormControl>
-                  <FormDescription>At least 6 characters.</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="confirmPassword"
-              render={({field}) => (
-                <FormItem>
-                  <FormLabel>Confirm new password</FormLabel>
-                  <FormControl>
-                    <Input type="password" autoComplete="new-password" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? 'Saving…' : 'Change password'}
-            </Button>
-          </form>
+          <AccountDialogShell
+            icon={LockKeyhole}
+            title="Change your password"
+            description="You stay logged in on this and your other devices."
+            onSubmit={() => void form.handleSubmit(onSubmit)()}
+            footer={
+              <>
+                <Button type="button" variant="outline" onClick={close} disabled={submitting}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  {submitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+                  {submitting ? 'Saving…' : 'Change password'}
+                </Button>
+              </>
+            }
+          >
+            <div className="grid gap-2">
+              {PASSWORD_FIELDS.map(({name, label, autoComplete, ...rest}, index) => (
+                <FormField
+                  key={name}
+                  control={form.control}
+                  name={name}
+                  render={({field, fieldState}) => (
+                    <FormItem className="space-y-1.5">
+                      <FormLabel className="flex h-5 items-center">{label}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          autoComplete={autoComplete}
+                          autoFocus={index === 0}
+                          className={accountFieldClass}
+                          {...field}
+                          aria-invalid={!!fieldState.error}
+                        />
+                      </FormControl>
+                      <FieldMessage error={fieldState.error?.message} hint={'hint' in rest ? rest.hint : undefined} />
+                    </FormItem>
+                  )}
+                />
+              ))}
+            </div>
+          </AccountDialogShell>
         </Form>
-      </CardContent>
-    </Card>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -194,6 +209,7 @@ export default function Account() {
   const {data: user, mutate: mutateUser} = useUser();
   const {data: projects} = useProjects();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showPasswordDialog, setShowPasswordDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const handleDeleteAccount = async () => {
@@ -234,89 +250,94 @@ export default function Account() {
             <p className="text-neutral-500 mt-2">Your personal account, separate from any project</p>
           </div>
 
-          <div className="max-w-2xl space-y-6">
+          <div className="max-w-4xl">
             <IdentityHeader user={user} />
 
-            {/* Projects. Also the reference for the danger zone below, which is why it
-                carries the role: it is the list you work through to unblock deletion. */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Projects</CardTitle>
-                <CardDescription>
-                  {projects.length === 0
-                    ? 'You are not a member of any project.'
-                    : `You are a member of ${projects.length === 1 ? '1 project' : `${projects.length} projects`}.`}
-                </CardDescription>
-              </CardHeader>
-              {projects.length > 0 && (
-                <CardContent className="p-0">
-                  <ul className="divide-y divide-neutral-100 border-t border-neutral-100">
-                    {sortedProjects.map(project => (
-                      <li key={project.id} className="flex items-center gap-3 px-6 py-3">
-                        <div className="h-6 w-6 shrink-0 rounded-md bg-neutral-100 text-neutral-700 flex items-center justify-center text-[11px] font-medium">
+            {/* Also the list the delete section refers to, which is why it carries the role. */}
+            <AccountSection title="Projects" description="Projects you’re a member of, and your role in each.">
+              <AccountRows>
+                {sortedProjects.length > 0 ? (
+                  sortedProjects.map(project => (
+                    <AccountRow
+                      key={project.id}
+                      leading={
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-xs font-medium text-neutral-700">
                           {project.name.charAt(0).toUpperCase()}
                         </div>
-                        <span className="min-w-0 flex-1 truncate text-sm text-neutral-900">{project.name}</span>
-                        <span className="shrink-0 text-xs text-neutral-500">{ROLE_LABELS[project.role]}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              )}
-            </Card>
+                      }
+                      title={project.name}
+                      action={<span className="text-[13px] text-neutral-500">{ROLE_LABELS[project.role]}</span>}
+                    />
+                  ))
+                ) : (
+                  <AccountRow
+                    title="No projects yet"
+                    detail="Create one, or ask a teammate to invite you to theirs."
+                    action={
+                      <Button asChild variant="outline" size="sm">
+                        <Link href="/projects/create">Create a project</Link>
+                      </Button>
+                    }
+                  />
+                )}
+              </AccountRows>
+            </AccountSection>
 
-            {user.type === 'PASSWORD' && <ChangePasswordCard />}
+            {user.type === 'PASSWORD' && (
+              <AccountSection title="Security" description="How you log in with your email address.">
+                <AccountRows>
+                  <AccountRow
+                    title="Password"
+                    detail="Changing it keeps you logged in on your devices."
+                    action={
+                      <Button type="button" variant="outline" size="sm" onClick={() => setShowPasswordDialog(true)}>
+                        Change password
+                      </Button>
+                    }
+                  />
+                  <TwoFactorRows email={user.email} />
+                </AccountRows>
+              </AccountSection>
+            )}
 
-            {/* Danger zone */}
-            <Card className="border-red-200">
-              <CardHeader className="border-b border-red-100 bg-red-50">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-white rounded-lg shadow-sm border border-red-200">
-                    <AlertTriangle className="h-5 w-5 text-red-600" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg text-red-900">Danger zone</CardTitle>
-                    <CardDescription className="text-red-700">Irreversible actions on your account</CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="flex items-start justify-between gap-4 px-6 py-5 bg-red-50/40">
-                  <div className="flex-1">
-                    <h4 className="font-semibold text-red-900">Delete account</h4>
-                    <p className="mt-1 text-sm text-red-800">
-                      Permanently delete your Plunk account. This <strong>cannot be undone</strong>.
-                    </p>
-                    {!canDelete && <p className="mt-2 text-sm text-neutral-600">{blockingSummary(projects)}</p>}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={!canDelete}
-                    onClick={() => setShowDeleteDialog(true)}
-                    className="shrink-0"
-                  >
-                    Delete account
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+            <AccountSection title="Danger zone" description="Actions here can’t be undone.">
+              <AccountRows>
+                <AccountRow
+                  title="Delete account"
+                  detail={
+                    canDelete ? 'You aren’t in any project, so nothing else is affected.' : blockingSummary(projects)
+                  }
+                  action={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!canDelete}
+                      onClick={() => setShowDeleteDialog(true)}
+                      className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    >
+                      Delete
+                    </Button>
+                  }
+                />
+              </AccountRows>
+            </AccountSection>
           </div>
         </div>
 
+        <ChangePasswordDialog open={showPasswordDialog} onOpenChange={setShowPasswordDialog} />
         <ConfirmDialog
           open={showDeleteDialog}
           onOpenChange={setShowDeleteDialog}
           onConfirm={handleDeleteAccount}
           title="Delete your account?"
-          description={`This permanently deletes ${user.email}. It cannot be undone, and you will need to sign up again to use Plunk.`}
+          description={`This permanently deletes ${user.email}. It can’t be undone, and you’d need to sign up again to use Plunk.`}
           confirmPhrase="DELETE"
           confirmText="Delete account"
           loadingText="Deleting…"
           variant="destructive"
           status={isDeleting ? 'loading' : 'idle'}
         />
-
       </DashboardLayout>
     </>
   );

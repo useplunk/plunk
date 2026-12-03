@@ -1,6 +1,8 @@
 import {Controller, Get, Post} from '@overnightjs/core';
 import {AuthenticationSchemas} from '@plunk/shared';
-import {EmailVerificationEmail, PasswordResetEmail, sendPlatformEmail} from '@plunk/email';
+import {EmailVerificationEmail, PasswordResetEmail, sendPlatformEmail, TwoFactorChangedEmail} from '@plunk/email';
+import type {User} from '@plunk/db';
+import type {LoginMfaRequired} from '@plunk/types';
 import {randomBytes} from 'node:crypto';
 import type {NextFunction, Request, Response} from 'express';
 import * as React from 'react';
@@ -23,6 +25,7 @@ import {redis, REDIS_ONE_MINUTE} from '../database/redis.js';
 import {BadRequest, NotAuthenticated, RateLimitError} from '../exceptions/index.js';
 import {assertTrustedOrigin, jwt, parseJwt} from '../middleware/auth.js';
 import {AuthService} from '../services/AuthService.js';
+import {MfaService} from '../services/MfaService.js';
 import {EmailVerificationService} from '../services/EmailVerificationService.js';
 import {NtfyService} from '../services/NtfyService.js';
 import {TurnstileService} from '../services/TurnstileService.js';
@@ -31,6 +34,15 @@ import {Keys} from '../services/keys.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
 const CAPTCHA_FAILED_MESSAGE = 'Captcha verification failed. Please try again.';
+
+/** Sign the user in: warm the user cache and set the session cookie. */
+async function startSession(res: Response, user: User) {
+  await redis.set(Keys.User.id(user.id), JSON.stringify(user), 'EX', REDIS_ONE_MINUTE * 60);
+
+  return res
+    .cookie(UserService.COOKIE_NAME, jwt.sign(user.id), UserService.cookieOptions())
+    .json({success: true, data: {id: user.id, email: user.email}});
+}
 
 @Controller('auth')
 export class Auth {
@@ -59,14 +71,51 @@ export class Auth {
       return res.json({success: false, data: 'Incorrect email or password'});
     }
 
-    await redis.set(Keys.User.id(user.id), JSON.stringify(user), 'EX', REDIS_ONE_MINUTE * 60);
+    // Checked on every login, not only while TWO_FACTOR_ENABLED is on, so turning the flag off
+    // never silently drops a second factor someone set up.
+    if (await MfaService.isEnabled(user.id)) {
+      const response: LoginMfaRequired = {
+        success: 'mfa',
+        data: {challenge: await MfaService.createChallenge(user.id), methods: ['totp', 'recovery']},
+      };
+      return res.json(response);
+    }
 
-    const token = jwt.sign(user.id);
-    const cookie = UserService.cookieOptions();
+    return startSession(res, user);
+  }
 
-    return res
-      .cookie(UserService.COOKIE_NAME, token, cookie)
-      .json({success: true, data: {id: user.id, email: user.email}});
+  @Post('login/mfa')
+  @CatchAsync
+  public async loginMfa(req: Request, res: Response, _next: NextFunction) {
+    const {challenge, code} = AuthenticationSchemas.loginMfa.parse(req.body);
+
+    const answer = await MfaService.answerChallenge(challenge, code);
+
+    if (!answer) {
+      return res.json({success: false, data: 'That code didn’t work. Try again.'});
+    }
+
+    const user = await prisma.user.findUnique({where: {id: answer.userId}});
+
+    if (!user) {
+      throw new NotAuthenticated();
+    }
+
+    if (answer.method === 'recovery') {
+      const {recoveryCodesRemaining} = await MfaService.status(user.id);
+      void sendPlatformEmail(
+        user.email,
+        'A recovery code was used to sign in',
+        React.createElement(TwoFactorChangedEmail, {
+          event: 'recovery-code-used',
+          recoveryCodesRemaining,
+          accountUrl: `${DASHBOARD_URI}/account`,
+          landingUrl: LANDING_URI,
+        }),
+      );
+    }
+
+    return startSession(res, user);
   }
 
   @Post('signup')
@@ -133,8 +182,6 @@ export class Auth {
       },
     });
 
-    await redis.set(Keys.User.id(created_user.id), JSON.stringify(created_user), 'EX', REDIS_ONE_MINUTE * 60);
-
     // Send notification about new user signup
     await NtfyService.notifyUserSignup(created_user.email, created_user.id);
 
@@ -159,13 +206,7 @@ export class Auth {
       );
     }
 
-    const token = jwt.sign(created_user.id);
-    const cookie = UserService.cookieOptions();
-
-    return res.cookie(UserService.COOKIE_NAME, token, cookie).json({
-      success: true,
-      data: {id: created_user.id, email: created_user.email},
-    });
+    return startSession(res, created_user);
   }
 
   @Post('logout')
