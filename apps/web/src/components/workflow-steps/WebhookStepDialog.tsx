@@ -77,7 +77,7 @@ export function WebhookStepDialog({step, workflowId, open, onOpenChange, onSucce
               {showWebhookInfo ? 'Hide' : 'View'} request payload
             </CollapsibleTrigger>
             <Link
-              href={`${WIKI_URI}/guides/webhooks#webhook-payload`}
+              href={`${WIKI_URI}/webhook-events#webhook-payload`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs text-neutral-500 hover:text-neutral-700 underline underline-offset-2"

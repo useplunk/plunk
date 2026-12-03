@@ -88,7 +88,7 @@ export default function SendEmailWith({framework: f}: {framework: Framework}) {
             </>
           }
           subtitle={f.intro}
-          docsHref={`${WIKI_URI}/concepts/transactional-emails`}
+          docsHref={`${WIKI_URI}/transactional-emails`}
           docsLabel={'API docs'}
           artifact={<TransactionalSnippet />}
         />

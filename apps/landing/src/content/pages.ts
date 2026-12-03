@@ -351,7 +351,7 @@ Plunk provides SMTP credentials so you can send emails from any application or f
 
 Connect Plunk to Claude, Cursor, and any Model Context Protocol client. Forty-five tools for transactional email, contacts, segments, campaigns, and workflows.
 
-[Get started free](https://next-app.useplunk.com/auth/signup) | [Documentation](https://docs.useplunk.com/guides/mcp-server)
+[Get started free](https://next-app.useplunk.com/auth/signup) | [Documentation](https://docs.useplunk.com/mcp-server)
 
 ---
 
@@ -395,7 +395,7 @@ Workflows are created disabled. The agent adds steps (emails, delays, yes/no and
 - **Read-only mode is structural.** With \`PLUNK_READ_ONLY=true\` the mutating tools are never registered, so they cannot be invoked at all.
 - **Account actions are out of reach.** Billing, project deletion, and key rotation require a dashboard session, so no tool can touch them.
 
-[Back to features](/features) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com/guides/mcp-server)
+[Back to features](/features) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com/mcp-server)
 `,
   changelog: changelogMarkdown(),
 };

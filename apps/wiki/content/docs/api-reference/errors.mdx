@@ -1,56 +1,11 @@
 ---
-title: Error Codes
-description: API error codes and troubleshooting
+title: Errors
+description: The error format, status codes and error codes, and how to handle them
 ---
 
-## Overview
+Every failed request returns the same JSON shape: a machine-readable `code`, a message, the HTTP status, a `requestId` to quote to support and, where it helps, a `suggestion` and the fields that failed validation.
 
-The Plunk API uses standardized error responses to help you quickly identify and resolve issues. All errors include:
-
-- **Machine-readable error codes** for programmatic handling
-- **Human-readable messages** explaining what went wrong
-- **Helpful suggestions** to guide you toward a solution
-- **Request IDs** for debugging and support requests
-- **Field-level validation details** when applicable
-
-## HTTP Status Codes
-
-### 200 OK
-Request successful.
-
-### 201 Created
-Resource created successfully.
-
-### 400 Bad Request
-Invalid request format or parameters. Check the error details for specific issues.
-
-### 401 Unauthorized
-Authentication failed or missing. Verify your API key.
-
-### 402 Payment Required
-A billing limit has been reached or the operation requires a plan upgrade. Returned with `BILLING_LIMIT_EXCEEDED` and `UPGRADE_REQUIRED`.
-
-### 403 Forbidden
-Not authorized to access this resource. Check permissions or project status. Also returned when email verification is required (`EMAIL_VERIFICATION_REQUIRED`) or the project has been disabled (`PROJECT_DISABLED`).
-
-### 404 Not Found
-The requested resource does not exist. Verify the resource ID.
-
-### 409 Conflict
-The request conflicts with the current state of a resource — for example, creating a contact with an email that already exists, or updating to an email that's already taken. Returned with `CONFLICT`.
-
-### 422 Unprocessable Entity
-Request validation failed. Check the `errors` array for field-level details.
-
-### 429 Too Many Requests
-Rate limit exceeded. Wait before retrying or upgrade your plan.
-
-### 500 Internal Server Error
-An unexpected server error occurred. Contact support with the request ID.
-
-## Error Response Format
-
-All errors follow this standardized format:
+## Error format
 
 ```json
 {
@@ -73,8 +28,6 @@ All errors follow this standardized format:
 }
 ```
 
-### Response Fields
-
 | Field | Type | Description |
 |-------|------|-------------|
 | `success` | boolean | Always `false` for errors |
@@ -87,11 +40,27 @@ All errors follow this standardized format:
 | `error.suggestion` | string | Helpful guidance for fixing the error (optional) |
 | `timestamp` | string | ISO 8601 timestamp when the error occurred |
 
-## Error Codes Reference
+## Status codes
 
-All errors include a machine-readable `code` field for programmatic handling. Here are all possible error codes:
+| Status | Meaning |
+| ------ | ------- |
+| `200 OK` | The request succeeded. |
+| `201 Created` | The resource was created. |
+| `400 Bad Request` | The request is malformed or has invalid parameters. Check the error details. |
+| `401 Unauthorized` | Authentication is missing or failed. Check your API key. |
+| `402 Payment Required` | A billing limit was reached or the operation needs a plan upgrade. Returned with `BILLING_LIMIT_EXCEEDED` and `UPGRADE_REQUIRED`. |
+| `403 Forbidden` | Not allowed: check permissions and project status. Also returned when email verification is required (`EMAIL_VERIFICATION_REQUIRED`) or the project is disabled (`PROJECT_DISABLED`). |
+| `404 Not Found` | The resource does not exist. Check the ID. |
+| `409 Conflict` | The request conflicts with the resource's current state, such as creating a contact with an email that already exists. Returned with `CONFLICT`. |
+| `422 Unprocessable Entity` | Validation failed. The `errors` array lists the fields. |
+| `429 Too Many Requests` | Rate limit exceeded. Wait before retrying. |
+| `500 Internal Server Error` | Something went wrong on our side. Contact support with the request ID. |
 
-### Authentication & Authorization
+## Error codes
+
+Handle errors by `code` rather than by status: several codes share a status.
+
+### Authentication and access
 
 | Code | Status | Description |
 |------|--------|-------------|
@@ -104,7 +73,7 @@ All errors include a machine-readable `code` field for programmatic handling. He
 | `PROJECT_DISABLED` | 403 | Project has been disabled |
 | `EMAIL_VERIFICATION_REQUIRED` | 403 | The user's email address must be verified before this action |
 
-### Validation & Input Errors
+### Validation
 
 | Code | Status | Description |
 |------|--------|-------------|
@@ -114,7 +83,7 @@ All errors include a machine-readable `code` field for programmatic handling. He
 | `INVALID_REQUEST_BODY` | 400 | Request body is malformed |
 | `MISSING_REQUIRED_FIELD` | 422 | Required field is missing |
 
-### Resource Errors
+### Resources
 
 | Code | Status | Description |
 |------|--------|-------------|
@@ -126,7 +95,7 @@ All errors include a machine-readable `code` field for programmatic handling. He
 | `CONFLICT` | 409 | Resource conflict (e.g., duplicate) |
 | `EMAIL_NOT_SCHEDULED` | 409 | The email can no longer be rescheduled or cancelled: it is sending, sent or already cancelled |
 
-### Rate Limiting & Billing
+### Rate limits and billing
 
 | Code | Status | Description |
 |------|--------|-------------|
@@ -134,7 +103,7 @@ All errors include a machine-readable `code` field for programmatic handling. He
 | `BILLING_LIMIT_EXCEEDED` | 402 | Billing limit reached |
 | `UPGRADE_REQUIRED` | 402 | Feature requires plan upgrade |
 
-### Server Errors
+### Server
 
 | Code | Status | Description |
 |------|--------|-------------|
@@ -142,11 +111,13 @@ All errors include a machine-readable `code` field for programmatic handling. He
 | `DATABASE_ERROR` | 500 | Database operation failed |
 | `EXTERNAL_SERVICE_ERROR` | 500 | External service unavailable |
 
-## Common Error Examples
+## Examples
 
-### Authentication Errors
+<Accordions type="single">
 
-#### Invalid API Key
+<Accordion title="Invalid API key">
+
+Check your API key is correct. Secret endpoints require keys starting with `sk_`, while tracking endpoints use `pk_` keys.
 
 ```json
 {
@@ -162,9 +133,11 @@ All errors include a machine-readable `code` field for programmatic handling. He
 }
 ```
 
-**Solution**: Check your API key is correct. Secret endpoints require keys starting with `sk_`, while tracking endpoints use `pk_` keys.
+</Accordion>
 
-#### Missing Authorization Header
+<Accordion title="Missing Authorization header">
+
+Add the `Authorization` header with your API key in Bearer token format.
 
 ```json
 {
@@ -180,11 +153,11 @@ All errors include a machine-readable `code` field for programmatic handling. He
 }
 ```
 
-**Solution**: Add the `Authorization` header with your API key in Bearer token format.
+</Accordion>
 
-### Validation Errors
+<Accordion title="Invalid email address">
 
-#### Invalid Email Format
+Provide a valid email address. The `errors` array shows which fields failed validation.
 
 ```json
 {
@@ -207,9 +180,11 @@ All errors include a machine-readable `code` field for programmatic handling. He
 }
 ```
 
-**Solution**: Provide a valid email address. The `errors` array shows which fields failed validation.
+</Accordion>
 
-#### Missing Required Fields
+<Accordion title="Missing required fields">
+
+Include all required fields in your request body.
 
 ```json
 {
@@ -237,11 +212,11 @@ All errors include a machine-readable `code` field for programmatic handling. He
 }
 ```
 
-**Solution**: Include all required fields in your request body.
+</Accordion>
 
-### Resource Errors
+<Accordion title="Template not found">
 
-#### Template Not Found
+Verify the template ID exists and belongs to your project.
 
 ```json
 {
@@ -261,11 +236,11 @@ All errors include a machine-readable `code` field for programmatic handling. He
 }
 ```
 
-**Solution**: Verify the template ID exists and belongs to your project.
+</Accordion>
 
-### Rate Limiting
+<Accordion title="Rate limit exceeded">
 
-#### Rate Limit Exceeded
+Implement exponential backoff and retry logic. Consider upgrading your plan for higher limits.
 
 ```json
 {
@@ -281,37 +256,21 @@ All errors include a machine-readable `code` field for programmatic handling. He
 }
 ```
 
-**Solution**: Implement exponential backoff and retry logic. Consider upgrading your plan for higher limits.
+</Accordion>
 
-## Success Response Format
+</Accordions>
 
-Successful API requests return a standardized format with `success: true` and a `data` object:
+## Handling errors in your code
 
-```json
-{
-  "success": true,
-  "data": {
-    "contact": "cnt_abc123",
-    "event": "evt_xyz789",
-    "timestamp": "2025-11-30T10:30:00.000Z"
-  }
-}
-```
+Check `success` before reading `data`, log the `requestId`, and branch on `error.code`:
 
-### Response Fields
+<Tabs groupId="language" persist items={['Node.js', 'Python']}>
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `success` | boolean | Always `true` for successful requests |
-| `data` | object | Response data specific to the endpoint |
-
-## Handling Errors in Your Code
-
-### JavaScript/TypeScript Example
+<Tab value="Node.js">
 
 ```typescript
 try {
-  const response = await fetch('https://next-api.useplunk.com/v1/track', {
+  const response = await fetch('{{API_URL}}/v1/track', {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${publicKey}`,
@@ -363,13 +322,15 @@ try {
 }
 ```
 
-### Python Example
+</Tab>
+
+<Tab value="Python">
 
 ```python
 import requests
 
 response = requests.post(
-    'https://next-api.useplunk.com/v1/track',
+    '{{API_URL}}/v1/track',
     headers={
         'Authorization': f'Bearer {public_key}',
         'Content-Type': 'application/json'
@@ -401,40 +362,19 @@ else:
     print(f"Event tracked: {data['data']}")
 ```
 
-## Troubleshooting Guide
+</Tab>
 
-### Using Request IDs
+</Tabs>
 
-Every error includes a unique `requestId` that traces the request through our entire system. Request IDs enable:
+Retry only what can succeed later: `429` and `5xx` responses, with exponential backoff (1s, 2s, 4s, 8s). A `4xx` other than `429` fails the same way until the request changes.
 
-**For Developers:**
-- Every log entry includes the request ID
-- You can grep logs to find all entries for a specific request
-- Trace a request from API → Database → Queue → Worker
+## Request IDs
 
-**For Support:**
-1. Include the request ID in your message
-2. Describe what you were trying to do
-3. Share the full error response if possible
-
-**Example:** If you receive request ID `f47ac10b-58cc-4372-a567-0e02b2c3d479`, we can search our logs for that ID and see:
-- The exact request body you sent
-- Which database queries were executed
-- Any background jobs that were triggered
-- The full error stack trace (if applicable)
-
-This helps us quickly locate and diagnose the issue without asking you for additional information.
-
-#### How to Find Request IDs
-
-Request IDs are included in:
-- **Error responses**: `error.requestId` field
-- **Response headers**: `X-Request-ID` header (also included in successful responses)
-- **Your application logs**: Include the header in your logs for correlation
+Every response carries a request ID, in `error.requestId` on errors and in the `X-Request-ID` header on every response, successful ones included. It traces the request through the API, database, queues and workers, so support can see exactly what happened without asking you for more.
 
 ```javascript
 // Example: Logging request ID in your application
-const response = await fetch('https://next-api.useplunk.com/v1/send', {
+const response = await fetch('{{API_URL}}/v1/send', {
   // ... your request
 });
 
@@ -448,13 +388,13 @@ if (!data.success) {
 }
 ```
 
-### Common Issues and Solutions
+When you contact support, include the request ID, what you were trying to do and, if you can, the full error response.
 
-import {Accordion, Accordions} from 'fumadocs-ui/components/accordion';
+## Common issues
 
 <Accordions type="single">
 
-<Accordion title="Authentication Issues (401) — INVALID_API_KEY or MISSING_AUTH">
+<Accordion title="401: INVALID_API_KEY or MISSING_AUTH">
 
 - Verify your API key is copied correctly (no extra spaces).
 - Check you're using the right key type (`sk_` for secret, `pk_` for public).
@@ -463,7 +403,7 @@ import {Accordion, Accordions} from 'fumadocs-ui/components/accordion';
 
 </Accordion>
 
-<Accordion title="Validation Issues (422) — VALIDATION_ERROR">
+<Accordion title="422: VALIDATION_ERROR">
 
 - Check the `errors` array for specific field issues.
 - Verify all required fields are included.
@@ -472,7 +412,7 @@ import {Accordion, Accordions} from 'fumadocs-ui/components/accordion';
 
 </Accordion>
 
-<Accordion title="Not Found Issues (404) — TEMPLATE_NOT_FOUND, CONTACT_NOT_FOUND, etc.">
+<Accordion title="404: TEMPLATE_NOT_FOUND, CONTACT_NOT_FOUND and others">
 
 - Verify the resource ID is correct.
 - Check the resource belongs to your project.
@@ -481,7 +421,7 @@ import {Accordion, Accordions} from 'fumadocs-ui/components/accordion';
 
 </Accordion>
 
-<Accordion title="Rate Limit Issues (429) — RATE_LIMIT_EXCEEDED">
+<Accordion title="429: RATE_LIMIT_EXCEEDED">
 
 - Implement exponential backoff (wait 1s, 2s, 4s, 8s between retries).
 - Reduce request frequency.
@@ -490,7 +430,7 @@ import {Accordion, Accordions} from 'fumadocs-ui/components/accordion';
 
 </Accordion>
 
-<Accordion title="Server Errors (500) — INTERNAL_SERVER_ERROR">
+<Accordion title="500: INTERNAL_SERVER_ERROR">
 
 - Note the request ID from the error response.
 - Wait a moment and retry the request.
@@ -501,21 +441,4 @@ import {Accordion, Accordions} from 'fumadocs-ui/components/accordion';
 
 </Accordions>
 
-### Best Practices
-
-1. **Always check the `success` field** before processing responses
-2. **Log request IDs** for debugging and support requests
-3. **Handle errors gracefully** with user-friendly messages
-4. **Implement retry logic** with exponential backoff for transient errors
-5. **Monitor error rates** to detect issues early
-6. **Use error codes** for programmatic error handling, not just status codes
-
-## Getting Help
-
-If you continue experiencing issues:
-
-1. Review the error `suggestion` field for guidance
-2. Check the [API Reference](/api-reference/overview) for correct usage
-3. Search our documentation for your specific error code
-4. Contact support with your request ID
-5. Join our community for help from other developers
+If you are still stuck, check the `suggestion` field, search these docs for the error code, and contact support with the request ID.

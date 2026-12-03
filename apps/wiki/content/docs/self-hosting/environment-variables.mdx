@@ -1,6 +1,6 @@
 ---
-title: Environment Variables
-description: Configuration reference
+title: Environment variables
+description: Every variable a self-hosted Plunk reads, with its default
 ---
 
 ## Security & Database
@@ -95,7 +95,7 @@ Contact writes share one budget because a sync integration drives create, update
 
 ## Idempotency
 
-Callers can pass an `Idempotency-Key` header to `POST /v1/track` and `POST /v1/send` to guarantee the request runs at most once. See [Idempotency](/guides/idempotency).
+Callers can pass an `Idempotency-Key` header to `POST /v1/track` and `POST /v1/send` to guarantee the request runs at most once. See [Idempotency](/idempotency).
 
 | Variable                   | Required | Description                                                                                                                                                    | Default |
 | -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -139,7 +139,7 @@ Adds a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) chec
 
 ## Two-Factor Authentication
 
-Lets users who sign in with email and password protect their account with an authenticator app (TOTP) and single-use recovery codes. They turn it on from their account page. Google and GitHub logins are not affected: those accounts rely on the provider's own two-factor settings.
+Lets users who sign in with email and password protect their account with an authenticator app (TOTP) and single-use recovery codes. They turn it on from their account page; see [Two-factor authentication](/two-factor-authentication) for how it works for them. Google and GitHub logins are not affected: those accounts rely on the provider's own two-factor settings.
 
 | Variable                    | Required | Description                                                                                                                         | Default |
 | --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -165,7 +165,7 @@ Required if you want to enable billing features. All Stripe variables must be se
 | `STRIPE_PRICE_EMAIL_USAGE` | No       | Stripe price ID for metered pay-per-email usage.    |
 | `STRIPE_METER_EVENT_NAME`  | No       | Stripe meter event name.                            | `emails` (default) |
 
-Checkout collects nothing upfront. Right after it completes, Plunk places a single charge of 2.00 (in the customer's billing currency) to confirm the card accepts off-session, merchant-initiated payments. This charge is created directly rather than from a price ID, so there's no variable for it. It's credited back to the customer's Stripe balance once verification succeeds. The same check runs whenever the customer changes their default card, which requires the `customer.updated` and `customer.subscription.updated` events on your Stripe webhook endpoint. See [Billing](/concepts/billing) for the customer-facing description.
+Checkout collects nothing upfront. Right after it completes, Plunk places a single charge of 2.00 (in the customer's billing currency) to confirm the card accepts off-session, merchant-initiated payments. This charge is created directly rather than from a price ID, so there's no variable for it. It's credited back to the customer's Stripe balance once verification succeeds. The same check runs whenever the customer changes their default card, which requires the `customer.updated` and `customer.subscription.updated` events on your Stripe webhook endpoint. See [Billing](/billing) for the customer-facing description.
 
 <Callout type="info">
   `STRIPE_PRICE_ONBOARDING` has been removed. The separate one-time onboarding fee no longer exists, so you can delete the variable from your environment; it's ignored if still set.

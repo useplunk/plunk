@@ -165,7 +165,7 @@ export default function SchedulingAndThrottlingFeature() {
           subtitle={
             'Throttle and schedule transactional email with one field on the send you already make. No cache of who was told what, and no cron job to send it later.'
           }
-          docsHref={`${WIKI_URI}/guides/throttling`}
+          docsHref={`${WIKI_URI}/throttling`}
           docsLabel={'Read the guide'}
           artifact={<DeliverySnippet />}
         />

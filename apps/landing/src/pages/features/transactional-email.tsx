@@ -174,7 +174,7 @@ export default function TransactionalEmailFeature() {
           subtitle={
             'A transactional email API for password resets, receipts and notifications. Send with one call, see what happened to every message, pay €0.001 per email.'
           }
-          docsHref={`${WIKI_URI}/concepts/transactional-emails`}
+          docsHref={`${WIKI_URI}/transactional-emails`}
           docsLabel={'API docs'}
           artifact={<TransactionalSnippet />}
         />

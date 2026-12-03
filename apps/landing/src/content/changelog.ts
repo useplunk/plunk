@@ -72,7 +72,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Open rates that count real readers',
     description:
       'Inboxes like Gmail open some emails automatically, before anyone reads them. Plunk now tells those apart and only counts the open when a contact actually reads your email, so open rates, segments, and workflows reflect real engagement. Expect open rates to look lower, and closer to the truth.',
-    href: `${WIKI_URI}/guides/tracking#open-tracking`,
+    href: `${WIKI_URI}/tracking#open-tracking`,
     artifact: 'opens',
   },
   {
@@ -81,7 +81,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Cancelling a workflow stops it for good',
     description:
       'When you cancel a workflow for a contact, they receive none of its remaining emails, even if it was waiting for something they do later.',
-    href: `${WIKI_URI}/concepts/workflows#executions`,
+    href: `${WIKI_URI}/workflows#executions`,
     tag: 'Cancel execution',
   },
   {
@@ -90,7 +90,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Wait for an event as long as it takes',
     description:
       'A workflow can now wait for an event with no time limit, and continues as soon as the event happens. Leave the timeout at 0 to use it.',
-    href: `${WIKI_URI}/concepts/workflows#step-types`,
+    href: `${WIKI_URI}/workflows#step-types`,
     tag: 'No time limit',
   },
   {
@@ -145,7 +145,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Contacts behind campaign stats',
     description:
       "Click a campaign's bounce, spam report, or unsubscribe count to see the contacts behind it. A contact who unsubscribes twice from the same email counts once.",
-    href: `${WIKI_URI}/concepts/campaigns#stats`,
+    href: `${WIKI_URI}/campaigns#stats`,
     tag: 'Spam reports: 3',
   },
   {
@@ -154,7 +154,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Safe bounce testing with the SES simulator',
     description:
       'Emails to the Amazon SES mailbox simulator trigger events, workflows, and webhooks like any other, but never count toward your bounce and complaint rates.',
-    href: `${WIKI_URI}/guides/list-hygiene#testing-bounces-and-complaints-safely`,
+    href: `${WIKI_URI}/list-hygiene#testing-bounces-and-complaints-safely`,
     tag: 'bounce@simulator.amazonses.com',
   },
   {
@@ -177,7 +177,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Plain text alternative on every email',
     description:
       'Plunk sends a plain text version alongside the HTML of every email, generated from your content. Spam filters score HTML-only messages more harshly, so this lifts deliverability without any change to your code.',
-    href: `${WIKI_URI}/guides/list-hygiene#plain-text-alternative`,
+    href: `${WIKI_URI}/list-hygiene#plain-text-alternative`,
     tag: 'text/plain',
   },
   {
@@ -186,7 +186,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Snooze instead of unsubscribing',
     description:
       'Contacts can pause your emails for 2 weeks, 1 month, 6 months, or 1 year instead of leaving for good. Plunk resubscribes them automatically when the snooze ends.',
-    href: `${WIKI_URI}/concepts/contacts`,
+    href: `${WIKI_URI}/contacts`,
     artifact: 'snooze',
   },
   {
@@ -234,7 +234,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Liquid-aware template editor',
     description:
       'The editor flags Liquid syntax errors as you type, highlights logic tags, and inserts ready-made if, case, and for blocks from a menu.',
-    href: `${WIKI_URI}/guides/template-language`,
+    href: `${WIKI_URI}/template-language`,
     artifact: 'liquidEditor',
   },
   {
@@ -266,7 +266,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Liquid templating',
     description:
       'Subjects and bodies render with LiquidJS, so templates get conditionals, loops, filters, and fallback values on top of plain variables.',
-    href: `${WIKI_URI}/guides/template-language`,
+    href: `${WIKI_URI}/template-language`,
     artifact: 'liquid',
   },
   {
@@ -288,7 +288,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-07-10',
     title: '90-day email body retention',
     description: 'Plunk deletes rendered email bodies after 90 days. Stats and activity are kept.',
-    href: `${WIKI_URI}/guides/data-retention`,
+    href: `${WIKI_URI}/data-retention`,
     tag: 'RETENTION_DAYS = 90',
   },
 
@@ -406,7 +406,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-04-27',
     title: 'Remove contact fields with null',
     description: 'Set a field to null to remove it from a contact. Empty strings are ignored, so they never overwrite existing data.',
-    href: `${WIKI_URI}/concepts/contacts`,
+    href: `${WIKI_URI}/contacts`,
     tag: '"plan": null',
   },
   {
@@ -421,7 +421,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-04-02',
     title: 'Headless templates',
     description: 'Send your own HTML without the Plunk footer. Unsubscribed contacts are still skipped.',
-    href: `${WIKI_URI}/concepts/templates`,
+    href: `${WIKI_URI}/templates`,
     tag: 'type: HEADLESS',
   },
 
