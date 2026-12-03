@@ -1,6 +1,6 @@
 ---
-title: AWS SES Setup
-description: Configure email delivery
+title: AWS SES setup
+description: Configure Amazon SES to send, track and receive email
 ---
 
 ## 1. Create IAM User
@@ -77,7 +77,7 @@ Once you have configured AWS SES with the above settings, you can add and verify
 
 ## 6. (Optional) Configure Inbound Email
 
-If you want to use Plunk's [Receiving emails](/guides/receiving-emails) feature, configure SES inbound separately. Plunk does not auto-provision receipt rules, so this is a manual one-time setup in your AWS account.
+If you want to use Plunk's [Receiving emails](/receiving-emails) feature, configure SES inbound separately. Plunk does not auto-provision receipt rules, so this is a manual one-time setup in your AWS account.
 
 Not all AWS regions support SES inbound — confirm `inbound-smtp.<your-region>.amazonaws.com` exists for your `AWS_SES_REGION` before continuing. If your region doesn't support inbound, you can keep outbound on your current region and run a separate identity in a region that does.
 

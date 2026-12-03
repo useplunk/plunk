@@ -11,7 +11,7 @@
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.7",
     "postcss": "^8.5.23",
-    "tailwindcss": "^4.1.17",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.7.2"
   },
   "peerDependencies": {

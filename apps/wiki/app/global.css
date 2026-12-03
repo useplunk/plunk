@@ -3,19 +3,233 @@
 @import 'fumadocs-ui/css/preset.css';
 @import 'fumadocs-openapi/css/preset.css';
 
-body {
-    font-family: var(--font-inter), sans-serif;
-}
-
 /*
- * Two-tone palette: white content, gray chrome.
- * `--color-fd-background` paints the page (content area + nav).
- * `--color-fd-card` paints the sidebar (via `bg-fd-card` on `#nd-sidebar`)
- * and the `<Cards>` component — both read well as soft gray against white.
+ * Plunk's own palette, from apps/landing/DESIGN.md: ink on paper, neutral tiles and hairlines,
+ * and colour only where it names a state. Fumadocs reads every surface from these variables.
  */
 :root {
-    --color-fd-background: hsl(0, 0%, 100%);
-    --color-fd-card: hsl(0, 0%, 96.5%);
-    --color-fd-secondary: hsl(0, 0%, 95%);
-    --color-fd-border: hsla(0, 0%, 80%, 60%);
+  --color-fd-background: #ffffff;
+  --color-fd-foreground: #171717;
+  --color-fd-muted: oklch(0.968 0 0);
+  --color-fd-muted-foreground: #737373;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #171717;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #171717;
+  --color-fd-border: #e5e5e5;
+  --color-fd-primary: #171717;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: oklch(0.968 0 0);
+  --color-fd-secondary-foreground: #171717;
+  --color-fd-accent: oklch(0.968 0 0);
+  --color-fd-accent-foreground: #171717;
+  --color-fd-ring: #171717;
+  --color-fd-overlay: oklch(0 0 0 / 0.12);
+
+  --color-fd-info: #525252;
+  --color-fd-warning: oklch(0.55 0.12 75);
+  --color-fd-error: oklch(0.53 0.19 25);
+  --color-fd-success: oklch(0.52 0.13 155);
+  --color-fd-idea: #525252;
+
+  --fd-layout-width: 90rem;
+}
+
+@theme {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ink: #171717;
+  --color-graphite: #525252;
+  --color-slate-text: #737373;
+  --color-hairline: #e5e5e5;
+  --color-rule-strong: #d4d4d4;
+  --color-tile: oklch(0.968 0 0);
+  --color-ok: oklch(0.52 0.13 155);
+  --color-ok-surface: oklch(0.96 0.025 155);
+  --color-warn: oklch(0.55 0.12 75);
+  --color-warn-surface: oklch(0.96 0.035 75);
+  --color-err: oklch(0.53 0.19 25);
+  --color-err-surface: oklch(0.96 0.025 25);
+
+  --shadow-fragment: 0 1px 2px oklch(0 0 0 / 0.04), 0 2px 6px oklch(0 0 0 / 0.04);
+  --radius-card: 16px;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: #171717;
+  color: #ffffff;
+}
+
+:focus-visible {
+  outline-color: #171717;
+}
+
+* {
+  scrollbar-color: #d4d4d4 transparent;
+  scrollbar-width: thin;
+}
+
+/* ---------- Page header ---------- */
+
+.docs-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2rem, 3vw, 2.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.docs-description {
+  font-size: 1.125rem;
+  line-height: 1.55;
+  color: var(--color-graphite);
+  text-wrap: pretty;
+}
+
+/* ---------- Reading column ---------- */
+
+.prose {
+  --tw-prose-body: #404040;
+  --tw-prose-headings: #171717;
+  --tw-prose-links: #171717;
+  --tw-prose-bold: #171717;
+  --tw-prose-counters: #737373;
+  --tw-prose-bullets: #a3a3a3;
+  --tw-prose-hr: #e5e5e5;
+  --tw-prose-quotes: #171717;
+  --tw-prose-quote-borders: #e5e5e5;
+  --tw-prose-captions: #737373;
+  --tw-prose-code: #171717;
+  --tw-prose-th-borders: #e5e5e5;
+  --tw-prose-td-borders: #e5e5e5;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.prose :where(h2, h3, h4):not(:where(.not-prose, .not-prose *)) {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.prose :where(h2):not(:where(.not-prose, .not-prose *)) {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-top: 3rem;
+  margin-bottom: 1rem;
+}
+
+.prose :where(h3):not(:where(.not-prose, .not-prose *)) {
+  font-size: 1.1875rem;
+  font-weight: 650;
+  line-height: 1.35;
+  margin-top: 2.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.prose :where(h4):not(:where(.not-prose, .not-prose *)) {
+  font-size: 1rem;
+  font-weight: 650;
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.prose :where(a):not(:where(.not-prose, .not-prose *)) {
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-decoration-color: #d4d4d4;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 120ms ease-out;
+}
+
+.prose :where(a):not(:where(.not-prose, .not-prose *)):hover {
+  text-decoration-color: #171717;
+}
+
+.prose :where(strong):not(:where(.not-prose, .not-prose *)) {
+  font-weight: 600;
+}
+
+/* Inline code: a quiet tile, not a coloured chip */
+.prose :where(:not(pre) > code):not(:where(.not-prose, .not-prose *)) {
+  font-size: 0.875em;
+  font-weight: 450;
+  padding: 0.125rem 0.375rem;
+  border-radius: 6px;
+  background: oklch(0.968 0 0);
+  border: 1px solid #ececec;
+}
+
+.prose :where(table):not(:where(.not-prose, .not-prose *)) {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.prose :where(thead th):not(:where(.not-prose, .not-prose *)) {
+  font-weight: 600;
+  color: #171717;
+}
+
+/* ---------- Code blocks: fragments set on the page ---------- */
+
+.prose figure.shiki,
+figure.shiki {
+  border-radius: 12px;
+  border-color: #e5e5e5;
+  background: #fbfbfb;
+  box-shadow: none;
+}
+
+figure.shiki pre {
+  font-size: 0.8125rem;
+  line-height: 1.7;
+}
+
+figure.shiki [data-title] ,
+figure.shiki > div:first-child:has(> figcaption) {
+  background: #ffffff;
+}
+
+/* ---------- Sidebar ---------- */
+
+#nd-sidebar {
+  --color-fd-muted-foreground: #525252;
+}
+
+#nd-sidebar [data-separator],
+#nd-sidebar p:has(+ a) {
+  color: #171717;
+}
+
+/* ---------- Home ---------- */
+
+/* The dashboard's auth-page dot grid, fading out behind the hero copy */
+.home-grid {
+  background-image: radial-gradient(#e5e5e5 1px, transparent 1px);
+  background-size: 20px 20px;
+  mask-image: radial-gradient(ellipse 70% 80% at 70% 40%, #000 20%, transparent 75%);
+}
+
+/* ---------- API reference ---------- */
+
+/* Operation sections (Authorization, Request Body...) sit inside the operation's container; at the
+   reading column's h2 size they outweigh the page title. */
+.prose .\@container h2 {
+  font-size: 1.125rem;
+  margin: 0;
 }

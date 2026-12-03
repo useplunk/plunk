@@ -1,7 +1,6 @@
-// Simple components that render the base URLs
-// Runtime environment configuration
-// Reads from window.__ENV__ (set by /__env.js at runtime in Docker)
-// Falls back to process.env.NEXT_PUBLIC_* (for development)
+// Runtime environment configuration.
+// Reads from window.__ENV__ (set by /__env.js at runtime in Docker),
+// falling back to process.env.NEXT_PUBLIC_* in development.
 
 'use client';
 
@@ -17,7 +16,6 @@ declare global {
 }
 
 const getRuntimeEnv = (key: keyof NonNullable<typeof window.__ENV__>) => {
-  // Client-side: read from window.__ENV__
   if (typeof window !== 'undefined' && window.__ENV__) {
     return window.__ENV__[key];
   }
@@ -28,22 +26,27 @@ const getRuntimeEnv = (key: keyof NonNullable<typeof window.__ENV__>) => {
   return undefined;
 };
 
+export function apiUrl() {
+  return getRuntimeEnv('API_URI') || process.env.NEXT_PUBLIC_API_URI || 'https://next-api.useplunk.com';
+}
+
+export function dashboardUrl() {
+  return getRuntimeEnv('DASHBOARD_URI') || process.env.NEXT_PUBLIC_DASHBOARD_URI || 'https://next-app.useplunk.com';
+}
+
 export function ApiUrl({path = ''}: {path?: string}) {
-  const baseUrl = getRuntimeEnv('API_URI') || process.env.NEXT_PUBLIC_API_URI || 'https://next-api.useplunk.com';
   return (
     <code>
-      {baseUrl}
+      {apiUrl()}
       {path}
     </code>
   );
 }
 
 export function DashboardUrl({path = ''}: {path?: string}) {
-  const baseUrl =
-    getRuntimeEnv('DASHBOARD_URI') || process.env.NEXT_PUBLIC_DASHBOARD_URI || 'https://next-app.useplunk.com';
   return (
     <code>
-      {baseUrl}
+      {dashboardUrl()}
       {path}
     </code>
   );

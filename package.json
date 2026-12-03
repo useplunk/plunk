@@ -18,7 +18,7 @@
     "test:run": "vitest run"
   },
   "resolutions": {
-    "fumadocs-core": "16.0.8"
+    "fumadocs-core": "16.19.9"
   },
   "//zod": "apps/mcp needs zod 4 (the MCP SDK requires it) while the rest of the monorepo is on zod 3. Declaring zod 3 here keeps it as the hoisted root copy so packages that import zod without declaring it — @hookform/resolvers in web, and anything else that relies on hoisting — keep resolving 3. zod 4 nests under apps/mcp. Remove this only when the whole repo moves to zod 4.",
   "devDependencies": {

@@ -75,12 +75,12 @@ If you want to segment on waitlist signups later, add an `UPDATE_CONTACT` step b
 { "stage": "waitlist", "waitlistSource": "{{event.referrer}}" }
 ```
 
-You can then build a [segment](/concepts/segments) of contacts where `stage == "waitlist"` to target with follow-up campaigns. This is cleaner than filtering on "ever fired `waitlist.joined`."
+You can then build a [segment](/segments) of contacts where `stage == "waitlist"` to target with follow-up campaigns. This is cleaner than filtering on "ever fired `waitlist.joined`."
 
 ## What's next
 
 <Cards>
-  <Card title="Workflows" href="/concepts/workflows">
+  <Card title="Workflows" href="/workflows">
     Step types and trigger semantics.
   </Card>
   <Card title="Track event API" href="/api-reference/public-api/trackEvent">

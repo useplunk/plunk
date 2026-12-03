@@ -152,7 +152,7 @@ export default function SegmentsFeature() {
           subtitle={
             'A segment is a query, re-run every time you use it. Ask once and the answer stays current as people sign up, change plan and go quiet.'
           }
-          docsHref={`${WIKI_URI}/guides/segment-filters`}
+          docsHref={`${WIKI_URI}/segment-filters`}
           docsLabel={'Segment docs'}
           artifact={<SegmentSnippets />}
         />

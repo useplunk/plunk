@@ -4,22 +4,23 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prebuild": "node scripts/generate-openapi.js && npx tsx scripts/generate-docs.mts && fumadocs-mdx",
+    "prebuild": "node scripts/generate-openapi.js && node scripts/generate-docs.mjs && fumadocs-mdx",
     "build": "next build",
     "sitemap": "next-sitemap --config next-sitemap.config.mjs",
-    "predev": "node scripts/generate-openapi.js && npx tsx scripts/generate-docs.mts && fumadocs-mdx",
+    "predev": "node scripts/generate-openapi.js && node scripts/generate-docs.mjs && fumadocs-mdx",
     "dev": "next dev --turbo --port 1000",
     "start": "next start",
     "postinstall": "fumadocs-mdx",
-    "generate-docs": "node scripts/generate-openapi.js && npx tsx scripts/generate-docs.mts",
+    "generate-docs": "node scripts/generate-openapi.js && node scripts/generate-docs.mjs",
     "lint": "eslint .",
     "clean": "rimraf node_modules .next .turbo"
   },
   "dependencies": {
-    "fumadocs-core": "16.0.8",
-    "fumadocs-mdx": "13.0.5",
-    "fumadocs-openapi": "^10.0.11",
-    "fumadocs-ui": "16.0.8",
+    "@fuma-translate/react": "^1.0.2",
+    "fumadocs-core": "16.19.9",
+    "fumadocs-mdx": "15.6.5",
+    "fumadocs-openapi": "12.6.9",
+    "fumadocs-ui": "16.19.9",
     "lucide-react": "^0.553.0",
     "next": "^16.4.5",
     "next-sitemap": "^4.2.3",
@@ -29,13 +30,13 @@
     "unist-util-visit": "^5.0.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.1.17",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/mdx": "^2.0.13",
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "postcss": "^8.5.23",
-    "tailwindcss": "^4.1.17",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.7.2"
   }
 }

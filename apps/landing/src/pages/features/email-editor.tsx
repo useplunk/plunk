@@ -111,7 +111,7 @@ export default function EmailEditorFeature() {
             </>
           }
           subtitle={'Switch between visual and code editing, and preview against a real contact before you send.'}
-          docsHref={`${WIKI_URI}/guides/template-language`}
+          docsHref={`${WIKI_URI}/template-language`}
           docsLabel={'Template docs'}
           artifact={<EditorSnippets />}
         />
