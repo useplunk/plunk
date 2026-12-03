@@ -40,7 +40,8 @@ export type ChangelogArtifact =
   | 'security'
   | 'analytics'
   | 'opens'
-  | 'delivery';
+  | 'delivery'
+  | 'twoFactor';
 
 interface BaseEntry {
   /** ISO date, `YYYY-MM-DD`. */
@@ -56,6 +57,45 @@ export type ChangelogEntry =
   | (BaseEntry & {kind: 'minor'; tag: string});
 
 export const CHANGELOG: ChangelogEntry[] = [
+  // December 2026
+  {
+    kind: 'major',
+    date: '2026-12-03',
+    title: 'Two-factor authentication',
+    description:
+      'Protect your account with an authenticator app. After your password, Plunk asks for a 6-digit code, and 10 one-time recovery codes get you in if you lose your phone. Plunk emails you whenever two-factor authentication changes on your account.',
+    href: `${WIKI_URI}/two-factor-authentication`,
+    artifact: 'twoFactor',
+  },
+
+  // November 2026
+  {
+    kind: 'minor',
+    date: '2026-11-26',
+    title: 'Pricing in euros',
+    description:
+      'New subscriptions are billed in euros, and checkout shows and charges the price in your own currency. Existing subscriptions keep their currency, and can move to euros from the billing tab.',
+    href: '/pricing',
+    tag: '€0.001 / email',
+  },
+  {
+    kind: 'minor',
+    date: '2026-11-12',
+    title: 'Lithuanian, Latvian, and Estonian translations',
+    description: 'Unsubscribe and preference pages are now available in Lithuanian, Latvian, and Estonian.',
+    href: `${WIKI_URI}/localization#supported-languages`,
+    tag: 'lt  lv  et',
+  },
+  {
+    kind: 'minor',
+    date: '2026-11-07',
+    title: 'More detail on bounces and complaints',
+    description:
+      "Bounce and complaint events include the provider's classification and the receiving server's response. Sends to an address the provider already suppressed are marked as such and no longer count toward your bounce and complaint rates.",
+    href: `${WIKI_URI}/list-hygiene#suppressed-addresses`,
+    tag: 'suppressedByProvider: true',
+  },
+
   // October 2026
   {
     kind: 'major',
@@ -101,6 +141,24 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Self-hosted instances check their Amazon SES setup when they start and name the exact setting to fix, instead of failing on the first email.',
     href: `${WIKI_URI}/self-hosting/environment-variables#aws-ses`,
     tag: 'SES_CONFIGURATION_SET',
+  },
+  {
+    kind: 'minor',
+    date: '2026-10-23',
+    title: 'Use your own one-click unsubscribe endpoint',
+    description:
+      "Mark a link in your email with data-plunk-one-click and the inbox's unsubscribe button points at it instead of Plunk's, so headless emails can keep your own preference center.",
+    href: `${WIKI_URI}/unsubscribe-pages#using-your-own-one-click-unsubscribe-endpoint`,
+    tag: 'data-plunk-one-click',
+  },
+  {
+    kind: 'minor',
+    date: '2026-10-21',
+    title: 'Several projects in one MCP server',
+    description:
+      'Give your agent a secret key per project, and every tool takes the project it acts on. Confirmation prompts name the project too.',
+    href: `${WIKI_URI}/mcp-server#several-projects`,
+    tag: 'PLUNK_API_KEY_ACME',
   },
   {
     kind: 'major',
