@@ -173,7 +173,7 @@ COPY apps/wiki ./apps/wiki
 # Generate OpenAPI spec and docs (URLs will be placeholder values for runtime replacement)
 RUN cd apps/wiki && \
     node scripts/generate-openapi.js && \
-    npx tsx scripts/generate-docs.mts && \
+    node scripts/generate-docs.mjs && \
     npx fumadocs-mdx && \
     cd ../..
 # Build wiki with placeholder URLs (replaced at container startup)
