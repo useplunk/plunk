@@ -8,7 +8,7 @@ Add `delivery.at` to `POST /v1/send` and the email waits until then instead of g
 
 import {Tab, Tabs} from 'fumadocs-ui/components/tabs';
 
-<Tabs items={['cURL', 'JavaScript', 'Python']}>
+<Tabs groupId="language" persist items={['cURL', 'Node.js', 'Python']}>
 <Tab value="cURL">
 
 ```bash
@@ -24,7 +24,7 @@ curl -X POST https://next-api.useplunk.com/v1/send \
 ```
 
 </Tab>
-<Tab value="JavaScript">
+<Tab value="Node.js">
 
 ```javascript
 await fetch('https://next-api.useplunk.com/v1/send', {

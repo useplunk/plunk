@@ -185,6 +185,11 @@ body {
   color: #171717;
 }
 
+/* The first column names the row (a field, status or code); a wrapped name reads as two. */
+.prose :where(td:first-child code):not(:where(.not-prose, .not-prose *)) {
+  white-space: nowrap;
+}
+
 /* ---------- Code blocks: fragments set on the page ---------- */
 
 .prose figure.shiki,

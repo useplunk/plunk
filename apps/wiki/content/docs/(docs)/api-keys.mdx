@@ -27,7 +27,7 @@ Both keys use the same `Authorization: Bearer` format. Pass the key in the `Auth
 
 import {Tab, Tabs} from 'fumadocs-ui/components/tabs';
 
-<Tabs items={['cURL', 'JavaScript', 'Python']}>
+<Tabs groupId="language" persist items={['cURL', 'Node.js', 'Python']}>
 
 <Tab value="cURL">
 
@@ -40,7 +40,7 @@ curl https://next-api.useplunk.com/v1/send \
 
 </Tab>
 
-<Tab value="JavaScript">
+<Tab value="Node.js">
 
 ```javascript
 const response = await fetch('https://next-api.useplunk.com/v1/send', {

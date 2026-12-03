@@ -9,6 +9,7 @@ import type {ReactNode} from 'react';
 import {Header} from '@/components/layout/header';
 import {SidebarFooter} from '@/components/layout/sidebar-footer';
 import {baseOptions} from '@/lib/layout.shared';
+import {SEARCH_TAGS} from '@/lib/search-tags';
 import {source} from '@/lib/source';
 
 // The landing site's faces. next/font self-hosts them at build time, so readers' browsers never contact Google.
@@ -59,7 +60,7 @@ export default function Layout({children}: {children: ReactNode}) {
         data-domains="docs.useplunk.com"
       />
       <body className="flex min-h-screen flex-col antialiased" suppressHydrationWarning>
-        <RootProvider theme={{enabled: false}}>
+        <RootProvider theme={{enabled: false}} search={{options: {tags: SEARCH_TAGS, allowClear: true}}}>
           <DocsLayout
             {...baseOptions()}
             tree={source.getPageTree()}

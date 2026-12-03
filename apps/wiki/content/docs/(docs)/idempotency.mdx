@@ -19,7 +19,7 @@ The key is any string you choose, 1–255 printable ASCII characters. It must be
 
 import {Tab, Tabs} from 'fumadocs-ui/components/tabs';
 
-<Tabs items={['cURL', 'JavaScript', 'Python']}>
+<Tabs groupId="language" persist items={['cURL', 'Node.js', 'Python']}>
 <Tab value="cURL">
 
 ```bash
@@ -35,7 +35,7 @@ curl -X POST https://api.useplunk.com/v1/send \
 ```
 
 </Tab>
-<Tab value="JavaScript">
+<Tab value="Node.js">
 
 ```javascript
 await fetch('https://api.useplunk.com/v1/send', {
