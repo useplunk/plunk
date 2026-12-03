@@ -7,9 +7,11 @@ import {Avatar} from './Avatar';
 import {OnboardingBanner} from './onboarding/OnboardingBanner';
 import {
   Activity,
+  ArrowUpRight,
   BarChart3,
   BookOpen,
   ChevronDown,
+  ChevronsUpDown,
   FileText,
   Heart,
   Layers,
@@ -31,10 +33,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@plunk/ui';
+
+const menuItemClass = 'gap-2.5 px-2.5 py-2 cursor-pointer rounded-md text-neutral-700';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -55,23 +58,32 @@ const navigation: NavSection[] = [
   {
     items: [
       {name: 'Dashboard', href: '/', icon: LayoutDashboard},
-      {name: 'Contacts', href: '/contacts', icon: Users},
-      {name: 'Segments', href: '/segments', icon: Layers},
       {name: 'Activity', href: '/activity', icon: Activity},
       {name: 'Analytics', href: '/analytics', icon: BarChart3},
     ],
   },
   {
-    title: 'Automations',
+    title: 'Audience',
     items: [
-      {name: 'Templates', href: '/templates', icon: FileText},
-      {name: 'Workflows', href: '/workflows', icon: Workflow},
+      {name: 'Contacts', href: '/contacts', icon: Users},
+      {name: 'Segments', href: '/segments', icon: Layers},
     ],
   },
   {
-    items: [{name: 'Campaigns', href: '/campaigns', icon: Megaphone}],
+    title: 'Messaging',
+    items: [
+      {name: 'Campaigns', href: '/campaigns', icon: Megaphone},
+      {name: 'Workflows', href: '/workflows', icon: Workflow},
+      {name: 'Templates', href: '/templates', icon: FileText},
+    ],
   },
 ];
+
+function navLinkClass(isActive: boolean) {
+  return `flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+    isActive ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+  }`;
+}
 
 export function DashboardLayout({children}: DashboardLayoutProps) {
   const router = useRouter();
@@ -165,11 +177,7 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
                     key={item.name}
                     href={item.href}
                     onClick={() => setShowMobileMenu(false)}
-                    className={`flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                      isActive
-                        ? 'bg-neutral-100 text-neutral-900'
-                        : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
-                    }`}
+                    className={navLinkClass(isActive)}
                   >
                     <Icon className="h-5 w-5" />
                     {item.name}
@@ -181,66 +189,70 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
         ))}
       </nav>
 
-      {/* Settings & User Menu */}
+      {/* Project settings, then the account menu: everything about the signed-in person lives behind it */}
       <div className="border-t border-neutral-200 p-3 space-y-1">
-        <a
-          href={WIKI_URI}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          <BookOpen className="h-5 w-5" />
-          Documentation
-        </a>
-
-        {config?.features.sponsor.enabled && (
-          <a
-            href="https://github.com/sponsors/driaug"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            <Heart className="h-5 w-5" />
-            Sponsor
-          </a>
-        )}
-
         <Link
           href="/settings"
           onClick={() => setShowMobileMenu(false)}
-          className={`flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-            router.pathname.startsWith('/settings')
-              ? 'bg-neutral-100 text-neutral-900'
-              : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
-          }`}
+          className={navLinkClass(router.pathname.startsWith('/settings'))}
         >
           <Settings className="h-5 w-5" />
           Settings
         </Link>
-
         <DropdownMenu>
-          <DropdownMenuTrigger className="group w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+          <DropdownMenuTrigger
+            className={`group w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors hover:bg-neutral-50 data-[state=open]:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+              router.pathname.startsWith('/account') ? 'bg-neutral-100' : ''
+            }`}
+          >
             <Avatar seed={user?.email ?? ''} size={20} />
-            <span className="flex-1 text-left truncate">Account</span>
-            <ChevronDown className="h-4 w-4 text-neutral-500 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+            <span className="flex-1 min-w-0 text-left truncate font-medium text-neutral-900" title={user?.email}>
+              {user?.email ?? 'Account'}
+            </span>
+            <ChevronsUpDown className="h-4 w-4 shrink-0 text-neutral-400 transition-colors group-hover:text-neutral-600" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start" className="w-[var(--radix-dropdown-menu-trigger-width)]">
-            <DropdownMenuLabel className="px-3 py-2 font-normal text-xs text-neutral-500 truncate">
-              {user?.email}
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild className="gap-2 px-3 py-2 cursor-pointer text-neutral-700">
+          <DropdownMenuContent
+            side="top"
+            align="start"
+            sideOffset={6}
+            className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-56 rounded-lg"
+          >
+            {user && (
+              <>
+                <div className="flex items-center gap-3 px-2.5 pt-2 pb-2.5">
+                  <Avatar seed={user.email} size={32} />
+                  <p className="min-w-0 truncate text-sm font-medium text-neutral-900" title={user.email}>
+                    {user.email}
+                  </p>
+                </div>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            <DropdownMenuItem asChild className={menuItemClass}>
               <Link href="/account" onClick={() => setShowMobileMenu(false)}>
-                <UserCog className="h-4 w-4" />
+                <UserCog className="h-4 w-4 text-neutral-500" />
                 <span>Account settings</span>
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuItem asChild className={menuItemClass}>
+              <a href={WIKI_URI} target="_blank" rel="noopener noreferrer">
+                <BookOpen className="h-4 w-4 text-neutral-500" />
+                <span className="flex-1">Documentation</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-neutral-400" />
+              </a>
+            </DropdownMenuItem>
+            {config?.features.sponsor.enabled && (
+              <DropdownMenuItem asChild className={menuItemClass}>
+                <a href="https://github.com/sponsors/driaug" target="_blank" rel="noopener noreferrer">
+                  <Heart className="h-4 w-4 text-neutral-500" />
+                  <span className="flex-1">Sponsor</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-neutral-400" />
+                </a>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => void handleLogout()}
-              className="gap-2 px-3 py-2 cursor-pointer text-red-600 focus:text-red-600"
-            >
-              <LogOut className="h-4 w-4" />
+            <DropdownMenuItem onSelect={() => void handleLogout()} className={menuItemClass}>
+              <LogOut className="h-4 w-4 text-neutral-500" />
               <span>Log out</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
