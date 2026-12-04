@@ -1,5 +1,68 @@
 # Changelog
 
+## [0.19.0](https://github.com/useplunk/plunk/compare/v0.18.0...v0.19.0) (2026-12-04)
+
+
+### Features
+
+* add two-factor authentication and redesign the auth and account pages ([f96b4bb](https://github.com/useplunk/plunk/commit/f96b4bb7cc778a693f7149095772eb7fc2a67135))
+* add two-factor authentication and redesign the auth and account pages ([f966d1f](https://github.com/useplunk/plunk/commit/f966d1fb80bc6105f41e043a47a0446f23b78a1b))
+* **auth:** optional Cloudflare Turnstile captcha on login and signup ([d0491e2](https://github.com/useplunk/plunk/commit/d0491e2b3a4c737ca3a6f8ecc6ede3fb80e7c6c9))
+* **auth:** Show the terms at signup and record which version was accepted ([84469ac](https://github.com/useplunk/plunk/commit/84469ac13938716b170a00bbf933c9f92ed192fe))
+* **billing:** Bill new subscriptions in EUR with Adaptive Pricing ([a342440](https://github.com/useplunk/plunk/commit/a3424401680ae8c2bcd4b26d4b8a2852d5e130fc))
+* **billing:** Let projects on an outdated price subscribe again ([7e18c17](https://github.com/useplunk/plunk/commit/7e18c178209c60b9fe130ba91b544871b91789d8))
+* **i18n:** add Lithuanian, Latvian and Estonian translations ([571375a](https://github.com/useplunk/plunk/commit/571375a86129e2851bd21b3e8a421981ab463f60))
+* **i18n:** add Lithuanian, Latvian and Estonian translations ([626c5bb](https://github.com/useplunk/plunk/commit/626c5bb857d124a46a2484341f2b5de410a765c8))
+* **landing:** Advertise pricing in EUR ([94ffa96](https://github.com/useplunk/plunk/commit/94ffa9675cdb2b429b891d1bdd58497a2690acd7))
+* **mcp:** serve the MCP server over Streamable HTTP with --http ([098c9d9](https://github.com/useplunk/plunk/commit/098c9d9360be2e3ea9fb0badd4a777a8ae581fa5))
+* **mcp:** serve the MCP server over Streamable HTTP with --http ([5f06fe2](https://github.com/useplunk/plunk/commit/5f06fe204a6aa41debde487136ae69235f78157f)), closes [#595](https://github.com/useplunk/plunk/issues/595)
+* Store additional details on bounce and complaint events ([2bda149](https://github.com/useplunk/plunk/commit/2bda149c13f81c3c291e216dcb10d4161bb9bd35))
+* **web:** regroup the sidebar and fold the footer into the account menu ([4b0c782](https://github.com/useplunk/plunk/commit/4b0c782d588907cdfefb83dd39de6d707fb99a05))
+* **web:** smooth out dashboard motion ([1cc72de](https://github.com/useplunk/plunk/commit/1cc72de494daf1a429b4d5bf0d3c2867d000d2b9))
+* **wiki:** rebuild the docs on Fumadocs 16.19 with Plunk's own layout ([b2047fa](https://github.com/useplunk/plunk/commit/b2047fa5929aab9be65d15b117f619f9c4ea36d4))
+* **wiki:** redesign the docs with Plunk's own layout and brand ([763bef2](https://github.com/useplunk/plunk/commit/763bef28274a492253d3b6c99f316458ac3c6855))
+* **wiki:** section search, sentence-case API labels, generated llms.txt ([59f09a4](https://github.com/useplunk/plunk/commit/59f09a45559cfe584f85425b5a636dac51fa3506))
+
+
+### Bug Fixes
+
+* **activity:** Keep an explicit startDate on every cursor page ([6b4f2aa](https://github.com/useplunk/plunk/commit/6b4f2aad32fe879801ac2f3e1d0a1d4eac3a2c21)), closes [#597](https://github.com/useplunk/plunk/issues/597)
+* **api:** Explain why /v1/track rejects secret keys, and fix docs that used one ([c47eda7](https://github.com/useplunk/plunk/commit/c47eda7d1b653a16ed45584ffada4ed839e0cf8a))
+* **api:** Explain why /v1/track rejects secret keys, and fix docs that used one ([4952870](https://github.com/useplunk/plunk/commit/4952870007edab4235e122beff1cff893f99de20)), closes [#596](https://github.com/useplunk/plunk/issues/596)
+* **api:** Stop the import email check from backtracking on long runs of dots ([1a67c78](https://github.com/useplunk/plunk/commit/1a67c78b73462b6733944f8b78ccfe31b4ecdc83))
+* **api:** Stop the import email check from backtracking on long runs of dots ([8e70b5f](https://github.com/useplunk/plunk/commit/8e70b5fb636efedff3764f4eb54a5b9533d3b299))
+* correct inbound email activity and address direction ([37e5f81](https://github.com/useplunk/plunk/commit/37e5f818e8087fc5947ecdc399b7f59efed0b342))
+* correct inbound email activity and addresses ([84c2dac](https://github.com/useplunk/plunk/commit/84c2dace4519c93abab1aaf35f37aaa740b5bbd9))
+* **docker:** run the renamed wiki docs generator with node ([db774d9](https://github.com/useplunk/plunk/commit/db774d936cf210e9cc41b533e6b8dacb482f132a))
+* **email:** share custom HTML detection between preview and send ([17c59df](https://github.com/useplunk/plunk/commit/17c59df619b5bf1ce6284970ab55a6c94f88a79b))
+* exclude inbound emails before delivered activity pagination ([43e0951](https://github.com/useplunk/plunk/commit/43e09515dcbae46be2757c92a10a9a3e5634f363))
+* **mcp:** Guard send confirmation on the HTTP transport ([9f438f5](https://github.com/useplunk/plunk/commit/9f438f5d5830e469d9dca0185ea81256c6b9da52))
+* preserve inbound addresses in email preview ([c2ccc3a](https://github.com/useplunk/plunk/commit/c2ccc3aa68199a56c7ea105d88d2b863018822d8))
+* **privacy:** Self-host Inter on the dashboard and docs ([2dcc01b](https://github.com/useplunk/plunk/commit/2dcc01b345897a6441501cb16f7ce4a4fac8686c))
+* **retention:** clear email attachments with bodies after 90 days ([797dd7a](https://github.com/useplunk/plunk/commit/797dd7aa8b2a937e9708f7deaa8b963723c271b0))
+* **retention:** Clear received email bodies after 90 days ([9c2d92c](https://github.com/useplunk/plunk/commit/9c2d92c5ced958bcf341b8544ec4482cd737f7ea))
+* **security:** analyse the visible email text in phishing checks ([30dd39a](https://github.com/useplunk/plunk/commit/30dd39a121ec2175240b8f758685267a5e6b46c8))
+* **security:** keep quota and abuse counts when sent emails are deleted ([06c8f4b](https://github.com/useplunk/plunk/commit/06c8f4bded56bbe29d19435d90ef55d14e23037b))
+* **security:** Name the rule and offer a review when phishing disables a project ([73c45d0](https://github.com/useplunk/plunk/commit/73c45d089efb91778b707ec2f67129d3ece4f879))
+* **security:** reject line breaks in attachment content types ([b7eafde](https://github.com/useplunk/plunk/commit/b7eafdef4f7569ad6bbe7617a9a8dee756fba8c4))
+* **security:** stop treating domain verification as proof of legitimacy ([dac0c7b](https://github.com/useplunk/plunk/commit/dac0c7bafce04756bb27474b811637e13191aa3f))
+* **web:** add noopener,noreferrer to window.open calls ([876179a](https://github.com/useplunk/plunk/commit/876179a575c4ae453f4fbd189a2f90bd77b4b9c8))
+* **web:** add noopener,noreferrer to window.open calls ([2dbd3a2](https://github.com/useplunk/plunk/commit/2dbd3a2f3e05e2f174a3e061dff79e9f21282d68))
+* **web:** treat spans with unsupported inline styles as custom HTML ([4c782b0](https://github.com/useplunk/plunk/commit/4c782b031e028d2628cbf1af22fb65e0c888b519))
+* **web:** treat spans with unsupported inline styles as custom HTML ([2be11cc](https://github.com/useplunk/plunk/commit/2be11ccd1c1f1c1f5e3113fb76f6adf982b81a5c))
+* **wiki:** build without git history ([a770d40](https://github.com/useplunk/plunk/commit/a770d4045bcee26b32141f68414a4466fc35d9f6))
+* **workflows:** Connect webhooks to the address that passed the SSRF check ([208c781](https://github.com/useplunk/plunk/commit/208c781db6ba383e5da126ddd0c35e155e820e31))
+* **workflows:** Honour the requested address family in the webhook DNS lookup ([94783af](https://github.com/useplunk/plunk/commit/94783af204eae05f5d5ad246cb57b60247b62b32))
+* **workflows:** Honour the requested address family in the webhook DNS lookup ([73e33be](https://github.com/useplunk/plunk/commit/73e33bee2511ae1cdf9fc865332292dadbe5c7bb))
+* **workflows:** Release redirect response bodies in safeFetch ([1b7b21f](https://github.com/useplunk/plunk/commit/1b7b21fc629dd221308c7c1abbdf108310c59196))
+* **workflows:** Release redirect response bodies in safeFetch ([b4853b6](https://github.com/useplunk/plunk/commit/b4853b639b503ac9d345d565f05cff192ed8d728))
+
+
+### Documentation
+
+* Add two-factor authentication and recent releases to the changelog ([f5dd66f](https://github.com/useplunk/plunk/commit/f5dd66f7775271ccec018676af39cc8085972954))
+* **wiki:** document two-factor authentication ([1cfba34](https://github.com/useplunk/plunk/commit/1cfba34d8c2813d66aa871adbd2bdac8e480d60b))
+
 ## [0.18.0](https://github.com/useplunk/plunk/compare/v0.17.0...v0.18.0) (2026-10-28)
 
 
