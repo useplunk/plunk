@@ -2,18 +2,6 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {SegmentService} from '../SegmentService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
-/**
- * Comprehensive Operator Tests for Segment Filtering
- *
- * This file systematically tests ALL supported operators across different
- * data types to ensure complete coverage of filtering logic.
- *
- * Supported Operators:
- * - String: equals, notEquals, contains, notContains
- * - Numeric: greaterThan, lessThan, greaterThanOrEqual, lessThanOrEqual
- * - Existence: exists, notExists
- * - Temporal: within
- */
 describe('SegmentService - Comprehensive Operator Tests', () => {
   let projectId: string;
 
@@ -22,9 +10,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
     projectId = project.id;
   });
 
-  // ========================================
-  // STRING OPERATORS
-  // ========================================
   describe('String Operators', () => {
     describe('equals operator', () => {
       it('should match exact string values in JSON data fields', async () => {
@@ -320,9 +305,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // NUMERIC OPERATORS
-  // ========================================
   describe('Numeric Operators', () => {
     describe('greaterThan operator', () => {
       it('should match values greater than threshold', async () => {
@@ -540,9 +522,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // EXISTENCE OPERATORS
-  // ========================================
   describe('Existence Operators', () => {
     describe('exists operator', () => {
       it('should match contacts where field exists and is not null', async () => {
@@ -698,9 +677,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // TEMPORAL OPERATORS
-  // ========================================
   describe('Temporal Operators', () => {
     describe('within operator', () => {
       it('should match contacts created within specified days', async () => {
@@ -982,9 +958,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // DATE COMPARISON OPERATORS
-  // ========================================
   describe('Date Comparison Operators', () => {
     it('should support greaterThan for dates', async () => {
       const older = await factories.createContact({projectId});
@@ -1032,9 +1005,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // DATE-ONLY COMPARISON (equals/notEquals)
-  // ========================================
   describe('Date-Only Comparison for equals/notEquals', () => {
     describe('JSON date fields', () => {
       it('should match contacts with date on the same day (equals) - ignoring time', async () => {
@@ -1255,9 +1225,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // COMBINED OPERATORS (AND logic)
-  // ========================================
   describe('Multiple Operators Combined', () => {
     it('should apply AND logic across different operator types', async () => {
       const match = await factories.createContact({
@@ -1334,9 +1301,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // EVENT OPERATORS
-  // ========================================
   describe('Event Operators', () => {
     describe('triggered operator', () => {
       it('should match contacts who have triggered the event', async () => {
@@ -1386,7 +1350,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
         const prisma = getPrismaClient();
         const match = await factories.createContact({projectId});
 
-        // Create multiple events
         await prisma.event.createMany({
           data: [
             {projectId, contactId: match.id, name: 'purchase'},

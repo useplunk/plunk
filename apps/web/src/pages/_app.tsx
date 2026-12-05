@@ -25,11 +25,9 @@ import Script from 'next/script';
 // rendered outside the app tree get it too.
 const inter = Inter({subsets: ['latin'], display: 'swap'});
 
-// Configure dayjs plugins globally
 dayjs.extend(relativeTime);
 dayjs.extend(advancedFormat);
 
-// Routes that don't require authentication
 const PUBLIC_ROUTES = [
   '/auth/login',
   '/auth/signup',
@@ -65,18 +63,15 @@ function AuthGuard({children}: {children: React.ReactNode}) {
   );
 
   useEffect(() => {
-    // If not loading, no user, and trying to access a protected route, redirect to login
     if (!isLoading && !user && !isPublicRoute) {
       void router.push('/auth/login');
     }
 
-    // If user is logged in and trying to access login/signup, redirect to home
     if (!isLoading && user && (router.pathname === '/auth/login' || router.pathname === '/auth/signup')) {
       void router.push('/');
     }
   }, [user, isLoading, router, isPublicRoute]);
 
-  // Show loading state while checking authentication (only for protected routes)
   if (isLoading && !isPublicRoute) {
     return <Loader message="Authenticating…" />;
   }
@@ -95,13 +90,11 @@ function ProjectGuard({children}: {children: React.ReactNode}) {
   const isNoProjectRoute = NO_PROJECT_ROUTES.includes(router.pathname);
 
   useEffect(() => {
-    // If not loading, user has no projects, and not already on project creation page
     if (!isLoading && projects && projects.length === 0 && !isNoProjectRoute) {
       void router.push('/projects/create');
     }
   }, [projects, isLoading, router, isNoProjectRoute]);
 
-  // Show loading state while checking projects (only for routes that need a project)
   if (isLoading && !isNoProjectRoute) {
     return <Loader message="Loading project…" />;
   }
@@ -114,10 +107,6 @@ function ProjectGuard({children}: {children: React.ReactNode}) {
   return <>{children}</>;
 }
 
-/**
- * Main app root component that houses all components
- * @param props Default nextjs props
- */
 export default function WithProviders(props: AppProps) {
   return (
     <NuqsAdapter>

@@ -68,7 +68,6 @@ export class Uploads {
         });
       }
 
-      // Upload file to S3/Minio
       const result = await S3Service.uploadFile({
         file: req.file.buffer,
         filename: req.file.originalname,

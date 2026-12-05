@@ -53,9 +53,10 @@ async function outcome(run: Run) {
 }
 
 /**
- * A delay that is the last step used to queue nothing, leaving the execution WAITING forever.
- * It now schedules its own end, which completes the run (or follows a step connected in the meantime).
+ * A delay that is the last step schedules its own end, which completes the run (or follows a
+ * step connected in the meantime) instead of leaving the execution WAITING forever.
  */
+
 describe('WorkflowExecutionService - a delay with no step after it', () => {
   beforeEach(async () => {
     const {project} = await factories.createUserWithProject();

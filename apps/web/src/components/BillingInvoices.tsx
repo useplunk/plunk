@@ -99,13 +99,11 @@ export function BillingInvoices({projectId, hasSubscription, onManageBilling}: B
   };
 
   const isPaid = (invoice: {status: string; paid: boolean; amountDue: number}) => {
-    // Check multiple conditions: paid flag, status, or zero amount due
     return (
       invoice.paid === true || invoice.status === 'paid' || (invoice.amountDue === 0 && invoice.status !== 'draft')
     );
   };
 
-  // Show only the 5 most recent invoices
   const recentInvoices = invoicesData.invoices.slice(0, 5);
   const hasMoreInvoices = invoicesData.invoices.length > 5;
 
@@ -165,7 +163,6 @@ export function BillingInvoices({projectId, hasSubscription, onManageBilling}: B
                       </div>
                     </div>
 
-                    {/* Actions */}
                     <div className="flex flex-col gap-2 ml-4">
                       {invoice.hostedInvoiceUrl && (
                         <Button
@@ -195,7 +192,6 @@ export function BillingInvoices({projectId, hasSubscription, onManageBilling}: B
               ))}
             </div>
 
-            {/* Message for viewing full history */}
             {hasMoreInvoices && (
               <Alert className="mt-4">
                 <FileText className="h-4 w-4" />

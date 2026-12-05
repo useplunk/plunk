@@ -11,10 +11,9 @@ import {SnippetTile} from '../snippets/SnippetTile';
  *
  * Each one is a single fragment of the feature on a tile, showing the claim
  * its entry makes: the snooze options, the approval an agent stops for, the
- * error the editor flags. They used to be miniature windows with mono header
- * strips and a reveal choreographed line by line; next to a paragraph in a
- * long list, one calm fragment reads faster. The timeline already fades each
- * entry in, so the pictures themselves do not move.
+ * error the editor flags. Next to a paragraph in a long list, one calm
+ * fragment reads faster. The timeline already fades each entry in, so the
+ * pictures themselves do not move.
  */
 
 function Tile({align = 'center', children}: {align?: 'center' | 'bleed-right' | 'bleed-bottom'; children: React.ReactNode}) {
@@ -50,8 +49,6 @@ function Checkbox({on}: {on: boolean}) {
     </span>
   );
 }
-
-/* ------------------------------------------------------------------------- */
 
 /** Pause for a set time, resubscribed automatically. */
 function Snooze() {
@@ -513,8 +510,6 @@ function TwoFactor() {
     </Tile>
   );
 }
-
-/* ------------------------------------------------------------------------- */
 
 const ARTIFACTS: Record<ChangelogArtifact, React.ComponentType> = {
   snooze: Snooze,

@@ -91,9 +91,9 @@ export function isAutomaticOpen(open?: {isBotEvent?: unknown} | null): boolean {
  * Every Plunk project sends through one SES account. Once an address lands on that account's
  * suppression list -- one real spam report or hard bounce, in any project -- SES accepts each
  * later message to it, does not send it, and immediately publishes a Bounce or Complaint with
- * this subtype. Treated as a fresh complaint, that charged the sending project with a spam
- * report on every send to the address, including a customer mailing their own inbox, and
- * could disable the project.
+ * this subtype. Treating that as a fresh complaint would charge the sending project with a
+ * spam report on every send to the address, including a customer mailing their own inbox,
+ * and could disable the project.
  */
 export function isAccountSuppressed(subType: unknown): boolean {
   return subType === 'OnAccountSuppressionList';
@@ -108,10 +108,10 @@ function sesString(value: unknown): string | null {
  * Charge a bounce or complaint to its project when the email row is already gone.
  *
  * Deleting contacts or resetting a project cascades their emails, and bounces and complaints
- * arrive minutes later. Dropping them let a sender import a list, send, delete it before the
- * feedback landed, and repeat with a clean record. The project comes from the message tag
- * the send path sets; the event is counted the way the row path counts it -- permanent
- * bounces and complaints only, never an account suppression or a mailbox simulator send.
+ * arrive minutes later; they must still count against the sender's record. The project comes
+ * from the message tag the send path sets; the event is counted the way the row path counts
+ * it -- permanent bounces and complaints only, never an account suppression or a mailbox
+ * simulator send.
  *
  * Returns whether the message carried a project tag, i.e. whether this was one of our
  * metered sends rather than a message with no row ever written.
@@ -222,7 +222,6 @@ export class Webhooks {
           return res.status(400).json({success: false, message: 'Invalid SubscribeURL'});
         }
 
-        // Automatically confirm the subscription
         try {
           const confirmResponse = await fetch(subscribeURL);
           if (confirmResponse.ok) {
@@ -247,7 +246,6 @@ export class Webhooks {
         }
       }
 
-      // Handle SNS notification messages - parse the Message field
       if (req.body.Type !== 'Notification') {
         signale.warn('[WEBHOOK] Unknown SNS message type:', req.body.Type);
         return res.status(200).json({success: false, message: 'Unknown message type'});
@@ -261,7 +259,6 @@ export class Webhooks {
         signale.info('[WEBHOOK] Received inbound email notification from SES');
 
         try {
-          // Extract recipient addresses from the inbound email
           const recipients = body.receipt?.recipients || [];
 
           if (recipients.length === 0) {
@@ -341,7 +338,6 @@ export class Webhooks {
             for (const domainRecord of domainRecords) {
               signale.info(`[WEBHOOK] Processing inbound email for project: ${domainRecord.project.name}`);
 
-              // Check billing limits before processing inbound email
               const limitCheck = await BillingLimitService.checkLimit(domainRecord.projectId, EmailSourceType.INBOUND);
 
               if (!limitCheck.allowed) {
@@ -351,7 +347,6 @@ export class Webhooks {
                 continue; // Skip this project but continue processing for other projects
               }
 
-              // Find or create a contact for the sender in this project
               let contact;
               if (senderEmail) {
                 contact = await ContactService.upsert(
@@ -380,7 +375,6 @@ export class Webhooks {
               await BillingLimitService.incrementUsage(domainRecord.projectId, EmailSourceType.INBOUND);
               await BillingLimitService.recordSent(domainRecord.projectId, EmailSourceType.INBOUND);
 
-              // Record Stripe metering if project has customer
               if (domainRecord.project.customer) {
                 await MeterService.recordEmailSent(
                   domainRecord.project.customer,
@@ -399,7 +393,6 @@ export class Webhooks {
                 timestamp: body.mail?.timestamp,
                 recipients: body.receipt?.recipients,
                 hasContent: !!body.content,
-                // Email body content
                 body: htmlBody,
                 // Security verdicts
                 spamVerdict: body.receipt?.spamVerdict?.status,
@@ -434,7 +427,7 @@ export class Webhooks {
         }
       }
 
-      // Handle outbound email event notifications (existing logic)
+      // Outbound email event notifications
       const eventType = body.eventType as 'Bounce' | 'Delivery' | 'Open' | 'Complaint' | 'Click';
       const messageId = body.mail?.messageId;
 
@@ -492,7 +485,6 @@ export class Webhooks {
       // Set by the Complaint branch. Account suppressions return before reaching it.
       let countsTowardComplaintRate = false;
 
-      // Base event data with email metadata
       const baseEventData = {
         subject: email.subject,
         from: email.from,
@@ -537,7 +529,6 @@ export class Webhooks {
         return res.status(200).json({success: true});
       }
 
-      // Process event based on type
       switch (eventType) {
         case 'Delivery':
           signale.success(`[WEBHOOK] Delivery confirmed for ${email.contact.email} from ${email.project.name}`);
@@ -628,7 +619,6 @@ export class Webhooks {
               bouncedAt: (email.bouncedAt ?? now).toISOString(),
             };
 
-            // Send notification about permanent bounce
             if (!isSimulated && !alreadyBounced) {
               await NtfyService.notifyEmailBounce(email.project.name, email.projectId, email.contact.email, bounceType);
             }
@@ -699,7 +689,6 @@ export class Webhooks {
             arrivalDate: sesString(body.complaint?.arrivalDate),
           };
 
-          // Send notification about complaint
           if (!isSimulated && !alreadyComplained) {
             await NtfyService.notifyEmailComplaint(email.project.name, email.projectId, email.contact.email);
           }
@@ -716,8 +705,8 @@ export class Webhooks {
       // suppression. SES publishes through SNS, which does not guarantee ordering, so the
       // ordinary sequence "opened, then reported as spam" reaches this handler the other
       // way round often enough to matter -- one complaint in five, measured. Applying the
-      // Open blindly left the row reading `OPENED` with `complainedAt` set, and anything
-      // that selects complaints by status then silently missed it.
+      // Open blindly would leave the row reading `OPENED` with `complainedAt` set, invisible
+      // to anything that selects complaints by status.
       await prisma.email.update({
         where: {id: email.id},
         // `undefined` leaves the column alone, which is what nextStatus returns when the
@@ -742,7 +731,7 @@ export class Webhooks {
       // notification: the rates are computed by counting `bouncedAt`/`complainedAt` rows, so a
       // second copy of an old event leaves every number exactly where it was. Re-running
       // enforcement on one could only re-disable a project over history it has already been
-      // judged against -- which is what happened to projects that were manually re-enabled.
+      // judged against, including one an operator manually re-enabled.
       const isNewSuppression =
         (countsTowardBounceRate && !alreadyBounced) || (countsTowardComplaintRate && !alreadyComplained);
       if (isNewSuppression && !isSimulated) {
@@ -770,7 +759,6 @@ export class Webhooks {
   @Post('incoming/stripe')
   @CatchAsync
   public async receiveStripeWebhook(req: Request, res: Response) {
-    // Return 404 if billing is disabled
     if (!STRIPE_ENABLED || !stripe) {
       signale.warn('[WEBHOOK] Stripe webhook received but billing is disabled');
       return res.status(404).json({success: false, error: 'Billing is disabled'});
@@ -795,7 +783,6 @@ export class Webhooks {
 
       signale.info(`[WEBHOOK] Received Stripe event: ${event.type}`);
 
-      // Handle different event types
       switch (event.type) {
         case 'checkout.session.completed': {
           const session = event.data.object;
@@ -895,7 +882,6 @@ export class Webhooks {
 
           signale.success(`[WEBHOOK] Checkout completed for project ${projectId}, card verification queued`);
 
-          // Send notification about subscription started
           await NtfyService.notifySubscriptionStarted(updatedProject.name, projectId, subscriptionId);
           break;
         }
@@ -904,7 +890,6 @@ export class Webhooks {
           const invoice = event.data.object;
           const customerId = invoice.customer as string;
 
-          // Find project by customer ID
           const project = await prisma.project.findUnique({
             where: {customer: customerId},
           });
@@ -925,8 +910,8 @@ export class Webhooks {
           // Re-enable the project only if it was previously disabled for a failed payment.
           // Projects disabled for other reasons (reputation, phishing, manual) must stay disabled.
           if (project.disabled && project.disabledReason === 'PAYMENT_FAILED') {
-            // Only once nothing is owed. Any paid invoice used to count, including the 0.00
-            // first invoice of a brand-new subscription — a way to walk away from the debt.
+            // Only once nothing is owed: a paid invoice alone is not enough, since the 0.00
+            // first invoice of a brand-new subscription is paid too.
             const outstanding = await OutstandingInvoiceService.list(customerId);
 
             if (outstanding.length === 0) {
@@ -942,7 +927,6 @@ export class Webhooks {
             }
           }
 
-          // Send notification about invoice payment
           await NtfyService.notifyInvoicePaid(project.name, project.id);
           break;
         }
@@ -961,7 +945,6 @@ export class Webhooks {
             break;
           }
 
-          // Find project by customer ID
           const project = await prisma.project.findUnique({
             where: {customer: customerId},
           });
@@ -1005,7 +988,6 @@ export class Webhooks {
           const subscription = event.data.object;
           const subscriptionId = subscription.id;
 
-          // Find project by subscription ID
           const project = await prisma.project.findUnique({
             where: {subscription: subscriptionId},
           });
@@ -1015,7 +997,6 @@ export class Webhooks {
             break;
           }
 
-          // Clear subscription from project
           await prisma.project.update({
             where: {id: project.id},
             data: {
@@ -1025,7 +1006,6 @@ export class Webhooks {
 
           signale.warn(`[WEBHOOK] Subscription deleted for project ${project.name} (${project.id})`);
 
-          // Send notification about subscription cancellation
           await NtfyService.notifySubscriptionCancelled(project.name, project.id, subscriptionId);
           break;
         }
@@ -1056,7 +1036,6 @@ export class Webhooks {
             await CardVerificationService.handlePaymentMethodChange(subscription.customer as string, newPaymentMethodId);
           }
 
-          // Find project by subscription ID
           const project = await prisma.project.findUnique({
             where: {subscription: subscriptionId},
           });
@@ -1071,7 +1050,6 @@ export class Webhooks {
             `[WEBHOOK] Status: ${subscription.status}, Cancel at period end: ${subscription.cancel_at_period_end}`,
           );
 
-          // Send notification about subscription update
           await NtfyService.notifySubscriptionUpdated(project.name, project.id);
           break;
         }
@@ -1095,7 +1073,6 @@ export class Webhooks {
           const cardFingerprint = charge.payment_method_details?.card?.fingerprint ?? null;
           const customerEmail = charge.billing_details?.email ?? null;
 
-          // Refund the charge
           try {
             await stripe.refunds.create({charge: chargeId});
             signale.success(`[WEBHOOK] Refunded charge ${chargeId} due to early fraud warning`);
@@ -1156,7 +1133,6 @@ export class Webhooks {
           break;
         }
 
-        // Unhandled events
         default:
           signale.info(`[WEBHOOK] Unhandled Stripe event type: ${event.type}`);
           break;

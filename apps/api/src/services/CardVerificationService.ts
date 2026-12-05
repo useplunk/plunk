@@ -489,7 +489,7 @@ export class CardVerificationService {
    * Credit back the verification charge, if it landed, plus any promo credit.
    *
    * Added as a balance transaction rather than by setting the balance, because verification
-   * now re-runs on every card change and must not wipe credit the customer already holds.
+   * re-runs on every card change and must not wipe credit the customer already holds.
    * Keyed by attempt, so a replayed job credits once.
    */
   private static async applyCredit(

@@ -79,7 +79,6 @@ export class Google {
     let isNewUser = false;
 
     if (!user) {
-      // Check if signups are disabled
       if (DISABLE_SIGNUPS) {
         throw new BadRequest('New user signups are currently disabled');
       }
@@ -99,7 +98,6 @@ export class Google {
       return res.redirect(DASHBOARD_URI + '/auth/login?message=You used another form of authentication');
     }
 
-    // Send notification if this is a new user
     if (isNewUser) {
       await NtfyService.notifyUserOAuthSignup(user.email, user.id, 'Google');
     }

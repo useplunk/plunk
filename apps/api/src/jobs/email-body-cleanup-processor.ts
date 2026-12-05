@@ -36,9 +36,6 @@ async function clearInBatches(label: string, runBatch: () => Promise<number>): P
   }
 }
 
-/**
- * Process email body cleanup job
- */
 async function processCleanup(job: Job<EmailBodyCleanupJobData>): Promise<{cleared: number; clearedInbound: number}> {
   signale.info('[EMAIL-BODY-CLEANUP] Starting cleanup of email bodies and attachments past retention...');
 
@@ -100,9 +97,6 @@ async function processCleanup(job: Job<EmailBodyCleanupJobData>): Promise<{clear
   }
 }
 
-/**
- * Create the email body cleanup worker
- */
 export function createEmailBodyCleanupWorker(): Worker<EmailBodyCleanupJobData> {
   const redisConnection: RedisOptions = {
     maxRetriesPerRequest: null,

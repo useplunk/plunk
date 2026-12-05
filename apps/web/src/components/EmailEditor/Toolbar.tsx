@@ -95,7 +95,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
     }
   }, [customColor, setColor]);
 
-  // Editor command callbacks (memoized to avoid recreating on every render)
   const handleUndo = useCallback(() => {
     if (!editor) return;
     editor.chain().focus().undo().run();
@@ -164,7 +163,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
   const handleToggleLinkInput = useCallback(() => {
     if (!editor) return;
     if (editor.isActive('link')) {
-      // Get the current link URL and show the input to edit it
       const previousUrl = editor.getAttributes('link').href || '';
       setLinkUrl(previousUrl);
       setShowLinkInput(true);
@@ -217,7 +215,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
 
   return (
     <div className="border-b border-neutral-200 bg-neutral-50 p-2 flex flex-wrap gap-1 sticky top-0 z-40">
-      {/* History */}
       <div className="flex gap-0.5 pr-2 border-r border-neutral-200">
         <Button
           type="button"
@@ -243,7 +240,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
         </Button>
       </div>
 
-      {/* Text formatting */}
       <div className="flex gap-0.5 pr-2 border-r border-neutral-200">
         <Button
           type="button"
@@ -291,7 +287,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
         </Button>
       </div>
 
-      {/* Headings */}
       <div className="flex gap-0.5 pr-2 border-r border-neutral-200">
         <Button
           type="button"
@@ -328,7 +323,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
         </Button>
       </div>
 
-      {/* Lists */}
       <div className="flex gap-0.5 pr-2 border-r border-neutral-200">
         <Button
           type="button"
@@ -365,7 +359,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
         </Button>
       </div>
 
-      {/* Alignment */}
       <div className="flex gap-0.5 pr-2 border-r border-neutral-200">
         <Button
           type="button"
@@ -413,7 +406,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
         </Button>
       </div>
 
-      {/* Color picker */}
       <div className="relative pr-2 border-r border-neutral-200">
         <Button
           type="button"
@@ -430,7 +422,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
             className="absolute top-10 left-0 bg-white border border-neutral-200 rounded-lg shadow-md p-3 z-50 max-h-96 overflow-y-auto"
             style={{width: '280px'}}
           >
-            {/* Custom color input */}
             <div className="mb-3 pb-3 border-b border-neutral-200">
               <label className="text-xs font-medium text-neutral-600 mb-1 block">Custom color</label>
               <div className="flex gap-2">
@@ -460,7 +451,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
               </div>
             </div>
 
-            {/* Color palette */}
             <div className="space-y-3">
               {colorGroups.map(group => (
                 <div key={group.name}>
@@ -497,7 +487,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
         )}
       </div>
 
-      {/* Link */}
       <div className="relative pr-2 border-r border-neutral-200">
         <Button
           type="button"
@@ -550,7 +539,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
         )}
       </div>
 
-      {/* Image */}
       <div className="flex gap-0.5 pr-2 border-r border-neutral-200">
         <Button
           type="button"
@@ -567,7 +555,6 @@ export function Toolbar({editor, onInsertVariable, onInsertImage, canUploadImage
         </Button>
       </div>
 
-      {/* Variable */}
       <div className="flex gap-0.5">
         <Button
           type="button"

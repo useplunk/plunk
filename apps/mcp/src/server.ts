@@ -1,8 +1,8 @@
 /**
  * Builds the Plunk MCP server.
  *
- * Kept separate from the stdio entry point so the same builder serves the
- * future HTTP transport and the in-process tests without modification.
+ * Kept separate from the entry point so the same builder serves the stdio and
+ * HTTP transports and the in-process tests without modification.
  */
 
 import {McpServer} from '@modelcontextprotocol/server';

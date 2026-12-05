@@ -108,7 +108,6 @@ export function ContactPicker({
 
   return (
     <div className="space-y-3">
-      {/* Mode toggle */}
       <div className="flex gap-1 p-0.5 bg-neutral-100 rounded-md w-fit">
         <button
           type="button"
@@ -196,7 +195,6 @@ export function ContactPicker({
             </PopoverContent>
           </Popover>
 
-          {/* Chips */}
           {selected.length > 0 && (
             <div className="space-y-2">
               <div className="flex flex-wrap gap-2">

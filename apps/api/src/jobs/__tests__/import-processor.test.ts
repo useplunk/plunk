@@ -3,10 +3,6 @@ import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {ContactService} from '../../services/ContactService.js';
 import {coerceCustomValue} from '../import-processor.js';
 
-/**
- * Tests for Contact Import Processor - Subscription Status Preservation
- * Verifies that CSV imports preserve subscription status correctly
- */
 describe('Contact Import - Subscription Status Preservation', () => {
   let projectId: string;
   const prisma = getPrismaClient();
@@ -18,20 +14,17 @@ describe('Contact Import - Subscription Status Preservation', () => {
 
   describe('Existing contacts', () => {
     it('should NOT change subscription status when CSV has no subscribed column for subscribed contact', async () => {
-      // Create a subscribed contact
       const contact = await factories.createContact({
         projectId,
         subscribed: true,
         email: 'existing-subscribed@example.com',
       });
 
-      // Verify initial state
       expect(contact.subscribed).toBe(true);
 
       // Simulate import without subscribed column (undefined)
       await ContactService.upsert(projectId, contact.email, {firstName: 'John'}, undefined);
 
-      // Verify subscription status unchanged
       const updated = await prisma.contact.findUnique({
         where: {id: contact.id},
       });
@@ -40,14 +33,12 @@ describe('Contact Import - Subscription Status Preservation', () => {
     });
 
     it('should NOT re-subscribe unsubscribed contact when CSV has no subscribed column', async () => {
-      // Create an unsubscribed contact
       const contact = await factories.createContact({
         projectId,
         subscribed: false,
         email: 'existing-unsubscribed@example.com',
       });
 
-      // Verify initial state
       expect(contact.subscribed).toBe(false);
 
       // Simulate import without subscribed column (undefined)
@@ -62,20 +53,17 @@ describe('Contact Import - Subscription Status Preservation', () => {
     });
 
     it('should update subscription status when CSV explicitly has subscribed=true', async () => {
-      // Create an unsubscribed contact
       const contact = await factories.createContact({
         projectId,
         subscribed: false,
         email: 'import-resubscribe@example.com',
       });
 
-      // Verify initial state
       expect(contact.subscribed).toBe(false);
 
       // Simulate import with explicit subscribed=true
       await ContactService.upsert(projectId, contact.email, {firstName: 'John'}, true);
 
-      // Verify subscription status changed
       const updated = await prisma.contact.findUnique({
         where: {id: contact.id},
       });
@@ -84,20 +72,17 @@ describe('Contact Import - Subscription Status Preservation', () => {
     });
 
     it('should update subscription status when CSV explicitly has subscribed=false', async () => {
-      // Create a subscribed contact
       const contact = await factories.createContact({
         projectId,
         subscribed: true,
         email: 'import-unsubscribe@example.com',
       });
 
-      // Verify initial state
       expect(contact.subscribed).toBe(true);
 
       // Simulate import with explicit subscribed=false
       await ContactService.upsert(projectId, contact.email, {firstName: 'Jane'}, false);
 
-      // Verify subscription status changed
       const updated = await prisma.contact.findUnique({
         where: {id: contact.id},
       });

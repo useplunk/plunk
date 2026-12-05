@@ -1,8 +1,5 @@
 import useSWR from 'swr';
 
-/**
- *
- */
 export function useStats() {
   return useSWR<{
     emails: number;

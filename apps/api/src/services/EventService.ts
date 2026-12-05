@@ -11,15 +11,7 @@ import {Keys} from './keys.js';
 import {WorkflowEntryService} from './WorkflowEntryService.js';
 import {WorkflowExecutionService} from './WorkflowExecutionService.js';
 
-/**
- * Event Service
- * Handles event tracking and workflow triggering
- */
 export class EventService {
-  /**
-   * Track an event
-   * This can trigger workflows that are listening for this event
-   */
   public static async trackEvent(
     projectId: string,
     eventName: string,
@@ -27,7 +19,6 @@ export class EventService {
     emailId?: string,
     data?: Record<string, unknown>,
   ): Promise<Event> {
-    // Create event record
     const event = await prisma.event.create({
       data: {
         projectId,
@@ -38,7 +29,6 @@ export class EventService {
       },
     });
 
-    // Trigger workflows that are listening for this event
     await this.triggerWorkflows(projectId, eventName, contactId, data);
 
     // Resume workflows waiting for this event
@@ -60,9 +50,6 @@ export class EventService {
     }
   }
 
-  /**
-   * Get events for a contact
-   */
   public static async getContactEvents(projectId: string, contactId: string, limit = 50): Promise<Event[]> {
     return prisma.event.findMany({
       where: {
@@ -74,9 +61,6 @@ export class EventService {
     });
   }
 
-  /**
-   * Get events for a project
-   */
   public static async getProjectEvents(projectId: string, eventName?: string, limit = 100): Promise<Event[]> {
     return prisma.event.findMany({
       where: {
@@ -95,9 +79,6 @@ export class EventService {
     });
   }
 
-  /**
-   * Get event counts by type
-   */
   public static async getEventStats(projectId: string, startDate?: Date, endDate?: Date) {
     const where: Prisma.EventWhereInput = {
       projectId,
@@ -128,9 +109,6 @@ export class EventService {
     }));
   }
 
-  /**
-   * Get unique event names for a project
-   */
   public static async getUniqueEventNames(projectId: string): Promise<string[]> {
     const events = await prisma.event.groupBy({
       by: ['name'],
@@ -157,7 +135,7 @@ export class EventService {
         projectId,
         ...(eventName ? {name: eventName} : {}),
         data: {
-          not: Prisma.DbNull, // Only events with data (not null)
+          not: Prisma.DbNull,
         },
       },
       select: {
@@ -167,7 +145,6 @@ export class EventService {
       take: 100, // Sample recent events for performance
     });
 
-    // Extract all unique keys from event data
     const fieldSet = new Set<string>();
 
     for (const event of events) {
@@ -185,10 +162,6 @@ export class EventService {
   /**
    * Check if an event is used in any segments or workflows
    * Returns usage information including which segments/workflows use the event
-   *
-   * @param projectId - The project ID
-   * @param eventName - The event name to check (e.g., "purchase.completed", "user.signup")
-   * @returns Usage information
    */
   public static async getEventUsage(
     projectId: string,
@@ -200,24 +173,20 @@ export class EventService {
     uniqueContacts: number;
     canDelete: boolean;
   }> {
-    // Get all segments for the project
     const segments = await prisma.segment.findMany({
       where: {projectId},
       select: {id: true, name: true, condition: true},
     });
 
-    // Check which segments use this event
     const usedInSegments = segments.filter(segment => {
       const condition = segment.condition as FilterCondition | null;
       return this.eventUsedInCondition(eventName, condition);
     });
 
-    // Get workflows that use this event as a trigger or wait condition
     const workflows = await prisma.workflow.findMany({
       where: {
         projectId,
         OR: [
-          // Event as trigger
           {
             triggerType: 'EVENT',
             triggerConfig: {
@@ -258,7 +227,6 @@ export class EventService {
       [] as Array<{id: string; name: string}>,
     );
 
-    // Get event statistics
     const [totalCount, uniqueContacts] = await Promise.all([
       prisma.event.count({
         where: {projectId, name: eventName},
@@ -286,17 +254,12 @@ export class EventService {
    * Delete all events with a specific name
    * WARNING: This is destructive and cannot be undone
    * Should only be called after verifying the event is not in use
-   *
-   * @param projectId - The project ID
-   * @param eventName - The event name to delete
    */
   public static async deleteEvent(projectId: string, eventName: string): Promise<{deletedCount: number}> {
-    // Prevent deletion of reserved system events
     if (this.isReservedEvent(eventName)) {
       throw new Error(`Cannot delete reserved system event: ${eventName}`);
     }
 
-    // Check if event is in use
     const usage = await this.getEventUsage(projectId, eventName);
     if (!usage.canDelete) {
       throw new Error(
@@ -304,7 +267,6 @@ export class EventService {
       );
     }
 
-    // Delete all events with this name
     const result = await prisma.event.deleteMany({
       where: {
         projectId,
@@ -321,23 +283,16 @@ export class EventService {
    * - email.* (email.sent, email.delivery, email.open, email.click, email.bounce, email.complaint)
    * - contact.subscribed, contact.unsubscribed
    * - segment.*.entry, segment.*.exit
-   *
-   * @param eventName - The event name to check
-   * @returns true if the event is reserved, false otherwise
    */
   public static isReservedEvent(eventName: string): boolean {
-    // Email events: email.*
     if (eventName.startsWith('email.')) {
       return true;
     }
 
-    // Contact events: contact.subscribed, contact.unsubscribed
     if (eventName === 'contact.subscribed' || eventName === 'contact.unsubscribed') {
       return true;
     }
 
-    // Segment events: segment.*.entry, segment.*.exit
-    // Pattern: segment.<slug>.entry or segment.<slug>.exit
     if (eventName.startsWith('segment.') && (eventName.endsWith('.entry') || eventName.endsWith('.exit'))) {
       return true;
     }
@@ -355,7 +310,6 @@ export class EventService {
     contactId?: string,
     data?: Record<string, unknown>,
   ): Promise<void> {
-    // Try to get workflows from cache
     const cacheKey = Keys.Workflow.enabled(projectId);
     let workflows;
 
@@ -368,7 +322,6 @@ export class EventService {
       signale.warn('[EVENT] Failed to get workflows from cache:', error);
     }
 
-    // If not in cache, fetch from database
     if (!workflows) {
       workflows = await prisma.workflow.findMany({
         where: {
@@ -394,30 +347,22 @@ export class EventService {
     for (const workflow of workflows) {
       const triggerConfig = workflow.triggerConfig;
 
-      // Check if this workflow is triggered by this event
       if (triggerConfig?.eventName === eventName) {
-        // If event is for a specific contact, start workflow for that contact
         if (contactId) {
           await this.startWorkflowForContact(workflow.id, contactId, data);
         } else {
-          // If event is not contact-specific, you might want different logic
-          // For example, trigger for all contacts, or skip
           signale.info(`[EVENT] Event ${eventName} triggered workflow ${workflow.id}, but no contact specified`);
         }
       }
     }
   }
 
-  /**
-   * Start a workflow execution for a contact
-   */
   private static async startWorkflowForContact(
     workflowId: string,
     contactId: string,
     context?: Record<string, unknown>,
   ): Promise<void> {
     try {
-      // Get workflow with steps and configuration
       const workflow = await prisma.workflow.findUnique({
         where: {id: workflowId},
         include: {
@@ -465,22 +410,17 @@ export class EventService {
         `[EVENT] Started workflow ${workflowId} execution ${execution.id} for contact ${contactId}${workflow.allowReentry ? ' (re-entry allowed)' : ''}`,
       );
 
-      // Start executing the workflow
       await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
     } catch (error) {
       signale.error(`[EVENT] Error starting workflow ${workflowId}:`, error);
     }
   }
 
-  /**
-   * Helper: Check if an event is used in a filter condition (recursive)
-   */
   private static eventUsedInCondition(eventName: string, condition: FilterCondition | null): boolean {
     if (!condition || typeof condition !== 'object') {
       return false;
     }
 
-    // Check groups in the condition
     if (Array.isArray(condition.groups)) {
       for (const group of condition.groups) {
         if (this.eventUsedInGroup(eventName, group)) {
@@ -492,15 +432,11 @@ export class EventService {
     return false;
   }
 
-  /**
-   * Helper: Check if an event is used in a filter group (recursive)
-   */
   private static eventUsedInGroup(eventName: string, group: FilterGroup): boolean {
     if (!group || typeof group !== 'object') {
       return false;
     }
 
-    // Check filters in the group
     if (Array.isArray(group.filters)) {
       for (const filter of group.filters) {
         // Event filters use field name like "event.eventName"
@@ -510,7 +446,6 @@ export class EventService {
       }
     }
 
-    // Check nested conditions
     if (group.conditions) {
       return this.eventUsedInCondition(eventName, group.conditions);
     }

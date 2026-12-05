@@ -135,7 +135,6 @@ describe('WorkflowService', () => {
       const {redis} = await import('../../database/redis');
       const cacheKey = Keys.Workflow.enabled(projectId);
 
-      // Set cache
       await redis.set(cacheKey, JSON.stringify([{id: 'old'}]));
 
       // Create enabled workflow
@@ -167,7 +166,6 @@ describe('WorkflowService', () => {
         type: WorkflowStepType.DELAY,
       });
 
-      // Create transition
       await prisma.workflowTransition.create({
         data: {
           fromStepId: step1.id,
@@ -227,11 +225,9 @@ describe('WorkflowService', () => {
       const workflow = await factories.createWorkflow({projectId});
       const contact = await factories.createContact({projectId});
 
-      // Add steps
       await factories.createWorkflowStep({workflowId: workflow.id});
       await factories.createWorkflowStep({workflowId: workflow.id});
 
-      // Add executions
       await factories.createWorkflowExecution(workflow.id, contact.id);
 
       const result = await WorkflowService.list(projectId);
@@ -334,7 +330,6 @@ describe('WorkflowService', () => {
         enabled: false,
       });
 
-      // Set cache
       await redis.set(cacheKey, JSON.stringify([]));
 
       await WorkflowService.update(projectId, workflow.id, {enabled: true});

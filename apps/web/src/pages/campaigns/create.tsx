@@ -175,7 +175,6 @@ export default function CreateCampaignPage() {
           </div>
         )}
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex items-center gap-3 sm:gap-4">
             <Button asChild variant="ghost" size="sm">
               <Link href="/campaigns"><ArrowLeft className="h-4 w-4" /></Link>
@@ -190,9 +189,7 @@ export default function CreateCampaignPage() {
 
           <form onSubmit={handleSubmit}>
             <div className="space-y-6">
-              {/* Row 1: Basic Info + Campaign Type */}
               <div className="grid gap-6 md:grid-cols-2">
-                {/* Basic Information */}
                 <Card>
                   <CardHeader>
                     <CardTitle>Basic information</CardTitle>
@@ -223,7 +220,6 @@ export default function CreateCampaignPage() {
                   </CardContent>
                 </Card>
 
-                {/* Campaign Type */}
                 <Card>
                   <CardHeader>
                     <CardTitle>Campaign type</CardTitle>
@@ -276,7 +272,6 @@ export default function CreateCampaignPage() {
                 </Card>
               </div>
 
-              {/* Email Settings */}
               <Card>
                 <CardHeader>
                   <CardTitle>Email settings</CardTitle>
@@ -307,7 +302,6 @@ export default function CreateCampaignPage() {
                 </CardContent>
               </Card>
 
-              {/* Email Content */}
               <Card className="overflow-visible">
                 <CardHeader>
                   <CardTitle>Email content</CardTitle>
@@ -321,7 +315,6 @@ export default function CreateCampaignPage() {
                 </CardContent>
               </Card>
 
-              {/* Audience */}
               <Card>
                 <CardHeader>
                   <CardTitle>Audience</CardTitle>
@@ -392,7 +385,6 @@ export default function CreateCampaignPage() {
                 </CardContent>
               </Card>
 
-              {/* Actions */}
               <div className="flex justify-end gap-3">
                 <Button asChild variant="outline">
                   <Link href="/campaigns">Cancel</Link>

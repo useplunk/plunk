@@ -77,7 +77,6 @@ type StatusFilter = 'ALL' | 'active' | 'disabled';
 const VIEW_STORAGE_KEY = 'plunk:workflows:view';
 const COLUMNS_STORAGE_KEY = 'plunk:workflows:columns';
 
-// Fixed-value options for the Status filter pill.
 const STATUS_OPTIONS: ReadonlyArray<{value: Exclude<StatusFilter, 'ALL'>; label: string}> = [
   {value: 'active', label: 'Active'},
   {value: 'disabled', label: 'Disabled'},
@@ -98,7 +97,7 @@ const DEFAULT_COLUMN_VISIBILITY: VisibilityState = {
 
 /**
  * What starts the workflow, for every trigger type. Event triggers name the event; the others
- * are rare but used to render as an empty "—", which read as a broken workflow.
+ * are rare, but an empty "—" for them would read as a broken workflow.
  */
 function Trigger({workflow}: {workflow: WorkflowRow}) {
   const config = workflow.triggerConfig && typeof workflow.triggerConfig === 'object' ? workflow.triggerConfig : {};
@@ -159,7 +158,6 @@ export default function WorkflowsPage() {
   const [bulkDeleteStatus, setBulkDeleteStatus] = useState<'idle' | 'loading'>('idle');
   const [view, setView] = usePersistentState<DataTableView>(VIEW_STORAGE_KEY, 'card', isDataTableView);
 
-  // Tanstack table state.
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useColumnVisibility(COLUMNS_STORAGE_KEY, DEFAULT_COLUMN_VISIBILITY);
   // Row-selection state drives the BulkActionBar above the table.
@@ -456,7 +454,6 @@ export default function WorkflowsPage() {
       <NextSeo title="Workflows" />
       <DashboardLayout>
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1 min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Workflows</h1>
@@ -527,7 +524,6 @@ export default function WorkflowsPage() {
             </BulkActionBar>
           )}
 
-          {/* Workflows */}
           <div>
             {isLoading ? (
               <Card>
@@ -646,7 +642,6 @@ export default function WorkflowsPage() {
           </div>
         </div>
 
-        {/* Create Workflow Dialog */}
         <CreateWorkflowDialog open={showCreateDialog} onOpenChange={setShowCreateDialog} onSuccess={() => mutate()} />
 
         <ConfirmDialog
@@ -688,7 +683,6 @@ function CreateWorkflowDialog({open, onOpenChange, onSuccess}: CreateWorkflowDia
   const [entryRule, setEntryRule] = useState(DEFAULT_ENTRY_RULE);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Fetch available event names
   const {data: eventNamesData} = useSWR<{eventNames: string[]}>(open ? '/events/names' : null, {
     revalidateOnFocus: false,
   });
@@ -714,7 +708,6 @@ function CreateWorkflowDialog({open, onOpenChange, onSuccess}: CreateWorkflowDia
       onOpenChange(false);
       onSuccess();
 
-      // Redirect to the workflow editor
       window.location.href = `/workflows/${workflow.id}`;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Couldn’t create the workflow. Try again.');
@@ -760,7 +753,7 @@ function CreateWorkflowDialog({open, onOpenChange, onSuccess}: CreateWorkflowDia
             <Label htmlFor="createEventName">Trigger event
             <span className="text-red-500"> *</span>
           </Label>
-            {/* Combobox: 可自由輸入 event name，同時提供已追蹤 event 的下拉建議 */}
+            {/* Combobox: free-text event name, with tracked events offered as suggestions */}
             <div className="relative">
               <Input
                 id="createEventName"
@@ -772,7 +765,7 @@ function CreateWorkflowDialog({open, onOpenChange, onSuccess}: CreateWorkflowDia
                 }}
                 onFocus={() => setEventPopoverOpen(true)}
                 onBlur={() => {
-                  // 延遲關閉，讓 CommandItem 的 onSelect 有時間觸發
+                  // Delay closing so CommandItem's onSelect has time to fire
                   setTimeout(() => setEventPopoverOpen(false), 150);
                 }}
                 placeholder="e.g., user.signup, email.open"

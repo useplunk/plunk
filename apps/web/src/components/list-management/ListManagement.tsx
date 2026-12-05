@@ -50,9 +50,8 @@ function browserLanguage(): string {
  * Load the contact and a translator for their language.
  *
  * The translator is loaded even when the contact is not: the language comes from the contact,
- * so a failed lookup used to leave the translator unset forever, and the page sat on its
- * loading state instead of ever reporting the error. A failure now falls back to the browser's
- * language.
+ * so without a fallback a failed lookup would leave the page on its loading state instead of
+ * reporting the error. A failure falls back to the browser's language.
  *
  * The error shown is always translated copy, never the server's message. Those are English
  * developer text ("Contact not found", "Failed to fetch") and mean nothing to a recipient
@@ -192,9 +191,9 @@ export function CardIntro({title, children}: {title: string; children: React.Rea
  *
  * The sentences come from 16 locales with the placeholder in a different position in each, so
  * the template is split on `{name}` rather than assuming word order. The email address is the
- * part a recipient checks ("is this my work address or my personal one?"), and it used to be
- * broken mid-word by the surrounding text wrapping. As an inline-block it moves to the next line
- * whole, and only breaks inside itself when it is longer than the line.
+ * part a recipient checks ("is this my work address or my personal one?"), so it is an
+ * inline-block: it moves to the next line whole, and only breaks inside itself when it is
+ * longer than the line.
  */
 export function RichText({template, values}: {template: string; values: Record<string, string>}) {
   const parts = template.split(/(\{\w+\})/g);
@@ -272,8 +271,7 @@ export function LoadingCard() {
  *
  * One treatment for every outcome -- subscribed, unsubscribed, snoozed -- varying only the icon,
  * so a recipient learns it once. The tile settles into place rather than popping from nothing:
- * it is visible from the first frame, and the old spring-from-zero left it blank wherever the
- * animation did not run.
+ * it is visible from the first frame, so it never sits blank where the animation does not run.
  */
 export function ResultState({
   icon: Icon,

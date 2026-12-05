@@ -67,7 +67,6 @@ const DEFAULT_COLUMN_VISIBILITY: VisibilityState = {
   actions: true,
 };
 
-// Fixed-value options for the Type filter pill.
 const TYPE_OPTIONS = ['MARKETING', 'TRANSACTIONAL', 'HEADLESS'] as const;
 
 // Same wording as the type picker on the create page, shown on hover so "headless" isn't a guess.
@@ -127,7 +126,6 @@ export default function TemplatesPage() {
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
   const [bulkDeleteStatus, setBulkDeleteStatus] = useState<'idle' | 'loading'>('idle');
 
-  // Tanstack table state.
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useColumnVisibility(COLUMNS_STORAGE_KEY, DEFAULT_COLUMN_VISIBILITY);
   // Row-selection state drives the BulkActionBar above the table.
@@ -373,7 +371,6 @@ export default function TemplatesPage() {
       <NextSeo title="Templates" />
       <DashboardLayout>
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1 min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Templates</h1>
@@ -446,7 +443,6 @@ export default function TemplatesPage() {
             </BulkActionBar>
           )}
 
-          {/* Templates */}
           <div>
             {isLoading ? (
               <Card>

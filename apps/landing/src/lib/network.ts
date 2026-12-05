@@ -23,12 +23,6 @@ interface ApiResponse {
 }
 
 export class network {
-  /**
-   * Fetcher function that includes toast support
-   * @param method Request method
-   * @param path Request endpoint or path
-   * @param body Request body
-   */
   public static async fetch<T, Schema extends TypedSchema | void = void>(
     method: 'GET' | 'PUT' | 'POST' | 'DELETE',
     path: string,
@@ -45,7 +39,6 @@ export class network {
     const res = (await response.json()) as ApiResponse;
 
     if (response.status >= 400) {
-      // Extract error message from standardized error response or fall back to direct message property
       const errorMessage = res.error?.message ?? res.message ?? 'Something went wrong!';
       throw new Error(errorMessage);
     }

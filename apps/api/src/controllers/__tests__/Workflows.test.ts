@@ -12,9 +12,6 @@ describe('Workflows Controller', () => {
     projectId = project.id;
   });
 
-  // ========================================
-  // GET /workflows/fields
-  // ========================================
   describe('GET /workflows/fields', () => {
     it('should return contact and event fields', async () => {
       // Through the service: custom fields are registered by contact writes
@@ -59,14 +56,12 @@ describe('Workflows Controller', () => {
     it('should filter event fields by eventName query param', async () => {
       const contact = await factories.createContact({projectId});
 
-      // Create email.opened events
       await EventService.trackEvent(projectId, 'email.opened', contact.id, undefined, {
         subject: 'Test',
         openedAt: new Date().toISOString(),
         isFirstOpen: true,
       });
 
-      // Create email.clicked events
       await EventService.trackEvent(projectId, 'email.clicked', contact.id, undefined, {
         subject: 'Test',
         link: 'https://example.com',
@@ -148,9 +143,6 @@ describe('Workflows Controller', () => {
     });
   });
 
-  // ========================================
-  // Integration Tests
-  // ========================================
   describe('Workflow field discovery integration', () => {
     it('should discover correct fields for email.sent events', async () => {
       const contact = await factories.createContact({projectId});

@@ -27,10 +27,7 @@ function slugifySegmentName(name: string): string {
 }
 
 export class SegmentService {
-  /**
-   * Get all segments for a project
-   * Uses cached member counts for performance - counts are updated via background job
-   */
+  /** Member counts are cached and kept up to date by a background job */
   public static async list(projectId: string): Promise<Segment[]> {
     return prisma.segment.findMany({
       where: {projectId},
@@ -38,10 +35,7 @@ export class SegmentService {
     });
   }
 
-  /**
-   * Get a single segment by ID
-   * Uses cached member count for performance - counts are updated via background job
-   */
+  /** The member count is cached and kept up to date by a background job */
   public static async get(projectId: string, segmentId: string): Promise<Segment> {
     const segment = await prisma.segment.findFirst({
       where: {
@@ -57,9 +51,6 @@ export class SegmentService {
     return segment;
   }
 
-  /**
-   * Get contacts that match a segment's condition
-   */
   public static async getContacts(
     projectId: string,
     segmentId: string,
@@ -70,7 +61,6 @@ export class SegmentService {
     const skip = (page - 1) * pageSize;
 
     if (segment.type === 'STATIC') {
-      // For static segments, query via SegmentMembership records
       const [memberships, total] = await Promise.all([
         prisma.segmentMembership.findMany({
           where: {segmentId, exitedAt: null},
@@ -113,9 +103,6 @@ export class SegmentService {
     };
   }
 
-  /**
-   * Create a new segment
-   */
   public static async create(
     projectId: string,
     data: {
@@ -134,10 +121,8 @@ export class SegmentService {
       if (!data.condition) {
         throw new HttpException(400, 'Condition is required for DYNAMIC segments');
       }
-      // Validate condition
       this.validateCondition(data.condition);
 
-      // Compute initial member count
       const where = await this.buildWhereClause(projectId, data.condition);
       memberCount = await prisma.contact.count({where});
       conditionJson = toPrismaJson(data.condition);
@@ -160,15 +145,11 @@ export class SegmentService {
       },
     });
 
-    // Notify about segment creation
     await NtfyService.notifySegmentCreated(segment.name, segment.project.name, projectId);
 
     return segment;
   }
 
-  /**
-   * Update a segment
-   */
   public static async update(
     projectId: string,
     segmentId: string,
@@ -179,7 +160,6 @@ export class SegmentService {
       trackMembership?: boolean;
     },
   ): Promise<Segment> {
-    // First verify segment exists and belongs to project
     const existing = await this.get(projectId, segmentId);
 
     const updateData: Prisma.SegmentUpdateInput = {};
@@ -191,7 +171,6 @@ export class SegmentService {
       updateData.description = data.description;
     }
     if (data.condition !== undefined && existing.type !== 'STATIC') {
-      // Validate condition if provided (only for DYNAMIC segments)
       this.validateCondition(data.condition);
 
       if (this.getReferencedSegmentIds(data.condition).has(segmentId)) {
@@ -199,7 +178,6 @@ export class SegmentService {
       }
       updateData.condition = toPrismaJson(data.condition);
 
-      // Recompute member count when condition changes
       const where = await this.buildWhereClause(projectId, data.condition);
       updateData.memberCount = await prisma.contact.count({where});
     }
@@ -213,11 +191,7 @@ export class SegmentService {
     });
   }
 
-  /**
-   * Delete a segment
-   */
   public static async delete(projectId: string, segmentId: string): Promise<void> {
-    // First verify segment exists and belongs to project
     const segment = await prisma.segment.findFirst({
       where: {
         id: segmentId,
@@ -234,7 +208,6 @@ export class SegmentService {
       throw new HttpException(404, 'Segment not found');
     }
 
-    // Check if segment is used in any active campaigns
     const campaignsUsingSegment = await prisma.campaign.count({
       where: {
         segmentId,
@@ -255,13 +228,11 @@ export class SegmentService {
       where: {id: segmentId},
     });
 
-    // Notify about segment deletion
     await NtfyService.notifySegmentDeleted(segment.name, segment.project.name, projectId);
   }
 
   /**
    * Refresh segment member count (for background jobs or manual refresh)
-   * This is now the primary way to update segment counts
    */
   public static async refreshMemberCount(projectId: string, segmentId: string): Promise<number> {
     const segment = await this.get(projectId, segmentId);
@@ -326,9 +297,6 @@ export class SegmentService {
     }
   }
 
-  /**
-   * Add contacts to a static segment by email
-   */
   public static async addContacts(
     projectId: string,
     segmentId: string,
@@ -400,7 +368,6 @@ export class SegmentService {
         });
       }
 
-      // Update member count
       const memberCount = await prisma.segmentMembership.count({where: {segmentId, exitedAt: null}});
       await prisma.segment.update({where: {id: segmentId}, data: {memberCount}});
     }
@@ -408,9 +375,6 @@ export class SegmentService {
     return {added: contacts.length, created, notFound};
   }
 
-  /**
-   * Remove contacts from a static segment by email
-   */
   public static async removeContacts(
     projectId: string,
     segmentId: string,
@@ -422,7 +386,6 @@ export class SegmentService {
       throw new HttpException(400, 'Can only remove contacts from STATIC segments');
     }
 
-    // Look up contacts by email
     const contacts = await prisma.contact.findMany({
       where: {
         projectId,
@@ -439,7 +402,6 @@ export class SegmentService {
         data: {exitedAt: new Date()},
       });
 
-      // Update member count
       const memberCount = await prisma.segmentMembership.count({where: {segmentId, exitedAt: null}});
       await prisma.segment.update({where: {id: segmentId}, data: {memberCount}});
     }
@@ -449,7 +411,6 @@ export class SegmentService {
 
   /**
    * Compute or recompute segment membership for all contacts
-   * Now uses cursor-based pagination for memory efficiency with large contact lists
    */
   public static async computeMembership(
     projectId: string,
@@ -497,7 +458,6 @@ export class SegmentService {
       }
     }
 
-    // Get current active memberships using cursor pagination
     const currentMemberIds = new Set<string>();
     cursor = undefined;
     hasMore = true;
@@ -525,11 +485,9 @@ export class SegmentService {
       }
     }
 
-    // Calculate changes
     const toAdd = Array.from(matchingContactIds).filter(id => !currentMemberIds.has(id));
     const toRemove = Array.from(currentMemberIds).filter(id => !matchingContactIds.has(id));
 
-    // Process additions in batches
     const ADD_BATCH_SIZE = 500;
     for (let i = 0; i < toAdd.length; i += ADD_BATCH_SIZE) {
       const batch = toAdd.slice(i, i + ADD_BATCH_SIZE);
@@ -571,10 +529,8 @@ export class SegmentService {
         });
       }
 
-      // Create segment-specific entry events for each contact in the batch
       for (const contactId of batch) {
         try {
-          // Create a human-readable event name using slugified segment name
           const segmentSlug = slugifySegmentName(segment.name);
           const eventName = `segment.${segmentSlug}.entry`;
           await EventService.trackEvent(projectId, eventName, contactId, undefined, {
@@ -602,10 +558,8 @@ export class SegmentService {
         },
       });
 
-      // Create segment-specific exit events for each contact in the batch
       for (const contactId of batch) {
         try {
-          // Create a human-readable event name using slugified segment name
           const segmentSlug = slugifySegmentName(segment.name);
           const eventName = `segment.${segmentSlug}.exit`;
           await EventService.trackEvent(projectId, eventName, contactId, undefined, {
@@ -618,7 +572,6 @@ export class SegmentService {
       }
     }
 
-    // Update member count on segment
     await prisma.segment.update({
       where: {id: segmentId},
       data: {memberCount: matchingContactIds.size},
@@ -704,7 +657,6 @@ export class SegmentService {
       return this.buildJsonFieldCondition(jsonPath, operator, value, unit);
     }
 
-    // Handle regular fields
     switch (field) {
       case 'email':
         return this.buildStringFieldCondition('email', operator, value);
@@ -738,9 +690,6 @@ export class SegmentService {
     return ids;
   }
 
-  /**
-   * Validate segment condition (recursive)
-   */
   public static validateCondition(condition: FilterCondition): void {
     if (!condition || typeof condition !== 'object') {
       throw new HttpException(400, 'Condition must be an object');
@@ -759,9 +708,6 @@ export class SegmentService {
     }
   }
 
-  /**
-   * Build Prisma clause from filter condition (recursive)
-   */
   public static async buildConditionClause(
     projectId: string,
     condition: FilterCondition,
@@ -778,9 +724,6 @@ export class SegmentService {
     }
   }
 
-  /**
-   * Validate filter group (recursive)
-   */
   private static validateGroup(group: FilterGroup): void {
     if (!group || typeof group !== 'object') {
       throw new HttpException(400, 'Group must be an object');
@@ -798,20 +741,15 @@ export class SegmentService {
       throw new HttpException(400, 'Group must have at least one filter or nested condition');
     }
 
-    // Validate all filters in the group
     for (const filter of group.filters) {
       this.validateFilter(filter);
     }
 
-    // Recursively validate nested conditions
     if (group.conditions) {
       this.validateCondition(group.conditions);
     }
   }
 
-  /**
-   * Validate individual filter
-   */
   private static validateFilter(filter: SegmentFilter): void {
     if (!filter.field) {
       throw new HttpException(400, 'Filter field is required');
@@ -855,7 +793,6 @@ export class SegmentService {
       return;
     }
 
-    // Validate that operators that need a value have one
     const operatorsNeedingValue = [
       'equals',
       'notEquals',
@@ -876,15 +813,11 @@ export class SegmentService {
       throw new HttpException(400, `Operator "${filter.operator}" requires a value`);
     }
 
-    // Validate unit for time-based operators
     if (['within', 'triggeredWithin', 'olderThan', 'triggeredOlderThan', 'notTriggeredWithin'].includes(filter.operator) && !filter.unit) {
       throw new HttpException(400, `"${filter.operator}" operator requires a unit (days, hours, or minutes)`);
     }
   }
 
-  /**
-   * Build Prisma where clause from filter condition (entry point)
-   */
   private static async buildWhereClause(
     projectId: string,
     condition: FilterCondition,
@@ -895,9 +828,6 @@ export class SegmentService {
     };
   }
 
-  /**
-   * Build Prisma clause from filter group (recursive)
-   */
   private static async buildGroupClause(
     projectId: string,
     group: FilterGroup,
@@ -905,7 +835,6 @@ export class SegmentService {
   ): Promise<Prisma.ContactWhereInput> {
     const clauses: Prisma.ContactWhereInput[] = [];
 
-    // Add filter conditions from this group
     if (group.filters.length > 0) {
       const filterClauses = await Promise.all(
         group.filters.map(filter => this.buildFilterCondition(projectId, filter, visitedSegments)),
@@ -913,7 +842,6 @@ export class SegmentService {
       clauses.push(...filterClauses);
     }
 
-    // Add nested condition if present
     if (group.conditions) {
       clauses.push(await this.buildConditionClause(projectId, group.conditions, visitedSegments));
     }
@@ -996,7 +924,6 @@ export class SegmentService {
           throw new HttpException(400, 'Unit is required for "within" operator');
         }
 
-        // Calculate the "since" date (X time units ago from now)
         const now = new Date();
         const milliseconds = this.getMilliseconds(value as number, unit);
         const since = new Date(now.getTime() - milliseconds);
@@ -1010,7 +937,6 @@ export class SegmentService {
           throw new HttpException(400, 'Unit is required for "olderThan" operator');
         }
 
-        // Calculate the "before" date (X time units ago from now)
         const now = new Date();
         const milliseconds = this.getMilliseconds(value as number, unit);
         const before = new Date(now.getTime() - milliseconds);
@@ -1023,9 +949,6 @@ export class SegmentService {
     }
   }
 
-  /**
-   * Build condition for string fields
-   */
   private static buildStringFieldCondition(field: 'email', operator: string, value: unknown): Prisma.ContactWhereInput {
     switch (operator) {
       case 'equals':
@@ -1041,9 +964,6 @@ export class SegmentService {
     }
   }
 
-  /**
-   * Build condition for boolean fields
-   */
   private static buildBooleanFieldCondition(
     field: 'subscribed',
     operator: string,
@@ -1059,9 +979,6 @@ export class SegmentService {
     }
   }
 
-  /**
-   * Build condition for date fields
-   */
   private static buildDateFieldCondition(
     field: 'createdAt' | 'updatedAt',
     operator: string,
@@ -1077,7 +994,6 @@ export class SegmentService {
             AND: [{[field]: {gte: new Date(startOfDay)}}, {[field]: {lt: new Date(startOfNextDay)}}],
           };
         }
-        // Exact timestamp match if not a date string
         return {[field]: new Date(value as string | number | Date)};
       }
       case 'notEquals': {
@@ -1088,7 +1004,6 @@ export class SegmentService {
             OR: [{[field]: {lt: new Date(startOfDay)}}, {[field]: {gte: new Date(startOfNextDay)}}],
           };
         }
-        // Exclude exact timestamp if not a date string
         return {NOT: {[field]: new Date(value as string | number | Date)}};
       }
       case 'greaterThan':
@@ -1128,9 +1043,6 @@ export class SegmentService {
     }
   }
 
-  /**
-   * Convert time value and unit to milliseconds
-   */
   private static getMilliseconds(value: number, unit: 'days' | 'hours' | 'minutes'): number {
     switch (unit) {
       case 'days':
@@ -1152,7 +1064,6 @@ export class SegmentService {
     // Match YYYY-MM-DD format (with optional time component)
     const dateRegex = /^\d{4}-\d{2}-\d{2}(T|$)/;
     if (!dateRegex.test(value)) return false;
-    // Verify it's a valid date
     const date = new Date(value);
     return !isNaN(date.getTime());
   }
@@ -1171,7 +1082,6 @@ export class SegmentService {
       throw new HttpException(400, `Invalid date string: ${value}`);
     }
 
-    // Calculate start of next day
     const nextDay = new Date(dateStr);
     nextDay.setUTCDate(nextDay.getUTCDate() + 1);
     const startOfNextDay = nextDay.toISOString().split('T')[0] + 'T00:00:00.000Z';
@@ -1179,10 +1089,6 @@ export class SegmentService {
     return {startOfDay, startOfNextDay};
   }
 
-  /**
-   * Build condition for event-based filters
-   * Uses Prisma relations to efficiently query contacts who triggered specific events
-   */
   private static buildEventCondition(
     eventName: string,
     operator: string,
@@ -1295,10 +1201,6 @@ export class SegmentService {
     }
   }
 
-  /**
-   * Build condition for email activity filters
-   * Uses Prisma relations to efficiently query contacts based on email engagement
-   */
   private static buildEmailActivityCondition(
     activity: string,
     operator: string,

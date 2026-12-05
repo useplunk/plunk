@@ -33,7 +33,6 @@ export function useColumnVisibility(storageKey: string, defaults: VisibilityStat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
-  // Persist whenever it changes.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {

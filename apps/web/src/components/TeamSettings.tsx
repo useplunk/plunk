@@ -96,7 +96,6 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
       form.reset();
       setShowAddDialog(false);
 
-      // Clear success message after 3 seconds
       setTimeout(() => setSuccess(null), 3000);
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -122,7 +121,6 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
       await mutate();
       setMemberToRemove(null);
 
-      // Clear success message after 3 seconds
       setTimeout(() => setSuccess(null), 3000);
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -148,7 +146,6 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
       setSuccess('Role updated');
       await mutate();
 
-      // Clear success message after 3 seconds
       setTimeout(() => setSuccess(null), 3000);
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -278,7 +275,6 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
         </CardContent>
       </Card>
 
-      {/* Add Member Dialog */}
       <Dialog
         open={showAddDialog}
         onOpenChange={open => {

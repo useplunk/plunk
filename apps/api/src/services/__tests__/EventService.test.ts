@@ -59,16 +59,12 @@ describe('EventService', () => {
   });
 
   afterEach(async () => {
-    // Clear Redis mock
     const {redis} = await import('../../database/redis');
     if ('clear' in redis) {
       (redis as unknown as {clear: () => void}).clear();
     }
   });
 
-  // ========================================
-  // EVENT TRACKING
-  // ========================================
   describe('trackEvent', () => {
     it('should create an event record', async () => {
       const contact = await factories.createContact({projectId});
@@ -132,7 +128,6 @@ describe('EventService', () => {
         },
       });
 
-      // Connect steps
       await prisma.workflowTransition.create({
         data: {
           fromStepId: triggerStep!.id,
@@ -140,13 +135,11 @@ describe('EventService', () => {
         },
       });
 
-      // Track the event
       await EventService.trackEvent(projectId, 'purchase.completed', contact.id, undefined, {
         amount: 99.99,
         product: 'Premium Plan',
       });
 
-      // Verify workflow execution was created
       const executions = await prisma.workflowExecution.findMany({
         where: {
           workflowId: workflow.id,
@@ -184,7 +177,6 @@ describe('EventService', () => {
     it('should NOT trigger disabled workflows', async () => {
       const contact = await factories.createContact({projectId});
 
-      // Create disabled workflow
       const workflow = await factories.createWorkflow({
         projectId,
         enabled: false, // Disabled
@@ -319,9 +311,6 @@ describe('EventService', () => {
     });
   });
 
-  // ========================================
-  // EVENT RETRIEVAL
-  // ========================================
   describe('getContactEvents', () => {
     it('should get events for a specific contact', async () => {
       const contact1 = await factories.createContact({projectId});
@@ -356,7 +345,6 @@ describe('EventService', () => {
     it('should respect limit parameter', async () => {
       const contact = await factories.createContact({projectId});
 
-      // Create 100 events
       for (let i = 0; i < 100; i++) {
         await EventService.trackEvent(projectId, `event.${i}`, contact.id);
       }
@@ -369,7 +357,6 @@ describe('EventService', () => {
     it('should default to 50 events limit', async () => {
       const contact = await factories.createContact({projectId});
 
-      // Create 60 events
       for (let i = 0; i < 60; i++) {
         await EventService.trackEvent(projectId, `event.${i}`, contact.id);
       }
@@ -434,9 +421,6 @@ describe('EventService', () => {
     });
   });
 
-  // ========================================
-  // EVENT STATISTICS
-  // ========================================
   describe('getEventStats', () => {
     it('should return event counts grouped by type', async () => {
       const contact = await factories.createContact({projectId});
@@ -519,25 +503,18 @@ describe('EventService', () => {
     });
   });
 
-  // ========================================
-  // WORKFLOW CACHE MANAGEMENT
-  // ========================================
   describe('invalidateWorkflowCache', () => {
     it('should invalidate workflow cache for project', async () => {
       const {redis} = await import('../../database/redis');
 
-      // Set cache
       const cacheKey = Keys.Workflow.enabled(projectId);
       await redis.set(cacheKey, JSON.stringify([{id: 'test'}]));
 
-      // Verify cache exists
       const cached = await redis.get(cacheKey);
       expect(cached).toBeTruthy();
 
-      // Invalidate
       await EventService.invalidateWorkflowCache(projectId);
 
-      // Verify cache deleted
       const afterInvalidation = await redis.get(cacheKey);
       expect(afterInvalidation).toBeNull();
     });
@@ -547,9 +524,6 @@ describe('EventService', () => {
     });
   });
 
-  // ========================================
-  // EDGE CASES
-  // ========================================
   describe('edge cases', () => {
     it('should handle events with complex data structures', async () => {
       const contact = await factories.createContact({projectId});
@@ -576,7 +550,6 @@ describe('EventService', () => {
 
       expect(event.data).toEqual(complexData);
 
-      // Verify data persists correctly
       const retrieved = await prisma.event.findUnique({
         where: {id: event.id},
       });
@@ -622,14 +595,10 @@ describe('EventService', () => {
     });
   });
 
-  // ========================================
-  // FIELD DISCOVERY
-  // ========================================
   describe('getAvailableEventFields', () => {
     it('should discover fields from event data', async () => {
       const contact = await factories.createContact({projectId});
 
-      // Create events with various fields
       await EventService.trackEvent(projectId, 'email.opened', contact.id, undefined, {
         subject: 'Welcome',
         from: 'hello@example.com',
@@ -656,13 +625,11 @@ describe('EventService', () => {
     it('should filter fields by event name', async () => {
       const contact = await factories.createContact({projectId});
 
-      // Create email.opened events
       await EventService.trackEvent(projectId, 'email.opened', contact.id, undefined, {
         subject: 'Test',
         openedAt: new Date().toISOString(),
       });
 
-      // Create email.clicked events
       await EventService.trackEvent(projectId, 'email.clicked', contact.id, undefined, {
         subject: 'Test',
         link: 'https://example.com',
@@ -740,7 +707,6 @@ describe('EventService', () => {
     it('should deduplicate fields across multiple events', async () => {
       const contact = await factories.createContact({projectId});
 
-      // Create 5 events with same fields
       for (let i = 0; i < 5; i++) {
         await EventService.trackEvent(projectId, 'test.event', contact.id, undefined, {
           field1: `value${i}`,
@@ -877,9 +843,6 @@ describe('EventService', () => {
     });
   });
 
-  // ========================================
-  // RESERVED EVENT VALIDATION
-  // ========================================
   describe('isReservedEvent', () => {
     describe('Email events (email.*)', () => {
       it('should identify email.sent as reserved', () => {

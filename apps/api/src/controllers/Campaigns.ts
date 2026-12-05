@@ -36,7 +36,6 @@ export class Campaigns {
 
     assertValidTemplateSyntax({subject, body});
 
-    // Verify domain ownership and verification
     await DomainService.verifyEmailDomain(from, auth.projectId);
 
     const campaign = await CampaignService.create(auth.projectId, {
@@ -85,7 +84,6 @@ export class Campaigns {
     const pageSize = parseInt(req.query.pageSize as string) || 20;
     const sort = parseListSort(req.query.sort, req.query.dir, {field: 'createdAt', direction: 'desc'});
 
-    // Validate status if provided
     if (status && !Object.values(CampaignStatus).includes(status)) {
       throw new HttpException(400, 'Invalid status value');
     }
@@ -176,7 +174,6 @@ export class Campaigns {
 
     assertValidTemplateSyntax({subject, body});
 
-    // Verify domain ownership and verification if 'from' is being updated
     if (from) {
       await DomainService.verifyEmailDomain(from, auth.projectId);
     }
@@ -296,7 +293,6 @@ export class Campaigns {
     const {id} = UtilitySchemas.id.parse(req.params);
     const scheduledFor = req.body?.scheduledFor;
 
-    // Parse scheduledFor if provided
     let scheduledDate: Date | undefined;
     if (scheduledFor) {
       scheduledDate = new Date(scheduledFor);

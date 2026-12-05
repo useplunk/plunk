@@ -1,7 +1,3 @@
-/**
- * Current user (account) types
- */
-
 import type {AuthMethod, Project, Role} from '@plunk/db';
 
 /**

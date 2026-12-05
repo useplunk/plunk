@@ -242,8 +242,7 @@ export default function MCPFeature() {
           artifact={<AgentSnippet copy={exchange} />}
         />
 
-        {/* Capabilities and the read/write split, as one table. These were two
-            sections that listed the same tools twice. */}
+        {/* Capabilities and the read/write split, as one table. */}
         <FeatureSection
           title={'What your agent can do'}
           intro={

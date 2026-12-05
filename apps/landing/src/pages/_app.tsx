@@ -33,12 +33,6 @@ const mono = JetBrains_Mono({
   weight: ['400', '500'],
 });
 
-/**
- * Main app component
- * @param props Props
- * @param props.Component App component
- * @param props.pageProps
- */
 function App({Component, pageProps}: AppProps) {
   const router = useRouter();
   const pathname = (router.asPath.split('?')[0] ?? '').split('#')[0] ?? '/';
@@ -68,10 +62,6 @@ function App({Component, pageProps}: AppProps) {
   );
 }
 
-/**
- * Main app root component that houses all components
- * @param props Default nextjs props
- */
 export default function WithProviders(props: AppProps) {
   return (
     <SWRConfig

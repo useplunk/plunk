@@ -89,7 +89,6 @@ function analyzeSpam(subject: string, body: string): SpamResult {
 
   const fullText = `${subject} ${body}`.toLowerCase();
 
-  // Check for spam trigger words
   const foundWords = SPAM_TRIGGER_WORDS.filter(word => fullText.includes(word));
   if (foundWords.length === 0) {
     checks.push({type: 'pass', label: 'No spam trigger words', detail: 'Your content does not contain common spam trigger phrases.'});
@@ -103,7 +102,6 @@ function analyzeSpam(subject: string, body: string): SpamResult {
     triggeredWords.push(...foundWords.slice(0, 6));
   }
 
-  // Check subject line length
   if (subject.length === 0) {
     checks.push({type: 'error', label: 'Empty subject line', detail: 'A subject line is required. Missing subjects trigger spam filters.'});
     deductions += 20;
@@ -117,7 +115,6 @@ function analyzeSpam(subject: string, body: string): SpamResult {
     checks.push({type: 'pass', label: 'Good subject line length', detail: `${subject.length} characters — within the recommended 30–70 character range.`});
   }
 
-  // Check for excessive capitalization in subject
   const subjectWords = subject.split(' ').filter(w => w.length > 2);
   const capsWords = subjectWords.filter(w => w === w.toUpperCase() && /[A-Z]/.test(w));
   if (capsWords.length > 2) {
@@ -130,7 +127,6 @@ function analyzeSpam(subject: string, body: string): SpamResult {
     checks.push({type: 'pass', label: 'No excessive capitalization', detail: 'Subject line uses normal capitalization.'});
   }
 
-  // Check for excessive exclamation marks in subject
   const exclamationCount = (subject.match(/!/g) || []).length;
   if (exclamationCount > 1) {
     checks.push({type: 'error', label: 'Multiple exclamation marks in subject', detail: `${exclamationCount} exclamation marks found. Multiple "!" are a strong spam signal.`});
@@ -142,19 +138,16 @@ function analyzeSpam(subject: string, body: string): SpamResult {
     checks.push({type: 'pass', label: 'No excessive punctuation', detail: 'No exclamation marks in the subject line.'});
   }
 
-  // Check for $ in subject
   if (subject.includes('$')) {
     checks.push({type: 'warning', label: 'Dollar sign in subject', detail: 'The $ symbol in subject lines is a common spam trigger. Spell out "dollars" or reframe the message.'});
     deductions += 8;
   }
 
-  // Check for % in subject (common in discount spam)
   if (subject.includes('%')) {
     checks.push({type: 'warning', label: 'Percentage in subject', detail: 'Percentage symbols in subject lines are frequently associated with promotional spam.'});
     deductions += 5;
   }
 
-  // Check body length
   if (body.length > 0 && body.length < 50) {
     checks.push({type: 'warning', label: 'Very short email body', detail: 'Very short bodies with mostly links raise spam flags. Add more context and value.'});
     deductions += 5;

@@ -13,7 +13,7 @@ import {ContactService} from '../services/ContactService.js';
 import {NtfyService} from '../services/NtfyService.js';
 import {importQueue} from '../services/QueueService.js';
 
-const BATCH_SIZE = 100; // Process contacts in batches of 100
+const BATCH_SIZE = 100;
 
 interface ImportResult {
   totalRows: number;
@@ -50,7 +50,6 @@ export function createImportWorker() {
       };
 
       try {
-        // Decode base64 CSV data
         const csvContent = Buffer.from(csvData, 'base64').toString('utf-8');
 
         // Parse CSV with column header normalization
@@ -63,14 +62,12 @@ export function createImportWorker() {
 
         result.totalRows = records.length;
 
-        // Validate row count
         if (records.length === 0) {
           throw new Error('CSV file is empty');
         }
 
         signale.info(`[IMPORT-PROCESSOR] Parsed ${records.length} rows from CSV`);
 
-        // Notify that import has started
         await NtfyService.notifyContactImportStarted(projectName, projectId, filename, result.totalRows);
 
         // Validate that 'email' column exists (case-insensitive)
@@ -79,7 +76,6 @@ export function createImportWorker() {
           throw new Error('CSV must have an "email" column (case-insensitive)');
         }
 
-        // Process contacts in batches
         for (let i = 0; i < records.length; i += BATCH_SIZE) {
           const batch = records.slice(i, Math.min(i + BATCH_SIZE, records.length));
 
@@ -88,7 +84,6 @@ export function createImportWorker() {
             const rowNumber = i + batchIndex + 2; // +2 for header row and 1-based index
 
             try {
-              // Validate email
               const email = record.email?.trim();
               if (!email) {
                 result.failureCount++;
@@ -100,7 +95,6 @@ export function createImportWorker() {
                 continue;
               }
 
-              // Basic email validation
               if (!isValidEmail(email)) {
                 result.failureCount++;
                 result.errors.push({
@@ -154,7 +148,6 @@ export function createImportWorker() {
             }
           }
 
-          // Update progress
           const progress = Math.round(((i + batch.length) / records.length) * 100);
           await job.updateProgress(progress);
         }
@@ -163,7 +156,6 @@ export function createImportWorker() {
           `[IMPORT-PROCESSOR] Import completed: ${result.createdCount} created, ${result.updatedCount} updated, ${result.failureCount} failed`,
         );
 
-        // Notify that import has completed
         await NtfyService.notifyContactImportCompleted(
           projectName,
           projectId,
@@ -237,9 +229,6 @@ const NUMERIC_RE = /^-?(0|[1-9]\d*)(\.\d+)?$/;
  * Coerces a raw string into its most natural primitive type: `boolean`,
  * `number`, or `string`. Values that match neither are
  * returned unchanged.
- *
- * @param value The raw string to coerce.
- * @returns The coerced value as `boolean`, `number`, or `string`.
  */
 export function coerceCustomValue(value: string): string | boolean | number {
   const trimmed = value.trim();

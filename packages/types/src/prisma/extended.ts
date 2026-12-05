@@ -1,8 +1,3 @@
-/**
- * Extended Prisma types
- * Types that extend Prisma models with additional relations or computed fields
- */
-
 import type {
   Workflow,
   WorkflowExecution,
@@ -69,14 +64,6 @@ export type WorkflowStepWithTransitions = WorkflowStep & {
   }>;
 };
 
-/**
- * Step configuration (JSON value)
- * Type-safe alias for workflow step config
- */
 export type StepConfig = Prisma.JsonValue;
 
-/**
- * Step execution result
- * Generic key-value result from step execution
- */
 export type StepResult = Record<string, unknown>;

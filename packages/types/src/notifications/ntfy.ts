@@ -1,8 +1,4 @@
 /**
- * Notification types for ntfy.sh integration
- */
-
-/**
  * Priority levels for ntfy notifications
  * Based on ntfy.sh documentation
  */
@@ -30,9 +26,6 @@ export enum NtfyTag {
   INFO = 'information_source',
 }
 
-/**
- * Notification payload for ntfy
- */
 export interface NtfyNotification {
   title: string;
   message: string;

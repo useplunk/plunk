@@ -31,20 +31,11 @@ import {parseRedisUrl} from '../utils/redis.js';
 
 import {ThrottleService} from './ThrottleService.js';
 
-/**
- * Queue Configuration
- */
-
 const redisConnection: RedisOptions = {
   maxRetriesPerRequest: null,
   enableReadyCheck: false,
-  // Parse Redis URL
   ...parseRedisUrl(REDIS_URL),
 };
-
-/**
- * Queue Instances
- */
 
 export const emailQueue = new Queue<SendEmailJobData>('email', {
   connection: redisConnection,
@@ -54,8 +45,8 @@ export const emailQueue = new Queue<SendEmailJobData>('email', {
       type: 'exponential',
       delay: 2000,
     },
-    removeOnComplete: 1000, // Keep last 1000 completed jobs
-    removeOnFail: 5000, // Keep last 5000 failed jobs
+    removeOnComplete: 1000,
+    removeOnFail: 5000,
   },
 });
 
@@ -101,13 +92,13 @@ export const scheduledQueue = new Queue<ScheduledCampaignJobData>('scheduled', {
 export const importQueue = new Queue<ContactImportJobData>('import', {
   connection: redisConnection,
   defaultJobOptions: {
-    attempts: 2, // Limited retries for imports
+    attempts: 2,
     backoff: {
       type: 'exponential',
       delay: 5000,
     },
-    removeOnComplete: 50, // Keep last 50 completed imports
-    removeOnFail: 100, // Keep last 100 failed imports
+    removeOnComplete: 50,
+    removeOnFail: 100,
   },
 });
 
@@ -119,8 +110,8 @@ export const segmentCountQueue = new Queue<SegmentCountJobData>('segment-count',
       type: 'exponential',
       delay: 10000,
     },
-    removeOnComplete: 10, // Keep last 10 completed jobs
-    removeOnFail: 50, // Keep last 50 failed jobs
+    removeOnComplete: 10,
+    removeOnFail: 50,
   },
 });
 
@@ -132,8 +123,8 @@ export const domainVerificationQueue = new Queue<DomainVerificationJobData>('dom
       type: 'exponential',
       delay: 10000,
     },
-    removeOnComplete: 10, // Keep last 10 completed jobs
-    removeOnFail: 50, // Keep last 50 failed jobs
+    removeOnComplete: 10,
+    removeOnFail: 50,
   },
 });
 
@@ -145,8 +136,8 @@ export const apiRequestCleanupQueue = new Queue<ApiRequestCleanupJobData>('api-r
       type: 'exponential',
       delay: 30000,
     },
-    removeOnComplete: 5, // Keep last 5 completed jobs
-    removeOnFail: 20, // Keep last 20 failed jobs
+    removeOnComplete: 5,
+    removeOnFail: 20,
   },
 });
 
@@ -158,8 +149,8 @@ export const idempotencyKeyCleanupQueue = new Queue<IdempotencyKeyCleanupJobData
       type: 'exponential',
       delay: 30000,
     },
-    removeOnComplete: 5, // Keep last 5 completed jobs
-    removeOnFail: 20, // Keep last 20 failed jobs
+    removeOnComplete: 5,
+    removeOnFail: 20,
   },
 });
 
@@ -171,8 +162,8 @@ export const emailBodyCleanupQueue = new Queue<EmailBodyCleanupJobData>('email-b
       type: 'exponential',
       delay: 30000,
     },
-    removeOnComplete: 5, // Keep last 5 completed jobs
-    removeOnFail: 20, // Keep last 20 failed jobs
+    removeOnComplete: 5,
+    removeOnFail: 20,
   },
 });
 
@@ -195,13 +186,13 @@ export const campaignCancelCleanupQueue = new Queue<CampaignCancelCleanupJobData
 export const bulkContactQueue = new Queue<BulkContactActionJobData>('bulk-contact-actions', {
   connection: redisConnection,
   defaultJobOptions: {
-    attempts: 2, // Limited retries for bulk operations
+    attempts: 2,
     backoff: {
       type: 'exponential',
       delay: 5000,
     },
-    removeOnComplete: 50, // Keep last 50 completed bulk operations
-    removeOnFail: 100, // Keep last 100 failed bulk operations
+    removeOnComplete: 50,
+    removeOnFail: 100,
   },
 });
 
@@ -329,9 +320,6 @@ function emailPriorityFor(sourceType: EmailSourceType): number {
   }
 }
 
-/**
- * Queue Service - Centralized queue management
- */
 export class QueueService {
   /**
    * Add email to queue for sending.
@@ -414,18 +402,12 @@ export class QueueService {
     );
   }
 
-  /**
-   * Add campaign batch to queue for processing
-   */
   public static async queueCampaignBatch(data: CampaignBatchJobData): Promise<Job<CampaignBatchJobData>> {
     return campaignQueue.add('process-batch', data, {
       jobId: `campaign-${data.campaignId}-batch-${data.batchNumber}`,
     });
   }
 
-  /**
-   * Add workflow step to queue for execution
-   */
   public static async queueWorkflowStep(
     executionId: string,
     stepId: string,
@@ -480,9 +462,6 @@ export class QueueService {
     );
   }
 
-  /**
-   * Cancel a queued timeout job
-   */
   public static async cancelWorkflowTimeout(stepExecutionId: string): Promise<void> {
     const jobId = `workflow-timeout-${stepExecutionId}`;
     const job = await workflowQueue.getJob(jobId);
@@ -493,9 +472,6 @@ export class QueueService {
     }
   }
 
-  /**
-   * Schedule campaign for future sending
-   */
   public static async scheduleCampaign(campaignId: string, scheduledFor: Date): Promise<Job<ScheduledCampaignJobData>> {
     const delay = scheduledFor.getTime() - Date.now();
 
@@ -509,9 +485,6 @@ export class QueueService {
     );
   }
 
-  /**
-   * Cancel scheduled campaign
-   */
   public static async cancelScheduledCampaign(campaignId: string): Promise<void> {
     const jobId = `scheduled-campaign-${campaignId}`;
     const job = await scheduledQueue.getJob(jobId);
@@ -540,9 +513,6 @@ export class QueueService {
     );
   }
 
-  /**
-   * Queue contact import job
-   */
   public static async queueImport(
     projectId: string,
     csvData: string,
@@ -557,12 +527,7 @@ export class QueueService {
     );
   }
 
-  /**
-   * Get import job status and progress
-   * @param jobId - The job ID
-   * @param projectId - The project ID to verify authorization
-   * @returns Job status or null if not found or unauthorized
-   */
+  /** Null when the job does not exist or belongs to another project */
   public static async getImportJobStatus(jobId: string, projectId: string) {
     const job = await importQueue.getJob(jobId);
 
@@ -590,9 +555,6 @@ export class QueueService {
     };
   }
 
-  /**
-   * Queue a Stripe meter event for reliable delivery with retries
-   */
   public static async queueMeterEvent(
     customerId: string,
     value: number,
@@ -622,9 +584,6 @@ export class QueueService {
     });
   }
 
-  /**
-   * Queue bulk contact action job
-   */
   public static async queueBulkContactAction(
     projectId: string,
     selector: BulkContactActionSelector,
@@ -639,12 +598,7 @@ export class QueueService {
     );
   }
 
-  /**
-   * Get bulk action job status and progress
-   * @param jobId - The job ID
-   * @param projectId - The project ID to verify authorization
-   * @returns Job status or null if not found or unauthorized
-   */
+  /** Null when the job does not exist or belongs to another project */
   public static async getBulkActionJobStatus(jobId: string, projectId: string) {
     const job = await bulkContactQueue.getJob(jobId);
 
@@ -672,9 +626,6 @@ export class QueueService {
     };
   }
 
-  /**
-   * Queue segment count update job
-   */
   public static async queueSegmentCountUpdate(projectId?: string): Promise<Job<SegmentCountJobData>> {
     return segmentCountQueue.add(
       'update-segment-counts',
@@ -685,9 +636,6 @@ export class QueueService {
     );
   }
 
-  /**
-   * Get queue statistics
-   */
   public static async getStats() {
     const [
       emailCounts,
@@ -730,9 +678,6 @@ export class QueueService {
     };
   }
 
-  /**
-   * Pause all queues (for maintenance)
-   */
   public static async pauseAll(): Promise<void> {
     await Promise.all([
       emailQueue.pause(),
@@ -748,9 +693,6 @@ export class QueueService {
     ]);
   }
 
-  /**
-   * Resume all queues
-   */
   public static async resumeAll(): Promise<void> {
     await Promise.all([
       emailQueue.resume(),
@@ -840,7 +782,6 @@ export class QueueService {
       signale.info(`[QUEUE] Cancelled ${ids.length} scheduled emails for project ${projectId}`);
     }
 
-    // Cancel all pending emails for this project
     const pendingEmails = await emailQueue.getJobs(['waiting', 'delayed']);
     for (const job of pendingEmails) {
       const email = await prisma.email.findUnique({
@@ -854,7 +795,6 @@ export class QueueService {
       }
     }
 
-    // Cancel all pending campaign batches for this project
     const campaignBatches = await campaignQueue.getJobs(['waiting', 'delayed']);
     for (const job of campaignBatches) {
       const campaign = await prisma.campaign.findUnique({
@@ -868,8 +808,8 @@ export class QueueService {
       }
     }
 
-    // Cancel every workflow execution still in progress. Removing their queued jobs alone left them
-    // WAITING forever, and re-enabling the project must not resume them either. Jobs still queued for
+    // Cancel every workflow execution still in progress: removing their queued jobs alone would leave
+    // them WAITING forever, and re-enabling the project must not resume them either. Jobs still queued for
     // them stay in Redis and do nothing when they fire, since the engine never moves a cancelled execution on.
     const cancelledExecutions = await prisma.workflowExecution.updateMany({
       where: {
@@ -923,9 +863,6 @@ export class QueueService {
     signale.info(`[QUEUE] Finished cancelling jobs for project ${projectId}`);
   }
 
-  /**
-   * Close all queue connections
-   */
   public static async closeAll(): Promise<void> {
     await Promise.all([
       emailQueue.close(),

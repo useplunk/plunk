@@ -224,9 +224,8 @@ export function ToolRecord({children}: {children: React.ReactNode}) {
 }
 
 /**
- * The explainer under the tool, as open columns with a rule above each. It
- * was six bordered cards on a grey band; the words are what search engines and
- * readers came for, and the boxes added nothing to them.
+ * The explainer under the tool, as open columns with a rule above each. The
+ * words are what search engines and readers came for; boxes add nothing.
  */
 export function ToolExplainer({
   title,
@@ -262,8 +261,7 @@ export function ToolExplainer({
 }
 
 /**
- * The other tools. Someone checking SPF usually needs DKIM and DMARC next,
- * and before this the only way to reach them was back through the index.
+ * The other tools. Someone checking SPF usually needs DKIM and DMARC next.
  */
 export function MoreTools({current}: {current: string}) {
   const others = TOOLS.filter(tool => tool.slug !== current);

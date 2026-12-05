@@ -1,8 +1,3 @@
-/**
- * Queue job data types
- * Centralized type definitions for all BullMQ job payloads
- */
-
 export * from './billing.js';
 export * from './email.js';
 export * from './campaign.js';

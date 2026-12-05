@@ -11,9 +11,6 @@ import {domainVerificationQueue} from '../services/QueueService.js';
 
 import {checkDomainVerifications} from './domain-verification.js';
 
-/**
- * Process domain verification job
- */
 async function processDomainVerification(job: Job<DomainVerificationJobData>): Promise<void> {
   signale.info(`[DOMAIN-VERIFICATION-WORKER] Starting domain verification job ${job.id}`);
 
@@ -26,9 +23,6 @@ async function processDomainVerification(job: Job<DomainVerificationJobData>): P
   }
 }
 
-/**
- * Create and export the domain verification worker
- */
 export function createDomainVerificationWorker(): Worker {
   const worker = new Worker<DomainVerificationJobData>(
     domainVerificationQueue.name,

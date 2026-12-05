@@ -121,7 +121,6 @@ export class Auth {
   @Post('signup')
   @CatchAsync
   public async signup(req: Request, res: Response, _next: NextFunction) {
-    // Check if signups are disabled
     if (DISABLE_SIGNUPS) {
       return res.json({
         success: false,
@@ -145,14 +144,12 @@ export class Auth {
         !verification.domainExists ||
         !verification.hasMxRecords
       ) {
-        // Build list of reasons for notification
         const reasons: string[] = [];
         if (verification.isDisposable) reasons.push('disposable email');
         if (verification.isPlusAddressed) reasons.push('plus addressing');
         if (!verification.domainExists) reasons.push('domain does not exist');
         if (!verification.hasMxRecords) reasons.push('no MX records');
 
-        // Send notification about failed signup attempt
         await NtfyService.notifyFailedSignupAttempt(email, reasons);
 
         return res.json({
@@ -182,7 +179,6 @@ export class Auth {
       },
     });
 
-    // Send notification about new user signup
     await NtfyService.notifyUserSignup(created_user.email, created_user.id);
 
     // Send email verification if platform emails are enabled
@@ -235,7 +231,6 @@ export class Auth {
   public async verifyEmail(req: Request, res: Response, _next: NextFunction) {
     const {token} = AuthenticationSchemas.verifyEmail.parse(req.body);
 
-    // Look up token in Redis
     const data = await redis.get(Keys.User.emailVerificationToken(token));
 
     if (!data) {
@@ -244,7 +239,6 @@ export class Auth {
 
     const {userId} = JSON.parse(data);
 
-    // Update user
     await prisma.user.update({
       where: {id: userId},
       data: {emailVerified: true},
@@ -271,7 +265,6 @@ export class Auth {
       return res.json({success: true, data: {message: 'Email already verified'}});
     }
 
-    // Check rate limit
     const rateLimitKey = Keys.User.emailVerificationRateLimit(userId);
     const count = await redis.get(rateLimitKey);
 
@@ -279,7 +272,6 @@ export class Auth {
       throw new RateLimitError('Too many verification emails sent. Please try again later.');
     }
 
-    // Generate token
     const token = randomBytes(32).toString('hex');
     await redis.setex(
       Keys.User.emailVerificationToken(token),
@@ -287,7 +279,6 @@ export class Auth {
       JSON.stringify({userId, email: user.email, createdAt: Date.now()}),
     );
 
-    // Send email
     const verificationUrl = `${DASHBOARD_URI}/auth/verify-email?token=${token}`;
     await sendPlatformEmail(
       user.email,
@@ -295,7 +286,6 @@ export class Auth {
       React.createElement(EmailVerificationEmail, {email: user.email, verificationUrl, landingUrl: LANDING_URI}),
     );
 
-    // Increment rate limit
     if (count) {
       await redis.incr(rateLimitKey);
     } else {
@@ -310,7 +300,6 @@ export class Auth {
   public async requestPasswordReset(req: Request, res: Response, _next: NextFunction) {
     const {email} = AuthenticationSchemas.requestPasswordReset.parse(req.body);
 
-    // Check rate limit
     const rateLimitKey = Keys.User.passwordResetRateLimit(email);
     const count = await redis.get(rateLimitKey);
 
@@ -319,7 +308,6 @@ export class Auth {
       return res.json({success: true, data: {message: 'If that email exists, a reset link has been sent'}});
     }
 
-    // Look up user
     const user = await UserService.email(email);
 
     // Only send email if user exists and is PASSWORD type
@@ -338,7 +326,6 @@ export class Auth {
         React.createElement(PasswordResetEmail, {email: user.email, resetUrl, landingUrl: LANDING_URI}),
       );
 
-      // Increment rate limit
       if (count) {
         await redis.incr(rateLimitKey);
       } else {
@@ -355,7 +342,6 @@ export class Auth {
   public async resetPassword(req: Request, res: Response, _next: NextFunction) {
     const {token, newPassword} = AuthenticationSchemas.resetPassword.parse(req.body);
 
-    // Look up token
     const data = await redis.get(Keys.User.passwordResetToken(token));
 
     if (!data) {
@@ -364,14 +350,12 @@ export class Auth {
 
     const {userId} = JSON.parse(data);
 
-    // Get user and verify type
     const user = await prisma.user.findUnique({where: {id: userId}});
 
     if (!user || user.type !== 'PASSWORD') {
       throw new BadRequest('Invalid reset token');
     }
 
-    // Hash new password and update
     const hashedPassword = await AuthService.generateHash(newPassword);
     await prisma.user.update({
       where: {id: userId},

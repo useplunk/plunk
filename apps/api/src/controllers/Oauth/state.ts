@@ -18,7 +18,6 @@ function stateCookieOptions(maxAge: number) {
  * Generate an OAuth `state` value and bind it to this browser with a short-lived cookie.
  * Without it, an attacker can complete the flow with their own provider account and send the
  * victim the callback URL, signing the victim into the attacker's Plunk account (login CSRF).
- * @param res The express response object
  */
 export function issueOAuthState(res: Response): string {
   const state = randomBytes(32).toString('hex');
@@ -28,8 +27,6 @@ export function issueOAuthState(res: Response): string {
 
 /**
  * Check the callback's `state` against the cookie set by `issueOAuthState`, and clear the cookie so it is single use
- * @param req The express request object
- * @param res The express response object
  */
 export function verifyOAuthState(req: Request, res: Response): boolean {
   const expected: unknown = req.cookies?.[OAUTH_STATE_COOKIE];

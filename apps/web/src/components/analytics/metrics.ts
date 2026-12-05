@@ -64,10 +64,6 @@ export const METRICS: MetricDefinition[] = [
 
 export const metric = (key: MetricKey) => METRICS.find(m => m.key === key)!;
 
-// =============================================================================
-// FORMATTING
-// =============================================================================
-
 export function formatCount(n: number): string {
   return n.toLocaleString('en-US');
 }

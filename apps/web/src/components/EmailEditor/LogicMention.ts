@@ -151,8 +151,8 @@ function logicItems(query: string): LogicBlock[] {
  * Offer ready-made Liquid blocks when the author types `{%`.
  *
  * The `{{` menu works because it is populated from the project's real contact fields —
- * nothing has to be remembered. Control flow had no equivalent: you had to know the
- * syntax, spell `endif` correctly, and close what you opened.
+ * nothing has to be remembered. This gives control flow the same: no syntax to recall, no
+ * `endif` to spell, nothing left unclosed.
  */
 export const LogicMention = Extension.create({
   name: 'logicMention',

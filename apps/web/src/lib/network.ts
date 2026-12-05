@@ -31,7 +31,6 @@ export class network {
   ): Promise<T> {
     const url = path.startsWith('http') ? path : API_URI + path;
 
-    // Get active project ID from localStorage
     const activeProjectId = typeof window !== 'undefined' ? localStorage.getItem('activeProjectId') : null;
 
     const headers: Record<string, string> = {};
@@ -57,16 +56,13 @@ export class network {
     const res = (await response.json()) as ApiResponse;
 
     if (response.status >= 400) {
-      // Check if this is an email verification required error
       if (res.error?.code === 'EMAIL_VERIFICATION_REQUIRED') {
-        // Redirect to verification page
         if (typeof window !== 'undefined' && !window.location.href.includes('/auth/verify-email')) {
           window.location.href = '/auth/verify-email';
         }
         throw new Error(res.error.message ?? 'Please verify your email address to continue');
       }
 
-      // Extract error message from standardized error response or fall back to direct message property
       const errorMessage = res.error?.message ?? res.message ?? 'Something went wrong!';
       throw new Error(errorMessage);
     }
@@ -81,7 +77,6 @@ export class network {
   public static async upload<T>(method: 'POST' | 'PUT' | 'PATCH', path: string, formData: FormData): Promise<T> {
     const url = path.startsWith('http') ? path : API_URI + path;
 
-    // Get active project ID from localStorage
     const activeProjectId = typeof window !== 'undefined' ? localStorage.getItem('activeProjectId') : null;
 
     const headers: Record<string, string> = {};
@@ -100,16 +95,13 @@ export class network {
     const res = (await response.json()) as ApiResponse;
 
     if (response.status >= 400) {
-      // Check if this is an email verification required error
       if (res.error?.code === 'EMAIL_VERIFICATION_REQUIRED') {
-        // Redirect to verification page
         if (typeof window !== 'undefined') {
           window.location.href = '/auth/verify-email';
         }
         throw new Error(res.error.message ?? 'Please verify your email address to continue');
       }
 
-      // Extract error message from standardized error response or fall back to direct message property
       const errorMessage = res.error?.message ?? res.message ?? 'Something went wrong!';
       throw new Error(errorMessage);
     }

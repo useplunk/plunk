@@ -1,8 +1,4 @@
 /**
- * Contact subscription types
- */
-
-/**
  * How long a recipient asked to stop receiving email for.
  *
  * A fixed set rather than an arbitrary date because the endpoint that accepts it is
@@ -25,7 +21,7 @@ export type SnoozeDuration = (typeof SNOOZE_DURATIONS)[number];
  * `WAIT_FOR_EVENT` steps, the activity feed and the campaign opt-out counters all read them
  * already, and a sender who wants to treat a snooze differently branches on this field.
  *
- * `bounce` and `complaint` predate this type and are written by the SES webhook.
+ * `bounce` and `complaint` are written by the SES webhook.
  */
 export type SubscriptionChangeReason = 'bounce' | 'complaint' | 'snooze' | 'snooze_expired';
 

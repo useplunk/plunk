@@ -45,9 +45,9 @@ export function getSuggestionFields(): ContactField[] {
 /**
  * Describe a field in the terms that decide whether a template works.
  *
- * Coverage is the number that matters and was previously not surfaced anywhere: a
- * `{{plan}}` that only 4% of contacts carry renders blank for everyone else, and the
- * only way to find that out used to be sending the campaign.
+ * Coverage is the number that matters: a `{{plan}}` that only 4% of contacts carry
+ * renders blank for everyone else, and otherwise the only way to find that out is
+ * sending the campaign.
  */
 function describe(field: ContactField): string | undefined {
   const type = TYPE_LABELS[field.type] ?? 'text';

@@ -26,11 +26,9 @@ export function KeyValueEditor({initialData, onChange}: KeyValueEditorProps) {
     return [];
   });
 
-  // Notify parent of changes based on given pairs
   const notifyChange = (updatedPairs: KeyValuePair[]) => {
     if (!onChange) return;
 
-    // Filter out empty pairs
     const validPairs = updatedPairs.filter(pair => pair.key.trim() !== '');
 
     if (validPairs.length === 0) {

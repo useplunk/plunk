@@ -2,9 +2,8 @@ import dotenv from 'dotenv';
 dotenv.config({quiet: true});
 
 /**
- * Safely parse environment variables
- * @param key The key
- * @param defaultValue An optional default value if the environment variable does not exist
+ * Read an environment variable, falling back to `defaultValue` when it is unset or empty.
+ * Throws when there is no value and no default.
  */
 export function validateEnv<T extends string = string>(key: keyof NodeJS.ProcessEnv, defaultValue?: T): T {
   const value = process.env[key] as T | undefined;
@@ -134,7 +133,7 @@ export const PLUNK_ENABLED = PLUNK_API_KEY !== '' && PLUNK_FROM_ADDRESS !== '';
 export const AUTO_PROJECT_DISABLE = validateEnv('AUTO_PROJECT_DISABLE', 'true') === 'true';
 
 // Self-hosting Configuration (optional)
-// Controls whether new user signups are allowed (default: false)
+// When true, new user signups are refused (default: false)
 export const DISABLE_SIGNUPS = process.env.DISABLE_SIGNUPS === 'true';
 // Controls whether email validation checks are performed on signup (default: false)
 export const VERIFY_EMAIL_ON_SIGNUP = process.env.VERIFY_EMAIL_ON_SIGNUP === 'true';

@@ -344,7 +344,7 @@ export default function Index() {
     );
   }, []);
 
-  // totalCampaigns intentionally unused — replaced by Deliverability card below
+  // totalCampaigns is unused: the Deliverability card below takes its slot
   void totalCampaigns;
 
   const stats = [
@@ -408,7 +408,6 @@ export default function Index() {
             billingEnabled={Boolean(config?.features.billing.enabled)}
           />
 
-          {/* Header */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">{greeting}</h1>
@@ -417,7 +416,6 @@ export default function Index() {
             <LivePulse count={liveCount} />
           </div>
 
-          {/* Stats Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {stats.map((stat, index) => {
               const Icon = stat.icon;
@@ -454,7 +452,6 @@ export default function Index() {
               );
             })}
 
-            {/* Deliverability health */}
             <motion.div
               initial={{opacity: 0, y: 4}}
               animate={{opacity: 1, y: 0}}

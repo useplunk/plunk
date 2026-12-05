@@ -234,7 +234,6 @@ export default function SegmentsPage() {
       <NextSeo title="Segments" />
       <DashboardLayout>
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1 min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Segments</h1>
@@ -274,7 +273,6 @@ export default function SegmentsPage() {
             </div>
           </div>
 
-          {/* Segments */}
           {isLoading ? (
             <Card>
               <CardContent className="pt-6">

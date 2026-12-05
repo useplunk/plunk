@@ -102,9 +102,6 @@ export class TestFactories {
     this.prisma = getPrismaClient();
   }
 
-  /**
-   * Create a test user
-   */
   async createUser(options: UserFactoryOptions = {}) {
     const email = options.email || `user-${uniqueId()}@test.com`;
     const password = options.password || 'password123';
@@ -121,9 +118,6 @@ export class TestFactories {
     });
   }
 
-  /**
-   * Create a test project
-   */
   async createProject(options: ProjectFactoryOptions = {}) {
     return this.prisma.project.create({
       data: {
@@ -139,9 +133,6 @@ export class TestFactories {
     });
   }
 
-  /**
-   * Create a user with a project
-   */
   async createUserWithProject(userOptions: UserFactoryOptions = {}, projectOptions: ProjectFactoryOptions = {}) {
     const user = await this.createUser(userOptions);
     const project = await this.createProject(projectOptions);
@@ -157,9 +148,6 @@ export class TestFactories {
     return {user, project};
   }
 
-  /**
-   * Create a test contact
-   */
   async createContact(options: ContactFactoryOptions) {
     return this.prisma.contact.create({
       data: {
@@ -175,7 +163,6 @@ export class TestFactories {
    * Create multiple contacts using bulk insert for better performance and memory efficiency
    */
   async createContacts(projectId: string, count: number, baseOptions: Partial<ContactFactoryOptions> = {}) {
-    // Use createMany for bulk insert to avoid memory issues
     const contactsData = Array.from({length: count}, (_, i) => ({
       projectId,
       email: `contact-${i}-${uniqueId()}@test.com`,
@@ -196,9 +183,6 @@ export class TestFactories {
     });
   }
 
-  /**
-   * Create a test template
-   */
   async createTemplate(options: TemplateFactoryOptions) {
     return this.prisma.template.create({
       data: {
@@ -213,9 +197,6 @@ export class TestFactories {
     });
   }
 
-  /**
-   * Create a test campaign
-   */
   async createCampaign(options: CampaignFactoryOptions) {
     return this.prisma.campaign.create({
       data: {
@@ -241,7 +222,6 @@ export class TestFactories {
     scheduledFor?: Date,
     options?: Partial<CampaignFactoryOptions>,
   ) {
-    // Support both calling conventions
     let campaignOptions: CampaignFactoryOptions;
 
     if (typeof projectIdOrOptions === 'string') {
@@ -307,7 +287,6 @@ export class TestFactories {
       error?: string | null;
     }>,
   ) {
-    // Support both calling conventions
     let options: {
       projectId: string;
       contactId: string;
@@ -407,11 +386,7 @@ export class TestFactories {
     });
   }
 
-  /**
-   * Create a workflow step
-   */
   async createWorkflowStep(options: WorkflowStepFactoryOptions) {
-    // Build config based on step type
     let config = options.config;
     if (!config) {
       switch (options.type) {
@@ -441,9 +416,6 @@ export class TestFactories {
     });
   }
 
-  /**
-   * Create a workflow execution
-   */
   async createWorkflowExecution(
     workflowId: string,
     contactId: string,
@@ -462,9 +434,6 @@ export class TestFactories {
     });
   }
 
-  /**
-   * Create a complete workflow with steps
-   */
   async createWorkflowWithSteps(
     projectId: string,
     steps: Array<{
@@ -481,7 +450,6 @@ export class TestFactories {
     for (let i = 0; i < steps.length; i++) {
       const stepData = steps[i];
 
-      // Build config based on provided data or step type
       let config = stepData.config;
       if (!config) {
         switch (stepData.type) {
@@ -548,9 +516,6 @@ export class TestFactories {
     });
   }
 
-  /**
-   * Create an event
-   */
   async createEvent(
     projectId: string,
     contactId: string,
@@ -569,9 +534,6 @@ export class TestFactories {
     });
   }
 
-  /**
-   * Create a domain
-   */
   async createDomain(options: DomainFactoryOptions) {
     return this.prisma.domain.create({
       data: {

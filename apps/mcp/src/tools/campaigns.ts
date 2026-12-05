@@ -30,8 +30,7 @@ interface Campaign {
  * `GET /campaigns` returns the page unwrapped. Reading through the envelope in
  * one place keeps that inconsistency out of the individual tools — and matters
  * for more than tidiness: the send confirmation reads the recipient count off
- * this object, and silently showed "its SEGMENT audience" for every campaign
- * while it was reading the envelope instead of the campaign.
+ * this object, so reading the envelope would show the wrong audience.
  */
 async function getCampaign(client: PlunkClient, id: string): Promise<Campaign> {
   const response = await client.request<Campaign | {success: boolean; data: Campaign}>({

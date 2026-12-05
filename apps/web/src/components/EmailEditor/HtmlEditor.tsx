@@ -10,7 +10,6 @@ interface HtmlEditorProps {
 }
 
 export function HtmlEditor({value, onChange, placeholder}: HtmlEditorProps) {
-  // Custom theme configuration for better integration with the app
   const theme = EditorView.theme({
     '&': {
       fontSize: '14px',
@@ -57,12 +56,11 @@ export function HtmlEditor({value, onChange, placeholder}: HtmlEditorProps) {
     },
   });
 
-  // Extensions with HTML support and line numbers
   const extensions = useMemo(
     () => [
       html(),
       theme,
-      EditorView.lineWrapping, // Enable line wrapping for long lines
+      EditorView.lineWrapping,
     ],
     [theme],
   );

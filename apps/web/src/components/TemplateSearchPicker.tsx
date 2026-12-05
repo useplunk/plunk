@@ -7,7 +7,6 @@ import {useCallback, useRef, useState} from 'react';
 import useSWR from 'swr';
 
 interface TemplateSearchPickerProps {
-  /** Currently selected template ID */
   value: string;
   /** Display name for the pre-selected template (avoids a fetch just to show the name) */
   initialName?: string;

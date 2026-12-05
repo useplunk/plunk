@@ -1,10 +1,3 @@
-/**
- * Email verification types
- */
-
-/**
- * Result of email address verification
- */
 export interface EmailVerificationResult {
   email: string;
   valid: boolean;

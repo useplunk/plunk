@@ -69,7 +69,6 @@ export function SmtpSettings({smtpConfig}: SmtpSettingsProps) {
         </CardHeader>
         <CardContent>
           <div className="space-y-6">
-            {/* Server Details */}
             <div className="space-y-4">
               <div>
                 <label className="text-sm font-medium text-neutral-700 block mb-2">SMTP server</label>
@@ -114,7 +113,6 @@ export function SmtpSettings({smtpConfig}: SmtpSettingsProps) {
               </div>
             </div>
 
-            {/* Credentials */}
             <div className="pt-4 border-t border-neutral-200">
               <h3 className="text-sm font-semibold text-neutral-900 mb-4">Authentication credentials</h3>
               <div className="space-y-4">

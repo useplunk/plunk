@@ -14,12 +14,8 @@ interface FeatureLink {
 }
 
 /**
- * The features menu, flat.
- *
- * It used to group six items under four mono headings with rules under each,
- * two of which held a single item, so the panel was mostly scaffolding. Six
- * links read fine on their own in two columns; order is row-major, so the
- * automation and audience features lead.
+ * The features menu, flat: six links in two columns. Order is row-major, so
+ * the automation and audience features lead.
  */
 const features: FeatureLink[] = [
   {
@@ -107,7 +103,7 @@ function FeatureRow({item, onNavigate}: {item: FeatureLink; onNavigate: () => vo
   );
 }
 
-/** GitHub's mark; lucide no longer ships brand icons. */
+/** GitHub's mark; lucide ships no brand icons. */
 function GitHubMark({className}: {className?: string}) {
   return (
     <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -122,9 +118,6 @@ function GitHubMark({className}: {className?: string}) {
 
 const REPO_URL = 'https://github.com/useplunk/plunk';
 
-/**
- *
- */
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
@@ -159,9 +152,7 @@ export default function Navbar() {
 
   /**
    * Escape closes and returns focus to the trigger, and a click anywhere
-   * outside dismisses. Previously the panel opened on mouseenter alone: it had
-   * no click handler, no aria-expanded and no key handling, so a keyboard user
-   * could not open it at all.
+   * outside dismisses.
    */
   useEffect(() => {
     if (!featuresOpen) return;
@@ -248,9 +239,8 @@ export default function Navbar() {
                         // The 12px gap below the trigger is padding on this
                         // wrapper rather than a margin on the card, so the
                         // pointer stays inside the hover region while it travels
-                        // from the button to the panel. As a margin it was a dead
-                        // zone: crossing it fired mouseleave and shut the menu
-                        // before you could reach an item.
+                        // from the button to the panel. A margin would be a dead
+                        // zone: crossing it fires mouseleave and shuts the menu.
                         className={'absolute left-0 top-full z-50 pt-3'}
                       >
                         <div
@@ -326,8 +316,6 @@ export default function Navbar() {
             </div>
 
             <div className="hidden items-center gap-6 md:flex">
-              {/* The star count is the one stat from the old hero strip worth
-                  keeping, and it belongs next to the repository it counts. */}
               <a
                 href={REPO_URL}
                 target={'_blank'}
@@ -397,9 +385,8 @@ export default function Navbar() {
         <AnimatePresence>
           {mobileOpen && (
             <motion.div
-              // aria-controls on the trigger already pointed at "mobile-menu",
-              // but nothing carried that id, so the reference dangled. The key
-              // is what lets AnimatePresence run the exit and unmount it.
+              // The id is the target of the trigger's aria-controls. The key is
+              // what lets AnimatePresence run the exit and unmount it.
               key={'mobile-menu'}
               id={'mobile-menu'}
               initial={{height: 0, opacity: 0}}

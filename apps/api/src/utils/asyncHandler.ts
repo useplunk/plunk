@@ -10,8 +10,8 @@ import type {NextFunction, Request, Response} from 'express';
  * public async myMethod(req: Request, res: Response) { ... }
  *
  * This decorator ensures all errors (sync and async) thrown in the method
- * are caught and passed to the Express error middleware, fixing the hanging
- * request issue when Zod validation fails.
+ * are caught and passed to the Express error middleware; without it a thrown
+ * error (e.g. a failed Zod parse) leaves the request hanging.
  */
 export function CatchAsync(target: object, propertyKey: string, descriptor: PropertyDescriptor) {
   const originalMethod = descriptor.value;

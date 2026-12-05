@@ -1,12 +1,5 @@
-/**
- * Shared date formatting and manipulation utilities
- */
-
 import dayjs from 'dayjs';
 
-/**
- * Get the user's timezone
- */
 export function getUserTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
@@ -23,31 +16,19 @@ export function formatDateTimeLocal(date: Date): string {
   return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
-/**
- * Schedule presets for quick date/time selection
- */
 export const schedulePresets = {
-  /**
-   * In 1 hour from now
-   */
   inOneHour: (): string => {
     const date = new Date();
     date.setHours(date.getHours() + 1);
     return formatDateTimeLocal(date);
   },
 
-  /**
-   * In 3 hours from now
-   */
   inThreeHours: (): string => {
     const date = new Date();
     date.setHours(date.getHours() + 3);
     return formatDateTimeLocal(date);
   },
 
-  /**
-   * Tomorrow at 9 AM
-   */
   tomorrowAt9AM: (): string => {
     const date = new Date();
     date.setDate(date.getDate() + 1);
@@ -55,9 +36,6 @@ export const schedulePresets = {
     return formatDateTimeLocal(date);
   },
 
-  /**
-   * Tomorrow at 2 PM
-   */
   tomorrowAt2PM: (): string => {
     const date = new Date();
     date.setDate(date.getDate() + 1);
@@ -88,9 +66,6 @@ export const schedulePresets = {
   },
 };
 
-/**
- * Format a date for display (full date and time)
- */
 export function formatFullDateTime(date: Date): string {
   return date.toLocaleString(undefined, {
     dateStyle: 'full',
@@ -98,9 +73,6 @@ export function formatFullDateTime(date: Date): string {
   });
 }
 
-/**
- * Format a date for display in UTC
- */
 export function formatUTCDateTime(date: Date): string {
   return date.toLocaleString(undefined, {
     dateStyle: 'medium',
@@ -118,11 +90,9 @@ export function formatRelativeTime(date: Date | string): string {
   const then = dayjs(date);
   const secondsAgo = now.diff(then, 'second');
 
-  // If less than 60 seconds, show "just now"
   if (secondsAgo < 60) {
     return 'just now';
   }
 
-  // Otherwise use standard relative time
   return then.fromNow();
 }

@@ -46,22 +46,18 @@ export function DataManagementSettings() {
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Fetch contact fields
   const {data: fieldsData, mutate: mutateFields} = useSWR<ContactFieldsResponse>(
     activeProject?.id ? `/contacts/fields` : null,
   );
 
-  // Fetch event names
   const {data: eventsData, mutate: mutateEvents} = useSWR<{eventNames: string[]}>(
     activeProject?.id ? `/events/names` : null,
   );
 
-  // Fetch field usage for selected field
   const {data: fieldUsage} = useSWR<FieldUsage>(
     selectedField ? `/contacts/fields/${encodeURIComponent(selectedField)}/usage` : null,
   );
 
-  // Fetch event usage for selected event
   const {data: eventUsage} = useSWR<EventUsage>(
     selectedEvent ? `/events/${encodeURIComponent(selectedEvent)}/usage` : null,
   );
@@ -131,7 +127,6 @@ export function DataManagementSettings() {
 
   return (
     <div className="space-y-6">
-      {/* Custom Contact Fields */}
       <Card>
         <CardHeader>
           <CardTitle>Custom contact fields</CardTitle>
@@ -179,7 +174,6 @@ export function DataManagementSettings() {
         </CardContent>
       </Card>
 
-      {/* Custom Events */}
       <Card>
         <CardHeader>
           <CardTitle>Custom events</CardTitle>

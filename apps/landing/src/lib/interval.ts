@@ -2,11 +2,6 @@ import {useEffect, useLayoutEffect, useRef} from 'react';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-/**
- *
- * @param callback
- * @param delay
- */
 function useInterval(callback: () => void, delay: number | null) {
   const savedCallback = useRef(callback);
 
@@ -15,10 +10,8 @@ function useInterval(callback: () => void, delay: number | null) {
     savedCallback.current = callback;
   }, [callback]);
 
-  // Set up the interval.
   useEffect(() => {
-    // Don't schedule if no delay is specified.
-    // Note: 0 is a valid value for delay.
+    // null pauses the interval; 0 is a valid delay.
     if (!delay && delay !== 0) {
       return;
     }

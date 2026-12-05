@@ -48,10 +48,6 @@ type WorkflowStepWithTransitions = WorkflowStep & {
   }>;
 };
 
-/**
- * Core Workflow Execution Engine
- * Handles the execution of workflows step by step
- */
 export class WorkflowExecutionService {
   /**
    * Process a single step execution
@@ -93,15 +89,13 @@ export class WorkflowExecutionService {
     // For WAITING executions, check if this is a delayed step that's ready to execute
     if (initialExecution.status === WorkflowExecutionStatus.WAITING) {
       signale.info(`[WORKFLOW] Execution ${executionId} is WAITING, resuming from delay`);
-      // This is a delayed step - continue with execution
     } else if (initialExecution.status !== WorkflowExecutionStatus.RUNNING) {
       signale.info(
         `[WORKFLOW] Execution ${executionId} already completed or cancelled with status ${initialExecution.status}, skipping`,
       );
-      return; // Already completed or cancelled
+      return;
     }
 
-    // Check if project is disabled
     if (initialExecution.workflow.project.disabled) {
       signale.warn(
         `[WORKFLOW] Project ${initialExecution.workflow.projectId} (${initialExecution.workflow.project.name}) is disabled, cancelling workflow execution ${executionId}`,
@@ -117,7 +111,6 @@ export class WorkflowExecutionService {
       return;
     }
 
-    // Check if workflow is disabled
     // Note: We allow running executions to complete even if workflow is disabled
     // This prevents disruption to contacts who are already in the workflow
     // Only NEW executions are prevented when workflow is disabled (see startExecution in WorkflowService)
@@ -226,13 +219,12 @@ export class WorkflowExecutionService {
     let stepCompleted = false;
 
     try {
-      // Execute the step based on its type
       signale.info(`[WORKFLOW] Executing step ${stepId} of type ${step.type}`);
       const result = await this.executeStep(step, execution, stepExecution);
       signale.info(`[WORKFLOW] Step ${stepId} executed successfully`);
 
       // Check if step is in a waiting state (WAIT_FOR_EVENT steps only)
-      // DELAY steps now mark themselves as COMPLETED and queue the next step
+      // DELAY steps mark themselves as COMPLETED and queue the next step
       const updatedStepExecution = await prisma.workflowStepExecution.findUnique({
         where: {id: stepExecution.id},
       });
@@ -292,7 +284,6 @@ export class WorkflowExecutionService {
           : {status: StepExecutionStatus.FAILED, completedAt: new Date(), error: message},
       });
 
-      // Mark workflow execution as failed
       const failedExecution = await prisma.workflowExecution.update({
         where: {id: executionId},
         data: {
@@ -314,7 +305,6 @@ export class WorkflowExecutionService {
         },
       });
 
-      // Send notification about workflow execution failure
       await NtfyService.notifyWorkflowExecutionFailed(
         failedExecution.workflow.name,
         failedExecution.workflow.project.name,
@@ -332,7 +322,6 @@ export class WorkflowExecutionService {
    * Called by BullMQ worker when timeout job executes
    */
   public static async processTimeout(executionId: string, stepId: string, stepExecutionId: string): Promise<void> {
-    // Fetch the step execution
     const stepExecution = await prisma.workflowStepExecution.findUnique({
       where: {id: stepExecutionId},
       include: {
@@ -545,15 +534,11 @@ export class WorkflowExecutionService {
           signale.warn(`[WORKFLOW] Could not cancel the timeout of step execution ${stepExecution.id}:`, error);
         }
 
-        // Continue workflow
         await this.processNextSteps(stepExecution.execution, stepExecution.step, {eventReceived: true});
       }
     }
   }
 
-  /**
-   * Execute a specific step based on its type
-   */
   private static async executeStep(
     step: WorkflowStepWithTemplate,
     execution: WorkflowExecutionWithRelations,
@@ -600,8 +585,6 @@ export class WorkflowExecutionService {
     _stepExecution: WorkflowStepExecution,
     config: StepConfig,
   ): Promise<StepResult> {
-    // Trigger step is just the entry point, it doesn't do anything
-    // But we can log or track that the workflow started
     const eventName = config && typeof config === 'object' && 'eventName' in config ? config.eventName : 'manual';
     return {
       triggered: true,
@@ -623,7 +606,6 @@ export class WorkflowExecutionService {
       throw new Error('No template configured for SEND_EMAIL step');
     }
 
-    // Parse and validate step config using schema
     const stepConfig = WorkflowStepConfigSchemas.sendEmail.parse(config);
     const recipientConfig = stepConfig.recipient || {type: 'CONTACT' as const};
 
@@ -634,7 +616,6 @@ export class WorkflowExecutionService {
         ? (contact.data as Record<string, unknown>)
         : {};
 
-    // Render template with contact data
     const executionContext =
       execution.context && typeof execution.context === 'object' && !Array.isArray(execution.context)
         ? (execution.context as Record<string, unknown>)
@@ -655,11 +636,9 @@ export class WorkflowExecutionService {
     const renderedSubject = this.renderTemplate(step.template.subject, variables);
     const renderedBody = this.renderTemplate(step.template.body, variables);
 
-    // Determine recipient email
     // Schema validation ensures customEmail exists when type is CUSTOM
     const recipientEmail = recipientConfig.type === 'CUSTOM' ? recipientConfig.customEmail! : contact.email;
 
-    // Send email via EmailService
     const email = await EmailService.sendWorkflowEmail({
       projectId: execution.workflow.projectId,
       contactId: contact.id, // Keep original contact for tracking
@@ -671,7 +650,6 @@ export class WorkflowExecutionService {
       from: step.template.from,
       fromName: step.template.fromName || undefined,
       replyTo: step.template.replyTo || undefined,
-      // Pass custom recipient email if specified
       recipientEmail: recipientConfig.type === 'CUSTOM' ? recipientConfig.customEmail : undefined,
     });
 
@@ -694,7 +672,6 @@ export class WorkflowExecutionService {
   ): Promise<StepResult> {
     const {amount, unit} = WorkflowStepConfigSchemas.delay.parse(config);
 
-    // Calculate delay in milliseconds
     let delayMs = 0;
 
     switch (unit) {
@@ -767,10 +744,8 @@ export class WorkflowExecutionService {
   ): Promise<StepResult> {
     const {eventName, timeout} = WorkflowStepConfigSchemas.waitForEvent.parse(config);
 
-    // Calculate timeout
     const timeoutDate = timeout ? new Date(Date.now() + timeout * 1000) : null;
 
-    // Update step execution to waiting
     await prisma.workflowStepExecution.update({
       where: {id: stepExecution.id},
       data: {
@@ -782,7 +757,6 @@ export class WorkflowExecutionService {
     // Update workflow execution to waiting (a cancelled one stays cancelled; what is queued below then does nothing)
     await this.updateUnlessCancelled(_execution.id, {status: WorkflowExecutionStatus.WAITING});
 
-    // Queue timeout handler if timeout is specified
     if (timeout && timeout > 0) {
       const timeoutMs = timeout * 1000;
       await QueueService.queueWorkflowTimeout(_execution.id, _step.id, stepExecution.id, timeoutMs);
@@ -806,7 +780,6 @@ export class WorkflowExecutionService {
   ): Promise<StepResult> {
     const parsed = WorkflowStepConfigSchemas.condition.parse(config);
 
-    // Get the value to evaluate
     const contact = execution.contact;
     const contactData =
       contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)
@@ -987,8 +960,7 @@ export class WorkflowExecutionService {
    * IPv6 is range-checked on the parsed hextets rather than by string prefix, so
    * alternate spellings of the same address cannot slip through. Transition
    * mechanisms that embed an IPv4 address (IPv4-mapped, IPv4-compatible, 6to4,
-   * NAT64, Teredo) are unwrapped and the embedded IPv4 re-validated — otherwise
-   * e.g. `2002:a9fe:a9fe::` would reach 169.254.169.254 unblocked.
+   * NAT64, Teredo) are unwrapped and the embedded IPv4 re-validated.
    */
   private static isPrivateIp(ip: string): boolean {
     if (net.isIPv4(ip)) {
@@ -1046,8 +1018,7 @@ export class WorkflowExecutionService {
   /**
    * Every webhook connection resolves its hostname through this lookup, so the
    * address that passes the private-IP check is the address the socket connects
-   * to. Validating with a separate lookup before fetch() let a DNS server answer
-   * public to the check and internal to the connection (DNS rebinding).
+   * to, which rules out DNS rebinding.
    * All addresses are checked, so a name with one public and one internal
    * record is rejected rather than relying on which one gets tried first.
    * The caller's family and hints are passed through, so a socket that asks for
@@ -1157,7 +1128,6 @@ export class WorkflowExecutionService {
   ): Promise<StepResult> {
     const {url, method, headers, body} = WorkflowStepConfigSchemas.webhook.parse(config);
 
-    // Prepare webhook payload
     const contact = execution.contact;
     const contactData =
       contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)
@@ -1169,10 +1139,6 @@ export class WorkflowExecutionService {
         : {};
     const context = execution.context || {};
 
-    // Render scope: SEND_EMAIL's scope (id, email, contact data, execution
-    // context, subscribe/unsubscribe/manage URLs) plus a webhook-only
-    // `event` namespace carrying the trigger event payload. `method` is
-    // intentionally NOT rendered — it must remain a literal HTTP verb.
     const variables = {
       id: contact.id,
       email: contact.email,
@@ -1208,7 +1174,6 @@ export class WorkflowExecutionService {
       event: context, // Include event data that triggered the workflow
     };
 
-    // Make HTTP request
     const response = await WorkflowExecutionService.safeFetch(renderedUrl, {
       method,
       headers: {
@@ -1324,9 +1289,6 @@ export class WorkflowExecutionService {
     };
   }
 
-  /**
-   * Process next steps based on transitions
-   */
   private static async processNextSteps(
     execution: WorkflowExecutionWithRelations,
     currentStep: WorkflowStepWithTransitions,
@@ -1359,7 +1321,6 @@ export class WorkflowExecutionService {
         break;
       }
 
-      // If condition exists, evaluate it
       // For CONDITION steps, check the branch
       if (
         stepResult.branch &&
@@ -1393,7 +1354,6 @@ export class WorkflowExecutionService {
       return;
     }
 
-    // Update current step and continue execution
     if (
       !(await this.updateUnlessCancelled(execution.id, {
         currentStepId: nextStep.id,
@@ -1403,7 +1363,6 @@ export class WorkflowExecutionService {
       return;
     }
 
-    // Process the next step
     // All steps are processed immediately - DELAY and WAIT_FOR_EVENT will pause the workflow internally
     await this.processStepExecution(execution.id, nextStep.id);
   }
@@ -1429,10 +1388,6 @@ export class WorkflowExecutionService {
     return count > 0;
   }
 
-  /**
-   * Helper: Render template with variables
-   * Uses shared template rendering from @plunk/shared
-   */
   private static renderTemplate(template: string, variables: Record<string, unknown>): string {
     return renderTemplate(template, variables);
   }
@@ -1441,9 +1396,8 @@ export class WorkflowExecutionService {
    * Helper: Resolve field value from object using dot notation
    */
   public static resolveField(field: string, data: Record<string, unknown>): unknown {
-    // Handle legacy "contact.data.X" format by converting to "data.X"
-    // The UI historically showed examples like "contact.data.plan" but the field structure
-    // has "data" as a top-level key, not nested under "contact"
+    // Accept the legacy "contact.data.X" format by converting to "data.X": "data" is a
+    // top-level key, not nested under "contact"
     let normalizedField = field;
     if (field.startsWith('contact.data.')) {
       normalizedField = field.substring(8); // Remove "contact." prefix, leaving "data.X"
@@ -1463,9 +1417,6 @@ export class WorkflowExecutionService {
     return value;
   }
 
-  /**
-   * Helper: Evaluate condition
-   */
   private static evaluateCondition(actualValue: unknown, operator: string, expectedValue: unknown): boolean {
     switch (operator) {
       case 'equals':
@@ -1524,16 +1475,12 @@ export class WorkflowExecutionService {
     }
   }
 
-  /**
-   * Helper: Evaluate transition condition
-   */
   private static evaluateTransitionCondition(
     _condition: Prisma.JsonValue,
     _stepResult: StepResult,
     _execution: WorkflowExecutionWithRelations,
   ): boolean {
-    // Implement custom transition condition logic here
-    // For now, return false as default
+    // No custom transition conditions exist yet; only unconditional and branch transitions are followed
     return false;
   }
 }

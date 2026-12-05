@@ -3,7 +3,8 @@ import {isAutomaticOpen} from '../Webhooks';
 
 /**
  * SES marks each Open with `isBotEvent`. Only an exact "Likely" leaves an open out: anything SES
- * does not mark that way counts, as every open did before the mark existed.
+ * does not mark that way counts.
+
  */
 describe('isAutomaticOpen', () => {
   it('leaves out an open SES marks as likely automated', () => {

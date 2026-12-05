@@ -74,7 +74,6 @@ function parseSpfRecord(record: string): ParsedSpf {
     mechanisms.push({qualifier, type, value});
   }
 
-  // Analyze
   if (!allMechanism) {
     issues.push({
       type: 'warning',

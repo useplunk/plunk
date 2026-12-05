@@ -7,7 +7,8 @@ import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {WorkflowExecutionService} from '../WorkflowExecutionService.js';
 
 /**
- * DNS rebinding (GHSA-vgpm-vj5m-fxj9): the hostname must be resolved once, and
+ * DNS rebinding: the hostname must be resolved once, and
+
  * the socket must connect to the address that passed the private-IP check.
  *
  * A loopback fixture stands in for a public host: isPrivateIp is told that

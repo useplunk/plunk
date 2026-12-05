@@ -403,7 +403,6 @@ export class Contacts {
       const csvData = req.file.buffer.toString('base64');
       const filename = req.file.originalname;
 
-      // Queue import job
       const job = await QueueService.queueImport(auth.projectId!, csvData, filename);
 
       return res.status(202).json({

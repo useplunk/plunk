@@ -5,7 +5,7 @@ import {createMDX} from 'fumadocs-mdx/next';
 
 const withMDX = createMDX();
 
-// Concepts and guides moved to the top level when the docs were regrouped by topic.
+// Concept and guide pages live at the top level; these redirects keep their old nested URLs working.
 const movedToRoot = [
   'contacts',
   'segments',

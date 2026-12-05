@@ -13,7 +13,6 @@ export class MockRedis {
     const item = this.store.get(key);
     if (!item) return Promise.resolve(null);
 
-    // Check expiry
     if (item.expiry && Date.now() > item.expiry) {
       this.store.delete(key);
       return Promise.resolve(null);
@@ -130,9 +129,6 @@ export function createFunctionalMockRedis(): MockRedis {
   return new MockRedis();
 }
 
-/**
- * Reset a mock Redis instance
- */
 export function resetMockRedis(redis: DeepMockProxy<Redis>): void {
   mockReset(redis);
 

@@ -4,10 +4,8 @@ import React from 'react';
 /**
  * A body section on a feature page: heading, optional intro, content.
  *
- * Sections no longer alternate grey bands or draw a rule between them. The
- * bands chopped each page into slabs; the tiles inside the sections already
- * give the page its rhythm, so whitespace alone separates them, as on the
- * homepage.
+ * No bands or rules between sections: the tiles inside them give the page its
+ * rhythm, so whitespace alone separates them, as on the homepage.
  */
 export function FeatureSection({
   title,

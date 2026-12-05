@@ -196,7 +196,6 @@ describe('SegmentService', () => {
     });
 
     it('should support pagination', async () => {
-      // Create 25 contacts
       for (let i = 0; i < 25; i++) {
         await factories.createContact({
           projectId,
@@ -233,7 +232,8 @@ describe('SegmentService', () => {
 
       expect(segment.name).toBe('VIP Customers');
       expect(segment.projectId).toBe(projectId);
-      // Segments now use condition object with groups containing filters
+      // Segments store a condition object with groups containing filters
+
       expect(segment.condition).toBeDefined();
       expect(typeof segment.condition).toBe('object');
     });

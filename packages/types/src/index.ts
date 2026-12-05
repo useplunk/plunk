@@ -3,29 +3,20 @@
  * Centralized type definitions for the Plunk platform
  */
 
-// Common utility types
 export * from './common/index.js';
 
-// Job queue types
 export * from './jobs/index.js';
 
-// API service types
 export * from './api/index.js';
 
-// Authentication types
 export * from './auth/index.js';
 
-// Notification types
 export * from './notifications/index.js';
 
-// Extended Prisma types
 export * from './prisma/index.js';
 
-// Segment and filter types
 export * from './segments/index.js';
 
-// Security types
 export * from './security/index.js';
 
-// Workflow types
 export * from './workflows/index.js';

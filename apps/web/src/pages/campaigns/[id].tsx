@@ -197,7 +197,7 @@ export default function CampaignDetailsPage() {
     id && campaign?.data.status !== CampaignStatus.DRAFT ? `/campaigns/${id}/stats` : null,
     {
       revalidateOnFocus: false,
-      refreshInterval: campaign?.data.status === CampaignStatus.SENDING ? 15000 : 0, // Refresh every 15s while sending
+      refreshInterval: campaign?.data.status === CampaignStatus.SENDING ? 15000 : 0,
     },
   );
 
@@ -230,7 +230,6 @@ export default function CampaignDetailsPage() {
   // Which drill-down list is open, or null for none.
   const [recipientList, setRecipientList] = useState<CampaignRecipientType | null>(null);
 
-  // Automatically initialize edit fields when campaign is loaded and is a draft
   const isEditMode = campaign?.data.status === CampaignStatus.DRAFT;
 
   const handleCancel = async () => {
@@ -412,12 +411,10 @@ export default function CampaignDetailsPage() {
         audienceType: campaign.data.audienceType,
         segmentId: campaign.data.segmentId || undefined,
       });
-      // Reset hasChanges when loading fresh data
       setHasChanges(false);
     }
   }, [campaign, isEditMode, editedCampaign]);
 
-  // Track changes
   useEffect(() => {
     if (!campaign?.data || Object.keys(editedCampaign).length === 0) return;
 
@@ -436,7 +433,6 @@ export default function CampaignDetailsPage() {
     setHasChanges(changed);
   }, [editedCampaign, campaign]);
 
-  // Warn before leaving page with unsaved changes (only in edit mode)
   useChangeTracking(hasChanges, isEditMode);
 
   const getStatusBadge = (status: CampaignStatus) => {
@@ -516,13 +512,11 @@ export default function CampaignDetailsPage() {
   // The backend calculates this for all audience types when the campaign is created/updated
   const draftRecipientCount = isEditMode && campaign?.data ? campaign.data.totalRecipients : 0;
 
-  // Render edit form for drafts
   if (isEditMode) {
     return (
       <DashboardLayout>
         <NextSeo title={campaign.data.name} />
         <form onSubmit={handleSave} className={`space-y-6 ${hasChanges ? 'pb-32' : ''}`}>
-          {/* Header */}
           <div className="space-y-4">
             <div className="flex items-center gap-3 sm:gap-4">
               <Button asChild variant="ghost" size="sm">
@@ -747,9 +741,7 @@ export default function CampaignDetailsPage() {
             </CardContent>
           </Card>
 
-          {/* Row 1: Basic Info + Campaign Type */}
           <div className="grid gap-6 md:grid-cols-2">
-            {/* Basic Information */}
             <Card>
               <CardHeader>
                 <CardTitle>Basic information</CardTitle>
@@ -781,7 +773,6 @@ export default function CampaignDetailsPage() {
               </CardContent>
             </Card>
 
-            {/* Campaign Type */}
             <Card>
               <CardHeader>
                 <CardTitle>Campaign type</CardTitle>
@@ -835,7 +826,6 @@ export default function CampaignDetailsPage() {
             </Card>
           </div>
 
-          {/* Email Settings */}
           <Card>
             <CardHeader>
               <CardTitle>Email settings</CardTitle>
@@ -867,7 +857,6 @@ export default function CampaignDetailsPage() {
             </CardContent>
           </Card>
 
-          {/* Email Content */}
           <Card className="overflow-visible">
             <CardHeader>
               <CardTitle>Email content</CardTitle>
@@ -889,7 +878,6 @@ export default function CampaignDetailsPage() {
             </CardContent>
           </Card>
 
-          {/* Test Email Dialog */}
           <Dialog open={dialog.type === 'testEmail'} onOpenChange={open => !open && setDialog({type: 'none'})}>
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
@@ -959,7 +947,6 @@ export default function CampaignDetailsPage() {
             </DialogContent>
           </Dialog>
 
-          {/* Schedule Dialog */}
           <Dialog open={dialog.type === 'schedule'} onOpenChange={open => !open && setDialog({type: 'none'})}>
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
@@ -970,7 +957,6 @@ export default function CampaignDetailsPage() {
               </DialogHeader>
 
               <div className="space-y-5 py-2">
-                {/* Quick presets */}
                 <div className="space-y-2">
                   <Label>Quick options</Label>
                   <div className="grid grid-cols-2 gap-2">
@@ -1004,7 +990,6 @@ export default function CampaignDetailsPage() {
                   </div>
                 </div>
 
-                {/* Custom Date/Time */}
                 <div className="space-y-2">
                   <Label htmlFor="scheduledDateTime">Or pick an exact time</Label>
                   <Input
@@ -1081,7 +1066,6 @@ export default function CampaignDetailsPage() {
           </Dialog>
         </form>
 
-        {/* Sticky Save Bar */}
         <StickySaveBar status={isSubmitting ? 'saving' : hasChanges ? 'dirty' : 'idle'} onSave={handleSave} />
 
         <Dialog open={dialog.type === 'send'} onOpenChange={open => !open && setDialog({type: 'none'})}>
@@ -1092,7 +1076,6 @@ export default function CampaignDetailsPage() {
             </DialogHeader>
 
             <div className="space-y-4 py-2">
-              {/* Hero: recipient count */}
               <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-5 py-6 text-center">
                 <div className="flex items-center justify-center gap-2 text-neutral-500">
                   <Users className="h-4 w-4" />
@@ -1112,7 +1095,6 @@ export default function CampaignDetailsPage() {
                 </div>
               </div>
 
-              {/* Compact summary */}
               <div className="rounded-lg border border-neutral-200 divide-y divide-neutral-200 text-sm">
                 <div className="grid grid-cols-[80px_1fr] gap-3 px-3 py-2.5">
                   <span className="text-neutral-500">From</span>
@@ -1124,7 +1106,6 @@ export default function CampaignDetailsPage() {
                 </div>
               </div>
 
-              {/* Reassurance */}
               <div className="flex items-start gap-2 rounded-lg bg-neutral-50 px-3 py-2.5">
                 <Info className="h-4 w-4 text-neutral-500 mt-0.5 shrink-0" />
                 <p className="text-xs text-neutral-600 leading-relaxed">
@@ -1158,12 +1139,10 @@ export default function CampaignDetailsPage() {
     );
   }
 
-  // Render stats view for sent/scheduled campaigns
   return (
     <DashboardLayout>
       <NextSeo title={campaign.data.name} />
       <div className="space-y-6">
-        {/* Header */}
         <div className="space-y-4">
           <div className="flex items-center gap-3 sm:gap-4">
             <Button asChild variant="ghost" size="sm">
@@ -1186,7 +1165,6 @@ export default function CampaignDetailsPage() {
             </div>
           </div>
 
-          {/* Actions */}
           {c.status === CampaignStatus.SCHEDULED || c.status === CampaignStatus.SENDING ? (
             <div className="flex justify-end">
               <Button variant="destructive" onClick={() => setDialog({type: 'cancel'})} className="w-full sm:w-auto">
@@ -1196,8 +1174,8 @@ export default function CampaignDetailsPage() {
               </Button>
             </div>
           ) : (
-            /* SENT and CANCELLED. This region was empty for them, and it is the natural place
-               to file a campaign away: the user has just finished reading its results. */
+            /* SENT and CANCELLED: the natural place to file a campaign away, since the user has
+               just finished reading its results. */
             <div className="flex justify-end">
               <Button
                 variant="outline"
@@ -1296,10 +1274,9 @@ export default function CampaignDetailsPage() {
           the question this screen exists to answer; everything else is a supporting column
           under it, so the reader finds the answer before they start scanning.
 
-          There is deliberately no bar here. The previous version drew opens as a filled
-          track, and readers took a part-full bar on a finished campaign to mean the send
-          itself was part-finished. A percentage that says what it measures cannot be
-          misread that way.
+          There is deliberately no bar here: on a finished campaign, readers take a part-full
+          bar to mean the send itself is part-finished. A percentage that says what it measures
+          cannot be misread that way.
         */}
         {hasResults && s && (
           <Card>
@@ -1311,7 +1288,6 @@ export default function CampaignDetailsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Headline */}
               <div>
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span className="text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-neutral-900">
@@ -1387,16 +1363,13 @@ export default function CampaignDetailsPage() {
           </Card>
         )}
 
-        {/* Campaign Details in Grid */}
         <div className="grid gap-6 lg:grid-cols-3">
-          {/* Email Content - Takes 2 columns */}
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Email preview</CardTitle>
               <CardDescription>How your email will appear to recipients</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Email Header Info */}
               <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 space-y-2">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
@@ -1418,7 +1391,6 @@ export default function CampaignDetailsPage() {
                 </div>
               </div>
 
-              {/* Email Body Preview */}
               <div>
                 <p className="text-sm font-medium text-neutral-700 mb-3">Message content</p>
                 <div className="border-2 border-neutral-200 rounded-lg overflow-hidden bg-white">
@@ -1430,14 +1402,12 @@ export default function CampaignDetailsPage() {
             </CardContent>
           </Card>
 
-          {/* Campaign Details */}
           <Card>
             <CardHeader>
               <CardTitle>Campaign info</CardTitle>
               <CardDescription>Configuration and metadata</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Audience */}
               <div className="pb-3 border-b border-neutral-100">
                 <p className="text-xs font-medium text-neutral-500 uppercase tracking-wide mb-2">Audience</p>
                 <div className="flex items-center gap-2">
@@ -1459,7 +1429,6 @@ export default function CampaignDetailsPage() {
                 </div>
               </div>
 
-              {/* Scheduling Info */}
               {c.scheduledFor && (
                 <div className="pb-3 border-b border-neutral-100">
                   <p className="text-xs font-medium text-neutral-500 uppercase tracking-wide mb-2">Scheduled for</p>
@@ -1482,7 +1451,6 @@ export default function CampaignDetailsPage() {
                 </div>
               )}
 
-              {/* Sent At */}
               {c.sentAt && (
                 <div className="pb-3 border-b border-neutral-100">
                   <p className="text-xs font-medium text-neutral-500 uppercase tracking-wide mb-2">Sent on</p>

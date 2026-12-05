@@ -61,23 +61,17 @@ const SKIP_LOGGING_PATTERNS = [
   /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot)$/i, // Static files
 ];
 
-/**
- * Check if a request should be logged to the database
- */
 function shouldLogRequest(req: Request): boolean {
   const path = logger.path(req);
 
-  // Check exact path matches
   if (SKIP_LOGGING_PATHS.includes(path)) {
     return false;
   }
 
-  // Check pattern matches
   if (SKIP_LOGGING_PATTERNS.some(pattern => pattern.test(path))) {
     return false;
   }
 
-  // Log everything else
   return true;
 }
 
@@ -93,12 +87,10 @@ function shouldLogRequest(req: Request): boolean {
  * - Modify SKIP_LOGGING_PATTERNS to exclude path patterns
  */
 export const databaseRequestLogger = (req: Request, res: Response, next: NextFunction) => {
-  // Check if logging is enabled
   if (!REQUEST_LOGGING_ENABLED) {
     return next();
   }
 
-  // Skip logging for excluded endpoints
   if (!shouldLogRequest(req)) {
     return next();
   }
@@ -158,7 +150,6 @@ async function logRequestToDatabase(
     const requestSize = req.headers['content-length'] ? parseInt(req.headers['content-length'], 10) : undefined;
     const responseSize = JSON.stringify(responseBody).length;
 
-    // Insert into database
     await prisma.apiRequest.create({
       data: {
         id: requestId || crypto.randomUUID(), // Use request ID as primary key

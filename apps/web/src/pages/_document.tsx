@@ -4,17 +4,14 @@ function Document({locale}: {locale: string}) {
   return (
     <Html lang={locale}>
       <Head>
-        {/* Viewport */}
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
 
-        {/* Primary Meta Tags */}
         <meta name="title" content="Plunk | Email Platform Dashboard" />
         <meta
           name="description"
           content="Manage your email campaigns, contacts, and analytics with Plunk, the open-source email platform."
         />
 
-        {/* Open Graph / Facebook */}
         <meta property="og:type" content="website" />
         <meta property="og:title" content="Plunk | Email Platform Dashboard" />
         <meta
@@ -23,7 +20,6 @@ function Document({locale}: {locale: string}) {
         />
         <meta property="og:image" content="https://next-app.useplunk.com/api/og?title=Email%20Platform%20Dashboard" />
 
-        {/* Twitter */}
         <meta property="twitter:card" content="summary_large_image" />
         <meta property="twitter:title" content="Plunk | Email Platform Dashboard" />
         <meta
@@ -32,7 +28,6 @@ function Document({locale}: {locale: string}) {
         />
         <meta property="twitter:image" content="https://next-app.useplunk.com/api/og?title=Email%20Platform%20Dashboard" />
 
-        {/* Favicon */}
         <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
         <link rel="icon" type="image/png" href="/favicon/favicon-32x32.png" sizes="32x32" />
         <link rel="icon" type="image/png" href="/favicon/favicon-16x16.png" sizes="16x16" />

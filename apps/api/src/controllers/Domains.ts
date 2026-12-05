@@ -114,7 +114,7 @@ export class Domains {
 
     const verificationStatus = await DomainService.checkVerification(id);
 
-    // Invalidate cache if status changed
+    // The check may have changed the stored status
     await redis.del(Keys.Domain.id(id));
     await redis.del(Keys.Domain.project(domain.projectId));
 

@@ -71,7 +71,6 @@ export default function CreateTemplatePage() {
       <NextSeo title="Create template" />
       <DashboardLayout>
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex items-center gap-3 sm:gap-4">
             <Button asChild variant="ghost" size="sm">
               <Link href="/templates"><ArrowLeft className="h-4 w-4" /></Link>
@@ -85,7 +84,6 @@ export default function CreateTemplatePage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Row 1: Basic Info + Template Type */}
             <div className="grid gap-6 md:grid-cols-2">
               <Card>
                 <CardHeader>
@@ -169,7 +167,6 @@ export default function CreateTemplatePage() {
               </Card>
             </div>
 
-            {/* Email Settings */}
             <Card>
               <CardHeader>
                 <CardTitle>Email settings</CardTitle>
@@ -200,7 +197,6 @@ export default function CreateTemplatePage() {
               </CardContent>
             </Card>
 
-            {/* Email Body */}
             <Card className="overflow-visible">
               <CardHeader>
                 <CardTitle>Email body</CardTitle>
@@ -210,7 +206,6 @@ export default function CreateTemplatePage() {
               </CardContent>
             </Card>
 
-            {/* Actions */}
             <div className="flex justify-end gap-3">
               <Button asChild variant="outline">
                 <Link href="/templates">Cancel</Link>

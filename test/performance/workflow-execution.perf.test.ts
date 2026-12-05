@@ -22,22 +22,18 @@ describe('Performance: Workflow Execution at Scale', () => {
     projectId = project.id;
   });
 
-  // ========================================
-  // WORKFLOW EXECUTION RETRIEVAL
-  // ========================================
   describe('Workflow Execution Queries', () => {
     it('should retrieve workflow executions under 200ms for 1000+ executions', async () => {
       const workflow = await factories.createWorkflow({projectId});
       const contacts = await factories.createContacts(projectId, 1000);
 
-      // Create 1000 executions
       await Promise.all(contacts.map(contact => factories.createWorkflowExecution(workflow.id, contact.id)));
 
       const startTime = Date.now();
 
       const executions = await prisma.workflowExecution.findMany({
         where: {workflowId: workflow.id},
-        take: 20, // Paginated query
+        take: 20,
         include: {
           contact: {
             select: {email: true},
@@ -48,14 +44,13 @@ describe('Performance: Workflow Execution at Scale', () => {
       const duration = Date.now() - startTime;
 
       expect(executions).toHaveLength(20);
-      expect(duration).toBeLessThan(200); // < 200ms target
+      expect(duration).toBeLessThan(200);
     });
 
     it('should filter running executions efficiently', async () => {
       const workflow = await factories.createWorkflow({projectId});
       const contacts = await factories.createContacts(projectId, 500);
 
-      // Create mix of statuses
       await Promise.all(
         contacts.slice(0, 250).map(contact =>
           factories.createWorkflowExecution(workflow.id, contact.id, {
@@ -108,14 +103,10 @@ describe('Performance: Workflow Execution at Scale', () => {
     });
   });
 
-  // ========================================
-  // COMPLEX WORKFLOW QUERIES
-  // ========================================
   describe('Complex Workflow Structures', () => {
     it('should handle workflows with many steps efficiently', async () => {
       const workflow = await factories.createWorkflow({projectId});
 
-      // Create workflow with 20 steps
       const steps = await Promise.all(
         Array.from({length: 20}, (_, i) =>
           factories.createWorkflowStep({
@@ -152,14 +143,13 @@ describe('Performance: Workflow Execution at Scale', () => {
 
       const duration = Date.now() - startTime;
 
-      expect(retrieved?.steps.length).toBeGreaterThanOrEqual(20); // At least 20 steps
+      expect(retrieved?.steps.length).toBeGreaterThanOrEqual(20);
       expect(duration).toBeLessThan(200);
     });
 
     it('should handle branching workflows (CONDITION steps) efficiently', async () => {
       const workflow = await factories.createWorkflow({projectId});
 
-      // Create condition step
       const conditionStep = await factories.createWorkflowStep({
         workflowId: workflow.id,
         type: WorkflowStepType.CONDITION,
@@ -184,7 +174,6 @@ describe('Performance: Workflow Execution at Scale', () => {
         ),
       );
 
-      // Create transitions
       await prisma.workflowTransition.create({
         data: {
           fromStepId: conditionStep.id,
@@ -225,9 +214,6 @@ describe('Performance: Workflow Execution at Scale', () => {
     });
   });
 
-  // ========================================
-  // RE-ENTRY CHECKS
-  // ========================================
   describe('Re-Entry Check Performance', () => {
     it('should check for existing executions efficiently (allowReentry=false)', async () => {
       const workflow = await factories.createWorkflow({
@@ -237,10 +223,8 @@ describe('Performance: Workflow Execution at Scale', () => {
 
       const contacts = await factories.createContacts(projectId, 100);
 
-      // Create executions for all contacts
       await Promise.all(contacts.map(contact => factories.createWorkflowExecution(workflow.id, contact.id)));
 
-      // Measure time to check for existing execution
       const testContact = contacts[50];
 
       const startTime = Date.now();
@@ -266,7 +250,6 @@ describe('Performance: Workflow Execution at Scale', () => {
 
       const contacts = await factories.createContacts(projectId, 200);
 
-      // Create mix of running and completed executions
       await Promise.all(
         contacts.slice(0, 100).map(contact =>
           factories.createWorkflowExecution(workflow.id, contact.id, {
@@ -302,9 +285,6 @@ describe('Performance: Workflow Execution at Scale', () => {
     });
   });
 
-  // ========================================
-  // BULK OPERATIONS
-  // ========================================
   describe('Bulk Workflow Operations', () => {
     it('should create multiple executions efficiently', async () => {
       const workflow = await factories.createWorkflow({projectId});
@@ -317,7 +297,6 @@ describe('Performance: Workflow Execution at Scale', () => {
         where: {workflowId: workflow.id, type: WorkflowStepType.TRIGGER},
       });
 
-      // Batch create executions
       const executions = await prisma.workflowExecution.createMany({
         data: contacts.map(contact => ({
           workflowId: workflow.id,
@@ -330,7 +309,7 @@ describe('Performance: Workflow Execution at Scale', () => {
       const duration = Date.now() - startTime;
 
       expect(executions.count).toBe(500);
-      expect(duration).toBeLessThan(500); // < 500ms for bulk write
+      expect(duration).toBeLessThan(500);
     });
 
     it('should cancel multiple executions efficiently', async () => {
@@ -347,7 +326,6 @@ describe('Performance: Workflow Execution at Scale', () => {
 
       const startTime = Date.now();
 
-      // Bulk cancel all running executions
       const result = await prisma.workflowExecution.updateMany({
         where: {
           workflowId: workflow.id,
@@ -366,9 +344,6 @@ describe('Performance: Workflow Execution at Scale', () => {
     });
   });
 
-  // ========================================
-  // STEP EXECUTION PERFORMANCE
-  // ========================================
   describe('Step Execution Tracking', () => {
     it('should create step executions efficiently', async () => {
       const workflow = await factories.createWorkflow({projectId});
@@ -385,7 +360,6 @@ describe('Performance: Workflow Execution at Scale', () => {
 
       const startTime = Date.now();
 
-      // Create step executions for all steps
       await prisma.workflowStepExecution.createMany({
         data: steps.map(step => ({
           executionId: execution.id,
@@ -405,7 +379,6 @@ describe('Performance: Workflow Execution at Scale', () => {
       const contact = await factories.createContact({projectId});
       const execution = await factories.createWorkflowExecution(workflow.id, contact.id);
 
-      // Create 20 step executions
       const steps = await Promise.all(
         Array.from({length: 20}, () =>
           factories.createWorkflowStep({
@@ -450,15 +423,11 @@ describe('Performance: Workflow Execution at Scale', () => {
     });
   });
 
-  // ========================================
-  // MEMORY EFFICIENCY
-  // ========================================
   describe('Memory Efficiency', () => {
     it('should not load all executions when counting', async () => {
       const workflow = await factories.createWorkflow({projectId});
       const contacts = await factories.createContacts(projectId, 5000);
 
-      // Create 5000 executions
       await prisma.workflowExecution.createMany({
         data: contacts.map(contact => ({
           workflowId: workflow.id,
@@ -469,7 +438,6 @@ describe('Performance: Workflow Execution at Scale', () => {
 
       const startTime = Date.now();
 
-      // Count without loading
       const count = await prisma.workflowExecution.count({
         where: {workflowId: workflow.id},
       });
@@ -492,7 +460,6 @@ describe('Performance: Workflow Execution at Scale', () => {
         })),
       });
 
-      // Paginate through all results
       let cursor: string | undefined;
       let totalFetched = 0;
       const pageSize = 100;
@@ -522,7 +489,7 @@ describe('Performance: Workflow Execution at Scale', () => {
       const duration = Date.now() - startTime;
 
       expect(totalFetched).toBeGreaterThanOrEqual(1000); // At least 1000, may include other test data
-      expect(duration).toBeLessThan(2000); // Should complete in reasonable time
+      expect(duration).toBeLessThan(2000);
     });
   });
 });

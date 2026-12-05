@@ -4,9 +4,7 @@
  * A campaign's engagement counters are materialized on the campaign row, and the stats endpoint
  * reads them without recomputing. They are written at finalization -- but most of the events they
  * count arrive after that: deliveries trail the last recipient by seconds, opens and clicks by
- * hours or days. Nothing was picking those up, so every campaign under-reported engagement, and a
- * campaign that finalized before the counters started being written at all reported zeros over
- * thousands of recipients whose email rows held every event.
+ * hours or days. Without a reconcile, every campaign would under-report engagement.
  *
  * The webhook adds the campaign to a Redis set as each event lands (see
  * `CampaignService.markStatsDirty`) and this sweep drains it, recounting each campaign once per

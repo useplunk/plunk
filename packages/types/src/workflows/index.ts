@@ -1,8 +1,4 @@
 /**
- * Workflow-specific type definitions
- */
-
-/**
  * Recipient type for workflow email steps
  */
 export enum EmailRecipientType {
@@ -16,7 +12,6 @@ export enum EmailRecipientType {
  * Configuration for email recipient in SEND_EMAIL workflow step
  */
 export interface EmailRecipientConfig {
-  /** Type of recipient */
   type: EmailRecipientType;
   /** Custom email address (required when type is CUSTOM) */
   customEmail?: string;
@@ -26,8 +21,6 @@ export interface EmailRecipientConfig {
  * Configuration for SEND_EMAIL workflow step
  */
 export interface SendEmailStepConfig {
-  /** Template ID to use for the email */
   templateId: string;
-  /** Recipient configuration */
   recipient?: EmailRecipientConfig;
 }

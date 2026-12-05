@@ -40,7 +40,6 @@ export function useDashboardStats(): DashboardStats {
     isLoading: isLoadingCampaigns,
   } = useSWR<CampaignsResponse>('/campaigns?page=1&limit=1');
 
-  // Still loading if ANY of the requests are still in progress
   const isLoading = isLoadingActivity || isLoadingContacts || isLoadingCampaigns;
   const error = activityError || contactsError || campaignsError;
 

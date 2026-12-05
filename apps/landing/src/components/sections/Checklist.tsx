@@ -9,10 +9,8 @@ export interface ChecklistItem {
 
 /**
  * The smaller capabilities, after the tiles have made the big points: a tick,
- * a bold phrase and one line, three across. Replaces long divided lists in
- * which every capability got a display heading and a paragraph, which made
- * the minor ones look as important as the major ones and the page read as a
- * wall of text.
+ * a bold phrase and one line, three across, so the minor ones do not look as
+ * important as the major ones.
  */
 export function Checklist({items}: {items: ChecklistItem[]}) {
   return (

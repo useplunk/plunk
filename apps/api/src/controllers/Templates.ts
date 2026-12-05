@@ -87,7 +87,6 @@ export class Templates {
 
     assertValidTemplateSyntax({subject, body});
 
-    // Verify domain ownership and verification
     await DomainService.verifyEmailDomain(from, auth.projectId!);
 
     const template = await TemplateService.create(auth.projectId!, {
@@ -122,7 +121,6 @@ export class Templates {
 
     assertValidTemplateSyntax({subject, body});
 
-    // Verify domain ownership and verification if 'from' is being updated
     if (from) {
       await DomainService.verifyEmailDomain(from, auth.projectId!);
     }

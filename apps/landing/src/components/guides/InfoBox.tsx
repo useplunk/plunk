@@ -7,7 +7,7 @@ type InfoBoxType = 'info' | 'warning' | 'tip' | 'success';
  * A callout in a guide: one pale tile, an icon, a short heading and a line or
  * two. All four kinds share the tile; only the icon changes colour, and only
  * for `warning` and `success`, which describe a state. Tinted panels with
- * coloured borders made every guide look like a page of alerts.
+ * coloured borders would make every guide look like a page of alerts.
  *
  * Use one or two per guide, for the thing a reader must not miss. More than
  * that and none of them stand out.

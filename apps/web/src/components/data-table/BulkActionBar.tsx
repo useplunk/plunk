@@ -7,7 +7,6 @@ interface BulkActionBarProps {
   selectedCount: number;
   /** Singular noun for the selected item type (e.g. "template"). Pluralized with a trailing 's'. */
   itemNoun: string;
-  /** Clears the row selection state. */
   onClear: () => void;
   /**
    * Optional inline slot rendered just after the "N selected" label (left side),
@@ -18,18 +17,16 @@ interface BulkActionBarProps {
   note?: ReactNode;
   /**
    * Action slot — render the Buttons that belong to the bar here. Kept as
-   * `children` (rather than a fixed `actions` prop) so future bulk operations
-   * (e.g. tag add/remove, a separate PR) can be spliced in next to the delete
-   * button without touching this component.
+   * `children` (rather than a fixed `actions` prop) so further bulk operations
+   * can sit next to the delete button without touching this component.
    */
   children?: ReactNode;
 }
 
 /**
  * Slim selection-driven action bar that sits above a table when one or more
- * rows are selected. This PR wires it for the templates table with a single
- * "Delete selected" action; the `children` slot keeps it open for later bulk
- * operations. Generic and reusable across list tables.
+ * rows are selected. Generic across list tables; callers pass the actions as
+ * `children`.
  *
  * Visually a neutral pill above the table — not sticky, so it scrolls with the
  * page, matching the rest of the dashboard's affordances and keeping tab order

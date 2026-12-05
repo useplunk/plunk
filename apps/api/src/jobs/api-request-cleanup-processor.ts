@@ -11,15 +11,12 @@ import {parseRedisUrl} from '../utils/redis.js';
 /**
  * API Request Cleanup Worker
  * Deletes old API request logs to prevent unbounded table growth
- * Runs daily to clean up logs older than 30 days (configurable)
+ * Runs daily to clean up logs older than RETENTION_DAYS
  */
 
-const RETENTION_DAYS = 30; // Keep logs for 30 days
+const RETENTION_DAYS = 30;
 const BATCH_SIZE = 10000; // Delete in batches for performance
 
-/**
- * Process API request cleanup job
- */
 async function processCleanup(job: Job<ApiRequestCleanupJobData>): Promise<{deleted: number}> {
   signale.info('[API-REQUEST-CLEANUP] Starting cleanup of old API request logs...');
 
@@ -57,7 +54,6 @@ async function processCleanup(job: Job<ApiRequestCleanupJobData>): Promise<{dele
       `[API-REQUEST-CLEANUP] Cleanup complete. Deleted ${totalDeleted} records older than ${RETENTION_DAYS} days (before ${cutoffDate.toISOString()})`,
     );
 
-    // Update job progress
     await job.updateProgress(100);
 
     return {deleted: totalDeleted};
@@ -67,9 +63,6 @@ async function processCleanup(job: Job<ApiRequestCleanupJobData>): Promise<{dele
   }
 }
 
-/**
- * Create the API request cleanup worker
- */
 export function createApiRequestCleanupWorker(): Worker<ApiRequestCleanupJobData> {
   const redisConnection: RedisOptions = {
     maxRetriesPerRequest: null,

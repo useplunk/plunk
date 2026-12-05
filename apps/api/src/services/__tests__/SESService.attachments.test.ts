@@ -20,7 +20,8 @@ const attachment = {filename: 'a.txt', content: 'aGVsbG8=', contentType: 'text/p
 
 /**
  * Attachments are stored and sent later by the worker, so the API schema is not the only way in:
- * the MIME builder refuses header fields that would inject headers (GHSA-q2mj-mrj8-xxj4).
+ * the MIME builder refuses header fields that would inject headers.
+
  */
 describe('SESService - sendRawEmail attachment headers', () => {
   beforeEach(() => {

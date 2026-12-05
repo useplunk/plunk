@@ -1,8 +1,3 @@
-/**
- * API service types
- * Response and data structures for API endpoints
- */
-
 export * from './activity.js';
 export * from './analytics.js';
 export * from './billing.js';

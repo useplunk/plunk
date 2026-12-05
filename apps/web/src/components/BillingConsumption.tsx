@@ -46,7 +46,6 @@ export function BillingConsumption({projectId, hasSubscription}: BillingConsumpt
   }, []);
 
   if (!billingEnabled) {
-    // If billing is globally disabled, hide the card entirely
     return null;
   }
 
@@ -95,7 +94,6 @@ export function BillingConsumption({projectId, hasSubscription}: BillingConsumpt
       period={`${formatDate(consumptionData.period.start)} – ${formatDate(consumptionData.period.end)}`}
     >
         <div className="space-y-6">
-          {/* Total Usage */}
           <div className="border border-neutral-200 rounded-lg p-6">
             <div className="flex items-center gap-3 mb-2">
               <div className="p-2 bg-neutral-100 rounded-lg">
@@ -108,7 +106,6 @@ export function BillingConsumption({projectId, hasSubscription}: BillingConsumpt
             </div>
           </div>
 
-          {/* Account Credits */}
           {consumptionData.credits && consumptionData.credits.hasCredits && (
             <div className="border border-neutral-200 rounded-lg p-6">
               <div className="flex items-center gap-3 mb-2">
@@ -128,7 +125,6 @@ export function BillingConsumption({projectId, hasSubscription}: BillingConsumpt
             </div>
           )}
 
-          {/* Upcoming Invoice */}
           {consumptionData.upcomingInvoice && (
             <div className="border border-neutral-200 rounded-lg p-6">
               <h3 className="font-semibold text-neutral-900 mb-4">Upcoming invoice</h3>
@@ -169,7 +165,6 @@ export function BillingConsumption({projectId, hasSubscription}: BillingConsumpt
             </div>
           )}
 
-          {/* No upcoming invoice message */}
           {!consumptionData.upcomingInvoice && consumptionData.usage.total === 0 && (
             <Alert>
               <AlertCircle className="h-4 w-4" />

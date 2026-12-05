@@ -57,9 +57,8 @@ function mockApi() {
     }
 
     // GET /campaigns/:id wraps its payload as `{success, data}` — unlike
-    // GET /campaigns, which returns the page bare. Mocking the bare shape here
-    // is what let the tool read `totalRecipients` off the envelope (always
-    // undefined) while this test still passed, so the mock mirrors the envelope.
+    // GET /campaigns, which returns the page bare. The mock mirrors the envelope
+    // so a tool that reads `totalRecipients` off it (always undefined) fails here.
     return json({
       success: true,
       data: {id: 'camp-1', name: 'March newsletter', subject: 'Hello', totalRecipients: 43812},

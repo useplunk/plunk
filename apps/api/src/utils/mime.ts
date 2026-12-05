@@ -34,8 +34,8 @@ export function htmlToPlainText(html: string): string {
       // where the link goes, which is what keeps the two parts semantically equal.
       {selector: 'a', options: {hideLinkHrefIfSameAsText: true}},
       // html-to-text upper-cases headings by default. Left on, a normal email subject
-      // line becomes SHOUTING in the text part and feeds the caps-ratio heuristics
-      // this whole change exists to stay clear of.
+      // line becomes SHOUTING in the text part and feeds spam filters' caps-ratio
+      // heuristics.
       {selector: 'h1', options: {uppercase: false}},
       {selector: 'h2', options: {uppercase: false}},
       {selector: 'h3', options: {uppercase: false}},

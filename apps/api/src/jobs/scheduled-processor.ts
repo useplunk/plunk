@@ -20,7 +20,6 @@ export function createScheduledCampaignWorker() {
 
       signale.info(`[SCHEDULED-PROCESSOR] Processing scheduled campaign ${campaignId}`);
 
-      // Get campaign with project
       const campaign = await prisma.campaign.findUnique({
         where: {id: campaignId},
         include: {
@@ -35,7 +34,6 @@ export function createScheduledCampaignWorker() {
         return;
       }
 
-      // Check if project is disabled
       if (campaign.project.disabled) {
         signale.warn(
           `[SCHEDULED-PROCESSOR] Project ${campaign.projectId} (${campaign.project.name}) is disabled, cancelling campaign ${campaignId}`,
@@ -55,7 +53,6 @@ export function createScheduledCampaignWorker() {
         return;
       }
 
-      // Start sending the campaign
       await CampaignService.startSending(campaign.projectId, campaignId);
 
       signale.info(`[SCHEDULED-PROCESSOR] Started sending campaign ${campaignId}`);

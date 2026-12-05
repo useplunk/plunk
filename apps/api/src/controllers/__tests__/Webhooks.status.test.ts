@@ -4,10 +4,10 @@ import {nextStatus} from '../Webhooks';
 
 /**
  * SES publishes its events through SNS, which does not order them, so this handler sees an
- * arbitrary sequence. Before `nextStatus`, the last event to arrive won, and the ordinary
- * way a complaint happens -- open the mail, then report it -- reached the handler in the
- * harmful order often enough to leave one complaint in five reading OPENED with
- * `complainedAt` set.
+ * arbitrary sequence. The ordinary way a complaint happens -- open the mail, then report it --
+ * often reaches the handler in the harmful order, and must not leave the email reading OPENED
+ * with `complainedAt` set.
+
  *
  * The campaign complaint and bounce lists select on `status`, so these cases are the thing
  * holding those lists level with the figures above them. See CampaignService.listRecipients.

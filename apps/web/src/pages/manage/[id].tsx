@@ -22,8 +22,8 @@ import {sourceEmailQuery} from '../../lib/sourceEmail';
  * The preference center.
  *
  * One control per decision. The subscription switch is the whole on/off state -- including
- * ending a snooze early, which is just switching back on -- so this page no longer repeats it
- * with "Unsubscribe completely" / "Subscribe to emails" buttons that did the same thing.
+ * ending a snooze early, which is just switching back on -- so there are no separate
+ * subscribe and unsubscribe buttons doing the same thing.
  */
 export default function Manage() {
   const router = useRouter();

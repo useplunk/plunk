@@ -1,8 +1,4 @@
 /**
- * Campaign queue job data types
- */
-
-/**
  * Job data for processing a batch of campaign recipients
  * Used by: campaignQueue worker
  */
@@ -11,7 +7,7 @@ export interface CampaignBatchJobData {
   batchNumber: number;
   offset: number;
   limit: number;
-  cursor?: string; // For cursor-based pagination
+  cursor?: string;
 }
 
 /**
@@ -26,7 +22,7 @@ export interface ScheduledCampaignJobData {
  * Job data for the campaign stats reconcile sweep
  * Used by: campaignStatsSweepQueue worker
  *
- * Empty: the work to do is whatever is in the dirty set when the sweep runs.
+ * The work to do is whatever is in the dirty set when the sweep runs.
  */
 export interface CampaignStatsSweepJobData {
   /** Optional override for how many campaigns one run may reconcile. */

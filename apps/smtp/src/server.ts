@@ -15,7 +15,6 @@ import path from 'path';
 
 import {prisma} from './database/prisma.js';
 
-// Environment variables
 const API_URI = process.env.API_URI ?? 'http://localhost:3000';
 const SMTP_DOMAIN = process.env.SMTP_DOMAIN ?? '';
 const MAX_RECIPIENTS = parseInt(process.env.MAX_RECIPIENTS ?? '5', 10);
@@ -99,7 +98,6 @@ function loadFromTraefikAcme(log: CertificateLog): Certificates | null {
       return null;
     }
 
-    // Decode base64 encoded certificate and key
     const cert = Buffer.from(certData.certificate, 'base64');
     const key = Buffer.from(certData.key, 'base64');
 
@@ -275,12 +273,10 @@ async function handleAuth(
   callback: (err: Error | null | undefined, response?: SMTPServerAuthenticationResponse) => void,
 ): Promise<void> {
   try {
-    // Username must be 'plunk'
     if (auth.username?.toLowerCase() !== 'plunk') {
       return callback(new Error('Invalid username'));
     }
 
-    // Validate API key (project secret)
     const project = await prisma.project.findUnique({
       where: {
         secret: auth.password,
@@ -315,7 +311,6 @@ async function handleMailFrom(
   try {
     const senderDomain = address.address.split('@')[1];
 
-    // First, get the authenticated project
     const project = await prisma.project.findUnique({
       where: {
         secret: session.user,
@@ -329,7 +324,6 @@ async function handleMailFrom(
       return callback(new Error('Invalid session'));
     }
 
-    // Check if this domain belongs to the project and is verified
     const domain = await prisma.domain.findFirst({
       where: {
         projectId: project.id,
@@ -342,7 +336,6 @@ async function handleMailFrom(
       return callback(new Error('Sender domain is not verified or not associated with your account'));
     }
 
-    // Store the sender address for later use
     session.address = address.address;
     callback();
   } catch (error) {
@@ -381,17 +374,14 @@ function handleData(
       return callback(new Error('Failed to parse email'));
     }
 
-    // Validate sender
     if (!parsed.from && !session.address) {
       return callback(new Error('Email must have a sender'));
     }
 
-    // Validate recipients
     if (!session.envelope.rcptTo || session.envelope.rcptTo.length === 0) {
       return callback(new Error('Email must have at least one recipient'));
     }
 
-    // Validate subject
     if (!parsed.subject || parsed.subject.trim() === '') {
       return callback(new Error('Email must have a subject'));
     }
@@ -401,7 +391,6 @@ function handleData(
       return callback(new Error('Subject line is too long (max 998 characters)'));
     }
 
-    // Validate body content
     const bodyContent = parsed.html || parsed.text;
     if (!bodyContent || (typeof bodyContent === 'string' && bodyContent.trim() === '')) {
       return callback(new Error('Email must have a body (HTML or text content)'));
@@ -410,7 +399,6 @@ function handleData(
     const fromAddress = parsed.from?.value[0]?.address ?? session.address;
     const fromName = parsed.from?.value[0]?.name;
 
-    // Build from object with name if available
     const from = fromName ? {name: fromName, email: fromAddress} : fromAddress;
 
     // Reply-To is in `standardHeaders` below, so it is deliberately excluded from
@@ -423,10 +411,8 @@ function handleData(
     // Build a map of email -> name from the parsed headers
     const recipientNameMap = new Map<string, string>();
 
-    // Helper to extract addresses from AddressObject
     const extractAddresses = (addressObj: AddressObject | AddressObject[] | undefined) => {
       if (!addressObj) return [];
-      // Handle both single AddressObject and array
       const addresses = Array.isArray(addressObj) ? addressObj : [addressObj];
       return addresses.flatMap(obj => obj.value || []);
     };
@@ -447,13 +433,11 @@ function handleData(
       }
     }
 
-    // Map SMTP recipients to objects with names when available
     const recipients = session.envelope.rcptTo.map((to: SMTPServerAddress) => {
       const name = recipientNameMap.get(to.address.toLowerCase());
       return name ? {name, email: to.address} : to.address;
     });
 
-    // Parse attachments
     const attachments = parsed.attachments
       ? parsed.attachments.map(attachment => ({
           filename: attachment.filename || 'attachment',
@@ -490,12 +474,10 @@ function handleData(
       for (const [key, value] of parsed.headers) {
         const normalizedKey = key.toLowerCase();
 
-        // Skip standard headers
         if (standardHeaders.has(normalizedKey)) {
           continue;
         }
 
-        // Validate header name (RFC 5322 compliance)
         if (!headerNameRegex.test(key)) {
           return callback(new Error(`Invalid header name: ${key}`));
         }
@@ -505,7 +487,6 @@ function handleData(
           return callback(new Error(`Too many custom headers (max ${MAX_CUSTOM_HEADERS})`));
         }
 
-        // Get string value from header
         const headerValue = Array.isArray(value) ? value.join(', ') : String(value);
 
         // Validate header value length (RFC 5322 recommends max 998 chars per line)
@@ -518,7 +499,6 @@ function handleData(
     }
 
     try {
-      // Relay to API
       const response = await fetch(`${API_URI}/v1/send`, {
         method: 'POST',
         headers: {
@@ -542,7 +522,6 @@ function handleData(
         return callback(new Error(`Failed to send email: ${response.statusText}`));
       }
 
-      // Build log message showing recipients (with names if available)
       const recipientList = session.envelope.rcptTo
         .map((to: SMTPServerAddress) => {
           const name = recipientNameMap.get(to.address.toLowerCase());
@@ -572,10 +551,9 @@ function createSMTPServer(options: {secure: boolean; port: number; key?: Buffer;
     onData: handleData,
     banner: 'Plunk SMTP Relay',
     size: MAX_ATTACHMENT_SIZE_MB * 1024 * 1024,
-    authOptional: false, // Require authentication
+    authOptional: false,
   };
 
-  // Add TLS if certificates are available
   if (key && cert) {
     serverOptions.key = key;
     serverOptions.cert = cert;
@@ -598,17 +576,12 @@ function createSMTPServer(options: {secure: boolean; port: number; key?: Buffer;
   return server;
 }
 
-/**
- * Validate environment configuration
- */
 function validateEnvironment(): void {
-  // Validate MAX_RECIPIENTS
   if (MAX_RECIPIENTS < 1 || MAX_RECIPIENTS > 100) {
     signale.fatal('MAX_RECIPIENTS must be between 1 and 100');
     process.exit(1);
   }
 
-  // Validate ports
   if (PORT_SECURE < 1 || PORT_SECURE > 65535) {
     signale.fatal('PORT_SECURE must be a valid port number (1-65535)');
     process.exit(1);
@@ -624,7 +597,6 @@ function validateEnvironment(): void {
     process.exit(1);
   }
 
-  // Validate API_URI
   try {
     new URL(API_URI);
   } catch {
@@ -635,13 +607,9 @@ function validateEnvironment(): void {
   signale.success('Environment configuration validated');
 }
 
-/**
- * Main entry point
- */
 async function main(): Promise<void> {
   signale.info('Starting Plunk SMTP Relay...');
 
-  // Validate environment configuration
   validateEnvironment();
 
   signale.info(`API endpoint: ${API_URI}`);
@@ -709,7 +677,6 @@ async function main(): Promise<void> {
   }
 }
 
-// Start the server
 main().catch(error => {
   signale.fatal('Failed to start SMTP server:', error);
   process.exit(1);

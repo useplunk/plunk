@@ -3,18 +3,6 @@ import {WorkflowExecutionStatus, WorkflowStepType} from '@plunk/db';
 import {WorkflowExecutionService} from '../WorkflowExecutionService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
-/**
- * Comprehensive Operator Tests for Workflow CONDITION Steps
- *
- * This file systematically tests ALL supported operators in workflow
- * conditional branching to ensure complete coverage.
- *
- * Supported Operators (same as segments except 'within'):
- * - String: equals, notEquals, contains, notContains
- * - Numeric: greaterThan, lessThan, greaterThanOrEqual, lessThanOrEqual
- * - Existence: exists, notExists
- */
-
 // Mock QueueService to prevent actual job queueing
 vi.mock('../QueueService', () => ({
   QueueService: {
@@ -113,9 +101,6 @@ describe('Workflow CONDITION Step - Comprehensive Operator Tests', () => {
     return {execution, triggerStep, conditionStep, contact};
   }
 
-  /**
-   * Helper to get the branch result from a condition execution
-   */
   async function getConditionBranch(executionId: string, conditionStepId: string): Promise<string> {
     const stepExecution = await prisma.workflowStepExecution.findFirst({
       where: {
@@ -128,9 +113,6 @@ describe('Workflow CONDITION Step - Comprehensive Operator Tests', () => {
     return output?.branch || 'unknown';
   }
 
-  // ========================================
-  // STRING OPERATORS
-  // ========================================
   describe('String Operators', () => {
     describe('equals operator', () => {
       it('should branch YES when string values match exactly', async () => {
@@ -332,9 +314,6 @@ describe('Workflow CONDITION Step - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // NUMERIC OPERATORS
-  // ========================================
   describe('Numeric Operators', () => {
     describe('greaterThan operator', () => {
       it('should branch YES when value is greater than threshold', async () => {
@@ -514,9 +493,6 @@ describe('Workflow CONDITION Step - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // EXISTENCE OPERATORS
-  // ========================================
   describe('Existence Operators', () => {
     describe('exists operator', () => {
       it('should branch YES when field exists and has value', async () => {
@@ -666,9 +642,6 @@ describe('Workflow CONDITION Step - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // EDGE CASES
-  // ========================================
   describe('Edge Cases', () => {
     it('should handle undefined/missing fields gracefully in equals', async () => {
       const {execution, triggerStep, conditionStep} = await createConditionalWorkflow(
@@ -723,9 +696,6 @@ describe('Workflow CONDITION Step - Comprehensive Operator Tests', () => {
     });
   });
 
-  // ========================================
-  // MULTI-BRANCH CONDITIONS (switch/case)
-  // ========================================
   describe('Multi-Branch Conditions', () => {
     /**
      * Helper to create a workflow with a multi-branch condition step
@@ -781,7 +751,6 @@ describe('Workflow CONDITION Step - Comprehensive Operator Tests', () => {
         });
       }
 
-      // Create default exit
       const defaultExit = await prisma.workflowStep.create({
         data: {
           workflowId: workflow.id,
@@ -801,7 +770,6 @@ describe('Workflow CONDITION Step - Comprehensive Operator Tests', () => {
         },
       });
 
-      // Connect trigger to condition
       await prisma.workflowTransition.create({
         data: {fromStepId: triggerStep.id, toStepId: conditionStep.id},
       });

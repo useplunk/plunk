@@ -49,15 +49,11 @@ describe('EmailService', () => {
       verified: true,
     });
 
-    // Mock successful SES send by default
     vi.mocked(sendRawEmail).mockResolvedValue({
       messageId: 'ses-message-123',
     });
   });
 
-  // ========================================
-  // SUBSCRIPTION ENFORCEMENT (GDPR)
-  // ========================================
   describe('Subscription Enforcement (GDPR Compliance)', () => {
     describe('Marketing Email Protection', () => {
       it('should send campaign emails only to subscribed contacts', async () => {
@@ -293,9 +289,6 @@ describe('EmailService', () => {
     });
   });
 
-  // ========================================
-  // STATUS TRANSITIONS
-  // ========================================
   describe('Status Transitions & Lifecycle', () => {
     describe('Email Creation', () => {
       it('should create email with PENDING status', async () => {
@@ -313,17 +306,10 @@ describe('EmailService', () => {
       });
     });
 
-    // The send-path transitions that used to be asserted here (PENDING → SENDING → SENT, the
-    // failure path, and send idempotency) drove EmailService.sendEmail, and the webhook
-    // transitions drove EmailService.handleWebhookEvent -- duplicates of the worker and the SNS
-    // handler that production never called. The webhook assertions now live in
-    // controllers/__tests__/Webhooks.sns.test.ts. The send behaviour lives in
-    // jobs/email-processor.ts and has no coverage yet.
+    // Send-path transitions belong to the worker (jobs/email-processor.ts) and webhook
+    // transitions to controllers/__tests__/Webhooks.sns.test.ts.
   });
 
-  // ========================================
-  // EMAIL ATTACHMENTS
-  // ========================================
   describe('Email Attachments', () => {
     it('should send email with a single attachment', async () => {
       const attachment = {
@@ -460,9 +446,6 @@ describe('EmailService', () => {
     });
   });
 
-  // ========================================
-  // ATTACHMENT SCHEMA VALIDATION
-  // ========================================
   describe('Attachment Schema Validation', () => {
     it('should validate attachment count limit (max 10)', () => {
       const tooManyAttachments = Array.from({length: 11}, (_, i) => ({
@@ -792,7 +775,6 @@ describe('SES MIME Boundary Structure', () => {
     const altMatch = rawMessage.match(/Content-Type: multipart\/alternative; boundary="([^"]+)"/);
     const altBoundary = altMatch ? altMatch[1] : 'NOT_FOUND_ALT';
 
-    // Verify all closing boundaries exist
     expect(rawMessage).toContain(`--${altBoundary}--`);
     expect(rawMessage).toContain(`--${relatedBoundary}--`);
     expect(rawMessage).toContain(`--${mixedBoundary}--`);
@@ -1064,13 +1046,8 @@ describe('SES header serialization', () => {
 });
 
 /**
- * Regression tests for the RegExp-injection / ReDoS advisory.
- *
- * The /v1/send renderer used to build a `new RegExp` per contact-data key. Contact data
- * keys are attacker-controlled on the public /v1/track endpoint, so a key like `(` threw a
- * SyntaxError (persistent 500 on every send to that contact) and `(.+)+$` drove the event
- * loop into catastrophic backtracking (DoS). Rendering now goes through the shared
- * `renderTemplate` (EmailService.format), which treats names as data and never throws.
+ * Contact data keys are untrusted input, so `EmailService.format` must treat placeholder names
+ * as data: it never throws and never backtracks on them.
  */
 describe('Template rendering — hostile contact data keys (no DB)', () => {
   it('does not throw when a data key is an invalid regular expression', () => {
@@ -1078,7 +1055,7 @@ describe('Template rendering — hostile contact data keys (no DB)', () => {
       EmailService.format({
         subject: 'Hello {{name}}',
         body: 'Body {{name}}',
-        // `(` would have produced `/\{\{\s*(\s*\}\}/` — an unterminated group.
+        // `(` is an unterminated group if a key is ever interpolated into a RegExp.
         data: {'(': 'x', name: 'Jane'},
       });
 
@@ -1089,7 +1066,8 @@ describe('Template rendering — hostile contact data keys (no DB)', () => {
   });
 
   it('renders promptly when a data key is a catastrophic-backtracking pattern', () => {
-    // A long unmatched `{{aaaa...` run is exactly the input that made `(.+)+$` hang.
+    // A long unmatched `{{aaaa...` run is the worst case for a backtracking matcher.
+
     const body = `{{${'a'.repeat(50_000)}`;
 
     const start = Date.now();
@@ -1100,7 +1078,6 @@ describe('Template rendering — hostile contact data keys (no DB)', () => {
     });
     const elapsedMs = Date.now() - start;
 
-    // The old code blocked the event loop for the full request timeout (60s+).
     expect(elapsedMs).toBeLessThan(1_000);
     // Unterminated placeholder is left as-is; the point is that it returns at all.
     expect(result.body).toContain('a'.repeat(100));

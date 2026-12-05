@@ -201,7 +201,6 @@ export function QuickStart({setupState, isLoading}: QuickStartProps) {
     });
   }
 
-  // If core setup is complete and they're actively sending, show success message
   if (setupState.hasVerifiedDomain && hasContacts && hasSentCampaign && hasRecentCampaign) {
     return (
       <Card className="flex flex-col h-full">
@@ -226,7 +225,6 @@ export function QuickStart({setupState, isLoading}: QuickStartProps) {
     );
   }
 
-  // Show only the first 3 most important steps
   const visibleSteps = allSteps.slice(0, 3);
 
   return (

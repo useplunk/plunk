@@ -112,10 +112,8 @@ export default function WorkflowEditorPage() {
     {revalidateOnFocus: false, refreshInterval: 10000},
   );
 
-  // Check for active executions
   const activeExecutionsCount = (activeExecutionsData?.total || 0) + (waitingExecutionsData?.total || 0);
 
-  // Handler for cancelling a single execution
   const handleCancelExecution = async (executionId: string) => {
     setDialog({type: 'cancelOne', executionId, cancelling: true});
     try {
@@ -129,7 +127,6 @@ export default function WorkflowEditorPage() {
     }
   };
 
-  // Handler for cancelling all executions
   const handleCancelAllExecutions = async () => {
     setDialog(d => (d.type === 'cancelAll' ? {...d, cancelling: true} : d));
     try {
@@ -143,17 +140,14 @@ export default function WorkflowEditorPage() {
     }
   };
 
-  // Validate workflow configuration
   const validateWorkflow = (workflow: WorkflowWithDetails): {valid: boolean; errors: string[]} => {
     const errors: string[] = [];
 
-    // Check if there are any steps
     if (workflow.steps.length === 0) {
       errors.push('Workflow must have at least one step');
       return {valid: false, errors};
     }
 
-    // Validate each step
     workflow.steps.forEach(step => {
       const config = step.config && typeof step.config === 'object' && !Array.isArray(step.config) ? step.config : {};
 
@@ -242,7 +236,6 @@ export default function WorkflowEditorPage() {
       }
     });
 
-    // Check if there's a TRIGGER step
     if (triggerSteps.length === 0) {
       errors.push('Workflow must have a trigger step');
     }
@@ -382,7 +375,6 @@ export default function WorkflowEditorPage() {
     <DashboardLayout>
       <NextSeo title={workflow.name} />
       <div className="space-y-6">
-        {/* Header */}
         <div className="flex items-center gap-3 sm:gap-4">
           <Button asChild variant="ghost" size="sm">
             <Link href="/workflows"><ArrowLeft className="h-4 w-4" /></Link>
@@ -442,7 +434,6 @@ export default function WorkflowEditorPage() {
           </div>
         </div>
 
-        {/* Active Executions Warning Banner */}
         {activeExecutionsCount > 0 && (
           <Alert>
             <Info className="h-4 w-4" />
@@ -468,7 +459,6 @@ export default function WorkflowEditorPage() {
           </Alert>
         )}
 
-        {/* Validation Warning Banner / Ready-to-enable Banner */}
         {!workflow.enabled &&
           (() => {
             const validation = validateWorkflow(workflow);
@@ -506,7 +496,6 @@ export default function WorkflowEditorPage() {
             return null;
           })()}
 
-        {/* Tabs */}
         <div className="border-b border-neutral-200">
           <nav className="-mb-px flex space-x-8">
             <button
@@ -532,7 +521,6 @@ export default function WorkflowEditorPage() {
           </nav>
         </div>
 
-        {/* Content */}
         {activeTab === 'builder' ? (
           <Card>
             <CardHeader>
@@ -648,7 +636,6 @@ export default function WorkflowEditorPage() {
         ) : null}
       </div>
 
-      {/* Dialogs */}
       {workflow && (
         <>
           <SettingsDialog
@@ -667,7 +654,6 @@ export default function WorkflowEditorPage() {
             />
           )}
 
-          {/* Cancel Single Execution Confirmation */}
           <ConfirmDialog
             open={dialog.type === 'cancelOne'}
             onOpenChange={open => !open && setDialog({type: 'none'})}
@@ -697,7 +683,6 @@ export default function WorkflowEditorPage() {
             status={dialog.type === 'cancelOne' && dialog.cancelling ? 'loading' : 'idle'}
           />
 
-          {/* Cancel All Executions Confirmation */}
           <ConfirmDialog
             open={dialog.type === 'cancelAll'}
             onOpenChange={open => !open && setDialog({type: 'none'})}
@@ -717,7 +702,6 @@ export default function WorkflowEditorPage() {
             status={dialog.type === 'cancelAll' && dialog.cancelling ? 'loading' : 'idle'}
           />
 
-          {/* Delete Workflow Confirmation */}
           <ConfirmDialog
             open={dialog.type === 'delete'}
             onOpenChange={open => !open && setDialog({type: 'none'})}
@@ -733,7 +717,6 @@ export default function WorkflowEditorPage() {
   );
 }
 
-// Settings Dialog Component
 interface SettingsDialogProps {
   workflow: Workflow;
   open: boolean;
@@ -765,7 +748,6 @@ function SettingsDialog({workflow, open, onOpenChange, onSave}: SettingsDialogPr
     }
   }, [open, workflow]);
 
-  // Fetch available event names
   const {data: eventNamesData} = useSWR<{eventNames: string[]}>(open ? '/events/names' : null, {
     revalidateOnFocus: false,
   });

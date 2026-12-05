@@ -1,10 +1,9 @@
 import {useEffect} from 'react';
 
 /**
- * Hook that warns users before they leave the page with unsaved changes
- * Works with both browser navigation (tab close, back button) and Next.js routing
- * @param enabled - Whether to show the warning (typically when hasChanges is true)
- * @param message - Optional custom message (note: most browsers ignore custom messages)
+ * Shows the browser's leave-page warning (tab close, reload, external navigation) while
+ * `enabled`. Next.js client-side route changes are not intercepted. `message` is unused:
+ * browsers show their own text.
  */
 export function useBeforeUnload(enabled: boolean, message?: string): void {
   useEffect(() => {

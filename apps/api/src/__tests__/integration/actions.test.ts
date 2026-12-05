@@ -14,10 +14,6 @@ import {
 } from '../../exceptions/index.js';
 import {EmailService} from '../../services/EmailService.js';
 
-/**
- * Integration tests for Actions API endpoints (/v1/send, /v1/track)
- * Tests error handling, validation, and business logic for public API
- */
 describe('Actions API Integration Tests', () => {
   let projectId: string;
   const prisma = getPrismaClient();
@@ -27,9 +23,6 @@ describe('Actions API Integration Tests', () => {
     projectId = project.id;
   });
 
-  // ========================================
-  // ERROR RESPONSE STRUCTURE
-  // ========================================
   describe('Error Response Structure', () => {
     it('should have standardized error response format', () => {
       // Document the expected error response structure
@@ -46,7 +39,6 @@ describe('Actions API Integration Tests', () => {
         timestamp: expect.any(String), // ISO timestamp
       };
 
-      // Verify structure
       expect(expectedErrorResponse.success).toBe(false);
       expect(expectedErrorResponse.error.code).toBeDefined();
       expect(expectedErrorResponse.error.message).toBeDefined();
@@ -54,9 +46,6 @@ describe('Actions API Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // VALIDATION ERRORS (422)
-  // ========================================
   describe('Validation Error Handling', () => {
     it('should validate email format in requests', () => {
       const result = ActionSchemas.send.safeParse({
@@ -267,9 +256,6 @@ describe('Actions API Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // CUSTOM HTTP EXCEPTIONS
-  // ========================================
   describe('Custom HTTP Exception Types', () => {
     it('should structure NotFound errors correctly', () => {
       const error = new NotFound('Template', 'abc-123');
@@ -351,9 +337,6 @@ describe('Actions API Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // BUSINESS LOGIC ERRORS
-  // ========================================
   describe('Business Logic Error Scenarios', () => {
     it('should reject marketing template sent to unsubscribed contact', async () => {
       const contact = await factories.createContact({
@@ -403,9 +386,6 @@ describe('Actions API Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // ERROR CODE COVERAGE
-  // ========================================
   describe('ErrorCode Enum Coverage', () => {
     it('should have all expected error codes defined', () => {
       const expectedCodes = [
@@ -450,9 +430,6 @@ describe('Actions API Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // RESERVED EVENT VALIDATION
-  // ========================================
   describe('Reserved Event Validation', () => {
     describe('Email events (email.*)', () => {
       it('should reject email.sent event', () => {
@@ -734,20 +711,15 @@ describe('Actions API Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // SUBSCRIPTION STATUS PRESERVATION
-  // ========================================
   describe('Subscription Status Preservation', () => {
     describe('/v1/send endpoint', () => {
       it('should NOT change subscription status when sending to subscribed contact without subscribed field', async () => {
-        // Create a subscribed contact
         const contact = await factories.createContact({
           projectId,
           subscribed: true,
           email: 'subscribed@example.com',
         });
 
-        // Verify initial state
         expect(contact.subscribed).toBe(true);
 
         // Send transactional email without specifying subscribed field
@@ -759,7 +731,6 @@ describe('Actions API Integration Tests', () => {
           from: 'test@example.com',
         });
 
-        // Verify subscription status unchanged
         const updatedContact = await prisma.contact.findUnique({
           where: {id: contact.id},
         });
@@ -768,14 +739,12 @@ describe('Actions API Integration Tests', () => {
       });
 
       it('should NOT change subscription status when sending to unsubscribed contact without subscribed field', async () => {
-        // Create an unsubscribed contact
         const contact = await factories.createContact({
           projectId,
           subscribed: false,
           email: 'unsubscribed@example.com',
         });
 
-        // Verify initial state
         expect(contact.subscribed).toBe(false);
 
         // Send transactional email without specifying subscribed field
@@ -796,7 +765,6 @@ describe('Actions API Integration Tests', () => {
       });
 
       it('should allow explicit subscription when subscribed=true is provided', async () => {
-        // Create an unsubscribed contact
         const contact = await factories.createContact({
           projectId,
           subscribed: false,
@@ -865,14 +833,12 @@ describe('Actions API Integration Tests', () => {
 
     describe('/v1/track endpoint', () => {
       it('should NOT change subscription status when tracking event for subscribed contact', async () => {
-        // Create a subscribed contact
         const contact = await factories.createContact({
           projectId,
           subscribed: true,
           email: 'track-subscribed@example.com',
         });
 
-        // Verify initial state
         expect(contact.subscribed).toBe(true);
 
         // Track event without specifying subscribed field
@@ -880,7 +846,6 @@ describe('Actions API Integration Tests', () => {
         const {ContactService} = await import('../../services/ContactService.js');
         await ContactService.upsert(projectId, contact.email, {event: 'test'}, undefined);
 
-        // Verify subscription status unchanged
         const updatedContact = await prisma.contact.findUnique({
           where: {id: contact.id},
         });
@@ -889,14 +854,12 @@ describe('Actions API Integration Tests', () => {
       });
 
       it('should NOT re-subscribe unsubscribed contact when tracking event', async () => {
-        // Create an unsubscribed contact
         const contact = await factories.createContact({
           projectId,
           subscribed: false,
           email: 'track-unsubscribed@example.com',
         });
 
-        // Verify initial state
         expect(contact.subscribed).toBe(false);
 
         // Track event without specifying subscribed field
@@ -964,7 +927,6 @@ describe('Actions API Integration Tests', () => {
 
     describe('ContactService.upsert behavior', () => {
       it('should preserve subscription status when undefined is passed for existing contact', async () => {
-        // Create a subscribed contact
         const contact = await factories.createContact({
           projectId,
           subscribed: true,
@@ -984,7 +946,6 @@ describe('Actions API Integration Tests', () => {
       });
 
       it('should preserve unsubscribed status when undefined is passed', async () => {
-        // Create an unsubscribed contact
         const contact = await factories.createContact({
           projectId,
           subscribed: false,
@@ -1004,7 +965,6 @@ describe('Actions API Integration Tests', () => {
       });
 
       it('should allow explicit subscription change to true', async () => {
-        // Create an unsubscribed contact
         const contact = await factories.createContact({
           projectId,
           subscribed: false,
@@ -1024,7 +984,6 @@ describe('Actions API Integration Tests', () => {
       });
 
       it('should allow explicit subscription change to false', async () => {
-        // Create a subscribed contact
         const contact = await factories.createContact({
           projectId,
           subscribed: true,

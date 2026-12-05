@@ -7,9 +7,6 @@ import {fileURLToPath} from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-/**
- * Recursively find all MDX files in a directory
- */
 function findMdxFiles(dir, fileList = []) {
   const files = fs.readdirSync(dir);
 
@@ -41,7 +38,6 @@ function filePathToUrl(filePath) {
     return '/';
   }
 
-  // Convert path separators to forward slashes
   return '/' + withoutExt.split(path.sep).join('/');
 }
 
@@ -51,10 +47,8 @@ const config = {
   additionalPaths: async () => {
     const contentDocsPath = path.join(__dirname, 'content', 'docs');
 
-    // Find all MDX files
     const mdxFiles = findMdxFiles(contentDocsPath);
 
-    // Convert to sitemap entries
     return mdxFiles.map(filePath => ({
       loc: filePathToUrl(filePath),
       changefreq: 'weekly',

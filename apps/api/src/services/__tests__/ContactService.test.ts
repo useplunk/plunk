@@ -392,7 +392,6 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
     it('should remove existing fields when null is passed', async () => {
       const email = 'test@example.com';
 
-      // Create contact with data
       await ContactService.upsert(projectId, email, {
         firstName: 'John',
         middleName: 'Michael',
@@ -428,7 +427,6 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
     it('should not overwrite existing data with empty strings', async () => {
       const email = 'test@example.com';
 
-      // Create contact with data
       await ContactService.upsert(projectId, email, {
         firstName: 'John',
         company: 'Acme Inc',

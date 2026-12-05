@@ -84,10 +84,6 @@ export class ContactService {
     }
   }
 
-  /**
-   * Get all contacts for a project with cursor-based pagination
-   * Uses cursor pagination for better performance with large datasets
-   */
   public static async list(
     projectId: string,
     limit = 20,
@@ -116,7 +112,7 @@ export class ContactService {
     // cursor (`{id}`) keys off, so keyset pagination stays correct under any
     // sort (createdAt is non-unique, hence the tiebreaker; email is unique per
     // project but kept consistent for the same cursor mechanics). Defaults to
-    // newest-first, matching the previous behaviour.
+    // newest-first.
     const dir: 'asc' | 'desc' = options?.dir === 'asc' ? 'asc' : 'desc';
     const orderBy: Prisma.ContactOrderByWithRelationInput[] =
       options?.sort === 'email' ? [{email: dir}, {id: 'desc'}] : [{createdAt: dir}, {id: 'desc'}];
@@ -145,9 +141,6 @@ export class ContactService {
     };
   }
 
-  /**
-   * Get a single contact by ID
-   */
   public static async get(projectId: string, contactId: string): Promise<Contact> {
     const contact = await prisma.contact.findFirst({
       where: {
@@ -184,9 +177,6 @@ export class ContactService {
     return {found, notFound};
   }
 
-  /**
-   * Find a contact by email (returns null if not found)
-   */
   public static async findByEmail(projectId: string, email: string): Promise<Contact | null> {
     return prisma.contact.findFirst({
       where: {
@@ -197,7 +187,6 @@ export class ContactService {
   }
 
   /**
-   * Create a new contact
    * Uses unique constraint violation to check for duplicates (more efficient)
    */
   public static async create(
@@ -226,10 +215,6 @@ export class ContactService {
     }
   }
 
-  /**
-   * Update a contact
-   * Uses unique constraint violation to check for duplicates (more efficient)
-   */
   /**
    * Merge an incoming partial data object into existing contact data.
    * - `null` value on a key deletes that key
@@ -301,7 +286,6 @@ export class ContactService {
       updateData.snoozedUntil = null;
     }
 
-    // Track subscription status change
     const isSubscriptionChanging = data.subscribed !== undefined && existing.subscribed !== data.subscribed;
     const wasSubscribed = existing.subscribed;
 
@@ -315,7 +299,6 @@ export class ContactService {
         await ContactFieldService.recordKeys(projectId, ContactFieldService.keysOf(updated.data));
       }
 
-      // Track subscription event if status changed
       if (isSubscriptionChanging) {
         if (data.subscribed && !wasSubscribed) {
           await EventService.trackEvent(projectId, 'contact.subscribed', contactId);
@@ -334,9 +317,6 @@ export class ContactService {
     }
   }
 
-  /**
-   * Delete a contact
-   */
   public static async delete(projectId: string, contactId: string): Promise<void> {
     // First verify contact exists and belongs to project
     await this.get(projectId, contactId);
@@ -346,9 +326,6 @@ export class ContactService {
     });
   }
 
-  /**
-   * Get contact count for a project
-   */
   public static async count(projectId: string): Promise<number> {
     return prisma.contact.count({
       where: {projectId},
@@ -369,7 +346,6 @@ export class ContactService {
   ): Promise<Contact> {
     const normalizedEmail = ContactService.normalizeEmail(email);
 
-    // Find existing contact
     const existing = await prisma.contact.findFirst({
       where: {
         projectId,
@@ -380,7 +356,6 @@ export class ContactService {
     const mergedData = ContactService.mergeContactData(existing?.data ?? null, data ?? {});
 
     if (existing) {
-      // Track subscription status change
       const isSubscriptionChanging = subscribed !== undefined && existing.subscribed !== subscribed;
       const wasSubscribed = existing.subscribed;
 
@@ -397,7 +372,6 @@ export class ContactService {
 
         await ContactFieldService.recordKeys(projectId, Object.keys(mergedData));
 
-        // Track subscription event if status changed
         if (isSubscriptionChanging) {
           if (subscribed && !wasSubscribed) {
             await EventService.trackEvent(projectId, 'contact.subscribed', updated.id);
@@ -408,7 +382,6 @@ export class ContactService {
 
         return updated;
       } catch (error) {
-        // Provide helpful error message for database/validation issues
         throw new HttpException(
           500,
           `Failed to update contact: ${error instanceof Error ? error.message : 'Unknown error'}`,
@@ -429,7 +402,6 @@ export class ContactService {
 
         return created;
       } catch (error) {
-        // Provide helpful error message for database/validation issues
         throw new HttpException(
           500,
           `Failed to create contact: ${error instanceof Error ? error.message : 'Unknown error'}`,
@@ -448,7 +420,6 @@ export class ContactService {
       plunk_email: contact.email,
     };
 
-    // Add contact's persistent data
     if (contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)) {
       Object.assign(mergedData, contact.data);
     }
@@ -462,7 +433,6 @@ export class ContactService {
     // Add temporary (non-persistent) data
     if (temporaryData) {
       for (const [key, value] of Object.entries(temporaryData)) {
-        // Skip reserved system-generated fields
         const reservedFields = ['plunk_id', 'plunk_email', 'email', 'unsubscribeUrl', 'subscribeUrl', 'manageUrl'];
         if (reservedFields.includes(key)) {
           continue;
@@ -605,7 +575,6 @@ export class ContactService {
       data: {subscribed: true, snoozedUntil: null},
     });
 
-    // Track subscription event
     await EventService.trackEvent(contact.projectId, 'contact.subscribed', contactId, sourceEmail?.id);
 
     return contact;
@@ -628,7 +597,6 @@ export class ContactService {
       data: {subscribed: false, snoozedUntil: null},
     });
 
-    // Track unsubscription event
     await EventService.trackEvent(contact.projectId, 'contact.unsubscribed', contactId, sourceEmail?.id);
 
     // Count it against the campaign the recipient opted out from. Suppressed
@@ -825,7 +793,6 @@ export class ContactService {
    * Get unique values for a contact field
    * Optimized for large datasets (1M+ contacts) - limits results and uses efficient queries
    *
-   * @param projectId - The project ID to filter contacts
    * @param field - The field path (e.g., "subscribed", "email", "data.plan", "data.firstName")
    * @param limit - Maximum number of unique values to return (default: 100)
    * @returns Array of unique values, sorted alphabetically
@@ -868,17 +835,14 @@ export class ContactService {
       .map(row => {
         const value = String(row.value);
 
-        // Try to parse as boolean
         if (value === 'true') return true;
         if (value === 'false') return false;
 
-        // Try to parse as number
         const numValue = Number(value);
         if (!isNaN(numValue) && value.trim() !== '') {
           return numValue;
         }
 
-        // Return as string
         return value;
       })
       .filter(v => v !== null && v !== undefined);
@@ -888,9 +852,7 @@ export class ContactService {
    * Check if a contact field is used in any segments or campaigns
    * Returns usage information including which segments/campaigns use the field
    *
-   * @param projectId - The project ID
    * @param field - The field to check (e.g., "data.plan", "email", "subscribed")
-   * @returns Usage information
    */
   public static async getFieldUsage(
     projectId: string,
@@ -901,20 +863,17 @@ export class ContactService {
     contactCount: number;
     canDelete: boolean;
   }> {
-    // Get all segments for the project
     const segments = await prisma.segment.findMany({
       where: {projectId},
       select: {id: true, name: true, condition: true},
     });
 
-    // Check which segments use this field
     const usedInSegments = segments.filter(segment => {
       const condition = segment.condition as FilterCondition | null;
       return this.fieldUsedInCondition(field, condition);
     });
 
-    // For now, we'll check if campaigns use the field in their subject or body
-    // This is a simplified check - you might want to enhance this based on your campaign structure
+    // Campaigns are not checked for field usage yet, so this is always empty
     const usedInCampaigns: Array<{id: string; name: string}> = [];
 
     // Count contacts that have this field (for data fields)
@@ -951,16 +910,13 @@ export class ContactService {
    * WARNING: This is destructive and cannot be undone
    * Should only be called after verifying the field is not in use
    *
-   * @param projectId - The project ID
    * @param field - The field to delete (must be a data.* field)
    */
   public static async deleteField(projectId: string, field: string): Promise<{deletedFrom: number}> {
-    // Only allow deleting custom data fields
     if (!field.startsWith('data.')) {
       throw new HttpException(400, 'Can only delete custom data fields (data.*)');
     }
 
-    // Check if field is in use
     const usage = await this.getFieldUsage(projectId, field);
     if (!usage.canDelete) {
       throw new HttpException(
@@ -971,7 +927,6 @@ export class ContactService {
 
     const jsonField = field.substring(5);
 
-    // Delete the field from all contacts using raw SQL
     // PostgreSQL's `-` operator removes a key from a JSON object
     const result = await prisma.$executeRaw`
       UPDATE contacts
@@ -1077,9 +1032,6 @@ export class ContactService {
     return {updated: subscribedIds.length, unchanged};
   }
 
-  /**
-   * Bulk delete contacts
-   */
   public static async bulkDelete(projectId: string, contactIds: string[]): Promise<{deleted: number}> {
     const result = await prisma.contact.deleteMany({
       where: {
@@ -1091,15 +1043,11 @@ export class ContactService {
     return {deleted: result.count};
   }
 
-  /**
-   * Helper: Check if a field is used in a filter condition (recursive)
-   */
   private static fieldUsedInCondition(field: string, condition: FilterCondition | null): boolean {
     if (!condition || typeof condition !== 'object') {
       return false;
     }
 
-    // Check groups in the condition
     if (Array.isArray(condition.groups)) {
       for (const group of condition.groups) {
         if (this.fieldUsedInGroup(field, group)) {
@@ -1111,15 +1059,11 @@ export class ContactService {
     return false;
   }
 
-  /**
-   * Helper: Check if a field is used in a filter group (recursive)
-   */
   private static fieldUsedInGroup(field: string, group: FilterGroup): boolean {
     if (!group || typeof group !== 'object') {
       return false;
     }
 
-    // Check filters in the group
     if (Array.isArray(group.filters)) {
       for (const filter of group.filters) {
         if (filter.field === field) {
@@ -1128,7 +1072,6 @@ export class ContactService {
       }
     }
 
-    // Check nested conditions
     if (group.conditions) {
       return this.fieldUsedInCondition(field, group.conditions);
     }
@@ -1139,8 +1082,6 @@ export class ContactService {
   /**
    * Track events sequentially to avoid database deadlocks
    * Processes events one at a time with error handling
-   *
-   * @private
    */
   private static async trackEventsSequentially(
     projectId: string,

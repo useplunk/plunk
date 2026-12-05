@@ -46,12 +46,9 @@ const PlunkMark = () => (
 );
 
 /**
- * The one label for the one action.
- *
- * This CTA was previously called four things — "Get started" in the nav,
- * "Get started free" in the hero, "Start for free" at pricing, "Create free
- * account" in the closing band — all pointing at the same signup URL. PRODUCT.md
- * asks for one way to do a thing; four names for one door is the opposite.
+ * The one label for the one action: every signup button on the page uses it,
+ * so the same door never goes by different names (PRODUCT.md: one way to do a
+ * thing).
  */
 const SIGNUP_LABEL = 'Start for free';
 const SIGNUP_HREF = `${DASHBOARD_URI}/auth/signup`;
@@ -99,8 +96,7 @@ const quotes: Quote[] = [
 /**
  * Everything without a feature row of its own, as tiles in one grid: each
  * gets a picture and a line, but not a full-width section. The rows above
- * argue; this shows the rest is there. It replaced a text-only linked index
- * that nobody slowed down for.
+ * argue; this shows the rest is there.
  */
 const moreFeatures: Claim[] = [
   {
@@ -177,11 +173,9 @@ const prices: PriceRow[] = [
 ];
 
 /**
- * These were previously emitted as `FAQPage` structured data with no visible
- * counterpart anywhere on the page. Google's structured-data policy requires
- * the content to be present for the reader, and these five questions are the
- * ones a first-time visitor actually arrives with, so they are now rendered.
- * `FAQSection` emits the schema itself, so the hand-rolled blob is gone.
+ * Rendered on the page as well as emitted as `FAQPage` structured data by
+ * `FAQSection`: Google's structured-data policy requires the content to be
+ * present for the reader.
  */
 const faqs: FAQ[] = [
   {
@@ -235,8 +229,8 @@ export default function Index() {
       />
       {/* Plain `<script>` tags, not `next/script`. See the note in
           `FAQSection`: the default `afterInteractive` strategy injects these
-          after hydration, so none of this page's structured data was present in
-          the server-rendered HTML. */}
+          after hydration, leaving the structured data out of the
+          server-rendered HTML. */}
       <script
         id={`corp-schema-index`}
         type="application/ld+json"
@@ -300,7 +294,6 @@ export default function Index() {
 
       <div>
         <main className={'text-neutral-800'}>
-          {/* ========== HERO ========== */}
           <section className={'relative overflow-hidden'}>
             <div className={'mx-auto max-w-[88rem] px-6 pb-20 pt-20 sm:px-10 sm:pt-28 lg:pb-28'}>
               <div className={'hero-enter mx-auto max-w-5xl text-center'}>
@@ -313,11 +306,9 @@ export default function Index() {
                   <br />
                   email platform
                 </h1>
-                {/* The stat strip directly below already says €0.001 and
-                    "no contact limits", and the h1 already says "platform".
-                    The one thing neither says is that all three kinds of email
-                    run against a single contact list, so that is all this says
-                    now. */}
+                {/* The h1 already says "platform"; the one thing left to say is
+                    that all three kinds of email run against a single contact
+                    list. */}
                 <p className={'mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-neutral-600 sm:text-xl'}>
                   Transactional email, marketing campaigns, and automated workflows, all against one contact list.
                 </p>
@@ -353,9 +344,8 @@ export default function Index() {
             </div>
           </section>
 
-          {/* ========== CUSTOMER LOGO STRIP ==========
-              A 3×2 hairline grid (2×3 on mobile) so six logos never leave an
-              orphan row. Resting opacity stays at 60%: 40% read as a
+          {/* A 3×2 hairline grid (2×3 on mobile) so six logos never leave an
+              orphan row. Resting opacity stays at 60%: lower reads as a
               placeholder row rather than as customers. Logo heights are set
               per mark in `customers`; the mobile scale keeps the widest marks
               inside their cells without changing their relative balance. */}
@@ -396,12 +386,7 @@ export default function Index() {
             </div>
           </section>
 
-          {/* ========== HOW PLUNK IS DIFFERENT ==========
-              Straight after the logos, so it frames everything below it. Each
-              claim is a tile that shows it, with the claim written underneath.
-              The old version was three columns of big numbers that repeated
-              the hero's stat strip; both are gone, and the open-source section
-              that repeated the third column is folded into it. */}
+          {/* Straight after the logos, so it frames everything below it. */}
           <section className={'mx-auto max-w-[88rem] px-6 py-24 sm:px-10 sm:py-32'}>
             <SectionHeader title={'Simple to start.'} titleAccent={'Serious at scale.'} />
             <div className={'mt-14'}>
@@ -423,18 +408,10 @@ export default function Index() {
             </a>
           </section>
 
-          {/* ========== CAPABILITIES ==========
-              Three rows that show the product working, then a linked index for
-              the rest. This replaces a six-card bento in which five cards held
-              an icon, two lines, and roughly 120px of nothing, and none of the
-              six linked to the feature page it described. */}
           <section className={'mx-auto max-w-[88rem] px-6 py-24 sm:px-10 sm:py-32'}>
             <SectionHeader
               title={'Everything you need.'}
               titleAccent={'Nothing you don’t.'}
-              /* Was "ships with the full platform — no upsell pages, no locked
-                 modules", which restated the heading and added two more
-                 negations to a page that already had thirteen. */
               subtitle={'Every plan includes all of it.'}
             />
 
@@ -467,26 +444,12 @@ export default function Index() {
             </div>
           </section>
 
-          {/* ========== UNIFIED CONTACTS ==========
-              Header and diagram now share one axis. The header sat at the
-              container's left edge while the diagram was centred inside a
-              narrower column, which put two competing alignments in one
-              section. */}
           <section>
             <div className={'mx-auto max-w-[88rem] px-6 py-24 sm:px-10 sm:py-32'}>
-              {/* No subtitle. The heading, this subtitle, the two paragraphs
-                  below and the artifact were four and a half statements of one
-                  idea, and "one source of truth" was the emptiest of them. */}
               <SectionHeader title={'One contact,'} titleAccent={'complete history.'} />
 
-              {/* The record, given the width.
-
-                  The left column used to list the four sources as a glossary,
-                  which put the section's whole idea in its least designed half
-                  and then repeated it as tags in the feed three inches away.
-                  The sources now live inside the record as its filter row, so
-                  this column carries the argument in prose and the artifact
-                  carries the evidence. */}
+              {/* The record gets the width: this column carries the argument
+                  in prose, the artifact carries the evidence. */}
               <div className={'mt-14 grid gap-10 lg:grid-cols-12 lg:gap-16'}>
                 <div className={'lg:col-span-4 lg:pt-2'}>
                   {/* One paragraph. The competitor contrast is the only thing
@@ -504,7 +467,6 @@ export default function Index() {
             </div>
           </section>
 
-          {/* ========== MCP SERVER ========== */}
           <section>
             <div className={'mx-auto max-w-[88rem] px-6 py-24 sm:px-10 sm:py-32'}>
               <SectionHeader
@@ -513,22 +475,16 @@ export default function Index() {
                 subtitle={'Connect Claude, Cursor, or any Model Context Protocol client to your project.'}
               />
 
-              {/* `items-center`, and no `lg:pt-6` nudging the text down.
-                  The artifact is roughly 450px tall and the prose beside it
-                  about 300px; top-aligning them and then hand-offsetting one by
-                  24px left the two columns agreeing on neither edge, so the
-                  section read as two unrelated blocks. Centring the shorter
-                  column against the taller one is the same relationship the
-                  feature rows above already use. */}
+              {/* `items-center`: the artifact is roughly 450px tall and the
+                  prose beside it about 300px. Centring the shorter column
+                  against the taller one is the same relationship the feature
+                  rows above use. */}
               <div className={'mt-14 grid items-center gap-12 lg:grid-cols-12 lg:gap-16'}>
                 <div className={'min-w-0 lg:col-span-7'} data-nosnippet>
                   <AgentSnippet copy={agentExchange} />
                 </div>
 
                 <div className={'lg:col-span-5'}>
-                  {/* Was a tool count and a read-only-mode caveat. The graphic
-                      now carries the one thing a scanner needs, that the agent
-                      drafts and you approve, so the copy says the same. */}
                   <p className={'text-lead text-neutral-600'}>
                     Your agent works across contacts, segments, campaigns and workflows, the same ground the dashboard
                     covers.
@@ -549,16 +505,11 @@ export default function Index() {
             </div>
           </section>
 
-          {/* ========== COMPETITORS — EDITORIAL LIST ==========
-              Names run at `text-4xl` rather than `text-5xl`. At 48px these were
-              the largest words on the page after the h1, which meant a visitor
-              skimming read five competitor brands in display type before they
-              read anything Plunk does. */}
+          {/* Names run at `text-4xl`, not larger, so competitor brands are not
+              the most prominent words on the page after the h1. */}
           <section className={'mx-auto max-w-[88rem] px-6 py-20 sm:px-10 sm:py-28'}>
             <SectionHeader
               title={'Replace your email stack'}
-              /* The subtitle listed the same five names that appear directly
-                 below at 36px. This says the thing the list cannot. */
               subtitle={'Most teams pay for two of these at once.'}
             />
 
@@ -604,9 +555,7 @@ export default function Index() {
               ))}
             </ul>
 
-            {/* There are sixteen comparison pages and this list shows five.
-                Without this the other eleven were reachable only from the
-                footer. */}
+            {/* The list shows five of the comparison pages; this links the rest. */}
             <div className={'mt-8'}>
               <Link
                 href={'/vs'}
@@ -620,21 +569,12 @@ export default function Index() {
             </div>
           </section>
 
-          {/* ========== PRICING ==========
-              Padding was `sm:py-56` against `sm:py-36` everywhere else, plus
-              `mt-24` on the price block, which produced a full empty viewport
-              between the heading and the number. */}
           <section>
             {/* The one deliberately centred section on the page, and the page's
-                single loudest number.
-
-                Splitting this into a left/right column layout balanced it and
-                flattened it at the same time: the price stopped being a moment
-                and became a figure in a column. Centre-aligning the whole
-                section — heading, price, comparison and buttons on one axis —
-                brings the moment back without reintroducing the mismatch it was
-                fixing, which was a left-rail heading over centred content. It
-                also rhymes with the hero, the only other centred fold. */}
+                single loudest number: heading, price, comparison and buttons on
+                one axis. A left/right split would flatten the price into a
+                figure in a column. It rhymes with the hero, the only other
+                centred fold. */}
             <div className={'mx-auto max-w-[88rem] px-6 py-24 text-center sm:px-10 sm:py-32'}>
               <motion.div
                 initial={{opacity: 0, y: 16}}
@@ -649,9 +589,8 @@ export default function Index() {
                 >
                   Simple. Transparent.
                 </h2>
-                {/* Three negations in one line, on a page that had thirteen.
-                    The contact-limit fact is the one competitors do not match,
-                    so it is the one that stayed. */}
+                {/* The contact-limit fact is the one competitors do not match,
+                    so it is the one this line keeps. */}
                 <p className={'mx-auto mt-6 max-w-[46ch] text-lead text-neutral-600'}>
                   Pay per email sent. Contacts are free, however many you store.
                 </p>
@@ -674,11 +613,6 @@ export default function Index() {
                 </p>
               </motion.div>
 
-              {/* Four prices that all read "nought point nought nought
-                  something" made the reader count decimal places to find the
-                  multiple. Drawn to scale, the multiple is the first thing they
-                  see — and each row carries the competitor's own mark, so it
-                  reads as evidence rather than as an assertion. */}
               <div className={'mx-auto mt-20 max-w-3xl text-left'}>
                 <p className={'mb-6 text-center text-ui text-neutral-500'}>For the same plan, others charge</p>
                 <PriceComparison rows={prices} note={
@@ -710,7 +644,6 @@ export default function Index() {
             </div>
           </section>
 
-          {/* ========== TESTIMONIALS ========== */}
           <section className={'mx-auto max-w-[88rem] px-6 py-24 sm:px-10 sm:py-32'}>
             <SectionHeader title={'What customers say'} />
             <div className={'mt-14'}>
@@ -720,7 +653,6 @@ export default function Index() {
 
           <FAQSection faqs={faqs} schemaId={'faq-schema-index'} />
 
-          {/* ========== CTA ========== */}
           <FeatureCTA title={'Start sending in 5 minutes.'} secondary={{href: WIKI_URI, label: 'Read the docs', external: true}} />
         </main>
       </div>

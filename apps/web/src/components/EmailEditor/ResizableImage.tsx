@@ -30,7 +30,6 @@ function ResizableImageComponent({node, updateAttributes, selected}: ReactNodeVi
       let newWidth = startSize.current.width;
       let newHeight = startSize.current.height;
 
-      // Calculate new dimensions based on resize direction
       if (resizeDirection.includes('e')) {
         newWidth = startSize.current.width + deltaX;
       } else if (resizeDirection.includes('w')) {
@@ -41,7 +40,6 @@ function ResizableImageComponent({node, updateAttributes, selected}: ReactNodeVi
       const aspectRatio = startSize.current.width / startSize.current.height;
       newHeight = newWidth / aspectRatio;
 
-      // Enforce minimum size
       newWidth = Math.max(50, newWidth);
       newHeight = Math.max(50, newHeight);
 
@@ -108,7 +106,6 @@ function ResizableImageComponent({node, updateAttributes, selected}: ReactNodeVi
         />
         {selected && (
           <>
-            {/* Resize handles */}
             <div
               className="resize-handle resize-handle-se"
               onMouseDown={e => handleResizeStart(e, 'se')}

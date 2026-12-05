@@ -118,11 +118,10 @@ describe('Unsubscribe controller', () => {
     });
 
     /**
-     * The regression test for the bug this endpoint exists to fix: the header
-     * used to advertise the dashboard page, which only unsubscribes from a
-     * client-side button click, so a provider POST changed nothing. Walk the
-     * real emitted header rather than a hardcoded URL, so the two can't drift.
+     * Mailbox providers POST to whatever the header advertises, so walk the real
+     * emitted header rather than a hardcoded URL, so the two can't drift.
      */
+
     it('is reachable at the URL the List-Unsubscribe header advertises', async () => {
       const contact = await factories.createContact({projectId, subscribed: true});
 

@@ -5,9 +5,6 @@ import {hasMarkdownVariant} from '../../content/markdown-slugs';
 import {WIKI_URI} from '../../lib/constants';
 import logo from '../../../public/assets/logo.svg';
 
-/**
- *
- */
 export default function Footer() {
   const router = useRouter();
   const path = (router.asPath || '/').split(/[?#]/)[0] ?? '/';
@@ -18,7 +15,6 @@ export default function Footer() {
       <footer className={'border-t border-neutral-200 bg-white'}>
         <div className="mx-auto max-w-[88rem] px-6 py-20 sm:px-10">
           <div className="grid gap-12 lg:grid-cols-12">
-            {/* Logo and description */}
             <div className="space-y-6 lg:col-span-3">
               <div className={'relative h-8 w-8'}>
                 <Image src={logo} alt={'Plunk logo'} fill className={'object-contain'} />
@@ -62,7 +58,6 @@ export default function Footer() {
               </div>
             </div>
 
-            {/* Links */}
             <div className="grid grid-cols-2 gap-8 lg:col-span-9 lg:grid-cols-5">
               <div>
                 <h3 style={{fontFamily: 'var(--font-mono)'}} className="text-label font-semibold text-neutral-500">Product</h3>

@@ -9,9 +9,6 @@
  * IMPORTANT: Both implementations MUST behave identically for consistency.
  */
 
-/**
- * All supported operators
- */
 export const OPERATORS = {
   // String operators
   EQUALS: 'equals',
@@ -33,9 +30,6 @@ export const OPERATORS = {
   WITHIN: 'within',
 } as const;
 
-/**
- * Operators available for segments
- */
 export const SEGMENT_OPERATORS = [
   OPERATORS.EQUALS,
   OPERATORS.NOT_EQUALS,

@@ -47,11 +47,7 @@ interface SendEmailParams {
  * events that follow it are handled by controllers/Webhooks.ts.
  */
 export class EmailService {
-  /**
-   * Send a transactional email via API
-   */
   public static async sendTransactionalEmail(params: SendEmailParams): Promise<Email> {
-    // Check if a template is used and if it's a marketing template
     // Marketing templates should not be sent to unsubscribed contacts even via the transactional API
     if (params.templateId) {
       const template = await prisma.template.findUnique({
@@ -59,7 +55,6 @@ export class EmailService {
         select: {type: true},
       });
 
-      // If using a marketing template, check subscription status
       if (template?.type === 'MARKETING') {
         const contact = await prisma.contact.findUnique({
           where: {id: params.contactId},
@@ -75,7 +70,6 @@ export class EmailService {
       }
     }
 
-    // Check billing limit before sending
     const limitCheck = await BillingLimitService.checkLimit(params.projectId, EmailSourceType.TRANSACTIONAL);
 
     if (!limitCheck.allowed) {
@@ -106,8 +100,8 @@ export class EmailService {
       },
     });
 
-    // Increment usage counter in cache. A scheduled email counts in the month it was accepted,
-    // the same month the billing limit was checked against.
+    // A scheduled email counts in the month it was accepted, the same month the billing limit
+    // was checked against.
     await BillingLimitService.incrementUsage(params.projectId, EmailSourceType.TRANSACTIONAL);
 
     // Queue email for sending; a scheduled one waits in the queue until its time
@@ -193,11 +187,7 @@ export class EmailService {
     );
   }
 
-  /**
-   * Send a campaign email
-   */
   public static async sendCampaignEmail(params: SendEmailParams): Promise<Email> {
-    // Check if campaign or template is transactional to determine source type
     let sourceType: EmailSourceType = EmailSourceType.CAMPAIGN;
 
     if (params.isTransactional) {
@@ -208,14 +198,12 @@ export class EmailService {
         select: {type: true},
       });
 
-      // If template is marked as TRANSACTIONAL, use TRANSACTIONAL sourceType
-      // This ensures unsubscribe footer is not added to transactional emails
+      // A TRANSACTIONAL template sends as transactional, so it gets no unsubscribe footer
       if (template?.type === 'TRANSACTIONAL') {
         sourceType = EmailSourceType.TRANSACTIONAL;
       }
     }
 
-    // Check billing limit before sending
     const limitCheck = await BillingLimitService.checkLimit(params.projectId, sourceType);
 
     if (!limitCheck.allowed) {
@@ -248,20 +236,14 @@ export class EmailService {
       },
     });
 
-    // Increment usage counter in cache
     await BillingLimitService.incrementUsage(params.projectId, sourceType);
 
-    // Queue email for sending
     await this.queueEmail(email.id, sourceType);
 
     return email;
   }
 
-  /**
-   * Send a workflow email
-   */
   public static async sendWorkflowEmail(params: SendEmailParams): Promise<Email> {
-    // Check if template is transactional to determine source type
     let sourceType: EmailSourceType = EmailSourceType.WORKFLOW;
 
     if (params.templateId) {
@@ -270,14 +252,12 @@ export class EmailService {
         select: {type: true},
       });
 
-      // If template is marked as TRANSACTIONAL, use TRANSACTIONAL sourceType
-      // This ensures unsubscribe footer is not added to transactional emails
+      // A TRANSACTIONAL template sends as transactional, so it gets no unsubscribe footer
       if (template?.type === 'TRANSACTIONAL') {
         sourceType = EmailSourceType.TRANSACTIONAL;
       }
     }
 
-    // Check subscription status for marketing emails
     // Transactional emails should always be sent regardless of subscription status
     // Custom recipient emails also bypass subscription checks (they're not in the contact list)
     if (sourceType !== EmailSourceType.TRANSACTIONAL && !params.recipientEmail) {
@@ -290,8 +270,7 @@ export class EmailService {
         signale.info(
           `[WORKFLOW] Skipping marketing email to unsubscribed contact ${params.contactId} in workflow execution ${params.workflowExecutionId}`,
         );
-        // For workflows, we silently skip sending to unsubscribed contacts for marketing emails
-        // Return a placeholder email record that won't be sent
+        // Workflows skip unsubscribed contacts silently, recording a FAILED email that is never sent
         return await prisma.email.create({
           data: {
             projectId: params.projectId,
@@ -314,7 +293,6 @@ export class EmailService {
       }
     }
 
-    // Check billing limit before sending
     const limitCheck = await BillingLimitService.checkLimit(params.projectId, sourceType);
 
     if (!limitCheck.allowed) {
@@ -354,10 +332,8 @@ export class EmailService {
       },
     });
 
-    // Increment usage counter in cache
     await BillingLimitService.incrementUsage(params.projectId, sourceType);
 
-    // Queue email for sending
     await this.queueEmail(email.id, sourceType);
 
     return email;
@@ -381,9 +357,6 @@ export class EmailService {
     };
   }
 
-  /**
-   * Determine if an email should be tracked based on project tracking mode and email source type
-   */
   public static shouldTrackEmail(trackingMode: TrackingMode, sourceType: EmailSourceType): boolean {
     switch (trackingMode) {
       case TrackingMode.ENABLED:
@@ -731,8 +704,7 @@ export class EmailService {
   }
 
   /**
-   * Compile HTML email with optional unsubscribe footer and badge
-   * Adds unsubscribe link and Plunk badge for free tier users (only when billing is enabled)
+   * Add the unsubscribe footer and, when billing is enabled, the Plunk badge for free-tier projects
    */
   public static compile({
     content,
@@ -757,7 +729,7 @@ export class EmailService {
 
     const unsubscribeHtml = includeUnsubscribe
       ? (() => {
-          // Get contact-level locale (overrides project language)
+          // A contact's own locale overrides the project language
           const contactLocale =
             contact.data &&
             typeof contact.data === 'object' &&
@@ -767,7 +739,6 @@ export class EmailService {
               ? contact.data.locale
               : null;
 
-          // Get translator for contact's locale or project's language
           const translator = createTranslatorSync(contactLocale || project.language || 'en');
           const unsubscribeText = translator.t('email.footer.unsubscribeText', {
             projectName: project.name,
@@ -790,7 +761,7 @@ export class EmailService {
         })()
       : '';
 
-    // Add Plunk badge if billing is enabled and project has no subscription (free tier)
+    // No subscription means free tier, which carries the badge
     const badgeHtml =
       STRIPE_ENABLED && project.subscription === null
         ? `<table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="width:100%;">
@@ -824,10 +795,8 @@ export class EmailService {
         </table>`
         : '';
 
-    // Combine footer and badge
     const footerHtml = `${unsubscribeHtml}${badgeHtml}`;
 
-    // Insert before closing body tag if it exists, otherwise append
     if (html.includes('</body>')) {
       html = html.replace('</body>', `${footerHtml}</body>`);
     } else {
@@ -837,10 +806,6 @@ export class EmailService {
     return html;
   }
 
-  /**
-   * Queue an email for sending
-   * Adds email to the BullMQ queue for processing by workers
-   */
   private static async queueEmail(emailId: string, sourceType: EmailSourceType, delay?: number): Promise<void> {
     await QueueService.queueEmail(emailId, sourceType, delay);
   }

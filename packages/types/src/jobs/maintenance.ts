@@ -1,8 +1,4 @@
 /**
- * Maintenance and background task queue job data types
- */
-
-/**
  * Job data for updating segment membership counts
  * Used by: segmentCountQueue worker
  */
@@ -16,7 +12,7 @@ export interface SegmentCountJobData {
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface DomainVerificationJobData {
-  // Empty for now - processes all domains
+  // Empty - processes all domains
 }
 
 /**

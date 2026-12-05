@@ -12,9 +12,6 @@ const NO_FIELDS: ContactField[] = [];
 
 export type {ContactField};
 
-/**
- * Hook to fetch contacts with optional search
- */
 export function useContacts(options: UseContactsOptions = {}) {
   const {limit = 50, search} = options;
 
@@ -67,9 +64,6 @@ export function useSegmentContacts(segmentId?: string, pageSize = 50) {
   };
 }
 
-/**
- * Hook to fetch available contact fields for variable usage
- */
 export function useContactFields() {
   const {data, error, mutate, isLoading} = useSWR<ContactFieldsResponse>('/contacts/fields', {
     revalidateOnFocus: false,

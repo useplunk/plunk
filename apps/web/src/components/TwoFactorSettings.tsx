@@ -22,10 +22,6 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-// ---------------------------------------------------------------------------
-// Shared pieces
-// ---------------------------------------------------------------------------
-
 function useCopy() {
   const [copied, setCopied] = useState(false);
 
@@ -133,10 +129,6 @@ function RecoveryCodesStep({
     </AccountDialogShell>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Setup
-// ---------------------------------------------------------------------------
 
 function SetupDialog({
   open,
@@ -351,10 +343,6 @@ function SetupDialog({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Turn off / new recovery codes
-// ---------------------------------------------------------------------------
-
 type ConfirmAction = 'disable' | 'regenerate';
 
 const CONFIRM_COPY: Record<
@@ -541,10 +529,6 @@ function ConfirmIdentityDialog({
     </Dialog>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Section
-// ---------------------------------------------------------------------------
 
 /**
  * The two-factor rows of the account page's Security section, for password accounts. Shown when

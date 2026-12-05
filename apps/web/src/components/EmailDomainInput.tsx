@@ -28,7 +28,6 @@ export function EmailDomainInput({value, onChange, id, placeholder, required, la
   const {activeProject} = useActiveProject();
   const {domains, isLoading} = useDomains(activeProject?.id);
 
-  // Get verified domains only - memoized to avoid re-creating on every render
   const verifiedDomains = useMemo(() => domains?.filter(d => d.verified) || [], [domains]);
 
   // Derive local state directly from the value prop
@@ -42,7 +41,6 @@ export function EmailDomainInput({value, onChange, id, placeholder, required, la
     return {localPart: '', domain: ''};
   }, [value]);
 
-  // Use derived state for display, with fallback to first domain if none specified
   const displayDomain = parsedEmail.domain || (verifiedDomains.length > 0 ? verifiedDomains[0]!.domain : '');
   const displayLocalPart = parsedEmail.localPart;
 

@@ -20,7 +20,6 @@ describe('WorkflowExecutionService', () => {
 
   describe('processTimeout', () => {
     it('should timeout a WAIT_FOR_EVENT step when event does not arrive', async () => {
-      // Create workflow with WAIT_FOR_EVENT step
       const _template = await factories.createTemplate({projectId});
       const {workflow, steps} = await factories.createWorkflowWithSteps(projectId, [
         {type: WorkflowStepType.WAIT_FOR_EVENT, timeout: 3600}, // 1 hour timeout
@@ -40,7 +39,6 @@ describe('WorkflowExecutionService', () => {
         },
       });
 
-      // Process timeout
       await WorkflowExecutionService.processTimeout(execution.id, steps[0].id, stepExecution.id);
 
       // Verify step execution was completed with timeout
@@ -110,7 +108,6 @@ describe('WorkflowExecutionService', () => {
       expect(execution.status).toBe(WorkflowExecutionStatus.RUNNING);
       expect(execution.completedAt).toBeNull();
 
-      // Complete execution
       await prisma.workflowExecution.update({
         where: {id: execution.id},
         data: {
@@ -140,7 +137,6 @@ describe('WorkflowExecutionService', () => {
       const contact = await factories.createContact({projectId});
       const execution = await factories.createWorkflowExecution(workflow.id, contact.id);
 
-      // Execute first step
       const stepExecution1 = await prisma.workflowStepExecution.create({
         data: {
           executionId: execution.id,
@@ -150,7 +146,6 @@ describe('WorkflowExecutionService', () => {
         },
       });
 
-      // Complete first step
       await prisma.workflowStepExecution.update({
         where: {id: stepExecution1.id},
         data: {
@@ -159,7 +154,6 @@ describe('WorkflowExecutionService', () => {
         },
       });
 
-      // Verify tracking
       const allStepExecutions = await prisma.workflowStepExecution.findMany({
         where: {executionId: execution.id},
       });

@@ -10,13 +10,9 @@
 /* The two brand faces, as utilities.
    ------------------------------------------------------------------
    `next/font` publishes the loaded families as `--font-display` and
-   `--font-mono` on a wrapper element. Reading them required an inline
-   `style={{fontFamily: 'var(--font-display)'}}` on every element that
-   wanted one — 23 of those on the homepage alone, 13 of them on h1-h3
-   elements the base layer already sets to the display face.
-
-   Inline styles also beat every class, so a heading carrying one could
-   not be restyled or overridden without editing the element itself.
+   `--font-mono` on a wrapper element. Classes instead of inline
+   `style={{fontFamily: ...}}`, which beats every class and cannot be
+   overridden without editing the element itself.
 
    These are `@utility` rather than `@theme` entries on purpose: a theme
    key named `--font-display` would have to resolve to `var(--font-display)`,
@@ -88,18 +84,16 @@
        ================================================================== */
 
     /* Type scale — ~1.28 ratio, every step at least 1.25 from its neighbour.
-       Deliberately has no 14px tier: that step is what collapsed the middle
-       of the old scale and made body copy, card text and captions read as
-       one undifferentiated block. */
+       Deliberately has no 14px tier: it makes body copy, card text and
+       captions read as one undifferentiated block. */
     --text-label: 0.75rem;          /* 12px — mono metadata */
     --text-label--line-height: 1.4;
     --text-body: 1rem;              /* 16px — default prose */
     --text-body--line-height: 1.65;
     /* 14px, for interface chrome only: button labels, nav links, table cells.
        Deliberately NOT part of the reading hierarchy — it exists so chrome can
-       sit a step below prose without reintroducing a 14px tier into body copy,
-       which is what flattened the old scale. If it is a sentence someone reads,
-       it belongs at --text-body. */
+       sit a step below prose without adding a 14px tier to body copy. If it
+       is a sentence someone reads, it belongs at --text-body. */
     --text-ui: 0.875rem;
     --text-ui--line-height: 1.5;
     --text-lead: 1.25rem;           /* 20px — section intros, hero subtitle */
@@ -111,7 +105,7 @@
     --text-display: clamp(2.5rem, 6vw, 6rem);
     --text-display--line-height: 0.94;
     /* Page titles that share the fold with a graphic or run long, like the
-       feature, comparison and SEO pages. Display size there broke the
+       feature, comparison and SEO pages. Display size there breaks the
        authored lines into one word per line. */
     --text-hero: clamp(2.25rem, 4.25vw, 4rem);
     --text-hero--line-height: 1;
@@ -182,11 +176,10 @@
 
 }
 
-/* The landing site is light-only (see PRODUCT.md). The inherited `.dark`
-   token block and `--chart-*` scale were dead: no `dark:` variant is used
-   anywhere in this app or in @plunk/ui, and nothing reads the chart vars.
-   The `:root` block above stays — @plunk/ui's Button and Input resolve
-   --background, --foreground, --muted and --ring through it. */
+/* The landing site is light-only (see PRODUCT.md), so it carries no `.dark`
+   tokens or `--chart-*` scale. The `:root` block above stays — @plunk/ui's
+   Button and Input resolve --background, --foreground, --muted and --ring
+   through it. */
 
 @layer base {
     * {
@@ -212,11 +205,6 @@
     }
 }
 
-/* The homepage marquee that used these was removed. It ran eight keywords at
-   `text-5xl` in a full-bleed black band directly under the hero stat strip,
-   which stated the same eight facts — so the loudest surface on the page after
-   the headline was a restatement of the paragraph above it. Nothing else on the
-   site uses a marquee; when something does, this comes back with it. */
 /* Guide prose. Guides are the one place on the site with long reading, so
    paragraphs, lists and inline code get one treatment here rather than the
    typography plugin's defaults restyled inline on every page. Scoped to

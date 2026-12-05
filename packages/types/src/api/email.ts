@@ -1,8 +1,4 @@
 /**
- * Transactional email types: the send response and the email resource
- */
-
-/**
  * What happened to one recipient of POST /v1/send
  * - queued: accepted and on its way now
  * - scheduled: accepted with `delivery.at`, sent at `scheduledFor`

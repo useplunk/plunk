@@ -11,9 +11,6 @@ export interface DomainVerificationStatus {
   verified: boolean;
 }
 
-/**
- * Hook to fetch domains for a project
- */
 export function useDomains(projectId: string | undefined) {
   const {data, error, mutate, isLoading} = useSWR<Domain[]>(projectId ? `/domains/project/${projectId}` : null);
 
@@ -25,9 +22,6 @@ export function useDomains(projectId: string | undefined) {
   };
 }
 
-/**
- * Hook to add a domain
- */
 export function useAddDomain() {
   const addDomain = async (projectId: string, domain: string) => {
     return network.fetch<Domain, typeof DomainSchemas.create>('POST', '/domains', {
@@ -39,9 +33,6 @@ export function useAddDomain() {
   return {addDomain};
 }
 
-/**
- * Hook to check domain verification status
- */
 export function useCheckDomainVerification() {
   const checkVerification = async (domainId: string) => {
     return network.fetch<DomainVerificationStatus>('GET', `/domains/${domainId}/verify`);
@@ -50,9 +41,6 @@ export function useCheckDomainVerification() {
   return {checkVerification};
 }
 
-/**
- * Hook to remove a domain
- */
 export function useRemoveDomain() {
   const removeDomain = async (domainId: string) => {
     return network.fetch<{success: boolean}>('DELETE', `/domains/${domainId}`);

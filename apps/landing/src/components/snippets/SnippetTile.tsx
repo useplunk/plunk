@@ -2,11 +2,7 @@ import {motion, useReducedMotion} from 'framer-motion';
 import React from 'react';
 
 /**
- * The flat panel a product fragment sits on.
- *
- * Replaces `Surface` for marketing graphics. Surface framed every drawing as a
- * window, with a mono header strip, meta text and often a footer, and that
- * chrome is most of why the old graphics read as dense and technical. A tile
+ * The flat panel a product fragment sits on, for marketing graphics. A tile
  * has no border and no header: the pale panel does the framing, and the white
  * fragment on it is the only thing that looks like interface.
  *

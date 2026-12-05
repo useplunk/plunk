@@ -15,13 +15,9 @@ export interface ToolGroup {
  * What an MCP server can do, as one table: area down the side, read and write
  * across the top.
  *
- * This replaces two sections that described the same tools twice. A capability
- * list (nine SpecList rows, about 1,800px) named a few tools per row, and a
- * second section then listed every tool again as two chip clouds, split into
- * read and write. Neither answered the question a reader actually has, which is
- * "what can it touch in each part of my project, and what goes away in
- * read-only mode". Putting the split in the columns answers both at once, and
- * read-only mode becomes something you can see: the left column.
+ * It answers the question a reader actually has: "what can it touch in each
+ * part of my project, and what goes away in read-only mode". Read-only mode is
+ * something you can see: the left column.
  *
  * Hairline rows rather than cards: the rows are alike, and boxing them makes
  * them look interchangeable.

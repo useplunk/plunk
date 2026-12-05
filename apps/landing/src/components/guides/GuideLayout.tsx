@@ -31,12 +31,8 @@ interface GuideLayoutProps {
 }
 
 /**
- * The frame every guide sits in.
- *
- * Guides were a long column of prose plugin output with a boxed table of
- * contents floating beside it, and every page styled its own headings, cards
- * and tables inline. The page now has the same shape as the rest of the site:
- * a hero with one graphic that answers the title, a reading column at a
+ * The frame every guide sits in, the same shape as the rest of the site: a
+ * hero with one graphic that answers the title, a reading column at a
  * comfortable measure with a quiet contents rail to its left, and the same
  * related links, questions and closing tile at the end of every guide.
  */
@@ -94,7 +90,6 @@ export function GuideLayout({
       <Navbar />
 
       <main className={'text-neutral-800'}>
-        {/* Hero */}
         <section className={'mx-auto max-w-[88rem] px-6 pb-16 pt-14 sm:px-10 sm:pb-24 sm:pt-20'}>
           <div className={`grid items-center gap-12 lg:gap-16 ${figure ? 'lg:grid-cols-12' : ''}`}>
             <div className={`hero-enter ${figure ? 'lg:col-span-6' : 'max-w-4xl'}`}>
@@ -130,10 +125,8 @@ export function GuideLayout({
           </div>
         </section>
 
-        {/* Body */}
         <ReadingBody>{children}</ReadingBody>
 
-        {/* What next */}
         <GuideNext slug={slug} />
 
         {faqs && faqs.length > 0 && <FAQSection faqs={faqs} schemaId={`faq-${slug}`} />}

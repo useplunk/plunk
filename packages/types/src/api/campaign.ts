@@ -1,7 +1,3 @@
-/**
- * Campaign service types
- */
-
 import type {Campaign, CampaignAudienceType, Segment, TemplateType} from '@plunk/db';
 import type {PaginatedResponse} from '../common/pagination.js';
 import type {FilterCondition} from '../segments/index.js';
@@ -9,9 +5,6 @@ import type {FilterCondition} from '../segments/index.js';
 /** A campaign as the list endpoint returns it: with its segment, so the list can name the audience. */
 export type CampaignListItem = Campaign & {segment: Segment | null};
 
-/**
- * Data for creating a new campaign
- */
 export interface CreateCampaignData {
   name: string;
   description?: string;
@@ -26,9 +19,6 @@ export interface CreateCampaignData {
   segmentId?: string;
 }
 
-/**
- * Data for updating an existing campaign
- */
 export interface UpdateCampaignData {
   name?: string;
   description?: string;

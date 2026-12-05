@@ -18,13 +18,9 @@ export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
 
   return (
     <>
-      {/* A plain `<script>` rather than `next/script`.
-          `next/script` defaults to the `afterInteractive` strategy, which
-          injects the tag from JavaScript once the page has hydrated — so the
-          JSON-LD was absent from the server-rendered HTML entirely. Structured
-          data that only exists after hydration is structured data a crawler may
-          never see, which defeats the point of emitting it. Rendering the tag
-          directly puts it in the document. */}
+      {/* A plain `<script>` rather than `next/script`, whose default
+          `afterInteractive` strategy injects the tag after hydration and so
+          leaves the JSON-LD out of the server-rendered HTML a crawler reads. */}
       <script
         id={schemaId}
         type="application/ld+json"
@@ -45,12 +41,9 @@ export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
       />
 
       <section className={'border-t border-neutral-200'}>
-        {/* Heading beside the questions, not above them.
-            Stacked, the heading spanned the container while the answers sat in
-            a `max-w-3xl` column beneath it, leaving roughly 560px of empty page
-            down the right of every entry. Putting the heading in its own column
-            uses that space and gives the list a shorter, more readable measure
-            at the same time. */}
+        {/* Heading beside the questions, not above them: stacked, it leaves
+            empty page down the right of every entry, and its own column gives
+            the list a shorter, more readable measure. */}
         <div className={'mx-auto grid max-w-[88rem] gap-10 px-6 py-16 sm:px-10 sm:py-20 lg:grid-cols-12 lg:gap-16'}>
           <motion.div
             initial={{opacity: 0, y: 20}}
@@ -70,11 +63,9 @@ export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
 
           {/* Questions only, answers on demand, one open at a time.
 
-              This was `<details>`, which cannot animate its own height, so
-              opening an answer snapped the rest of the page down in one
-              frame. The answers are now always in the document (crawlers and
-              screen readers still get them) and their height eases open and
-              shut instead. */}
+              Not `<details>`, which cannot animate its own height. The answers
+              are always in the document (crawlers and screen readers get them)
+              and their height eases open and shut. */}
           <div className={'border-y border-neutral-200 lg:col-span-8'}>
             {faqs.map((faq, index) => {
               const open = openIndex === index;

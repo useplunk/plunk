@@ -53,7 +53,6 @@ export function AuthLayout({
 export const authInputClassName =
   'h-10 bg-white aria-[invalid=true]:border-red-500 aria-[invalid=true]:focus-visible:ring-red-500/40';
 
-/** A field's label row: the label left, an optional accessory right ("Last used", "Forgot password?"). */
 // Text links in the auth and account flows, with the kit's focus ring so they look focused the
 // same way as the fields and buttons around them. The padding gives the ring room around the text;
 // the matching negative margin keeps the text where it was.

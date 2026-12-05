@@ -71,9 +71,6 @@ async function processProjectSegments(projectId: string, projectName?: string): 
   }
 }
 
-/**
- * Process segment count update job
- */
 async function processSegmentCountUpdate(job: Job<SegmentCountJobData>): Promise<void> {
   const {projectId} = job.data;
 
@@ -118,9 +115,6 @@ async function processSegmentCountUpdate(job: Job<SegmentCountJobData>): Promise
   }
 }
 
-/**
- * Create and export the segment count worker
- */
 export function createSegmentCountWorker(): Worker {
   const worker = new Worker<SegmentCountJobData>(
     segmentCountQueue.name,

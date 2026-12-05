@@ -1,7 +1,3 @@
-/**
- * Security and project health types
- */
-
 export interface SecurityRateData {
   total: number;
   bounces: number;

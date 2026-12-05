@@ -8,7 +8,6 @@
 import {Prisma} from '@plunk/db';
 
 export function toPrismaJson<T>(value: T | null | undefined): Prisma.InputJsonValue {
-	// Prisma.InputJsonValue accepts: string | number | boolean | null | JsonObject | JsonArray
 	// We trust that T is JSON-serializable at runtime (including null)
 	return value as unknown as Prisma.InputJsonValue;
 }
@@ -18,11 +17,7 @@ export function fromPrismaJson<T>(value: Prisma.JsonValue): T {
 }
 
 /**
- * Optional version of fromPrismaJson that handles null/undefined
- *
- * @template T - The expected type
- * @param value - The JSON value from Prisma (may be null/undefined)
- * @returns The value as type T or undefined
+ * Like fromPrismaJson, but maps null and undefined to undefined.
  */
 export function fromPrismaJsonOptional<T>(value: Prisma.JsonValue | null | undefined): T | undefined {
 	if (value === null || value === undefined) {

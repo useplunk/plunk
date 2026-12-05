@@ -216,7 +216,6 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
     },
   });
 
-  // Handle cooldown timer
   useEffect(() => {
     const interval = setInterval(() => {
       const now = Date.now();
@@ -238,7 +237,6 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
 
       setCooldownSeconds(newCooldowns);
 
-      // Clear interval if no active cooldowns
       if (!hasActiveCooldowns && Object.keys(newCooldowns).length === 0) {
         clearInterval(interval);
       }
@@ -296,7 +294,6 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
           },
         }));
         setSelectedDomain(newDomain.id);
-        // Auto-expand newly added domain
         setExpandedDomains(prev => ({
           ...prev,
           [newDomain.id]: true,
@@ -312,13 +309,12 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
   };
 
   const handleCheckVerification = async (domainId: string) => {
-    // Check if cooldown is active
     const now = Date.now();
     const lastCheck = lastVerificationCheck[domainId];
     if (lastCheck) {
       const elapsedSeconds = Math.floor((now - lastCheck) / 1000);
       if (elapsedSeconds < 10) {
-        return; // Still in cooldown, do nothing
+        return;
       }
     }
 
@@ -387,7 +383,6 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
 
   return (
     <div className="space-y-6">
-      {/* Add Domain Form */}
       <Card>
         <CardHeader>
           <CardTitle>Add domain</CardTitle>
@@ -410,7 +405,6 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
                 )}
               />
 
-              {/* Success/Error Messages */}
               <StatusMessage success={successMessage} error={errorMessage} />
 
               <div className="flex justify-end">
@@ -423,7 +417,6 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
         </CardContent>
       </Card>
 
-      {/* Domains List */}
       <Card>
         <CardHeader>
           <CardTitle>Your domains</CardTitle>

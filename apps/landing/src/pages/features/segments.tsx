@@ -157,11 +157,8 @@ export default function SegmentsFeature() {
           artifact={<SegmentSnippets />}
         />
 
-        {/* The builder itself. The old page described AND/OR logic in prose and
-            printed the conditions as tracked capitals, which left the reader to
-            picture a query builder from a description of one. Showing the query
-            answers the question that description kept dodging: is this a UI I
-            click, or an API I have to write against? */}
+        {/* The builder itself. Showing the query answers the reader's question:
+            is this a UI I click, or an API I have to write against? */}
         <FeatureSection title={'Three you could build today'}>
           <div className={'grid gap-10 lg:grid-cols-12'}>
             <div className={'lg:col-span-4'}>

@@ -6,10 +6,6 @@ interface StepHeaderProps {
   description: string;
 }
 
-/**
- * Reusable step header component with numbered circle
- * Used in multi-step forms like campaign creation
- */
 export function StepHeader({stepNumber, title, description}: StepHeaderProps) {
   return (
     <div className="flex items-center gap-3">

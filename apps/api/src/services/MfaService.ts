@@ -54,10 +54,6 @@ function requireKey(): void {
 }
 
 export class MfaService {
-  // ---------------------------------------------------------------------------
-  // Secrets and codes
-  // ---------------------------------------------------------------------------
-
   public static encrypt(plaintext: string): string {
     requireKey();
     const iv = randomBytes(12);
@@ -114,10 +110,6 @@ export class MfaService {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // Status
-  // ---------------------------------------------------------------------------
-
   /** Whether the user must answer a second factor at login. */
   public static async isEnabled(userId: string): Promise<boolean> {
     const factor = await prisma.mfaFactor.findFirst({
@@ -143,10 +135,6 @@ export class MfaService {
       recoveryCodesRemaining,
     };
   }
-
-  // ---------------------------------------------------------------------------
-  // Setup
-  // ---------------------------------------------------------------------------
 
   /**
    * Start adding an authenticator app. The factor stays unverified, and so does not count at login,
@@ -223,10 +211,6 @@ export class MfaService {
       prisma.mfaRecoveryCode.deleteMany({where: {userId}}),
     ]);
   }
-
-  // ---------------------------------------------------------------------------
-  // Verification
-  // ---------------------------------------------------------------------------
 
   /**
    * Check a TOTP code against a factor and mark its time step used. The step only moves forward,
@@ -306,10 +290,6 @@ export class MfaService {
     return result;
   }
 
-  // ---------------------------------------------------------------------------
-  // Attempt limits
-  // ---------------------------------------------------------------------------
-
   /**
    * Count an attempt before checking it, and refuse it if the user is over the limit. Counting
    * first, in one Redis transaction, is what makes the limit hold against many requests fired at
@@ -337,10 +317,6 @@ export class MfaService {
   public static async clearAttempts(userId: string): Promise<void> {
     await redis.del(Keys.User.mfaAttempts(userId));
   }
-
-  // ---------------------------------------------------------------------------
-  // Login challenges
-  // ---------------------------------------------------------------------------
 
   /** Record that this user got the password right and still owes a second factor. */
   public static async createChallenge(userId: string): Promise<string> {

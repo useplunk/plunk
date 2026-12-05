@@ -9,9 +9,6 @@ export interface VariableOptions {
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     variable: {
-      /**
-       * Insert a variable at the current position
-       */
       insertVariable: (name: string) => ReturnType;
     };
   }

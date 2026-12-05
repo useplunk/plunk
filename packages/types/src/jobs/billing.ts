@@ -1,8 +1,4 @@
 /**
- * Billing queue job data types
- */
-
-/**
  * Job data for verifying that a card accepts merchant-initiated charges
  * Used by: cardVerificationQueue worker
  */

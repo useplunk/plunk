@@ -106,9 +106,6 @@ class TestDatabase {
     await this.prisma.$connect();
   }
 
-  /**
-   * Get Prisma client instance
-   */
   getClient(): PrismaClient {
     if (!this.prisma) {
       throw new Error('Database not initialized. Call initialize() first.');
@@ -147,9 +144,6 @@ class TestDatabase {
     throw lastError;
   }
 
-  /**
-   * Disconnect from database
-   */
   async disconnect() {
     if (this.prisma) {
       await this.prisma.$disconnect();
@@ -196,10 +190,8 @@ class TestDatabase {
   }
 }
 
-// Export singleton instance
 export const testDatabase = new TestDatabase();
 
-// Export helper to get Prisma client in tests
 // Returns a Proxy that lazily initializes the database on first property access
 export const getPrismaClient = (() => {
   let clientProxy: PrismaClient | null = null;

@@ -6,9 +6,8 @@ import {SnippetMosaic, SnippetTile} from './SnippetTile';
 
 /**
  * A workflow, told as four moments rather than drawn as one canvas: what
- * starts it, what it sends, how it waits, and how it decides. The old graphic
- * was the whole builder in a dark frame with event names in mono; each tile
- * here holds one step and leaves room around it.
+ * starts it, what it sends, how it waits, and how it decides. Each tile holds
+ * one step and leaves room around it.
  */
 export function WorkflowSnippets() {
   return (

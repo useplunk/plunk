@@ -47,7 +47,6 @@ function analyzeDmarc(tags: Record<string, string>): DmarcAnalysis {
   const aspf = tags['aspf'] ?? 'r';
   const issues: DmarcIssue[] = [];
 
-  // Policy
   if (!policy) {
     issues.push({type: 'error', label: 'Missing policy (p=)', detail: 'The p= tag is required. Set p=none to monitor, p=quarantine to send to spam, or p=reject to block.'});
   } else if (policy === 'none') {
@@ -58,21 +57,18 @@ function analyzeDmarc(tags: Record<string, string>): DmarcAnalysis {
     issues.push({type: 'pass', label: 'Policy is p=reject, the strongest protection', detail: 'Failing messages are rejected outright. This is the strongest DMARC policy.'});
   }
 
-  // Percentage
   if (pct < 100) {
     issues.push({type: 'warning', label: `Policy applies to only ${pct}% of messages`, detail: `pct=${pct} means DMARC enforcement only applies to ${pct}% of failing mail. Set pct=100 for full enforcement.`});
   } else if (policy && policy !== 'none') {
     issues.push({type: 'pass', label: 'Policy applies to 100% of messages', detail: 'DMARC enforcement is fully deployed.'});
   }
 
-  // Aggregate reports
   if (!hasRua) {
     issues.push({type: 'warning', label: 'No aggregate reporting (rua= missing)', detail: 'Without rua=, you receive no DMARC aggregate reports. Add rua=mailto:dmarc@yourdomain.com or use a DMARC reporting service to monitor your authentication results.'});
   } else {
     issues.push({type: 'pass', label: 'Aggregate reports configured (rua=)', detail: 'You will receive DMARC aggregate reports to monitor SPF and DKIM alignment.'});
   }
 
-  // Alignment
   if (adkim === 's') {
     issues.push({type: 'pass', label: 'DKIM alignment: strict', detail: 'Strict DKIM alignment requires the d= domain in the DKIM signature to exactly match the From domain.'});
   }

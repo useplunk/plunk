@@ -9,9 +9,6 @@ interface CodeBlockProps {
   showCopy?: boolean;
 }
 
-/**
- * Reusable code block component with syntax highlighting styling and copy functionality
- */
 export function CodeBlock({code, language = 'javascript', title, showCopy = true}: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
 

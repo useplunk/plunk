@@ -6,10 +6,10 @@ import {Keys} from '../keys';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 /**
- * The campaign counters are materialized and never recomputed on read, so every property that
- * used to be covered by the recompute has to hold on its own: an event must not be counted
- * twice, an event that arrives after the send finalizes must still land, and there must be a
- * path that repairs a counter that drifted.
+ * The campaign counters are materialized and never recomputed on read, so each of these
+ * properties has to hold on its own: an event must not be counted twice, an event that arrives
+ * after the send finalizes must still land, and there must be a path that repairs a counter
+ * that drifted.
  *
  * The counters are recounted from the email rows rather than incremented, which is what makes
  * the first of those free -- SES delivers at least once, and a count cannot be inflated by a
@@ -135,9 +135,9 @@ describe('CampaignService - stats counters', () => {
   });
 
   /**
-   * The regression that produced a campaign reporting nothing at all. Opens and clicks arrive
-   * for days after a send finalizes, and `finalizeIfDone` will not run again once the campaign
-   * is SENT -- so the sweep is the only thing that can still move these counters.
+   * Opens and clicks arrive for days after a send finalizes, and `finalizeIfDone` will not run
+   * again once the campaign is SENT -- so the sweep is the only thing that can still move these
+   * counters.
    */
   describe('events after the send finalizes', () => {
     beforeEach(async () => {
@@ -244,7 +244,8 @@ describe('CampaignService - stats counters', () => {
 
   /**
    * The repair path. It runs when a send finalizes and then from the sweep as events arrive --
-   * never on read, which is what made the stats endpoint slow.
+   * never on read, which would make the polled stats endpoint slow.
+
    */
   describe('reconcileStats', () => {
     it('rebuilds every counter from the emails', async () => {

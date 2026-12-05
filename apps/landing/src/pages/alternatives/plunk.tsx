@@ -7,9 +7,9 @@ import {DifferenceSnippets, FAQSection, FeatureCTA, FeatureHero, FeatureSection,
 import type {FAQ} from '../../components';
 
 /**
- * People search "Plunk alternatives" while deciding, and until this page the
- * answers came from other vendors' listicles. This is the honest version:
- * when each alternative is the better pick, linking to the full comparison.
+ * People search "Plunk alternatives" while deciding. This is the honest
+ * answer: when each alternative is the better pick, linking to the full
+ * comparison.
  */
 const alternatives: {name: string; slug: string; pickIf: string}[] = [
   {name: 'Resend', slug: 'resend', pickIf: 'You only send transactional email and want a larger free tier.'},

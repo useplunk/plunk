@@ -111,7 +111,6 @@ export default function Settings() {
   const [dialog, setDialog] = useState<SettingsDialog>({type: 'none'});
   const [isLoadingBilling, setIsLoadingBilling] = useState(false);
 
-  // Fetch current user's membership for the active project
   const {data: membershipData} = useSWR<{
     success: boolean;
     data: Array<{userId: string; email: string; role: 'OWNER' | 'ADMIN' | 'MEMBER'}>;
@@ -140,17 +139,14 @@ export default function Settings() {
       }
     : {enabled: false as const};
 
-  // Get current tab from URL or default to 'general'
   const currentTab = (router.query.tab as TabId) || 'general';
 
-  // Set default tab in URL if none is present
   useEffect(() => {
     if (!router.query.tab && router.isReady) {
       router.replace('/settings?tab=general', undefined, {shallow: true});
     }
   }, [router]);
 
-  // Handler to change tabs and update URL
   const handleTabChange = (newTab: string) => {
     router.push(`/settings?tab=${newTab}`, undefined, {shallow: true});
   };
@@ -163,7 +159,6 @@ export default function Settings() {
       // Use setTimeout to defer state update, avoiding synchronous setState in effect
       const timer = setTimeout(() => {
         setSuccessMessage('Subscription active. Billing details may take a minute to appear.');
-        // Clear message and URL after 5 seconds
         setTimeout(() => {
           setSuccessMessage(null);
           router.replace('/settings?tab=billing', undefined, {shallow: true});
@@ -174,7 +169,6 @@ export default function Settings() {
       // Use setTimeout to defer state update, avoiding synchronous setState in effect
       const timer = setTimeout(() => {
         setErrorMessage('Checkout was canceled. You can try again anytime.');
-        // Clear message and URL after 5 seconds
         setTimeout(() => {
           setErrorMessage(null);
           router.replace('/settings?tab=billing', undefined, {shallow: true});
@@ -193,7 +187,6 @@ export default function Settings() {
     },
   });
 
-  // Update form when active project changes
   useEffect(() => {
     if (activeProject) {
       form.reset({
@@ -220,12 +213,10 @@ export default function Settings() {
       // Update the active project in context without invalidating the full SWR cache
       updateActiveProject(updatedProject);
 
-      // Refresh projects list
       await projectsMutate();
 
       setSuccessMessage('Project settings updated');
 
-      // Clear success message after 3 seconds
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Couldn’t save your project settings. Try again.');
@@ -244,16 +235,13 @@ export default function Settings() {
         `/users/@me/projects/${activeProject.id}/regenerate-keys`,
       );
 
-      // Update the active project in context
       setActiveProject(updatedProject);
 
-      // Refresh projects list
       await projectsMutate();
 
       setSuccessMessage('API keys regenerated');
       setDialog({type: 'none'});
 
-      // Clear success message after 3 seconds
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Couldn’t regenerate your API keys. Try again.');
@@ -281,7 +269,6 @@ export default function Settings() {
         `/users/@me/projects/${activeProject.id}/checkout`,
       );
 
-      // Redirect to Stripe checkout
       if (response.url) {
         window.location.href = response.url;
       }
@@ -307,7 +294,6 @@ export default function Settings() {
         `/users/@me/projects/${activeProject.id}/billing-portal`,
       );
 
-      // Redirect to Stripe billing portal
       if (response.url) {
         window.location.href = response.url;
       }
@@ -329,7 +315,6 @@ export default function Settings() {
       setSuccessMessage('Project reset. All campaigns, contacts, workflows, templates, and events are gone.');
       setDialog({type: 'none'});
 
-      // Refresh the page to reload data
       setTimeout(() => {
         window.location.reload();
       }, 1500);
@@ -351,10 +336,8 @@ export default function Settings() {
       setSuccessMessage('Project deleted. Redirecting…');
       setDialog({type: 'none'});
 
-      // Refresh projects list and redirect to dashboard
       await projectsMutate();
 
-      // Redirect to dashboard after a short delay
       setTimeout(() => {
         window.location.href = '/';
       }, 1500);
@@ -382,13 +365,11 @@ export default function Settings() {
       <NextSeo title="Settings" />
       <DashboardLayout>
         <div className="space-y-8">
-          {/* Header */}
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Settings</h1>
             <p className="text-neutral-500 mt-2">Settings for this project.</p>
           </div>
 
-          {/* Tabs */}
           <Tabs value={currentTab} onValueChange={handleTabChange} className="max-w-4xl">
             <TabsList>
               {buildTabs({billingEnabled, smtpEnabled}).map(tab => {
@@ -402,7 +383,6 @@ export default function Settings() {
               })}
             </TabsList>
 
-            {/* General Tab */}
             <TabsContent value="general">
               <div className="space-y-6">
               <Card>
@@ -426,7 +406,6 @@ export default function Settings() {
                         )}
                       />
 
-                      {/* Email Tracking Mode - only show if feature is available */}
                       {trackingToggleEnabled && (
                         <FormField
                           control={form.control}
@@ -467,7 +446,6 @@ export default function Settings() {
                         />
                       )}
 
-                      {/* Language Selection */}
                       <FormField
                         control={form.control}
                         name="language"
@@ -500,7 +478,6 @@ export default function Settings() {
                         )}
                       />
 
-                      {/* Success/Error Messages */}
                       <StatusMessage success={successMessage} error={errorMessage} />
 
                       <div className="flex justify-end">
@@ -513,7 +490,6 @@ export default function Settings() {
                 </CardContent>
               </Card>
 
-              {/* API Keys - Separate Card */}
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
@@ -541,7 +517,6 @@ export default function Settings() {
                 </CardContent>
               </Card>
 
-              {/* Danger Zone - Separate Card */}
               <Card className="border-red-200">
                 <CardHeader className="border-b border-red-100 bg-red-50">
                   <div className="flex items-center gap-3">
@@ -558,7 +533,6 @@ export default function Settings() {
                 </CardHeader>
                 <CardContent className="p-0">
                   <div className="divide-y divide-neutral-100">
-                    {/* Reset Project */}
                     <div className="flex items-start justify-between gap-4 px-6 py-5">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1.5">
@@ -578,7 +552,6 @@ export default function Settings() {
                       </Button>
                     </div>
 
-                    {/* Delete Project */}
                     <div className="flex items-start justify-between gap-4 px-6 py-5 bg-red-50/40">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1.5">
@@ -612,10 +585,8 @@ export default function Settings() {
               </div>
             </TabsContent>
 
-            {/* Billing Tab */}
             <TabsContent value="billing">
               <div className="space-y-6">
-                {/* Unpaid Invoice Banner */}
                 <UnpaidInvoiceBanner projectId={activeProject.id} hasSubscription={!!activeProject.subscription} />
 
                 <Card>
@@ -624,11 +595,9 @@ export default function Settings() {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-6">
-                      {/* Success/Error Messages */}
                       <StatusMessage success={successMessage} error={errorMessage} />
 
                       {activeProject.subscription ? (
-                        // Has subscription - show billing portal button
                         <div className="space-y-4">
                           {billingPause ? (
                             <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
@@ -678,7 +647,6 @@ export default function Settings() {
                           </div>
                         </div>
                       ) : (
-                        // No subscription - show start subscription button
                         <div className="space-y-4">
                           <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
                             <div className="flex items-center gap-2 text-neutral-800 mb-2">
@@ -711,17 +679,14 @@ export default function Settings() {
                   </CardContent>
                 </Card>
 
-                {/* Billing Limits */}
                 <BillingLimits
                   projectId={activeProject.id}
                   tier={activeProject.subscription ? 'paid' : 'free'}
                   billingEnabled={billingEnabled}
                 />
 
-                {/* Current Month Consumption */}
                 <BillingConsumption projectId={activeProject.id} hasSubscription={!!activeProject.subscription} />
 
-                {/* Past Invoices */}
                 <BillingInvoices
                   projectId={activeProject.id}
                   hasSubscription={!!activeProject.subscription}
@@ -730,7 +695,6 @@ export default function Settings() {
               </div>
             </TabsContent>
 
-            {/* Team Tab */}
             <TabsContent value="team">
               <TeamSettings
                 projectId={activeProject.id}
@@ -739,7 +703,6 @@ export default function Settings() {
               />
             </TabsContent>
 
-            {/* Security Tab */}
             <TabsContent value="security">
               {securityMetrics ? (
                 <SecuritySettings metrics={securityMetrics} isLoading={isLoadingSecurityMetrics} />
@@ -757,17 +720,14 @@ export default function Settings() {
               )}
             </TabsContent>
 
-            {/* Domains Tab */}
             <TabsContent value="domains">
               <DomainsSettings projectId={activeProject.id} />
             </TabsContent>
 
-            {/* SMTP Tab */}
             <TabsContent value="smtp">
               <SmtpSettings smtpConfig={smtpConfig} />
             </TabsContent>
 
-            {/* Data Management Tab */}
             <TabsContent value="data">
               <DataManagementSettings />
             </TabsContent>

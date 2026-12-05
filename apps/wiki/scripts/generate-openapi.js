@@ -28,7 +28,6 @@ try {
     process.env.API_URI?.includes('localhost') || process.env.NEXT_PUBLIC_API_URI?.includes('localhost');
 
   if (isDevelopment) {
-    // Local development - replace with localhost URLs
     let content = fs.readFileSync(templatePath, 'utf-8');
     const apiUrl = process.env.API_URI || process.env.NEXT_PUBLIC_API_URI || 'http://localhost:8080';
     const description = 'Development server';
@@ -39,7 +38,6 @@ try {
     fs.writeFileSync(localPath, content, 'utf-8');
     console.log(`✓ Generated openapi.local.json with server URL: ${apiUrl}`);
   } else {
-    // Docker build - just copy template (URLs will be replaced at runtime)
     fs.copyFileSync(templatePath, localPath);
     console.log('✓ Copied openapi.json to openapi.local.json (URLs will be replaced at runtime)');
   }

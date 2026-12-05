@@ -79,7 +79,6 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
     if (selectedTemplate) {
       onSelectTemplate(selectedTemplate, selectedFields);
       onOpenChange(false);
-      // Reset state
       setSearch('');
       setSearchInput('');
       setPage(1);
@@ -121,7 +120,6 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
 
         {step === 'select' ? (
           <div className="space-y-4 flex-1 overflow-hidden flex flex-col">
-            {/* Search & Filters */}
             <div className="space-y-3">
               <form onSubmit={handleSearch} className="flex gap-2">
                 <div className="relative flex-1">
@@ -153,7 +151,6 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
                 )}
               </form>
 
-              {/* Type Filter */}
               <div className="flex gap-2">
                 <Button
                   type="button"
@@ -202,7 +199,6 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
               </div>
             </div>
 
-            {/* Templates List */}
             <div className="flex-1 overflow-y-auto space-y-3">
               {isLoading && (
                 <div className="flex items-center justify-center py-12">
@@ -254,7 +250,6 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
               ))}
             </div>
 
-            {/* Pagination */}
             {data && data.totalPages > 1 && (
               <div className="flex items-center justify-between pt-3 border-t">
                 <p className="text-sm text-neutral-500">
@@ -278,9 +273,7 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
           </div>
         ) : (
           <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Scrollable Content */}
             <div className="flex-1 overflow-y-auto pr-2">
-              {/* Template Preview */}
               {selectedTemplate && (
                 <div className="pb-4 mb-1 border-b border-neutral-100">
                   <div className="flex items-center gap-2">
@@ -295,7 +288,6 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
                 </div>
               )}
 
-              {/* Field Selection */}
               <div className="divide-y divide-neutral-100">
                 <div
                   className="flex items-center gap-3 py-3 cursor-pointer hover:text-neutral-900 transition-colors"
@@ -384,7 +376,6 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
               </div>
             </div>
 
-            {/* Fixed Action Buttons */}
             <div className="flex gap-3 pt-4 border-t mt-4">
               <Button variant="outline" onClick={handleBack} className="flex-1">
                 Back

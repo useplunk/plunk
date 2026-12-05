@@ -17,12 +17,6 @@ import React from 'react';
 import {NextSeo} from 'next-seo';
 
 /**
- * Was a six-item icon-card grid, byte-identical to the ones on the inbound,
- * SMTP and MCP pages. Four pages running the same grid made four pages look
- * like one template with the nouns swapped, which is the single loudest
- * "generated" tell a feature page can have.
- */
-/**
  * The hero shows the two modes and the preview. These are the three things
  * that happen to a template after you write it.
  */

@@ -108,7 +108,6 @@ const STEP_TYPE_BG = {
   UPDATE_CONTACT: '#e0e7ff',
 };
 
-// Multi-branch condition helpers
 function getExpectedBranches(config: any): string[] {
   if (config?.mode === 'multi') {
     return [...(config.branches || []).map((b: any) => b.id), 'default'];
@@ -157,7 +156,6 @@ function getBranchColor(config: any, branchId: string): string {
   return branchId === 'yes' ? '#16a34a' : '#dc2626';
 }
 
-// Dagre layout function
 function getLayoutedElements(nodes: Node[], edges: Edge[]) {
   const dagreGraph = new dagre.graphlib.Graph();
   dagreGraph.setDefaultEdgeLabel(() => ({}));
@@ -274,7 +272,6 @@ function AddStepNode({data}: {data: {label: string; onClick?: () => void}}) {
   );
 }
 
-// Custom node component with action buttons
 function CustomNode({
   data,
 }: {
@@ -323,7 +320,6 @@ function CustomNode({
         onMouseEnter={() => setShowActions(true)}
         onMouseLeave={() => setShowActions(false)}
       >
-        {/* Action buttons - shown on hover */}
         {showActions && data.type === 'TRIGGER' && (
           <div className="absolute -top-3 -right-3 flex gap-1.5 z-10">
             <Button
@@ -369,7 +365,6 @@ function CustomNode({
           </div>
         )}
 
-        {/* Header */}
         <div className="flex items-start gap-3 mb-3">
           <div
             className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center"
@@ -391,7 +386,6 @@ function CustomNode({
           </div>
         </div>
 
-        {/* Details */}
         {data.template && (
           <div className="mt-3 pt-3 border-t border-neutral-100">
             <a
@@ -509,7 +503,6 @@ const edgeTypes = {
  */
 type PickerContext = {mode: 'append'; fromStepId: string; branch?: string} | {mode: 'insert'; transitionId: string};
 
-// Step type options for adding new steps
 const STEP_TYPE_OPTIONS = [
   {value: 'SEND_EMAIL', label: 'Send email', icon: Mail, color: STEP_TYPE_COLORS.SEND_EMAIL},
   {value: 'DELAY', label: 'Delay', icon: Clock, color: STEP_TYPE_COLORS.DELAY},
@@ -540,7 +533,6 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
   // Define handlers before they are used in useMemo
   const handleEditStep = useCallback(
     (stepId: string) => {
-      // Check if this is a TRIGGER step
       const step = steps.find(s => s.id === stepId);
 
       if (step?.type === 'TRIGGER') {
@@ -567,8 +559,6 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
     },
     [steps],
   );
-
-  // Convert workflow steps to React Flow nodes
 
   const rawNodes: Node[] = useMemo(() => {
     if (steps.length === 0) return [];
@@ -657,7 +647,6 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
     return nodes;
   }, [steps, handleEditStep, handleDeleteStepClick]);
 
-  // Convert transitions to React Flow edges
   const rawEdges: Edge[] = useMemo(() => {
     const edges: Edge[] = [];
 
@@ -759,7 +748,6 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
     return edges;
   }, [steps]);
 
-  // Apply dagre layout
   const {nodes: layoutedNodes, edges: layoutedEdges} = useMemo(() => {
     if (rawNodes.length === 0) return {nodes: [], edges: []};
     return getLayoutedElements(rawNodes, rawEdges);
@@ -769,7 +757,6 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
   const [edges, setEdges, onEdgesChange] = useEdgesState(layoutedEdges);
 
 
-  // Update nodes/edges when layout changes
   useEffect(() => {
     setNodes(layoutedNodes);
   }, [layoutedNodes, setNodes]);
@@ -777,8 +764,6 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
   useEffect(() => {
     setEdges(layoutedEdges);
   }, [layoutedEdges, setEdges]);
-
-  // Handle creating a new step from the + node
 
   const handleCreateStep = useCallback(
     async (stepType: string) => {
@@ -856,7 +841,6 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
 
         const newStepId = newStep.id;
 
-        // Create the transition with proper condition
         const condition = addStepContext.branch ? {branch: addStepContext.branch} : null;
         const expectedBranches = fromStep.type === 'CONDITION' ? getExpectedBranches(fromStep.config) : [];
         const branchIndex = addStepContext.branch ? expectedBranches.indexOf(addStepContext.branch) : -1;
@@ -877,7 +861,6 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
         setPickerContext(null);
         onUpdate();
 
-        // Trigger edit dialog for the new step after a short delay
         setTimeout(() => {
           const event = new CustomEvent('workflow-edit-step', {detail: {stepId: newStepId}});
           window.dispatchEvent(event);
@@ -1271,7 +1254,6 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
         </DialogContent>
       </Dialog>
 
-      {/* Disconnect confirmation */}
       {transitionToDisconnect &&
         (() => {
           const found = findTransition(transitionToDisconnect);

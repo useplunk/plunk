@@ -75,7 +75,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
         data: {billingLimitCampaigns: 3},
       });
 
-      // Create 3 campaign emails
       for (let i = 0; i < 3; i++) {
         await factories.createEmail({
           projectId,
@@ -106,7 +105,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
         data: {billingLimitWorkflows: 2},
       });
 
-      // Create 2 workflow emails
       for (let i = 0; i < 2; i++) {
         await factories.createEmail({
           projectId,
@@ -139,7 +137,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
         },
       });
 
-      // Create 100 emails
       for (let i = 0; i < 100; i++) {
         await factories.createEmail({
           projectId,
@@ -289,7 +286,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
     });
 
     it('should handle Redis failure gracefully without blocking emails', async () => {
-      // Mock Redis failure
       vi.spyOn(redis, 'get').mockRejectedValueOnce(new Error('Redis connection failed'));
 
       await prisma.project.update({
@@ -454,7 +450,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
         },
       });
 
-      // Create various emails
       await factories.createEmail({
         projectId,
         contactId,
@@ -541,7 +536,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
   describe('Free Tier Total Limit (1000 emails/month across all types)', () => {
     it('should enforce 1000 email total limit for free tier projects', async () => {
-      // Create a contact for this test
       const contact = await factories.createContact({projectId});
 
       // Free tier project has no subscription and no custom limits set
@@ -612,7 +606,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
     });
 
     it('should count all email types towards free tier total limit', async () => {
-      // Create a contact for this test
       const contact = await factories.createContact({projectId});
 
       // Free tier project
@@ -671,7 +664,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
     });
 
     it('should show warning at 80% of free tier total limit (800 emails)', async () => {
-      // Create a contact for this test
       const contact = await factories.createContact({projectId});
 
       // Free tier project
@@ -719,7 +711,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
     });
 
     it('should allow free tier to send different distribution of email types', async () => {
-      // Create a contact for this test
       const contact = await factories.createContact({projectId});
 
       // Free tier project
@@ -780,7 +771,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
     });
 
     it('should distinguish free tier from paid tier with per-category limits', async () => {
-      // Create a contact for this test
       const contact = await factories.createContact({projectId});
 
       // Set custom per-category limits (paid tier behavior)
@@ -818,7 +808,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
     });
 
     it('should show shared limit for all categories in getLimitsAndUsage for free tier', async () => {
-      // Create a contact for this test
       const contact = await factories.createContact({projectId});
 
       // Free tier project
@@ -831,7 +820,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
         },
       });
 
-      // Create various emails
       for (let i = 0; i < 100; i++) {
         await factories.createEmail({
           projectId,
@@ -872,9 +860,10 @@ describe('BillingLimitService - Critical Enforcement', () => {
   });
 
   /**
-   * Usage is counted from Email rows, and deleting contacts cascades their emails -- which
-   * handed the quota back to anyone who deleted what they had just sent and sent again.
+   * Usage is counted from Email rows, and deleting contacts cascades their emails, so sent
+   * emails must keep counting toward the quota after their rows are gone.
    */
+
   describe('Deleted Emails Still Count', () => {
     it('keeps usage after the contacts that were mailed are deleted', async () => {
       await prisma.project.update({where: {id: projectId}, data: {billingLimitCampaigns: 100}});

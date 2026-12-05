@@ -11,14 +11,6 @@ vi.mock('undici', async importOriginal => ({
   fetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
 }));
 
-/**
- * Integration Tests: Workflow Execution Engine
- *
- * These tests verify the actual execution logic of workflows,
- * testing real step processing, conditional branching, event handling,
- * and complex multi-step scenarios.
- */
-
 // Mock QueueService to prevent actual job queueing
 vi.mock('../QueueService', () => ({
   QueueService: {
@@ -29,7 +21,6 @@ vi.mock('../QueueService', () => ({
   },
 }));
 
-// Mock SES for email sending
 vi.mock('../../services/ses', () => ({
   ses: {
     sendEmail: vi.fn(async () => ({MessageId: 'mock-message-id'})),
@@ -45,9 +36,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
     projectId = project.id;
   });
 
-  // ========================================
-  // CONDITIONAL BRANCHING (CONDITION STEPS)
-  // ========================================
   describe('Conditional Branching', () => {
     it('should follow YES branch when condition evaluates to true', async () => {
       const contact = await factories.createContact({
@@ -60,7 +48,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         where: {workflowId: workflow.id, type: WorkflowStepType.TRIGGER},
       });
 
-      // Create condition step
       const conditionStep = await prisma.workflowStep.create({
         data: {
           workflowId: workflow.id,
@@ -75,7 +62,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         },
       });
 
-      // Create YES and NO branches
       const yesStep = await prisma.workflowStep.create({
         data: {
           workflowId: workflow.id,
@@ -96,7 +82,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         },
       });
 
-      // Create transitions
       await prisma.workflowTransition.create({
         data: {fromStepId: triggerStep.id, toStepId: conditionStep.id},
       });
@@ -119,7 +104,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         },
       });
 
-      // Create execution
       const execution = await prisma.workflowExecution.create({
         data: {
           workflowId: workflow.id,
@@ -130,10 +114,8 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         },
       });
 
-      // Process trigger step
       await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
 
-      // Process condition step
       await WorkflowExecutionService.processStepExecution(execution.id, conditionStep.id);
 
       // Verify YES branch was taken
@@ -303,7 +285,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         },
       });
 
-      // Create transitions
       await prisma.workflowTransition.create({
         data: {fromStepId: triggerStep.id, toStepId: condition1.id},
       });
@@ -369,9 +350,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // WAIT_FOR_EVENT STEPS
-  // ========================================
   describe('Wait for Event', () => {
     it('should pause workflow execution when waiting for event', async () => {
       const contact = await factories.createContact({projectId});
@@ -424,7 +402,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
       await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
       await WorkflowExecutionService.processStepExecution(execution.id, waitStep.id);
 
-      // Verify step is in WAITING status
       const waitStepExecution = await prisma.workflowStepExecution.findFirst({
         where: {
           executionId: execution.id,
@@ -434,7 +411,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
 
       expect(waitStepExecution?.status).toBe(StepExecutionStatus.WAITING);
 
-      // Verify workflow execution is in WAITING status
       const updatedExecution = await prisma.workflowExecution.findUnique({
         where: {id: execution.id},
       });
@@ -493,7 +469,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
       await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
       await WorkflowExecutionService.processStepExecution(execution.id, waitStep.id);
 
-      // Verify waiting state
       const waitingExecution = await prisma.workflowExecution.findUnique({
         where: {id: execution.id},
       });
@@ -502,7 +477,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
       // Simulate event arrival by calling handleEvent
       await WorkflowExecutionService.handleEvent(projectId, 'user.verified', contact.id, {verified: true});
 
-      // Verify step execution was resumed
       const waitStepExecution = await prisma.workflowStepExecution.findFirst({
         where: {
           executionId: execution.id,
@@ -562,9 +536,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // COMPLEX MULTI-STEP WORKFLOWS
-  // ========================================
   describe('Complex Multi-Step Workflows', () => {
     it('should execute linear workflow end-to-end', async () => {
       const contact = await factories.createContact({projectId});
@@ -605,7 +576,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         },
       });
 
-      // Create transitions
       await prisma.workflowTransition.create({
         data: {fromStepId: triggerStep.id, toStepId: delay.id},
       });
@@ -630,10 +600,8 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         },
       });
 
-      // Execute through workflow
       await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
 
-      // Verify step executions were created
       const stepExecutions = await prisma.workflowStepExecution.findMany({
         where: {executionId: execution.id},
         include: {step: true},
@@ -643,7 +611,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
       // Should have at least TRIGGER step
       expect(stepExecutions.length).toBeGreaterThanOrEqual(1);
 
-      // Verify trigger step completed
       const triggerExec = stepExecutions.find(se => se.step.type === WorkflowStepType.TRIGGER);
       expect(triggerExec?.status).toBe(StepExecutionStatus.COMPLETED);
     });
@@ -754,9 +721,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // ERROR HANDLING
-  // ========================================
   describe('Error Handling', () => {
     it('should mark workflow as FAILED when step execution fails', async () => {
       const contact = await factories.createContact({projectId});
@@ -794,7 +758,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
       // due to the transition, which will throw an error
       await expect(WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id)).rejects.toThrow();
 
-      // Verify workflow execution is marked as FAILED
       const failedExecution = await prisma.workflowExecution.findUnique({
         where: {id: execution.id},
       });
@@ -872,9 +835,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // EXIT STEPS
-  // ========================================
   describe('Exit Steps', () => {
     it('should complete workflow when EXIT step is reached', async () => {
       const contact = await factories.createContact({projectId});
@@ -910,7 +870,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
       await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
       await WorkflowExecutionService.processStepExecution(execution.id, exitStep.id);
 
-      // Verify workflow completed
       const completedExecution = await prisma.workflowExecution.findUnique({
         where: {id: execution.id},
       });
@@ -980,7 +939,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         trackingUrl: {value: 'https://track.example.com/ORD-789', persistent: false},
       });
 
-      // Process workflow steps
       await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
       await WorkflowExecutionService.processStepExecution(execution.id, exitStep.id);
 
@@ -1010,9 +968,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // EVENT DATA IN WORKFLOW CONDITIONS
-  // ========================================
   describe('Event Data in Workflow Conditions', () => {
     it('should evaluate conditions using event.* fields', async () => {
       const contact = await factories.createContact({projectId});
@@ -1057,7 +1012,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         },
       });
 
-      // Connect steps
       await prisma.workflowTransition.create({
         data: {fromStepId: triggerStep!.id, toStepId: conditionStep.id},
       });
@@ -1084,7 +1038,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
         },
       });
 
-      // Process the workflow
       await WorkflowExecutionService.processStepExecution(execution.id, triggerStep!.id);
 
       // Verify it followed YES branch (first open)
@@ -1230,9 +1183,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
     });
   });
 
-  // ========================================
-  // EVENT DATA IN WEBHOOK CALLS
-  // ========================================
   describe('Event Data in Webhook Calls', () => {
     it('should include event data in webhook payload', async () => {
       // Mock fetch to capture webhook calls

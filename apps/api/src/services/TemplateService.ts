@@ -8,9 +8,6 @@ import type {ListSort} from '../utils/listSort.js';
 import {buildEmailFieldsUpdate} from '../utils/modelUpdate.js';
 
 export class TemplateService {
-  /**
-   * Get all templates for a project with pagination
-   */
   public static async list(
     projectId: string,
     page = 1,
@@ -54,9 +51,6 @@ export class TemplateService {
     };
   }
 
-  /**
-   * Get a single template by ID
-   */
   public static async get(projectId: string, templateId: string): Promise<Template> {
     const template = await prisma.template.findFirst({
       where: {
@@ -72,9 +66,6 @@ export class TemplateService {
     return template;
   }
 
-  /**
-   * Create a new template
-   */
   public static async create(
     projectId: string,
     data: {
@@ -103,9 +94,6 @@ export class TemplateService {
     });
   }
 
-  /**
-   * Update a template
-   */
   public static async update(
     projectId: string,
     templateId: string,
@@ -134,14 +122,10 @@ export class TemplateService {
     });
   }
 
-  /**
-   * Delete a template
-   */
   public static async delete(projectId: string, templateId: string): Promise<void> {
     // Verify template exists and belongs to project
     await this.get(projectId, templateId);
 
-    // Check if template is used in any workflows
     const workflowSteps = await prisma.workflowStep.count({
       where: {
         templateId,
@@ -241,13 +225,9 @@ export class TemplateService {
     return {updated: 0};
   }
 
-  /**
-   * Duplicate a template
-   */
   public static async duplicate(projectId: string, templateId: string): Promise<Template> {
     const template = await this.get(projectId, templateId);
 
-    // Create a new template with the same data
     return prisma.template.create({
       data: {
         projectId,
@@ -263,9 +243,6 @@ export class TemplateService {
     });
   }
 
-  /**
-   * Get template usage statistics
-   */
   public static async getUsage(projectId: string, templateId: string) {
     // Verify template exists and belongs to project
     await this.get(projectId, templateId);

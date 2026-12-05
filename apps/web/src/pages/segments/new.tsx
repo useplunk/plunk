@@ -78,7 +78,6 @@ export default function NewSegmentPage() {
       <NextSeo title="Create segment" />
       <DashboardLayout>
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex items-center gap-4">
             <Button asChild variant="outline" size="sm">
               <Link href="/segments"><ArrowLeft className="h-4 w-4" /></Link>
@@ -93,7 +92,6 @@ export default function NewSegmentPage() {
             </div>
           </div>
 
-          {/* Type Toggle */}
           <div className="flex gap-2 p-1 bg-neutral-100 rounded-lg w-fit">
             <button
               type="button"
@@ -120,7 +118,6 @@ export default function NewSegmentPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Basic Info */}
             <Card>
               <CardHeader>
                 <CardTitle>Segment details</CardTitle>
@@ -174,7 +171,6 @@ export default function NewSegmentPage() {
               </CardContent>
             </Card>
 
-            {/* Filter Builder or Contact Picker */}
             {segmentType === 'DYNAMIC' ? (
               <Card>
                 <CardHeader>
@@ -204,7 +200,6 @@ export default function NewSegmentPage() {
               </Card>
             )}
 
-            {/* Actions */}
             <div className="flex items-center justify-end gap-2">
               <Button asChild variant="outline" disabled={isSubmitting}>
                 <Link href="/segments">Cancel</Link>

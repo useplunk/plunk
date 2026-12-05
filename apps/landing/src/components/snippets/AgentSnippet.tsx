@@ -18,8 +18,8 @@ export interface AgentExchangeCopy {
 
 /**
  * An agent doing the work and stopping before it sends: the ask, what it did,
- * and the approval. This replaced a terminal full of tool names; the point a
- * scanner needs is only that the agent does the work and you decide.
+ * and the approval. The point a scanner needs is only that the agent does the
+ * work and you decide.
  */
 export function AgentSnippet({copy}: {copy: AgentExchangeCopy}) {
   const still = useReducedMotion();

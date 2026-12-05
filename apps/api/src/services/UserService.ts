@@ -114,11 +114,9 @@ export class UserService {
   }
 
   /**
-   * Generates cookie options
    * @param expires An optional expiry for this cookie (useful for a logout)
    */
   public static cookieOptions(expires?: Date) {
-    // Check if using HTTPS from API_URI
     const isHttps = NODE_ENV === 'development' ? false : API_URI.startsWith('https://');
 
     return {

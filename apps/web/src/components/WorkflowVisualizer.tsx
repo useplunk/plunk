@@ -81,7 +81,6 @@ const STEP_TYPE_BG = {
   UPDATE_CONTACT: '#e0e7ff', // indigo-50
 };
 
-// Dagre layout function
 function getLayoutedElements(nodes: Node[], edges: Edge[]) {
   const dagreGraph = new dagre.graphlib.Graph();
   dagreGraph.setDefaultEdgeLabel(() => ({}));
@@ -121,7 +120,6 @@ function getLayoutedElements(nodes: Node[], edges: Edge[]) {
   return {nodes: layoutedNodes, edges};
 }
 
-// Custom node component
 function CustomNode({
   data,
 }: {
@@ -155,7 +153,6 @@ function CustomNode({
           maxWidth: '250px',
         }}
       >
-        {/* Header */}
         <div className="flex items-start gap-3 mb-3">
           <div
             className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center"
@@ -177,7 +174,6 @@ function CustomNode({
           </div>
         </div>
 
-        {/* Details */}
         {data.template && (
           <div className="mt-3 pt-3 border-t border-neutral-100">
             <div className="flex items-center gap-2 text-xs text-neutral-600">
@@ -236,7 +232,6 @@ const nodeTypes = {
 };
 
 export function WorkflowVisualizer({steps}: WorkflowVisualizerProps) {
-  // Convert workflow steps to React Flow nodes
   const rawNodes: Node[] = useMemo(() => {
     if (steps.length === 0) return [];
 
@@ -311,12 +306,10 @@ export function WorkflowVisualizer({steps}: WorkflowVisualizerProps) {
     return nodes;
   }, [steps]);
 
-  // Convert transitions to React Flow edges
   const rawEdges: Edge[] = useMemo(() => {
     const edges: Edge[] = [];
 
     steps.forEach(step => {
-      // Add edges for existing transitions
       if (step.outgoingTransitions && step.outgoingTransitions.length > 0) {
         step.outgoingTransitions.forEach(transition => {
           const isConditional =
@@ -439,7 +432,6 @@ export function WorkflowVisualizer({steps}: WorkflowVisualizerProps) {
     return edges;
   }, [steps]);
 
-  // Apply dagre layout
   const {nodes: layoutedNodes, edges: layoutedEdges} = useMemo(() => {
     if (rawNodes.length === 0) return {nodes: [], edges: []};
     return getLayoutedElements(rawNodes, rawEdges);
@@ -449,7 +441,6 @@ export function WorkflowVisualizer({steps}: WorkflowVisualizerProps) {
   const [edges, setEdges, onEdgesChange] = useEdgesState(layoutedEdges);
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Update nodes/edges when layout changes
   useEffect(() => {
     setNodes(layoutedNodes);
   }, [layoutedNodes, setNodes]);

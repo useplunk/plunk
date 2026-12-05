@@ -1,7 +1,3 @@
-/**
- * Import and bulk operation queue job data types
- */
-
 import type {ContactSubscriptionStatus} from '../api/contact.js';
 
 /**

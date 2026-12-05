@@ -72,7 +72,6 @@ export default function handler(req: NextRequest) {
           </span>
         </div>
 
-        {/* Main content */}
         <div style={{display: 'flex', flexDirection: 'column', gap: '36px', maxWidth: '1840px'}}>
           {tag ? (
             /* Row wrapper keeps the chip at its intrinsic width — Satori ignores `fit-content`

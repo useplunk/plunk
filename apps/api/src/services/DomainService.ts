@@ -17,18 +17,12 @@ import {
 } from './SESService.js';
 
 export class DomainService {
-  /**
-   * Get a domain by ID
-   */
   public static async id(id: string) {
     return wrapRedis(Keys.Domain.id(id), async () => {
       return prisma.domain.findUnique({where: {id}});
     });
   }
 
-  /**
-   * Get all domains for a project
-   */
   public static async getProjectDomains(projectId: string) {
     return wrapRedis(Keys.Domain.project(projectId), async () => {
       return prisma.domain.findMany({
@@ -42,10 +36,8 @@ export class DomainService {
    * Add a new domain to a project and start verification
    */
   public static async addDomain(projectId: string, domain: string) {
-    // Start verification process with AWS SES
     const dkimTokens = await verifyDomain(domain);
 
-    // Create domain record
     const newDomain = await prisma.domain.create({
       data: {
         projectId,
@@ -60,15 +52,11 @@ export class DomainService {
       },
     });
 
-    // Send notification about domain added
     await NtfyService.notifyDomainAdded(domain, newDomain.project.name, projectId);
 
     return newDomain;
   }
 
-  /**
-   * Check verification status for a domain
-   */
   public static async checkVerification(domainId: string) {
     const domain = await prisma.domain.findUnique({where: {id: domainId}});
 
@@ -127,7 +115,6 @@ export class DomainService {
         },
       });
 
-      // Disable feedback forwarding for verified domain
       try {
         await disableFeedbackForwarding(domain.domain);
         signale.info(`[DOMAIN-SERVICE] Disabled feedback forwarding for ${domain.domain}`);
@@ -135,16 +122,13 @@ export class DomainService {
         signale.error(`[DOMAIN-SERVICE] Error disabling feedback forwarding for ${domain.domain}:`, error);
       }
 
-      // Send notification about domain verified
       await NtfyService.notifyDomainVerified(domain.domain, updatedDomain.project.name, updatedDomain.project.id);
 
-      // Send email notification about domain verified
       try {
         // Use SETNX to atomically check and set the flag (prevents race conditions)
         const cacheKey = Keys.Domain.verifiedEmail(domainId);
         const ttl = 604800; // 7 days
 
-        // SETNX returns 1 if key was set (didn't exist), 0 if key already existed
         const wasSet = await redis.set(cacheKey, '1', 'EX', ttl, 'NX');
         if (wasSet) {
           const members = await MembershipService.getMembers(updatedDomain.project.id);
@@ -174,14 +158,12 @@ export class DomainService {
         },
       });
 
-      // Send notification about domain verification failed
       await NtfyService.notifyDomainVerificationFailed(
         domain.domain,
         updatedDomain.project.name,
         updatedDomain.project.id,
       );
 
-      // Send email notification about domain verification failed
       try {
         // Use SETNX to atomically check and set the flag (prevents race conditions)
         const now = new Date();
@@ -191,7 +173,6 @@ export class DomainService {
         const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
         const ttl = Math.floor((endOfMonth.getTime() - now.getTime()) / 1000);
 
-        // SETNX returns 1 if key was set (didn't exist), 0 if key already existed
         const wasSet = await redis.set(cacheKey, '1', 'EX', ttl, 'NX');
         if (wasSet) {
           const members = await MembershipService.getMembers(updatedDomain.project.id);
@@ -220,9 +201,6 @@ export class DomainService {
     };
   }
 
-  /**
-   * Remove a domain from a project
-   */
   public static async removeDomain(domainId: string) {
     const domain = await prisma.domain.findUnique({
       where: {id: domainId},
@@ -237,10 +215,8 @@ export class DomainService {
       throw new Error('Domain not found');
     }
 
-    // Extract domain name for checking usage
     const domainName = domain.domain;
 
-    // Check if domain is used in any templates
     const templatesUsingDomain = await prisma.template.count({
       where: {
         projectId: domain.projectId,
@@ -278,7 +254,6 @@ export class DomainService {
       );
     }
 
-    // Check if domain is used in any active campaigns
     const campaignsUsingDomain = await prisma.campaign.count({
       where: {
         projectId: domain.projectId,
@@ -322,15 +297,11 @@ export class DomainService {
       );
     }
 
-    // Send notification about domain removal
     await NtfyService.notifyDomainRemoved(domainName, domain.project.name, domain.project.id);
 
     return true;
   }
 
-  /**
-   * Get verified domains for a project
-   */
   public static async getVerifiedDomains(projectId: string) {
     return prisma.domain.findMany({
       where: {
@@ -348,7 +319,6 @@ export class DomainService {
    * @throws HttpException if domain not found, not owned by project, or not verified
    */
   public static async verifyEmailDomain(email: string, projectId: string) {
-    // Extract domain from email
     const emailParts = email.split('@');
     if (emailParts.length !== 2) {
       throw new HttpException(400, 'Invalid email format');
@@ -356,7 +326,6 @@ export class DomainService {
 
     const domainName = emailParts[1];
 
-    // Find domain in database
     const domain = await prisma.domain.findFirst({
       where: {
         domain: domainName,
@@ -370,7 +339,6 @@ export class DomainService {
       );
     }
 
-    // Verify domain belongs to the project
     if (domain.projectId !== projectId) {
       throw new HttpException(
         403,
@@ -378,7 +346,6 @@ export class DomainService {
       );
     }
 
-    // Verify domain is verified
     if (!domain.verified) {
       throw new HttpException(
         403,

@@ -40,7 +40,6 @@ export default function TemplateEditorPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
-  // Initialize edit fields when template loads
   useEffect(() => {
     if (template && Object.keys(editedTemplate).length === 0) {
       setEditedTemplate({
@@ -70,7 +69,6 @@ export default function TemplateEditorPage() {
     );
   }, [editedTemplate, template]);
 
-  // Warn before leaving page with unsaved changes
   useChangeTracking(hasChanges);
 
   const handleSave = async (e?: React.FormEvent) => {
@@ -122,7 +120,6 @@ export default function TemplateEditorPage() {
     <DashboardLayout>
       <NextSeo title={template.name} />
       <div className={`space-y-6 ${hasChanges ? 'pb-32' : ''}`}>
-        {/* Header */}
         <div className="flex items-center gap-3 sm:gap-4">
           <Button asChild variant="ghost" size="sm">
             <Link href="/templates"><ArrowLeft className="h-4 w-4" /></Link>
@@ -140,7 +137,6 @@ export default function TemplateEditorPage() {
         </div>
 
         <form onSubmit={handleSave} className="space-y-6">
-          {/* Row 1: Basic Info + Template Type */}
           <div className="grid gap-6 md:grid-cols-2">
             <Card>
               <CardHeader>
@@ -224,7 +220,6 @@ export default function TemplateEditorPage() {
             </Card>
           </div>
 
-          {/* Email Settings */}
           <Card>
             <CardHeader>
               <CardTitle>Email settings</CardTitle>
@@ -255,7 +250,6 @@ export default function TemplateEditorPage() {
             </CardContent>
           </Card>
 
-          {/* Email Body */}
           <Card className="overflow-visible">
             <CardHeader>
               <CardTitle>Email body</CardTitle>
@@ -268,7 +262,6 @@ export default function TemplateEditorPage() {
             </CardContent>
           </Card>
 
-          {/* Actions */}
           <div className="flex justify-between gap-3">
             <Button
               type="button"
@@ -286,10 +279,8 @@ export default function TemplateEditorPage() {
         </form>
       </div>
 
-      {/* Sticky Save Bar */}
       <StickySaveBar status={isSubmitting ? 'saving' : hasChanges ? 'dirty' : 'idle'} onSave={handleSave} />
 
-      {/* Delete Template Confirmation */}
       <ConfirmDialog
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}

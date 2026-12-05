@@ -124,7 +124,6 @@ export default function ContactDetailPage() {
       <NextSeo title={contact.email} />
       <DashboardLayout>
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <Button asChild variant="outline" size="sm">
@@ -164,7 +163,6 @@ export default function ContactDetailPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Edit Form */}
             <div className="lg:col-span-2 space-y-6">
               <Card>
                 <CardHeader>
@@ -221,7 +219,6 @@ export default function ContactDetailPage() {
                 </CardContent>
               </Card>
 
-              {/* Activity Feed */}
               <Card>
                 <CardHeader>
                   <CardTitle>Activity</CardTitle>
@@ -233,7 +230,6 @@ export default function ContactDetailPage() {
               </Card>
             </div>
 
-            {/* Metadata Sidebar */}
             <div className="space-y-6">
               <Card>
                 <CardHeader>
@@ -284,7 +280,6 @@ export default function ContactDetailPage() {
                 </CardContent>
               </Card>
 
-              {/* Public Links Card */}
               <Card>
                 <CardHeader>
                   <CardTitle>Public links</CardTitle>

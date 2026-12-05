@@ -95,7 +95,6 @@ describe('TemplateService', () => {
 
   describe('list', () => {
     it('should list templates with pagination', async () => {
-      // Create 25 templates
       for (let i = 0; i < 25; i++) {
         await factories.createTemplate({
           projectId,
@@ -533,9 +532,6 @@ describe('TemplateService', () => {
     });
   });
 
-  // ========================================
-  // TEMPLATE USAGE TRACKING
-  // ========================================
   describe('getUsage', () => {
     it('should return usage statistics for template', async () => {
       const template = await factories.createTemplate({projectId});
@@ -598,9 +594,6 @@ describe('TemplateService', () => {
     });
   });
 
-  // ========================================
-  // EDGE CASES & DATA INTEGRITY
-  // ========================================
   describe('edge cases', () => {
     it('should handle templates with HTML content', async () => {
       const html = `

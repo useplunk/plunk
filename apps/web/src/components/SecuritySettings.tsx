@@ -40,7 +40,6 @@ export function SecuritySettings({metrics, isLoading}: SecuritySettingsProps) {
 
   return (
     <div className="space-y-6">
-      {/* Overall Status Card */}
       <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
@@ -101,7 +100,6 @@ export function SecuritySettings({metrics, isLoading}: SecuritySettingsProps) {
         </CardContent>
       </Card>
 
-      {/* Bounce Metrics */}
       <Card>
         <CardHeader>
           <CardTitle>Bounce rate</CardTitle>
@@ -123,7 +121,6 @@ export function SecuritySettings({metrics, isLoading}: SecuritySettingsProps) {
         </CardContent>
       </Card>
 
-      {/* Complaint Metrics */}
       <Card>
         <CardHeader>
           <CardTitle>Complaint rate</CardTitle>

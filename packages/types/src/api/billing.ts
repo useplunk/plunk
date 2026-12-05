@@ -1,10 +1,3 @@
-/**
- * Billing and usage limit types
- */
-
-/**
- * Usage information for a specific email category
- */
 export interface CategoryUsage {
   limit: number | null; // null = unlimited
   usage: number;
@@ -13,9 +6,6 @@ export interface CategoryUsage {
   isBlocked: boolean; // true if >= 100%
 }
 
-/**
- * Complete billing limits and usage for a project
- */
 export interface BillingLimitsResponse {
   workflows: CategoryUsage;
   campaigns: CategoryUsage;
@@ -24,9 +14,6 @@ export interface BillingLimitsResponse {
   currency: string | null;
 }
 
-/**
- * Result of limit check
- */
 export interface LimitCheckResult {
   allowed: boolean;
   warning: boolean; // true if >= 80% but < 100%

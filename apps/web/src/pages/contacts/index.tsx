@@ -78,7 +78,6 @@ type StatusFilter = 'ALL' | ContactSubscriptionStatus;
 const VIEW_STORAGE_KEY = 'plunk:contacts:view';
 const COLUMNS_STORAGE_KEY = 'plunk:contacts:columns';
 
-// Fixed-value options for the Status filter pill.
 const STATUS_OPTIONS: FacetedFilterOption[] = [
   {value: 'subscribed', label: 'Subscribed'},
   // Snoozed contacts are `subscribed = false` and would otherwise hide inside Unsubscribed,
@@ -466,7 +465,6 @@ export default function ContactsPage() {
       <NextSeo title="Contacts" />
       <DashboardLayout>
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1 min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Contacts</h1>
@@ -565,7 +563,6 @@ export default function ContactsPage() {
             </BulkActionBar>
           )}
 
-          {/* Contacts */}
           <div>
             {isLoading && contacts.length === 0 ? (
               <Card>
@@ -600,7 +597,6 @@ export default function ContactsPage() {
               </Card>
             ) : view === 'card' ? (
               <>
-                {/* Card grid view */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {contacts.map(contact => {
                     const selected = isContactSelected(contact.id);
@@ -695,7 +691,6 @@ export default function ContactsPage() {
               </>
             ) : (
               <>
-                {/* Table view (tanstack-driven) */}
                 <Card>
                   <CardContent className="p-0">
                     <DataTable table={table} getRowSelected={c => isContactSelected(c.id)} />
@@ -736,13 +731,10 @@ export default function ContactsPage() {
           </div>
         </div>
 
-        {/* Create Contact Dialog */}
         <CreateContactDialog open={showCreateDialog} onOpenChange={setShowCreateDialog} onSuccess={() => mutate()} />
 
-        {/* Import Contacts Dialog */}
         <ImportContactsDialog open={showImportDialog} onOpenChange={setShowImportDialog} onSuccess={() => mutate()} />
 
-        {/* Bulk Actions Dialog */}
         <BulkActionsDialog
           open={showBulkActionsDialog}
           onOpenChange={setShowBulkActionsDialog}
@@ -755,7 +747,6 @@ export default function ContactsPage() {
           }}
         />
 
-        {/* Delete Confirmation Dialog */}
         <ConfirmDialog
           open={showDeleteDialog}
           onOpenChange={setShowDeleteDialog}
@@ -795,7 +786,6 @@ function CreateContactDialog({open, onOpenChange, onSuccess}: CreateContactDialo
         typeof ContactSchemas.create
       >('POST', '/contacts', {email, subscribed, data: customData});
 
-      // Show appropriate message based on whether contact was new or updated
       if (response._meta?.isUpdate) {
         toast.success(`Contact ${response.email} already existed and was updated with new data`);
       } else {
@@ -925,13 +915,11 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
     if (selectedFile) {
-      // Validate file type
       if (!selectedFile.name.endsWith('.csv')) {
         toast.error('Please select a CSV file');
         return;
       }
 
-      // Validate file size (5MB max)
       if (selectedFile.size > 5 * 1024 * 1024) {
         toast.error('File size must be less than 5MB');
         return;
@@ -962,7 +950,6 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
           pollIntervalRef.current = null;
         }
 
-        // Show success message
         if (response.result) {
           const {createdCount, updatedCount, failureCount} = response.result;
           const parts = [];
@@ -980,7 +967,6 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
           clearInterval(pollIntervalRef.current);
           pollIntervalRef.current = null;
         }
-        // Store and show the specific error message if available, otherwise show generic error
         const errorMsg = response.failedReason || 'Import failed. Please check your CSV file and try again.';
         setErrorMessage(errorMsg);
         toast.error(errorMsg);
@@ -1016,7 +1002,6 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
       setJobId(data.jobId);
       setStatus('processing');
 
-      // Start polling for job status
       pollIntervalRef.current = setInterval(() => {
         void pollJobStatus(data.jobId);
       }, 1000); // Poll every second
@@ -1051,12 +1036,10 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
           </DialogHeader>
 
           <div className="space-y-4">
-            {/* Instructions */}
             <div className="text-sm text-neutral-500 space-y-1">
               <p>Required column: <code className="text-neutral-700 bg-neutral-100 px-1 py-0.5 rounded text-xs">email</code>. Optional: <code className="text-neutral-700 bg-neutral-100 px-1 py-0.5 rounded text-xs">subscribed</code> (true/false) and any custom fields. Max 5MB.</p>
             </div>
 
-            {/* File Upload */}
             {status === 'idle' || status === 'failed' ? (
               <div>
                 <Label htmlFor="csv-file">Select CSV file</Label>
@@ -1082,7 +1065,6 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
               </div>
             ) : null}
 
-            {/* Progress */}
             {(status === 'uploading' || status === 'processing') && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
@@ -1100,7 +1082,6 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
               </div>
             )}
 
-            {/* Results */}
             {status === 'completed' && result && (
               <div className="space-y-3">
                 <div className="flex items-center gap-1.5 text-sm text-neutral-600">
@@ -1115,7 +1096,6 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
                   </span>
                 </div>
 
-                {/* Error Details */}
                 {result.errors && result.errors.length > 0 && (
                   <div className="max-h-40 overflow-y-auto border border-neutral-200 rounded-md">
                     <div className="space-y-0 text-xs text-neutral-600">
@@ -1293,7 +1273,6 @@ function BulkActionsDialog({open, onOpenChange, operation, selector, targetCount
 
       setJobId(data.jobId);
 
-      // Start polling for job status
       pollIntervalRef.current = setInterval(() => {
         void pollJobStatus(data.jobId);
       }, 1000);

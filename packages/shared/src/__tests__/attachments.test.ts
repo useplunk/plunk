@@ -12,7 +12,7 @@ const parse = (attachment: Record<string, unknown>) =>
 
 /**
  * Attachment fields are written into MIME part headers as they are, so anything that could end
- * a header line has to be refused before the message is built (GHSA-q2mj-mrj8-xxj4).
+ * a header line has to be refused before the message is built.
  */
 describe('send attachments', () => {
   it.each(['application/pdf', 'text/plain; charset=utf-8', 'application/vnd.ms-excel'])('accepts %s', contentType => {

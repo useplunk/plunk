@@ -1,10 +1,5 @@
-/**
- * Segment and filter types
- */
-
 export type SegmentType = 'DYNAMIC' | 'STATIC';
 
-// Segment filter types
 export type SegmentFilterOperator =
   // Standard operators (for contact fields)
   | 'equals'

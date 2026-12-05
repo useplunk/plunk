@@ -7,7 +7,8 @@ import {factories, getPrismaClient} from '../../../../../test/helpers';
 /**
  * Disabling a project stops everything it had planned, for good: re-enabling it must not resume a
  * workflow or send a scheduled campaign, since the reason it was disabled (usually its bounce rate)
- * would just disable it again. Only removing the queued jobs used to leave executions WAITING forever.
+ * would just disable it again.
+
  */
 describe('QueueService - cancelAllProjectJobs', () => {
   const prisma = getPrismaClient();

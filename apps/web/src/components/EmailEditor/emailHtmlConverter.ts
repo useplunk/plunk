@@ -117,7 +117,6 @@ export function convertToEmailHtml(html: string): string {
     </html>
   `;
 
-  // Inline CSS using juice
   const inlined = juice(wrappedHtml, {
     preserveMediaQueries: false,
     preserveFontFaces: false,
@@ -138,9 +137,6 @@ export function convertToEmailHtml(html: string): string {
   return cleaned;
 }
 
-/**
- * Wraps text content in a button element for CTAs
- */
 export function createButtonHtml(text: string, href: string, color = '#3B82F6'): string {
   return `<a href="${href}" class="button" style="display: inline-block; padding: 12px 24px; background-color: ${color}; color: #FFFFFF; text-decoration: none; border-radius: 6px; font-weight: 600; margin: 8px 0;">${text}</a>`;
 }
@@ -153,6 +149,5 @@ export function convertFromEmailHtml(html: string): string {
   // Remove inline styles added by juice
   const cleaned = html.replace(/\sstyle="[^"]*"/g, '');
 
-  // Preserve basic structure elements
   return cleaned.trim();
 }

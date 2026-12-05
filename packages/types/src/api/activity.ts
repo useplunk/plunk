@@ -1,10 +1,3 @@
-/**
- * Activity tracking types
- */
-
-/**
- * Activity types that can be tracked
- */
 export enum ActivityType {
   EVENT_TRIGGERED = 'event.triggered',
   EMAIL_SENT = 'email.sent',
@@ -25,9 +18,6 @@ export enum ActivityType {
   TRANSACTIONAL_SCHEDULED = 'transactional.scheduled',
 }
 
-/**
- * Unified activity item
- */
 export interface Activity {
   id: string;
   type: ActivityType;

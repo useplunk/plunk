@@ -22,10 +22,8 @@ export class Projects {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    // Verify user has access to this project
     await MembershipService.requireAccess(auth.userId!, id);
 
-    // Get project with relevant data
     const project = await prisma.project.findUnique({
       where: {id},
       select: {
@@ -48,7 +46,6 @@ export class Projects {
       throw new HttpException(404, 'Project not found');
     }
 
-    // Get last sent campaign
     const lastCampaign = await prisma.campaign.findFirst({
       where: {
         projectId: id,
@@ -86,10 +83,8 @@ export class Projects {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    // Verify user has access to this project
     await MembershipService.requireAccess(auth.userId!, id);
 
-    // Use existing SecurityService
     const metrics = await SecurityService.getProjectSecurityMetrics(id);
 
     return res.json({
@@ -109,10 +104,8 @@ export class Projects {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    // Verify user has access to this project
     await MembershipService.requireAccess(auth.userId!, id);
 
-    // Get all members of the project
     const members = await MembershipService.getMembers(id);
 
     return res.json({
@@ -133,12 +126,10 @@ export class Projects {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    // Validate params
     if (!id) {
       throw new HttpException(400, 'Project ID is required');
     }
 
-    // Validate and parse request body
     const parseResult = MembershipSchemas.addMember.safeParse(req.body);
     if (!parseResult.success) {
       throw new HttpException(400, parseResult.error.errors[0]?.message || 'Invalid request body');
@@ -146,10 +137,8 @@ export class Projects {
 
     const {email, role} = parseResult.data;
 
-    // Verify current user is ADMIN or OWNER
     await MembershipService.requireAdminAccess(auth.userId!, id);
 
-    // Find user by email
     const userToAdd = await prisma.user.findUnique({
       where: {email: email.toLowerCase()},
       select: {id: true, email: true},
@@ -159,7 +148,6 @@ export class Projects {
       throw new HttpException(404, 'User with this email does not have an account');
     }
 
-    // Add member to project
     const newMembership = await MembershipService.addMember(id, userToAdd.id, role);
 
     return res.json({
@@ -184,7 +172,6 @@ export class Projects {
     const auth = res.locals.auth;
     const {id, userId} = req.params;
 
-    // Validate params
     if (!id) {
       throw new HttpException(400, 'Project ID is required');
     }
@@ -192,7 +179,6 @@ export class Projects {
       throw new HttpException(400, 'User ID is required');
     }
 
-    // Validate and parse request body
     const parseResult = MembershipSchemas.updateRole.safeParse(req.body);
     if (!parseResult.success) {
       throw new HttpException(400, parseResult.error.errors[0]?.message || 'Invalid request body');
@@ -200,10 +186,8 @@ export class Projects {
 
     const {role} = parseResult.data;
 
-    // Verify current user is ADMIN or OWNER
     await MembershipService.requireAdminAccess(auth.userId!, id);
 
-    // Get user info
     const user = await prisma.user.findUnique({
       where: {id: userId},
       select: {id: true, email: true},
@@ -237,7 +221,6 @@ export class Projects {
     const auth = res.locals.auth;
     const {id, userId} = req.params;
 
-    // Validate params
     if (!id) {
       throw new HttpException(400, 'Project ID is required');
     }
@@ -245,7 +228,6 @@ export class Projects {
       throw new HttpException(400, 'User ID is required');
     }
 
-    // Verify current user is ADMIN or OWNER
     await MembershipService.requireAdminAccess(auth.userId!, id);
 
     // Cannot remove yourself

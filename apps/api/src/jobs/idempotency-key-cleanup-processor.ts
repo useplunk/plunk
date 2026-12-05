@@ -20,9 +20,6 @@ import {parseRedisUrl} from '../utils/redis.js';
 
 const BATCH_SIZE = 10000; // Delete in batches to avoid long-held locks
 
-/**
- * Process idempotency key cleanup job
- */
 async function processCleanup(
   job: Job<IdempotencyKeyCleanupJobData>,
 ): Promise<{deleted: number; throttleClaimsDeleted: number}> {
@@ -95,9 +92,6 @@ export async function deleteExpiredThrottleClaims(): Promise<number> {
   }
 }
 
-/**
- * Create the idempotency key cleanup worker
- */
 export function createIdempotencyKeyCleanupWorker(): Worker<IdempotencyKeyCleanupJobData> {
   const redisConnection: RedisOptions = {
     maxRetriesPerRequest: null,

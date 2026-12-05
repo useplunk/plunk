@@ -20,9 +20,6 @@ describe('Domain Verification and Ownership Tests', () => {
     });
   });
 
-  // ========================================
-  // DOMAIN OWNERSHIP CHECKS
-  // ========================================
   describe('Domain Ownership Verification', () => {
     it('should allow adding a domain that does not exist yet', async () => {
       const {project} = await factories.createUserWithProject();
@@ -42,7 +39,6 @@ describe('Domain Verification and Ownership Tests', () => {
       const {user, project} = await factories.createUserWithProject();
       const domain = 'existing-domain.com';
 
-      // First project adds the domain
       await DomainService.addDomain(project.id, domain);
 
       // Check ownership - user IS a member of the project
@@ -59,7 +55,6 @@ describe('Domain Verification and Ownership Tests', () => {
       const {user: user2} = await factories.createUserWithProject();
       const domain = 'other-project-domain.com';
 
-      // Project 1 adds the domain
       await DomainService.addDomain(project1.id, domain);
 
       // Check ownership for User 2 (not a member of Project 1)
@@ -95,16 +90,12 @@ describe('Domain Verification and Ownership Tests', () => {
     });
   });
 
-  // ========================================
-  // PREVENTING UNAUTHORIZED DOMAIN LINKING
-  // ========================================
   describe('Preventing Unauthorized Domain Linking', () => {
     it('should prevent linking a domain to another project when user is not a member', async () => {
       const {project: project1} = await factories.createUserWithProject();
       const {user: user2} = await factories.createUserWithProject();
       const domain = 'protected-domain.com';
 
-      // Project 1 adds the domain
       await DomainService.addDomain(project1.id, domain);
 
       // User 2 tries to link the same domain to Project 2
@@ -127,7 +118,6 @@ describe('Domain Verification and Ownership Tests', () => {
       const {user, project: project1} = await factories.createUserWithProject();
       const domain = 'member-domain.com';
 
-      // Add domain to project 1
       await DomainService.addDomain(project1.id, domain);
 
       // User creates a second project (same user, different project)
@@ -151,9 +141,6 @@ describe('Domain Verification and Ownership Tests', () => {
     });
   });
 
-  // ========================================
-  // DOMAIN VERIFICATION STATUS
-  // ========================================
   describe('Domain Verification Status', () => {
     it('should create unverified domain when first added', async () => {
       const {project} = await factories.createUserWithProject();
@@ -171,7 +158,6 @@ describe('Domain Verification and Ownership Tests', () => {
 
       await DomainService.addDomain(project.id, domain);
 
-      // Try to verify email domain
       await expect(DomainService.verifyEmailDomain(`sender@${domain}`, project.id)).rejects.toThrow(/not verified/i);
     });
 
@@ -201,7 +187,6 @@ describe('Domain Verification and Ownership Tests', () => {
 
       const newDomain = await DomainService.addDomain(project1.id, domain);
 
-      // Mark as verified
       await prisma.domain.update({
         where: {id: newDomain.id},
         data: {verified: true},
@@ -222,9 +207,6 @@ describe('Domain Verification and Ownership Tests', () => {
     });
   });
 
-  // ========================================
-  // MULTIPLE USERS AND PROJECTS
-  // ========================================
   describe('Multiple Users and Projects Scenarios', () => {
     it('should handle 3 users: owner, member, and non-member', async () => {
       const {user: owner, project} = await factories.createUserWithProject();
@@ -232,10 +214,8 @@ describe('Domain Verification and Ownership Tests', () => {
       const nonMember = await factories.createUser({email: 'nonmember@test.com'});
       const domain = 'team-domain.com';
 
-      // Owner adds domain
       await DomainService.addDomain(project.id, domain);
 
-      // Add member to project
       await prisma.membership.create({
         data: {
           userId: member.id,
@@ -259,7 +239,6 @@ describe('Domain Verification and Ownership Tests', () => {
       const project2 = await factories.createProject();
       const domain = 'multi-project-domain.com';
 
-      // Add user to second project
       await prisma.membership.create({
         data: {
           userId: user.id,
@@ -268,7 +247,6 @@ describe('Domain Verification and Ownership Tests', () => {
         },
       });
 
-      // Add domain to project 1
       await DomainService.addDomain(project1.id, domain);
 
       // User is member of both projects, but domain belongs to project 1
@@ -283,17 +261,14 @@ describe('Domain Verification and Ownership Tests', () => {
       const {user, project} = await factories.createUserWithProject();
       const domain = 'reusable-domain.com';
 
-      // Add domain
       const domain1 = await DomainService.addDomain(project.id, domain);
 
-      // Remove domain
       await DomainService.removeDomain(domain1.id);
 
       // Check ownership - should not exist
       const checkAfterRemoval = await DomainService.checkDomainOwnership(domain, user.id);
       expect(checkAfterRemoval.exists).toBe(false);
 
-      // Re-add domain
       const domain2 = await DomainService.addDomain(project.id, domain);
 
       expect(domain2.domain).toBe(domain);
@@ -301,9 +276,6 @@ describe('Domain Verification and Ownership Tests', () => {
     });
   });
 
-  // ========================================
-  // ROLE-BASED RESTRICTIONS
-  // ========================================
   describe('Role-Based Domain Access', () => {
     it('should verify that only ADMIN and OWNER can add domains', async () => {
       const {project} = await factories.createUserWithProject();
@@ -370,9 +342,6 @@ describe('Domain Verification and Ownership Tests', () => {
     });
   });
 
-  // ========================================
-  // EDGE CASES
-  // ========================================
   describe('Edge Cases', () => {
     it('should handle case-sensitive domain names', async () => {
       const {project} = await factories.createUserWithProject();
@@ -413,9 +382,6 @@ describe('Domain Verification and Ownership Tests', () => {
     });
   });
 
-  // ========================================
-  // GET PROJECT DOMAINS
-  // ========================================
   describe('Get Project Domains', () => {
     it('should return all domains for a project', async () => {
       const {project} = await factories.createUserWithProject();

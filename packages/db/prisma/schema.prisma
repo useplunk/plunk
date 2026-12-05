@@ -559,7 +559,7 @@ model WorkflowExecution {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([workflowId, contactId]) // Index for querying executions by workflow and contact
+  @@index([workflowId, contactId])
   @@index([workflowId, status])
   @@index([contactId, status])
   @@index([status, currentStepId])
@@ -738,7 +738,7 @@ model Event {
   @@index([contactId])
   @@index([emailId])
   @@index([createdAt])
-  @@index([projectId, contactId, name, createdAt]) // For event-based segment queries (fast!)
+  @@index([projectId, contactId, name, createdAt]) // For event-based segment queries
   @@index([contactId, name, createdAt]) // For per-contact event lookups
   @@index([projectId, name, createdAt]) // For event stats and analytics by type over time
   @@index([contactId, createdAt]) // For contact activity timeline (recent events)
@@ -882,7 +882,7 @@ enum CampaignStatus {
 
 enum CampaignAudienceType {
   ALL // All contacts
-  FILTERED // Based on audienceFilter
+  FILTERED // Based on audienceCondition
   SEGMENT // Predefined segment
 }
 
@@ -946,7 +946,6 @@ model ApiRequest {
   // Timestamps
   createdAt DateTime @default(now())
 
-  // Indexes for efficient querying
   @@index([projectId, createdAt(sort: Desc)]) // Query requests by project, most recent first
   @@index([userId, createdAt(sort: Desc)]) // Query requests by user
   @@index([statusCode, createdAt(sort: Desc)]) // Query errors (WHERE statusCode >= 400)

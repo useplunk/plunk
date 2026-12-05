@@ -27,7 +27,6 @@ export function createWorkflowWorker() {
         // Complete an execution whose DELAY step was the last step
         await WorkflowExecutionService.processDelayEnd(executionId, stepId);
       } else {
-        // Handle regular step execution
         await WorkflowExecutionService.processStepExecution(executionId, stepId);
       }
     },

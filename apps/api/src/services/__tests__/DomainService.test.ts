@@ -4,10 +4,6 @@ import {DomainService} from '../DomainService.js';
 import {HttpException} from '../../exceptions/index.js';
 import * as SESService from '../SESService.js';
 
-/**
- * Unit tests for DomainService
- * Focuses on business logic, validation, and edge cases
- */
 describe('DomainService', () => {
   const prisma = getPrismaClient();
 
@@ -25,9 +21,6 @@ describe('DomainService', () => {
     vi.spyOn(SESService, 'disableFeedbackForwarding').mockResolvedValue(undefined);
   });
 
-  // ========================================
-  // ADD DOMAIN
-  // ========================================
   describe('addDomain', () => {
     it('should add a domain and initiate verification', async () => {
       const {project} = await factories.createUserWithProject();
@@ -52,9 +45,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // CHECK DOMAIN OWNERSHIP
-  // ========================================
   describe('checkDomainOwnership', () => {
     it('should return exists: false for non-existent domain', async () => {
       const result = await DomainService.checkDomainOwnership('non-existent.com', 'user-id');
@@ -108,9 +98,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // VERIFY EMAIL DOMAIN
-  // ========================================
   describe('verifyEmailDomain', () => {
     it('should throw error for invalid email format', async () => {
       const {project} = await factories.createUserWithProject();
@@ -199,9 +186,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // GET DOMAIN BY ID
-  // ========================================
   describe('id', () => {
     it('should return domain by id', async () => {
       const {project} = await factories.createUserWithProject();
@@ -221,9 +205,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // GET PROJECT DOMAINS
-  // ========================================
   describe('getProjectDomains', () => {
     it('should return all domains for a project', async () => {
       const {project} = await factories.createUserWithProject();
@@ -263,9 +244,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // GET VERIFIED DOMAINS
-  // ========================================
   describe('getVerifiedDomains', () => {
     it('should return only verified domains', async () => {
       const {project} = await factories.createUserWithProject();
@@ -302,9 +280,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // CHECK VERIFICATION
-  // ========================================
   describe('checkVerification', () => {
     it('should check verification status with AWS SES', async () => {
       const {project} = await factories.createUserWithProject();
@@ -363,9 +338,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // REMOVE DOMAIN
-  // ========================================
   describe('removeDomain', () => {
     it('should remove domain when not in use', async () => {
       const {project} = await factories.createUserWithProject();
@@ -455,9 +427,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // CHECK SUBDOMAIN OF DISABLED ROOT
-  // ========================================
   describe('checkSubdomainOfDisabledRoot', () => {
     it.each([
       ['example.com', 'mail.example.com'],
@@ -473,9 +442,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // EDGE CASES AND ERROR HANDLING
-  // ========================================
   describe('Edge Cases', () => {
     it('should handle emails with plus addressing', async () => {
       const {project} = await factories.createUserWithProject();
@@ -531,9 +497,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // CONCURRENCY AND RACE CONDITIONS
-  // ========================================
   describe('Concurrency', () => {
     it('should handle concurrent domain additions to same project', async () => {
       const {project} = await factories.createUserWithProject();

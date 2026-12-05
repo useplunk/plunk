@@ -246,9 +246,10 @@ describe('CampaignService - opt-outs and complaints', () => {
 
   /**
    * getStats reads the stored counters and does not recount. Deriving them per
-   * request meant scanning the campaign's emails — and, for unsubscribes, the whole
+   * request would scan the campaign's emails — and, for unsubscribes, the whole
    * events table, since no index serves a predicate on Event.name alone — on an
    * endpoint the dashboard polls every 15s while a campaign sends.
+
    *
    * The counters are repaired where repair is cheap instead: finalizeIfDone
    * recomputes sentCount from the emails table once the send completes.

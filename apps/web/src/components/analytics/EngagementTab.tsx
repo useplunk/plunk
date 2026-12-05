@@ -36,10 +36,6 @@ export function EngagementTab({filters}: {filters: AnalyticsFilters}) {
   );
 }
 
-// =============================================================================
-// LEADERBOARD
-// =============================================================================
-
 function Leaderboard({filters}: {filters: AnalyticsFilters}) {
   const defaultKind: AnalyticsLeaderboardKind =
     filters.stream.api === 'TRANSACTIONAL' ? 'templates' : filters.stream.api === 'WORKFLOW' ? 'workflows' : 'campaigns';
@@ -134,10 +130,6 @@ function Leaderboard({filters}: {filters: AnalyticsFilters}) {
   );
 }
 
-// =============================================================================
-// LINKS
-// =============================================================================
-
 function Links({filters}: {filters: AnalyticsFilters}) {
   const {data, error, mutate} = useAnalyticsData<AnalyticsLinks>('links', filters);
   const max = data?.links[0]?.clicks ?? 0;
@@ -205,10 +197,6 @@ function splitUrl(url: string): {head: string; tail: string} {
     return {head: url, tail: ''};
   }
 }
-
-// =============================================================================
-// HEATMAP
-// =============================================================================
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

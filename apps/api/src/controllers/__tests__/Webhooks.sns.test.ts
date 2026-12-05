@@ -24,13 +24,7 @@ const FOREIGN_TOPIC = 'arn:aws:sns:eu-north-1:999999999999:plunk-ses-events';
 
 /**
  * The SES event webhook, which is the only path that records delivery, opens, clicks, bounces
- * and complaints.
- *
- * It had no test coverage at all, while a second implementation of the same logic
- * (`EmailService.handleWebhookEvent`) had a thorough suite and no caller. That is how a campaign
- * came to report `delivered 0 · opened 0 · clicked 0 · bounced 0` across 3,086 recipients whose
- * email rows carried every one of those events: the tested code was not the running code. These
- * tests are aimed at the handler Express actually invokes.
+ * and complaints. These tests are aimed at the handler Express actually invokes.
  */
 describe('Webhooks - SES event notifications', () => {
   const prisma = getPrismaClient();
@@ -253,10 +247,9 @@ describe('Webhooks - SES event notifications', () => {
 
   describe('campaign counters', () => {
     /**
-     * The regression this suite exists for. Almost every open and click lands after the campaign
-     * has finalized, and `finalizeIfDone` returns early once the campaign is SENT -- so if the
-     * webhook does not mark the campaign, nothing ever recounts it and the stats endpoint reports
-     * zeros over email rows full of events.
+     * Almost every open and click lands after the campaign has finalized, and `finalizeIfDone`
+     * returns early once the campaign is SENT -- so if the webhook does not mark the campaign,
+     * nothing ever recounts it and the stats endpoint reports zeros over email rows full of events.
      */
     it('reconciles a finalized campaign after the sweep', async () => {
       const campaign = await factories.createCampaign({projectId, name: 'Finalized', status: 'SENT'});
@@ -308,9 +301,8 @@ describe('Webhooks - SES event notifications', () => {
   });
 
   /**
-   * A valid signature only proves AWS delivered a message. Anyone can create a topic in their
-   * own AWS account, subscribe this webhook to it and publish SES-shaped events, which AWS then
-   * signs. Only topics in the account Plunk sends from may be trusted.
+   * A valid signature only proves AWS delivered a message, not which account published it.
+   * Only topics in the account Plunk sends from may be trusted.
    */
   describe('SNS topic origin', () => {
     afterEach(() => {
@@ -441,9 +433,8 @@ describe('Webhooks - SES event notifications', () => {
   });
   /**
    * Deleting contacts or resetting a project cascades their emails, so a bounce or complaint
-   * can arrive for a row that is gone. Dropping those let a sender import a list, send, delete
-   * it before the feedback landed, and repeat with a clean record. The project now travels on
-   * the SES message tag, and the event is charged to it without the row.
+   * can arrive for a row that is gone. The project travels on the SES message tag, and the
+   * event is still charged to it without the row.
    */
   describe('events for deleted emails', () => {
     let enforce: ReturnType<typeof vi.spyOn>;
@@ -517,10 +508,9 @@ describe('Webhooks - SES event notifications', () => {
   /**
    * Mail addressed to `@simulator.amazonses.com` is how AWS documents rehearsing bounce and
    * complaint handling. It never leaves AWS, and AWS keeps it out of its own bounce rates,
-   * complaint rates, quotas and reputation metrics -- so Plunk treating a simulated bounce
-   * as a reputation event meant a sender testing their integration could warn or disable
-   * their own project. The event itself is still fully processed; only the enforcement and
-   * the operator alert are skipped.
+   * complaint rates, quotas and reputation metrics, so a sender testing their integration must
+   * not be able to warn or disable their own project. The event itself is still fully
+   * processed; only the enforcement and the operator alert are skipped.
    */
   describe('SES mailbox simulator', () => {
     // These tests spy on the two services the handler is supposed to *not* call, and the
@@ -592,8 +582,7 @@ describe('Webhooks - SES event notifications', () => {
    * hours or days later. Reputation enforcement reads the rates by counting `bouncedAt` and
    * `complainedAt` rows, so a second copy of an old event leaves every number unchanged --
    * running the check on it could only re-disable a project over history it had already been
-   * judged against. That is what re-disabled a manually re-enabled project whose complaint
-   * count had not moved.
+   * judged against.
    */
   describe('duplicate SNS deliveries', () => {
     afterEach(() => {
@@ -675,9 +664,9 @@ describe('Webhooks - SES event notifications', () => {
   /**
    * All projects share one SES account. An address on its suppression list makes SES drop every
    * later send to it and answer with a Bounce or Complaint subtyped `OnAccountSuppressionList`.
-   * The recipient did nothing, so these must not read as new complaints: that is how a customer
-   * mailing their own inbox saw a "complaint" on every send.
+   * The recipient did nothing, so these must not read as new complaints.
    */
+
   describe('SES account suppression list', () => {
     afterEach(() => {
       vi.restoreAllMocks();

@@ -93,7 +93,6 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
   const {activeProject, availableProjects, setActiveProject} = useActiveProject();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
-  // Sort projects alphabetically by name
   const sortedProjects = useMemo(() => {
     return [...availableProjects].sort((a, b) => a.name.localeCompare(b.name));
   }, [availableProjects]);
@@ -101,7 +100,6 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
   // Sidebar content (reusable for both desktop and mobile)
   const getSidebarContent = () => (
     <>
-      {/* Logo */}
       <div className="h-16 flex items-center justify-between px-6 border-b border-neutral-200">
         <div className="flex items-center gap-2">
           <Image src="/assets/logo.png" alt="Plunk" width={28} height={28} className="rounded" />
@@ -116,7 +114,6 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
         </button>
       </div>
 
-      {/* Project Switcher */}
       <div className="p-4 border-b border-neutral-200">
         <DropdownMenu>
           <DropdownMenuTrigger className="group w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg hover:bg-neutral-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
@@ -158,7 +155,6 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
         </DropdownMenu>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 px-3 py-4 overflow-y-auto">
         {navigation.map((section, sectionIndex) => (
           <div key={sectionIndex} className={sectionIndex > 0 ? 'mt-6' : ''}>
@@ -263,7 +259,6 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
 
   return (
     <div className="flex h-screen bg-neutral-50">
-      {/* Desktop Sidebar - Hidden on mobile */}
       <div className="hidden lg:flex w-64 bg-white border-r border-neutral-200 flex-col">
         {getSidebarContent()}
       </div>
@@ -277,7 +272,6 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
         aria-hidden="true"
       />
 
-      {/* Mobile Sidebar */}
       <div
         className={`fixed inset-y-0 left-0 z-50 w-64 bg-white transition-transform duration-300 ease-drawer motion-reduce:transition-none lg:hidden ${
           showMobileMenu ? 'translate-x-0' : '-translate-x-full'
@@ -286,9 +280,7 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
         <div className="flex flex-col h-full">{getSidebarContent()}</div>
       </div>
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Mobile Header - Only visible on mobile */}
         <div className="lg:hidden h-16 bg-white border-b border-neutral-200 flex items-center px-4">
           <button
             onClick={() => setShowMobileMenu(true)}
@@ -303,7 +295,6 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
           </div>
         </div>
 
-        {/* Page Content */}
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
             <OnboardingBanner />

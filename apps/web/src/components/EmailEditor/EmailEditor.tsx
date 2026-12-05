@@ -77,7 +77,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
   const [previewUpdateTrigger, setPreviewUpdateTrigger] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch available contact fields using SWR
   const {fields: availableFields, fieldDetails} = useContactFields();
 
   // Surface Liquid syntax errors while editing. Saving rejects an unparseable template
@@ -94,7 +93,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
   const [suggestionOpen, setSuggestionOpen] = useState(false);
   useEffect(() => subscribeSuggestionOpen(setSuggestionOpen), []);
 
-  // Fetch contacts for preview using SWR.
   // When the campaign targets a segment, scope the dropdown to that segment's
   // members; otherwise fall back to all contacts in the project.
   const {contacts: allContacts} = useContacts({limit: 50});
@@ -159,7 +157,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
       const html = editor.getHTML();
       onChange(html);
       setHtmlContent(html);
-      // Trigger preview update
       setPreviewUpdateTrigger(prev => prev + 1);
     },
   });
@@ -177,7 +174,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
       // Always update htmlContent to stay in sync
       setHtmlContent(value);
 
-      // If custom HTML is detected and we're in visual mode, switch to HTML mode
       if (isCustomHtml && mode === 'visual') {
         setMode('html');
       }
@@ -192,7 +188,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
 
   const handleModeToggle = () => {
     if (mode === 'visual') {
-      // Switching to HTML mode
       const currentHtml = editor?.getHTML() || '';
       setHtmlContent(currentHtml);
       setMode('html');
@@ -207,7 +202,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
   };
 
   const switchToVisualMode = () => {
-    // Only switch if we have an editor and html content
     if (editor) {
       editor.commands.setContent(htmlContent || '');
       onChange(htmlContent);
@@ -223,7 +217,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
 
   const insertVariable = (varName: string, withDefault?: boolean) => {
     if (editor) {
-      // Insert the variable placeholder as text with optional default value
       const variableText = withDefault && defaultValue ? `{{${varName} ?? ${defaultValue}}}` : `{{${varName}}}`;
       editor.chain().focus().insertContent(variableText).run();
       setShowVariableDialog(false);
@@ -236,7 +229,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
     if (!imageFile && !imageUrl) return;
 
     if (imageUrl) {
-      // Insert external URL
       (editor?.chain().focus() as any).setImage({src: imageUrl}).run();
       setImageUrl('');
       setShowImageDialog(false);
@@ -248,7 +240,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
 
         const response = await network.upload<{url: string; key: string}>('POST', '/uploads/image', formData);
 
-        // Insert the uploaded image URL
         (editor?.chain().focus() as any).setImage({src: response.url}).run();
         setImageFile(null);
         setShowImageDialog(false);
@@ -315,10 +306,8 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
     }
   };
 
-  // Ref for the preview iframe
   const previewIframeRef = useRef<HTMLIFrameElement>(null);
 
-  // Update iframe content when preview changes
   useEffect(() => {
     if (previewIframeRef.current && selectedContactId) {
       const iframe = previewIframeRef.current;
@@ -364,7 +353,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
 
   return (
     <div className="border border-neutral-200 rounded-lg bg-white">
-      {/* Mode toggle */}
       <div className="border-b border-neutral-200 bg-neutral-50 p-2 flex flex-col sm:flex-row justify-between sm:items-center gap-2">
         <div className="flex gap-1">
           <Button
@@ -447,7 +435,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
         </div>
       )}
 
-      {/* Editor content */}
       {mode === 'visual' ? (
         <>
           <Toolbar
@@ -511,7 +498,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
                   }}
                 >
                   <div className="bg-white rounded-lg border border-neutral-300 shadow-lg overflow-hidden">
-                    {/* Email Header Preview */}
                     {(subject || from || replyTo) && (
                       <div className="bg-neutral-50 border-b border-neutral-200 p-4 space-y-2">
                         {subject && (
@@ -548,8 +534,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
                         height: '100%',
                       }}
                       title="Email preview"
-                      // Contact data is interpolated unescaped and can be set by anyone holding the
-                      // public key, so scripts must never run here: this frame shares the dashboard origin.
                       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
                     />
                   </div>
@@ -619,7 +603,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
                   }}
                 >
                   <div className="bg-white rounded-lg border border-neutral-300 shadow-lg overflow-hidden">
-                    {/* Email Header Preview */}
                     {(subject || from || replyTo) && (
                       <div className="bg-neutral-50 border-b border-neutral-200 p-4 space-y-2">
                         {subject && (
@@ -656,8 +639,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
                         height: '100%',
                       }}
                       title="Email preview"
-                      // Contact data is interpolated unescaped and can be set by anyone holding the
-                      // public key, so scripts must never run here: this frame shares the dashboard origin.
                       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
                     />
                   </div>
@@ -668,7 +649,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
         </>
       )}
 
-      {/* Variable insertion dialog */}
       <Dialog open={showVariableDialog} onOpenChange={setShowVariableDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -780,7 +760,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
         variant="destructive"
       />
 
-      {/* Image insertion dialog */}
       <Dialog open={showImageDialog} onOpenChange={setShowImageDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -858,7 +837,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
         </DialogContent>
       </Dialog>
 
-      {/* Custom styles for editor */}
       <style jsx global>{`
         .variable-highlight {
           background-color: #dbeafe;
@@ -925,7 +903,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
           margin: 16px 0;
         }
 
-        /* Resizable image styles */
         .resizable-image-wrapper {
           display: block;
           margin: 16px 0;
@@ -958,7 +935,6 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
           pointer-events: none;
         }
 
-        /* Variable autocomplete styles */
         .tippy-box[data-theme~='variable-suggestion'] {
           background-color: white;
           border: 1px solid #e5e7eb;

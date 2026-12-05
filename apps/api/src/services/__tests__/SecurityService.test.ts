@@ -38,7 +38,6 @@ describe('SecurityService', () => {
     const contact = await factories.createContact({projectId});
     contactId = contact.id;
 
-    // Clear redis cache
     await redis.flushdb();
   });
 
@@ -135,7 +134,6 @@ describe('SecurityService', () => {
 
     it('should NOT trigger on high absolute complaint count when rate is healthy', async () => {
       // 40,000 emails, 30 complaints = 0.075% (below critical: 0.15% 7-day, 0.12% all-time)
-      // Old absolute ceiling (25 complaints in 7d critical) would have tripped.
       await createEmails(40000, {complainedCount: 30});
 
       const status = await SecurityService.getSecurityStatus(projectId);
@@ -221,8 +219,8 @@ describe('SecurityService', () => {
 
   /**
    * Enforcement runs on each new bounce or complaint, but only the metric that event moved
-   * may disable. A project re-enabled with an old critical all-time complaint rate was
-   * re-disabled by its next bounce, which cannot have raised the complaint rate.
+   * may disable: a bounce cannot raise the complaint rate, so it must not re-disable a
+   * project over an old critical complaint rate.
    */
   describe('checkAndEnforceSecurityLimits gates on the triggering metric', () => {
     beforeEach(async () => {
@@ -325,9 +323,8 @@ describe('SecurityService', () => {
   describe('SES mailbox simulator', () => {
     /**
      * Mail to `@simulator.amazonses.com` never leaves AWS, and AWS excludes it from its own
-     * bounce and complaint rates. Plunk counted it, so rehearsing bounce handling against
-     * the simulator -- the thing AWS documents it for -- could warn or disable the project
-     * doing the rehearsing.
+     * bounce and complaint rates, so rehearsing bounce handling against the simulator -- the
+     * thing AWS documents it for -- must not warn or disable the project doing the rehearsing.
      */
     it('should exclude simulated bounces from the rates entirely', async () => {
       await createEmails(100);
@@ -383,11 +380,10 @@ describe('SecurityService', () => {
   });
 
   /**
-   * Deleting contacts or resetting a project cascades their emails, and the rates used to be
-   * counted from those rows alone. A sender could import a list, send, delete it before the
-   * bounces and complaints landed, and repeat with a clean record. The counters are the floor
-   * that deletion cannot lower.
+   * Deleting contacts or resetting a project cascades their emails, so the rates cannot be
+   * counted from those rows alone. The counters are the floor that deletion cannot lower.
    */
+
   describe('Deletion-proof counters', () => {
     async function recordSends(sent: number, bounces: number) {
       for (let i = 0; i < sent; i++) {

@@ -5,10 +5,6 @@ import * as RechartsPrimitive from 'recharts';
 
 import {cn} from '../../lib';
 
-// ============================================
-// TYPES
-// ============================================
-
 export type ChartConfig = Record<
   string,
   {
@@ -38,10 +34,6 @@ function useChart() {
   return context;
 }
 
-// ============================================
-// CHART CONTAINER
-// ============================================
-
 interface ChartContainerProps extends React.ComponentProps<'div'> {
   config: ChartConfig;
   children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children'];
@@ -67,10 +59,6 @@ function ChartContainer({id, className, children, config, ref, ...props}: ChartC
 }
 ChartContainer.displayName = 'ChartContainer';
 
-// ============================================
-// CHART STYLE
-// ============================================
-
 const ChartStyle = ({id, config}: {id: string; config: ChartConfig}) => {
   const colorConfig = Object.entries(config).filter(([_, config]) => config.theme || config.color);
 
@@ -95,10 +83,6 @@ ${Object.entries(config)
     />
   );
 };
-
-// ============================================
-// CHART TOOLTIP
-// ============================================
 
 interface ChartTooltipContentProps
   extends Omit<React.ComponentProps<typeof RechartsPrimitive.Tooltip>, never>,
@@ -232,10 +216,6 @@ function ChartTooltipContent({
     );
 }
 ChartTooltipContent.displayName = 'ChartTooltipContent';
-
-// ============================================
-// CHART LEGEND
-// ============================================
 
 interface ChartLegendContentProps extends Omit<React.ComponentProps<'div'>, 'payload'> {
   hideIcon?: boolean;

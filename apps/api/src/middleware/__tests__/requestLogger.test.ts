@@ -77,9 +77,6 @@ describe('Request Logger Middleware', () => {
     await prisma.apiRequest.deleteMany({});
   });
 
-  // ========================================
-  // SUCCESSFUL REQUEST LOGGING
-  // ========================================
   describe('Successful Request Logging', () => {
     it('should log successful API request to database', async () => {
       databaseRequestLogger(req as Request, res as Response, next);
@@ -143,9 +140,6 @@ describe('Request Logger Middleware', () => {
     });
   });
 
-  // ========================================
-  // ERROR REQUEST LOGGING
-  // ========================================
   describe('Error Request Logging', () => {
     it('should log failed requests with error details', async () => {
       res.statusCode = 400;
@@ -208,9 +202,6 @@ describe('Request Logger Middleware', () => {
     });
   });
 
-  // ========================================
-  // SKIP LOGGING FOR EXCLUDED PATHS
-  // ========================================
   describe('Skip Logging for Excluded Paths', () => {
     it('should skip logging for health check endpoint', async () => {
       req.originalUrl = '/health';
@@ -303,31 +294,25 @@ describe('Request Logger Middleware', () => {
     });
   });
 
-  // ========================================
-  // CONFIGURATION & ERROR HANDLING
-  // ========================================
   describe('Configuration & Error Handling', () => {
     it('should respect REQUEST_LOGGING=false environment variable', async () => {
       const originalEnv = process.env.REQUEST_LOGGING;
       process.env.REQUEST_LOGGING = 'false';
 
-      // Re-import to get updated config
-      // Note: This test may need to be adjusted based on how your module caching works
       databaseRequestLogger(req as Request, res as Response, next);
 
       await res.json!({success: true});
       await new Promise(resolve => setTimeout(resolve, 100));
 
  
-      // Restore original value
       if (originalEnv !== undefined) {
         process.env.REQUEST_LOGGING = originalEnv;
       } else {
         delete process.env.REQUEST_LOGGING;
       }
 
-      // This test might fail in current implementation since the env is read at module load time
-      // Consider this a documentation of desired behavior
+      // No assertion: REQUEST_LOGGING is read at module load, so changing it here cannot
+      // disable the already-imported middleware.
     });
 
     it('should handle missing request ID gracefully', async () => {
@@ -379,9 +364,6 @@ describe('Request Logger Middleware', () => {
     });
   });
 
-  // ========================================
-  // REQUEST/RESPONSE SIZE TRACKING
-  // ========================================
   describe('Request/Response Size Tracking', () => {
     it('should track request size from content-length header', async () => {
       // Create a new request with different content-length
@@ -463,21 +445,16 @@ describe('Request Logger Middleware', () => {
     });
   });
 
-  // ========================================
-  // PATH RESOLUTION UNDER A MOUNTED ROUTER
-  // ========================================
   describe('Path Resolution', () => {
     /**
      * These run a real Express app rather than a mock request, because the bug they
      * guard against only exists once a router is mounted: Express rewrites req.url
      * (and so req.path) to be relative to the mount point while the router runs, and
      * the logger writes its row from a res.json override that executes inside it.
-     * A hand-built req object has no mount point and cannot reproduce that.
-     *
-     * The symptom was POST /contacts logging as "/" and POST /v1/track logging as
-     * "/track" on success but "/v1/track" when it errored — the same endpoint under
-     * two names, which silently breaks any per-endpoint analysis of the table.
+     * A hand-built req object has no mount point and cannot reproduce that. Getting it
+     * wrong logs one endpoint under several paths, which breaks per-endpoint analysis.
      */
+
     async function callMounted(basePath: string, routePath: string, requestId: string) {
       const {default: express} = await import('express');
 

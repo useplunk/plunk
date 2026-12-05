@@ -3,7 +3,6 @@ import {EmailSourceType, EmailStatus, TrackingMode} from '@plunk/db';
 import {toPrismaJson} from '@plunk/types';
 import {createServiceMocks, factories, getPrismaClient} from '../../../../../test/helpers';
 
-// Mock MeterService
 vi.mock('../../services/MeterService.js', () => ({
   MeterService: {
     recordEmailSent: vi.fn().mockResolvedValue(undefined),
@@ -62,7 +61,6 @@ describe('Email Processor', () => {
     });
 
     it('should fail email if project is disabled', async () => {
-      // Create project with disabled flag
       const {project: disabledProject} = await factories.createUserWithProject({}, {disabled: true});
 
       const contact = await factories.createContact({projectId: disabledProject.id});
@@ -70,7 +68,6 @@ describe('Email Processor', () => {
         status: EmailStatus.PENDING,
       });
 
-      // Verify project is disabled
       const project = await prisma.project.findUnique({
         where: {id: disabledProject.id},
       });
@@ -135,7 +132,6 @@ describe('Email Processor', () => {
 
       expect(email.status).toBe(EmailStatus.PENDING);
 
-      // Transition to SENDING
       await prisma.email.update({
         where: {id: email.id},
         data: {status: EmailStatus.SENDING},
@@ -144,7 +140,6 @@ describe('Email Processor', () => {
       let updated = await prisma.email.findUnique({where: {id: email.id}});
       expect(updated?.status).toBe(EmailStatus.SENDING);
 
-      // Transition to SENT
       await prisma.email.update({
         where: {id: email.id},
         data: {status: EmailStatus.SENT, sentAt: new Date()},
@@ -161,13 +156,11 @@ describe('Email Processor', () => {
         status: EmailStatus.PENDING,
       });
 
-      // Transition to SENDING
       await prisma.email.update({
         where: {id: email.id},
         data: {status: EmailStatus.SENDING},
       });
 
-      // Fail with error
       await prisma.email.update({
         where: {id: email.id},
         data: {
@@ -245,7 +238,6 @@ describe('Email Processor', () => {
     it('should verify emails with attachments have attachment data', async () => {
       const contact = await factories.createContact({projectId});
 
-      // Create email with attachments
       const emailWithAttachments = await prisma.email.create({
         data: {
           projectId,
@@ -265,7 +257,6 @@ describe('Email Processor', () => {
         },
       });
 
-      // Create email without attachments
       const emailWithoutAttachments = await factories.createEmail(projectId, contact.id, {
         status: EmailStatus.PENDING,
       });
@@ -290,7 +281,6 @@ describe('Email Processor', () => {
     it('should verify attachment logic determines charging correctly', async () => {
       const contact = await factories.createContact({projectId});
 
-      // Create email with attachments
       const emailWithAttachments = await prisma.email.create({
         data: {
           projectId,
@@ -315,7 +305,6 @@ describe('Email Processor', () => {
         emailWithAttachments.attachments.length > 0;
       const emailCount = hasAttachments ? 2 : 1;
 
-      // Verify logic correctly identifies attachments
       expect(hasAttachments).toBe(true);
       expect(emailCount).toBe(2);
 

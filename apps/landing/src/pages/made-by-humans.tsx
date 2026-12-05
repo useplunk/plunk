@@ -27,7 +27,6 @@ export default function Index() {
 
       <main className={'text-neutral-800'}>
 
-        {/* Hero */}
         <section className={'relative overflow-hidden'}>
           <div className={'mx-auto max-w-[88rem] px-6 pb-20 pt-20 sm:px-10 sm:pt-28 sm:pb-28'}>
             <div className={'hero-enter'}>
@@ -49,12 +48,10 @@ export default function Index() {
           </div>
         </section>
 
-        {/* Content */}
         <section className={'border-t border-neutral-200'}>
           <div className={'mx-auto max-w-[88rem] px-6 py-20 sm:px-10'}>
             <div className={'mx-auto max-w-4xl space-y-4'}>
 
-              {/* About */}
               <motion.div
                 initial={{opacity: 0, y: 20}}
                 whileInView={{opacity: 1, y: 0}}
@@ -82,7 +79,6 @@ export default function Index() {
                 </div>
               </motion.div>
 
-              {/* Values */}
               <div className={'grid gap-4 sm:grid-cols-2'}>
                 <motion.div
                   initial={{opacity: 0, y: 20}}
@@ -135,7 +131,6 @@ export default function Index() {
                 </motion.div>
               </div>
 
-              {/* Signature */}
               <motion.div
                 initial={{opacity: 0, y: 20}}
                 whileInView={{opacity: 1, y: 0}}
@@ -179,7 +174,6 @@ export default function Index() {
                 </div>
               </motion.div>
 
-              {/* Attribution */}
               <p className={'text-center text-ui text-neutral-500'}>
                 This page is inspired by{' '}
                 <Link href={'https://logsnag.com/run-by-a-human'} target={'_blank'} className="underline hover:text-neutral-600 transition">

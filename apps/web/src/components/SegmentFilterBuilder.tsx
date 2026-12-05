@@ -54,7 +54,6 @@ const TIME_UNITS = [
 ] as const;
 
 const STANDARD_FIELDS = [
-  // Contact fields
   {value: 'email', label: 'Email', type: 'string', category: 'Contact fields'},
   {value: 'subscribed', label: 'Subscribed', type: 'boolean', category: 'Contact fields'},
   {value: 'createdAt', label: 'Created at', type: 'date', category: 'Contact fields'},
@@ -96,7 +95,6 @@ function useAvailableOptions(currentSegmentId?: string) {
           })
         : [...STANDARD_FIELDS];
 
-    // Build event options
     const eventOptions: FieldOption[] = [];
     const emailOptions: FieldOption[] = [];
 
@@ -116,7 +114,7 @@ function useAvailableOptions(currentSegmentId?: string) {
         const eventValue = name.startsWith('event.') ? name : `event.${name}`;
         eventOptions.push({
           value: eventValue,
-          label: name.replace(/^event\./, ''), // Remove prefix from label for display
+          label: name.replace(/^event\./, ''),
           type: 'event' as const,
           category: 'Events' as const,
         });
@@ -151,7 +149,6 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
 
-  // Helper to get default value based on field type
   const getDefaultValueForType = useCallback((type: string) => {
     switch (type) {
       case 'boolean':
@@ -165,7 +162,6 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
     }
   }, []);
 
-  // Helper to get valid operators for a field type
   const getOperatorsForType = useCallback((type: string, isEvent: boolean) => {
     if (type === 'segment') {
       return SEGMENT_OPERATORS;
@@ -205,7 +201,6 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
   const needsValue = !['exists', 'notExists', 'triggered', 'notTriggered', 'memberOfSegment', 'notMemberOfSegment'].includes(filter.operator);
   const needsUnit = ['within', 'triggeredWithin', 'olderThan', 'triggeredOlderThan', 'notTriggeredWithin'].includes(filter.operator);
 
-  // Get field type from available fields
   const fieldOption = useMemo(
     () => availableFields.find(f => f.value === filter.field),
     [availableFields, filter.field],
@@ -215,7 +210,6 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
   const isEventOrEmailActivity = fieldType === 'event' || fieldType === 'email';
   const isSegment = fieldType === 'segment';
 
-  // Get operators based on field type (memoized)
   const operators = useMemo(() => {
     if (isSegment) {
       return SEGMENT_OPERATORS;
@@ -225,7 +219,6 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
       return EVENT_OPERATORS;
     }
 
-    // Filter operators based on field type
     if (fieldType === 'boolean') {
       return STANDARD_OPERATORS.filter(op => ['equals', 'notEquals', 'exists', 'notExists'].includes(op.value));
     }
@@ -329,7 +322,6 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
     [availableFields, filter.operator, filter.value, filter.unit, fieldType, onChange, getDefaultValueForType, getOperatorsForType],
   );
 
-  // Get label for selected field
   const getFieldLabel = useCallback(() => {
     const field = availableFields.find(f => f.value === filter.field);
     return field?.label || filter.field;
@@ -367,7 +359,6 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
   return (
     <div className="flex items-start gap-2 p-3 bg-neutral-50 rounded-lg border border-neutral-200">
       <div className="flex-1 grid grid-cols-3 gap-3">
-        {/* Field Selection */}
         <div className="space-y-1.5">
           <Label className="text-xs text-neutral-600">Field</Label>
           <Popover open={open} onOpenChange={setOpen}>
@@ -431,7 +422,6 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
           </Popover>
         </div>
 
-        {/* Operator Selection */}
         <div className="space-y-1.5">
           <Label className="text-xs text-neutral-600">Operator</Label>
           <Select
@@ -453,12 +443,10 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
 
               const updatedFilter: SegmentFilter = {...filter, operator: newOperator};
 
-              // Clear value if new operator doesn't need one
               if (!newNeedsValue && oldNeedsValue) {
                 updatedFilter.value = undefined;
               }
 
-              // Clear or set unit appropriately
               if (!newNeedsUnit && oldNeedsUnit) {
                 updatedFilter.unit = undefined;
               } else if (newNeedsUnit && !oldNeedsUnit) {
@@ -491,7 +479,6 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
           </Select>
         </div>
 
-        {/* Value Input */}
         <div className="space-y-1.5">
           <Label className="text-xs text-neutral-600">Value</Label>
           {!needsValue ? (

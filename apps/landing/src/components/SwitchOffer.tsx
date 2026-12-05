@@ -52,8 +52,7 @@ export function SwitchOffer({competitorName}: SwitchOfferProps) {
         >
           {/* Same material as the navbar menu: a hairline card with a soft
               shadow, a pale tile inside for the code, and the black button
-              as the only dark element. It was a black-bordered card with a
-              mono "Switching offer" chip and a dashed coupon box. */}
+              as the only dark element. */}
           <div
             className={
               'relative rounded-[1.25rem] border border-neutral-200 bg-white p-3 shadow-[0_12px_32px_-16px_rgba(23,23,23,0.28)]'

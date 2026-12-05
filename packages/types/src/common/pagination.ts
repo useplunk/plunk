@@ -1,12 +1,6 @@
 /**
- * Generic pagination types for the Plunk platform
- */
-
-/**
  * Offset-based pagination response
  * Used for: Templates, Workflows, and other paginated lists with fixed page sizes
- *
- * @template T - The type of items in the paginated response
  */
 export interface PaginatedResponse<T> {
   data: T[];
@@ -22,8 +16,6 @@ export interface PaginatedResponse<T> {
  *
  * Cursor pagination is more efficient for large datasets (1M+ rows) as it doesn't
  * require offset calculations and provides stable pagination when data changes.
- *
- * @template T - The type of items in the paginated response
  */
 export interface CursorPaginatedResponse<T> {
   data: T[];

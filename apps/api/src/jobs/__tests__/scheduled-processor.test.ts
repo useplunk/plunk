@@ -19,10 +19,8 @@ describe('Scheduled Campaign Processor', () => {
 
   describe('Campaign Scheduling', () => {
     it('should execute campaign at scheduled time', async () => {
-      // Freeze time at a specific moment
       timeControl.freeze(new Date('2025-01-20T09:00:00Z'));
 
-      // Schedule campaign for 1 hour from now
       const scheduledTime = timeControl.helpers.relative(1, 'hour');
       const campaign = await factories.createScheduledCampaign(projectId, scheduledTime, {
         name: 'Scheduled Newsletter',
@@ -32,10 +30,8 @@ describe('Scheduled Campaign Processor', () => {
       expect(campaign.status).toBe(CampaignStatus.SCHEDULED);
       expect(campaign.scheduledFor).toEqual(scheduledTime);
 
-      // Advance time to scheduled time
       timeControl.advanceTo(scheduledTime);
 
-      // Verify we're at the right time
       expect(timeControl.now()).toEqual(scheduledTime);
 
       // At this point, the scheduled processor would pick up this campaign
@@ -57,7 +53,6 @@ describe('Scheduled Campaign Processor', () => {
     it('should not execute campaign before scheduled time', async () => {
       timeControl.freeze(new Date('2025-01-20T09:00:00Z'));
 
-      // Schedule campaign for 2 hours from now
       const scheduledTime = timeControl.helpers.relative(2, 'hour');
       const campaign = await factories.createScheduledCampaign(projectId, scheduledTime);
 
@@ -163,7 +158,6 @@ describe('Scheduled Campaign Processor', () => {
         campaignId: campaign.id,
       });
 
-      // Mark campaign as sent
       await prisma.campaign.update({
         where: {id: campaign.id},
         data: {
@@ -203,7 +197,6 @@ describe('Scheduled Campaign Processor', () => {
     it('should handle campaigns scheduled far in the future', async () => {
       timeControl.freeze(new Date('2025-01-20T10:00:00Z'));
 
-      // Schedule campaign 30 days in the future
       const futureTime = timeControl.helpers.relative(30, 'day');
       const campaign = await factories.createScheduledCampaign(projectId, futureTime);
 

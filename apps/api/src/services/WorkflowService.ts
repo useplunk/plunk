@@ -37,9 +37,6 @@ export class WorkflowService {
     }
   }
 
-  /**
-   * Get all workflows for a project with pagination
-   */
   public static async list(
     projectId: string,
     page = 1,
@@ -100,9 +97,6 @@ export class WorkflowService {
     };
   }
 
-  /**
-   * Get a single workflow by ID with all steps and transitions
-   */
   public static async get(projectId: string, workflowId: string): Promise<WorkflowWithDetails> {
     const workflow = await prisma.workflow.findFirst({
       where: {
@@ -174,9 +168,6 @@ export class WorkflowService {
     return {allowReentry: nextAllowReentry};
   }
 
-  /**
-   * Create a new workflow
-   */
   public static async create(
     projectId: string,
     data: {
@@ -224,23 +215,18 @@ export class WorkflowService {
       await EventService.invalidateWorkflowCache(projectId);
     }
 
-    // Get project name for notification
     const project = await prisma.project.findUnique({
       where: {id: projectId},
       select: {name: true},
     });
 
     if (project) {
-      // Send notification about workflow creation
       await NtfyService.notifyWorkflowCreated(workflow.name, project.name, projectId);
     }
 
     return workflow;
   }
 
-  /**
-   * Update a workflow
-   */
   public static async update(
     projectId: string,
     workflowId: string,
@@ -254,19 +240,16 @@ export class WorkflowService {
       throttle?: WorkflowThrottleOptions | null;
     },
   ): Promise<Workflow> {
-    // Verify workflow exists and belongs to project
     const workflow = await this.get(projectId, workflowId);
     const entry =
       data.allowReentry !== undefined || data.throttle !== undefined
         ? this.entryRules(workflow.allowReentry, data.allowReentry, data.throttle)
         : undefined;
 
-    // Check if workflow is enabled and has active executions
     if (workflow.enabled) {
       const activeExecutions = await this.hasActiveExecutions(workflowId);
 
       if (activeExecutions > 0) {
-        // Block changes to trigger configuration while executions are running
         const hasCriticalChanges = data.triggerType !== undefined || data.triggerConfig !== undefined;
 
         if (hasCriticalChanges) {
@@ -309,7 +292,6 @@ export class WorkflowService {
         const eventName = newTriggerConfig?.eventName;
 
         if (eventName) {
-          // Find the TRIGGER step
           const triggerStep = await tx.workflowStep.findFirst({
             where: {
               workflowId: workflowId,
@@ -318,7 +300,6 @@ export class WorkflowService {
           });
 
           if (triggerStep) {
-            // Update TRIGGER step config and name to match
             await tx.workflowStep.update({
               where: {id: triggerStep.id},
               data: {
@@ -333,17 +314,14 @@ export class WorkflowService {
       return updatedWorkflow;
     });
 
-    // Invalidate workflow cache if enabled status changed or workflow is enabled
     if (data.enabled !== undefined || updated.enabled) {
       await EventService.invalidateWorkflowCache(projectId);
     }
 
-    // Also invalidate cache if triggerConfig changed on an enabled workflow
     if (data.triggerConfig !== undefined && updated.enabled) {
       await EventService.invalidateWorkflowCache(projectId);
     }
 
-    // Send notification if enabled status changed
     if (data.enabled !== undefined && data.enabled !== workflow.enabled) {
       if (data.enabled) {
         await NtfyService.notifyWorkflowEnabled(updated.name, updated.project.name, projectId);
@@ -355,11 +333,7 @@ export class WorkflowService {
     return updated;
   }
 
-  /**
-   * Delete a workflow
-   */
   public static async delete(projectId: string, workflowId: string): Promise<void> {
-    // Verify workflow exists and belongs to project - get with project name
     const workflow = await prisma.workflow.findUnique({
       where: {id: workflowId, projectId},
       include: {
@@ -373,7 +347,6 @@ export class WorkflowService {
       throw new HttpException(404, 'Workflow not found');
     }
 
-    // Check if workflow has active executions
     const activeExecutions = await this.hasActiveExecutions(workflowId);
 
     if (activeExecutions > 0) {
@@ -387,12 +360,10 @@ export class WorkflowService {
       where: {id: workflowId},
     });
 
-    // Invalidate workflow cache if workflow was enabled
     if (workflow.enabled) {
       await EventService.invalidateWorkflowCache(projectId);
     }
 
-    // Send notification about workflow deletion
     await NtfyService.notifyWorkflowDeleted(workflow.name, workflow.project.name, projectId);
   }
 
@@ -471,7 +442,6 @@ export class WorkflowService {
         return {deleted: result.count, hadEnabled: owned.some(w => w.enabled)};
       });
 
-      // Invalidate workflow cache if any deleted workflow was enabled.
       if (hadEnabled) {
         await EventService.invalidateWorkflowCache(projectId);
       }
@@ -552,9 +522,6 @@ export class WorkflowService {
     });
   }
 
-  /**
-   * Add a step to a workflow
-   */
   public static async addStep(
     projectId: string,
     workflowId: string,
@@ -567,10 +534,8 @@ export class WorkflowService {
       autoConnect?: boolean; // If true, automatically connect from the last step
     },
   ): Promise<WorkflowStep> {
-    // Verify workflow exists and belongs to project
     const workflow = await this.get(projectId, workflowId);
 
-    // Prevent adding duplicate TRIGGER steps
     if (data.type === 'TRIGGER') {
       const existingTrigger = workflow.steps.find(step => step.type === 'TRIGGER');
       if (existingTrigger) {
@@ -580,7 +545,6 @@ export class WorkflowService {
 
     await this.validateStepTemplate(projectId, data.templateId);
 
-    // Create the new step
     const newStep = await prisma.workflowStep.create({
       data: {
         workflowId,
@@ -602,7 +566,6 @@ export class WorkflowService {
       const stepsWithoutOutgoing = workflow.steps.filter(step => step.outgoingTransitions.length === 0);
 
       if (stepsWithoutOutgoing.length > 0) {
-        // Connect from the last leaf step to the new step
         const lastStep = stepsWithoutOutgoing[stepsWithoutOutgoing.length - 1];
 
         if (lastStep) {
@@ -620,9 +583,6 @@ export class WorkflowService {
     return newStep;
   }
 
-  /**
-   * Update a workflow step
-   */
   public static async updateStep(
     projectId: string,
     workflowId: string,
@@ -634,10 +594,8 @@ export class WorkflowService {
       templateId?: string | null;
     },
   ): Promise<WorkflowStep> {
-    // First verify workflow belongs to project
     const workflow = await this.get(projectId, workflowId);
 
-    // Then verify step exists and belongs to workflow
     const step = await prisma.workflowStep.findUnique({
       where: {id: stepId},
     });
@@ -646,7 +604,6 @@ export class WorkflowService {
       throw new HttpException(404, 'Workflow step not found');
     }
 
-    // Check if workflow is enabled and has active executions
     if (workflow.enabled) {
       const activeExecutions = await this.hasActiveExecutions(workflowId);
 
@@ -686,9 +643,6 @@ export class WorkflowService {
     });
   }
 
-  /**
-   * Delete a workflow step
-   */
   public static async deleteStep(projectId: string, workflowId: string, stepId: string): Promise<void> {
     const workflow = await this.get(projectId, workflowId);
 
@@ -703,14 +657,12 @@ export class WorkflowService {
       throw new HttpException(404, 'Workflow step not found');
     }
 
-    // Prevent deletion of TRIGGER steps
     if (step.type === 'TRIGGER') {
       throw new HttpException(400, 'Cannot delete the trigger step. Every workflow must have a trigger.');
     }
 
     // Check if workflow is enabled and has active executions on this step or downstream
     if (workflow.enabled) {
-      // Check if any active executions are currently on this step
       const executionsOnStep = await prisma.workflowExecution.count({
         where: {
           workflowId,
@@ -735,7 +687,6 @@ export class WorkflowService {
         include: {outgoingTransitions: true},
       });
 
-      // Build adjacency map
       const adjacencyMap = new Map<string, string[]>();
       for (const s of allSteps) {
         adjacencyMap.set(
@@ -744,7 +695,6 @@ export class WorkflowService {
         );
       }
 
-      // Find all downstream steps
       const downstreamSteps = new Set<string>([stepId]);
       const queue = [stepId];
 
@@ -760,7 +710,6 @@ export class WorkflowService {
         }
       }
 
-      // Check if any active executions are on downstream steps
       const executionsOnDownstream = await prisma.workflowExecution.count({
         where: {
           workflowId,
@@ -782,13 +731,11 @@ export class WorkflowService {
     }
 
     // Find all downstream steps that need to be deleted (cascade)
-    // First, get all steps and transitions for this workflow to build a graph
     const allSteps = await prisma.workflowStep.findMany({
       where: {workflowId},
       include: {outgoingTransitions: true},
     });
 
-    // Build adjacency map for efficient traversal
     const adjacencyMap = new Map<string, string[]>();
     for (const s of allSteps) {
       adjacencyMap.set(
@@ -797,7 +744,6 @@ export class WorkflowService {
       );
     }
 
-    // Use BFS to traverse the workflow graph and find all downstream steps
     const stepsToDelete = new Set<string>([stepId]);
     const queue = [stepId];
 
@@ -849,7 +795,6 @@ export class WorkflowService {
       throw new HttpException(400, 'Cannot splice a condition step out of the flow.');
     }
 
-    // Check for active executions on this step
     const executionsOnStep = await prisma.workflowExecution.count({
       where: {
         workflowId,
@@ -1010,9 +955,6 @@ export class WorkflowService {
     return false;
   }
 
-  /**
-   * Create a transition between two steps
-   */
   public static async createTransition(
     projectId: string,
     workflowId: string,
@@ -1054,7 +996,6 @@ export class WorkflowService {
           ? (data.condition as Record<string, unknown>)
           : null;
       if (conditionObj && 'branch' in conditionObj) {
-        // Check if a transition with this branch already exists
         const existingTransition = await prisma.workflowTransition.findFirst({
           where: {
             fromStepId: data.fromStepId,
@@ -1105,14 +1046,10 @@ export class WorkflowService {
     return newTransition;
   }
 
-  /**
-   * Delete a transition
-   */
   public static async deleteTransition(projectId: string, workflowId: string, transitionId: string): Promise<void> {
     // Get workflow to check if it's enabled
     const workflow = await this.get(projectId, workflowId);
 
-    // Verify transition exists and belongs to workflow
     const transition = await prisma.workflowTransition.findFirst({
       where: {
         id: transitionId,
@@ -1164,7 +1101,6 @@ export class WorkflowService {
         }
       }
 
-      // Check if any active executions are on the toStep or downstream steps
       const executionsAffected = await prisma.workflowExecution.count({
         where: {
           workflowId,
@@ -1190,16 +1126,12 @@ export class WorkflowService {
     });
   }
 
-  /**
-   * Start a workflow execution for a contact
-   */
   public static async startExecution(
     projectId: string,
     workflowId: string,
     contactId: string,
     context?: Prisma.JsonValue,
   ): Promise<WorkflowExecution> {
-    // Verify workflow exists, is enabled, and belongs to project
     const workflow = await this.get(projectId, workflowId);
 
     if (!workflow.enabled) {
@@ -1218,7 +1150,6 @@ export class WorkflowService {
       throw new HttpException(404, 'Contact not found');
     }
 
-    // Find the trigger step
     const triggerStep = workflow.steps.find(step => step.type === 'TRIGGER');
 
     if (!triggerStep) {
@@ -1247,9 +1178,6 @@ export class WorkflowService {
     return execution;
   }
 
-  /**
-   * Get workflow executions with filtering
-   */
   public static async listExecutions(
     projectId: string,
     workflowId: string,
@@ -1301,9 +1229,6 @@ export class WorkflowService {
     };
   }
 
-  /**
-   * Get a single execution with details
-   */
   public static async getExecution(
     projectId: string,
     workflowId: string,
@@ -1346,9 +1271,6 @@ export class WorkflowService {
     return execution;
   }
 
-  /**
-   * Cancel a workflow execution
-   */
   public static async cancelExecution(
     projectId: string,
     workflowId: string,
@@ -1367,14 +1289,10 @@ export class WorkflowService {
     });
   }
 
-  /**
-   * Cancel all active executions for a workflow
-   */
   public static async cancelAllExecutions(projectId: string, workflowId: string): Promise<{cancelled: number}> {
     // Verify workflow exists and belongs to project
     await this.get(projectId, workflowId);
 
-    // Cancel all running and waiting executions
     const result = await prisma.workflowExecution.updateMany({
       where: {
         workflowId,
@@ -1396,17 +1314,14 @@ export class WorkflowService {
    * Get all available fields for workflow conditions (contact fields + event fields)
    */
   public static async getAvailableFields(projectId: string, eventName?: string) {
-    // Get contact fields with types (standard + custom data fields)
     const {fields: contactFieldsWithTypes} = await ContactFieldService.list(projectId);
 
-    // Build typed field list with 'contact.' prefix
     const contactFields = contactFieldsWithTypes.map(f => ({
       field: `contact.${f.field}`,
       type: f.type,
       category: f.field.startsWith('data.') ? 'Custom Data' : 'Contact Fields',
     }));
 
-    // Get event fields by analyzing actual event data
     // Event fields are treated as dynamic (unknown type at runtime)
     const eventFieldNames = await EventService.getAvailableEventFields(projectId, eventName);
     const eventFields = eventFieldNames.map(field => ({
@@ -1415,7 +1330,6 @@ export class WorkflowService {
       category: 'Event Data',
     }));
 
-    // Combine all fields
     const allFields = [...contactFields, ...eventFields].sort((a, b) => a.field.localeCompare(b.field));
 
     // Also return legacy format for backwards compatibility
@@ -1428,9 +1342,6 @@ export class WorkflowService {
     };
   }
 
-  /**
-   * Check if a workflow has active executions
-   */
   private static async hasActiveExecutions(workflowId: string): Promise<number> {
     return prisma.workflowExecution.count({
       where: {

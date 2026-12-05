@@ -18,7 +18,6 @@ describe('Performance: Cursor Pagination at Scale', () => {
 
   describe('ContactService - Large Dataset Pagination', () => {
     it('should paginate through 10k contacts without loading all into memory', async () => {
-      // Create 10,000 contacts
       const CONTACT_COUNT = 10000;
       await factories.createContacts(projectId, CONTACT_COUNT);
 
@@ -28,7 +27,6 @@ describe('Performance: Cursor Pagination at Scale', () => {
 
       const initialMemory = process.memoryUsage().heapUsed;
 
-      // Paginate through all contacts using cursor
       while (true) {
         const result = await ContactService.list(projectId, pageSize, cursor);
         totalFetched += result.data.length;
@@ -41,8 +39,8 @@ describe('Performance: Cursor Pagination at Scale', () => {
       const memoryIncrease = (finalMemory - initialMemory) / 1024 / 1024; // MB
 
       expect(totalFetched).toBe(CONTACT_COUNT);
-      expect(memoryIncrease).toBeLessThan(100); // Max 100MB increase
-    }, 60000); // 60s timeout for large dataset
+      expect(memoryIncrease).toBeLessThan(100);
+    }, 60000);
 
     it('should return correct hasMore flag at end of dataset', async () => {
       await factories.createContacts(projectId, 25);
@@ -63,10 +61,8 @@ describe('Performance: Cursor Pagination at Scale', () => {
     });
 
     it('should handle pagination with search filter efficiently', async () => {
-      // Create contacts with specific pattern
       await factories.createContacts(projectId, 1000);
 
-      // Create 100 contacts with searchable email
       for (let i = 0; i < 100; i++) {
         await factories.createContact({
           projectId,
@@ -78,7 +74,6 @@ describe('Performance: Cursor Pagination at Scale', () => {
       let cursor: string | undefined;
       const pageSize = 20;
 
-      // Paginate through filtered results
       while (true) {
         const result = await ContactService.list(projectId, pageSize, cursor, 'vip');
         totalFetched += result.data.length;
@@ -107,7 +102,6 @@ describe('Performance: Cursor Pagination at Scale', () => {
       const CONTACT_COUNT = 10000;
       await factories.createContacts(projectId, CONTACT_COUNT);
 
-      // Create segment tracking subscribed users
       const segment = await factories.createSegment(projectId, {
         name: 'Subscribed Users',
         filters: [{field: 'subscribed', operator: 'equals', value: true}],
@@ -125,11 +119,10 @@ describe('Performance: Cursor Pagination at Scale', () => {
       expect(result.total).toBeLessThanOrEqual(CONTACT_COUNT);
 
       // Should not load all contacts into memory
-      expect(memoryIncrease).toBeLessThan(150); // Max 150MB increase
-    }, 120000); // 120s timeout
+      expect(memoryIncrease).toBeLessThan(150);
+    }, 120000);
 
     it('should batch membership additions in chunks of 500', async () => {
-      // Create 2000 contacts
       await factories.createContacts(projectId, 2000);
 
       const segment = await factories.createSegment(projectId, {
@@ -147,7 +140,6 @@ describe('Performance: Cursor Pagination at Scale', () => {
     }, 60000);
 
     it('should handle membership removal efficiently when contacts no longer match', async () => {
-      // Create 1000 subscribed contacts
       const contacts = [];
       for (let i = 0; i < 1000; i++) {
         const contact = await factories.createContact({
@@ -162,11 +154,9 @@ describe('Performance: Cursor Pagination at Scale', () => {
         trackMembership: true,
       });
 
-      // Initial computation
       const initial = await SegmentService.computeMembership(projectId, segment.id);
       expect(initial.added).toBe(1000);
 
-      // Unsubscribe half the contacts
       for (let i = 0; i < 500; i++) {
         await prisma.contact.update({
           where: {id: contacts[i].id},
@@ -195,7 +185,7 @@ describe('Performance: Cursor Pagination at Scale', () => {
       const duration = Date.now() - start;
 
       expect(result.data.length).toBeLessThanOrEqual(20);
-      expect(duration).toBeLessThan(200); // < 200ms target
+      expect(duration).toBeLessThan(200);
     }, 30000);
 
     it('should handle offset pagination without OOM for large results', async () => {
@@ -220,13 +210,12 @@ describe('Performance: Cursor Pagination at Scale', () => {
       await factories.createContacts(projectId, 5000);
 
       const measureMemory = () => {
-        if (global.gc) global.gc(); // Force GC if available
+        if (global.gc) global.gc();
         return process.memoryUsage().heapUsed / 1024 / 1024; // MB
       };
 
       const initialMemory = measureMemory();
 
-      // Paginate 10 times
       for (let i = 0; i < 10; i++) {
         let cursor: string | undefined;
         while (true) {
@@ -240,7 +229,7 @@ describe('Performance: Cursor Pagination at Scale', () => {
       const memoryGrowth = finalMemory - initialMemory;
 
       // Memory should not grow significantly with repeated pagination
-      expect(memoryGrowth).toBeLessThan(50); // Max 50MB growth
+      expect(memoryGrowth).toBeLessThan(50);
     }, 90000);
   });
 
@@ -307,7 +296,6 @@ describe('Performance: Cursor Pagination at Scale', () => {
 
       const results = await Promise.all(promises);
 
-      // All should fetch the same total
       expect(results.every(count => count === results[0])).toBe(true);
       expect(results[0]).toBe(1000);
     }, 30000);

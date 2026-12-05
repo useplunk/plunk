@@ -10,7 +10,6 @@ interface UnpaidInvoiceBannerProps {
 export function UnpaidInvoiceBanner({projectId, hasSubscription}: UnpaidInvoiceBannerProps) {
   const {invoicesData, isLoading} = useBillingInvoices(projectId, hasSubscription);
 
-  // Don't show banner if not loading and either no subscription or no unpaid invoices
   if (!hasSubscription || isLoading || !invoicesData?.hasUnpaidInvoices) {
     return null;
   }

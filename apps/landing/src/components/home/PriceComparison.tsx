@@ -2,14 +2,9 @@ import {motion, useReducedMotion} from 'framer-motion';
 import React from 'react';
 
 /**
- * What everyone charges per email, drawn to scale.
- *
- * The previous version of this listed four prices as four equal-weight lines of
- * text: $0.001, $0.004, $0.002, $0.003. Every one of those is "nought point
- * nought nought something", so the reader has to count decimal places to learn
- * the only thing the section is arguing — that the others cost two to four
- * times as much. A bar makes the multiple the first thing you see instead of
- * the last thing you work out.
+ * What everyone charges per email, drawn to scale. Prices like $0.001 and
+ * $0.004 make the reader count decimal places; a bar makes the multiple the
+ * first thing you see instead of the last thing you work out.
  *
  * Plunk's bar is solid black and the rest are pale grey, so the comparison has a
  * subject. The multiples are stated as well as drawn, because "4x" is the
@@ -77,17 +72,13 @@ export function PriceComparison({rows, note}: {rows: PriceRow[]; note: string}) 
 
             {/* The bar and its readout share one track, with the price sitting
                 just past the end of the bar rather than pinned to the far right
-                of the container. Right-aligned figures put the numbers a few
-                hundred pixels from the bars they label, which left a hole down
-                the middle of the chart and made the comparison harder, not
-                easier. Every bar is still measured from the same zero, which is
-                what makes the lengths comparable.
+                of the container, so no hole opens down the middle of the chart.
+                Every bar is measured from the same zero, which is what makes the
+                lengths comparable.
 
                 The bar's width is a fraction of the track *minus* the space the
-                readout needs. Scaling against the full track meant the longest
-                bar claimed 100% of it and pushed its own price label past the
-                right edge of the section — visible at every viewport, not just
-                narrow ones. */}
+                readout needs; scaled against the full track, the longest bar
+                would push its own price label past the right edge. */}
             <div className={'flex items-center gap-3'}>
               <motion.div
                 initial={still ? undefined : {scaleX: 0}}

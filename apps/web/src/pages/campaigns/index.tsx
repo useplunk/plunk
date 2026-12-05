@@ -93,7 +93,6 @@ const DEFAULT_COLUMN_VISIBILITY: VisibilityState = {
   actions: true,
 };
 
-// Fixed-value options for the Status filter pill.
 const STATUS_OPTIONS: ReadonlyArray<Exclude<StatusFilter, 'ALL'>> = [
   'DRAFT',
   'SCHEDULED',
@@ -269,7 +268,6 @@ export default function CampaignsPage() {
   const [showCampaignDialog, setShowCampaignDialog] = useState(false);
   const [view, setView] = usePersistentState<DataTableView>(VIEW_STORAGE_KEY, 'card', isDataTableView);
 
-  // Tanstack table state.
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useColumnVisibility(COLUMNS_STORAGE_KEY, DEFAULT_COLUMN_VISIBILITY);
   // Row-selection state drives the BulkActionBar above the table.
@@ -460,7 +458,6 @@ export default function CampaignsPage() {
       query.templateId = template.id;
     }
 
-    // Add selected fields to query params
     if (selectedFields.subject) {
       query.subject = template.subject;
     }
@@ -501,7 +498,6 @@ export default function CampaignsPage() {
       query.campaignId = campaign.id;
     }
 
-    // Add selected fields to query params
     if (selectedFields.subject) {
       query.subject = campaign.subject;
     }
@@ -556,9 +552,8 @@ export default function CampaignsPage() {
     );
   };
 
-  // One menu per row instead of a row of icon buttons. Which actions appear follows the same
-  // rules as before: archive scope is view + restore, delete is drafts only, cancel is for
-  // campaigns that are scheduled or going out.
+  // One menu per row instead of a row of icon buttons. Archive scope is view + restore, delete
+  // is drafts only, cancel is for campaigns that are scheduled or going out.
   const actionsMenu = (campaign: CampaignListItem) => {
     const canCancel = campaign.status === 'SCHEDULED' || campaign.status === 'SENDING';
     return (
@@ -802,7 +797,6 @@ export default function CampaignsPage() {
       <NextSeo title="Campaigns" />
       <DashboardLayout>
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1 min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Campaigns</h1>
@@ -973,7 +967,6 @@ export default function CampaignsPage() {
             </BulkActionBar>
           )}
 
-          {/* Campaigns */}
           <div className="space-y-4">
             {isLoading ? (
               <Card>

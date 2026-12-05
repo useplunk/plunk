@@ -1,7 +1,3 @@
-/**
- * Shared validation utilities for email-related forms
- */
-
 export interface EmailFormValidation {
   name?: string;
   subject?: string;
@@ -38,9 +34,6 @@ export class EmailFormValidator {
     return null;
   }
 
-  /**
-   * Validate campaign-specific fields
-   */
   static validateCampaign(fields: EmailFormValidation & {segmentId?: string}, audienceType: string): string | null {
     const baseError = this.validate(fields);
     if (baseError) return baseError;
@@ -52,9 +45,6 @@ export class EmailFormValidator {
     return null;
   }
 
-  /**
-   * Validate template-specific fields
-   */
   static validateTemplate(fields: EmailFormValidation): string | null {
     return this.validate(fields);
   }

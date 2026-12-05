@@ -32,7 +32,6 @@ import dayjs from 'dayjs';
 type SegmentType = 'DYNAMIC' | 'STATIC';
 type SegmentWithType = Segment & {type: SegmentType};
 
-// Count total filters in a condition (recursive)
 function countFilters(condition: FilterCondition): number {
   let count = 0;
   for (const group of condition.groups) {
@@ -211,7 +210,6 @@ export default function SegmentDetailPage() {
     <DashboardLayout>
       <NextSeo title={segment.name} />
       <div className="space-y-6">
-        {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Button asChild variant="outline" size="sm">
@@ -234,10 +232,8 @@ export default function SegmentDetailPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Edit Form */}
           <div className="lg:col-span-2 space-y-6">
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Basic Info */}
               <Card>
                 <CardHeader>
                   <CardTitle>Segment details</CardTitle>
@@ -291,7 +287,6 @@ export default function SegmentDetailPage() {
                 </CardContent>
               </Card>
 
-              {/* Filter Builder (DYNAMIC only) */}
               {!isStatic && (
                 <Card>
                   <CardHeader>
@@ -304,7 +299,6 @@ export default function SegmentDetailPage() {
                 </Card>
               )}
 
-              {/* Actions */}
               <div className="flex items-center justify-end">
                 <Button type="submit" disabled={isSubmitting}>
                   <Save className="h-4 w-4 mr-2" />
@@ -313,7 +307,6 @@ export default function SegmentDetailPage() {
               </div>
             </form>
 
-            {/* Static member management */}
             {isStatic && (
               <Card>
                 <CardHeader>
@@ -342,7 +335,6 @@ export default function SegmentDetailPage() {
               </Card>
             )}
 
-            {/* Contacts */}
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -403,7 +395,6 @@ export default function SegmentDetailPage() {
                       ))}
                     </div>
 
-                    {/* Pagination */}
                     {contactsData && contactsData.totalPages > 1 && (
                       <div className="flex items-center justify-between mt-4 pt-4 border-t">
                         <p className="text-sm text-neutral-500">
@@ -435,7 +426,6 @@ export default function SegmentDetailPage() {
             </Card>
           </div>
 
-          {/* Metadata Sidebar */}
           <div className="space-y-6">
             <Card>
               <CardHeader>

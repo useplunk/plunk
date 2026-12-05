@@ -1,8 +1,4 @@
 /**
- * Authentication and authorization types
- */
-
-/**
  * Authentication response data attached to Express Response.locals
  * Contains authentication context for the current request
  */
@@ -13,20 +9,13 @@ export interface AuthResponse {
 	/** User ID (only present for JWT authentication) */
 	userId?: string;
 
-	/** Project ID associated with this request */
 	projectId: string;
 }
 
-/**
- * Type guard to check if auth is JWT-based
- */
 export function isJwtAuth(auth: AuthResponse): auth is AuthResponse & {userId: string} {
 	return auth.type === 'jwt' && !!auth.userId;
 }
 
-/**
- * Type guard to check if auth is API key-based
- */
 export function isApiKeyAuth(auth: AuthResponse): auth is AuthResponse & {userId: undefined} {
 	return auth.type === 'apiKey';
 }
