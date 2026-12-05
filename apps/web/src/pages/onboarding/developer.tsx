@@ -29,7 +29,7 @@ const steps: SetupStep[] = [
     id: 'domain',
     icon: ShieldCheck,
     title: 'Verify your sender domain',
-    description: 'Sending requires a verified domain. Two DNS records and you\'re set.',
+    description: 'Sending requires a verified domain. Three DNS records and you\'re set.',
     cta: 'Verify domain',
     href: '/settings?tab=domains',
     required: true,
