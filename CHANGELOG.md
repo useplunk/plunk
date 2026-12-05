@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/useplunk/plunk/compare/v0.19.0...v0.19.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **web:** sandbox the email editor preview iframes ([8cf1f68](https://github.com/useplunk/plunk/commit/8cf1f685b36076a546f72a237ef25ba269499a00))
+
 ## [0.19.0](https://github.com/useplunk/plunk/compare/v0.18.0...v0.19.0) (2026-12-04)
 
 
