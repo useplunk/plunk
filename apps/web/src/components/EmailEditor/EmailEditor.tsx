@@ -548,6 +548,9 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
                         height: '100%',
                       }}
                       title="Email preview"
+                      // Contact data is interpolated unescaped and can be set by anyone holding the
+                      // public key, so scripts must never run here: this frame shares the dashboard origin.
+                      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
                     />
                   </div>
                 </div>
@@ -653,6 +656,9 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
                         height: '100%',
                       }}
                       title="Email preview"
+                      // Contact data is interpolated unescaped and can be set by anyone holding the
+                      // public key, so scripts must never run here: this frame shares the dashboard origin.
+                      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
                     />
                   </div>
                 </div>
