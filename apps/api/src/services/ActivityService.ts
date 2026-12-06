@@ -550,64 +550,86 @@ export class ActivityService {
     contactId?: string,
     types?: ActivityType[],
   ): Promise<Activity[]> {
-    const activities: Activity[] = [];
-
     const emailTypes = types
       ? types.filter(t => t.startsWith('email.'))
       : Object.values(ActivityType).filter(t => t.startsWith('email.'));
 
-    if (emailTypes.length === 0) {
-      return [];
-    }
+    const batches = await Promise.all(
+      emailTypes.map(activityType =>
+        this.fetchEmailActivitiesForType(
+          projectId,
+          activityType,
+          limit,
+          dateFilter,
+          cursorTimestamp,
+          contactId,
+        ),
+      ),
+    );
 
-    const where: Prisma.EmailWhereInput = {
-      projectId,
-      ...(contactId ? {contactId} : {}),
-      createdAt: cursorTimestamp
-        ? {
-            ...dateFilter,
-            lt: cursorTimestamp,
-          }
-        : dateFilter,
+    return batches.flat();
+  }
+
+  private static async fetchEmailActivitiesForType(
+    projectId: string,
+    activityType: ActivityType,
+    limit: number,
+    dateFilter: Prisma.DateTimeFilter,
+    cursorTimestamp?: Date,
+    contactId?: string,
+  ): Promise<Activity[]> {
+    const activities: Activity[] = [];
+    const timestampFilter: Prisma.DateTimeFilter = {
+      ...dateFilter,
+      ...(cursorTimestamp ? {lt: cursorTimestamp} : {}),
     };
 
-    // Build OR conditions to filter by the appropriate timestamp field for each activity type
-    // This ensures we fetch emails where the specific activity (bounced, sent, etc.) occurred in the date range
-    const orConditions: Prisma.EmailWhereInput[] = [];
+    let where: Prisma.EmailWhereInput;
+    let orderBy: Prisma.EmailOrderByWithRelationInput;
 
-    if (!types || types.includes(ActivityType.EMAIL_SENT)) {
-      orConditions.push({sentAt: {not: null, ...dateFilter}});
-    }
-    if (!types || types.includes(ActivityType.EMAIL_DELIVERED)) {
-      orConditions.push({deliveredAt: {not: null, ...dateFilter}, sourceType: {not: 'INBOUND'}});
-    }
-    if (!types || types.includes(ActivityType.EMAIL_RECEIVED)) {
-      orConditions.push({deliveredAt: {not: null, ...dateFilter}, sourceType: 'INBOUND'});
-    }
-    if (!types || types.includes(ActivityType.EMAIL_OPENED)) {
-      orConditions.push({openedAt: {not: null, ...dateFilter}});
-    }
-    if (!types || types.includes(ActivityType.EMAIL_CLICKED)) {
-      orConditions.push({clickedAt: {not: null, ...dateFilter}});
-    }
-    if (!types || types.includes(ActivityType.EMAIL_BOUNCED)) {
-      orConditions.push({bouncedAt: {not: null, ...dateFilter}});
-    }
-    if (!types || types.includes(ActivityType.EMAIL_COMPLAINT)) {
-      orConditions.push({complainedAt: {not: null, ...dateFilter}});
-    }
-
-    // If no OR conditions, return empty (shouldn't happen but defensive)
-    if (orConditions.length === 0) {
-      return [];
+    switch (activityType) {
+      case ActivityType.EMAIL_SENT:
+        where = {sentAt: {not: null, ...timestampFilter}};
+        orderBy = {sentAt: 'desc'};
+        break;
+      case ActivityType.EMAIL_DELIVERED:
+        where = {
+          deliveredAt: {not: null, ...timestampFilter},
+          sourceType: {not: 'INBOUND'},
+        };
+        orderBy = {deliveredAt: 'desc'};
+        break;
+      case ActivityType.EMAIL_RECEIVED:
+        where = {deliveredAt: {not: null, ...timestampFilter}, sourceType: 'INBOUND'};
+        orderBy = {deliveredAt: 'desc'};
+        break;
+      case ActivityType.EMAIL_OPENED:
+        where = {openedAt: {not: null, ...timestampFilter}};
+        orderBy = {openedAt: 'desc'};
+        break;
+      case ActivityType.EMAIL_CLICKED:
+        where = {clickedAt: {not: null, ...timestampFilter}};
+        orderBy = {clickedAt: 'desc'};
+        break;
+      case ActivityType.EMAIL_BOUNCED:
+        where = {bouncedAt: {not: null, ...timestampFilter}};
+        orderBy = {bouncedAt: 'desc'};
+        break;
+      case ActivityType.EMAIL_COMPLAINT:
+        where = {complainedAt: {not: null, ...timestampFilter}};
+        orderBy = {complainedAt: 'desc'};
+        break;
+      default:
+        return [];
     }
 
     const emails = await prisma.email.findMany({
       where: {
+        projectId,
+        ...(contactId ? {contactId} : {}),
         ...where,
-        OR: orConditions,
       },
-      orderBy: {createdAt: 'desc'},
+      orderBy,
       take: limit,
       // An explicit select, so the stored body is never read: it is the widest column by far
       // and only the preview needs it (see getEmailBody)
@@ -654,7 +676,7 @@ export class ActivityService {
       },
     });
 
-    const outcomes = await this.fetchEmailOutcomes(emails, types);
+    const outcomes = await this.fetchEmailOutcomes(emails, [activityType]);
 
     const isInDateRange = (timestamp: Date | null) => {
       if (!timestamp) return false;
@@ -694,7 +716,7 @@ export class ActivityService {
       };
       const outcome = outcomes.get(email.id);
 
-      if (email.sentAt && (!types || types.includes(ActivityType.EMAIL_SENT)) && isInDateRange(email.sentAt)) {
+      if (email.sentAt && activityType === ActivityType.EMAIL_SENT && isInDateRange(email.sentAt)) {
         activities.push({
           id: `${email.id}_sent`,
           type: ActivityType.EMAIL_SENT,
@@ -708,7 +730,7 @@ export class ActivityService {
       if (
         email.deliveredAt &&
         email.sourceType !== 'INBOUND' &&
-        (!types || types.includes(ActivityType.EMAIL_DELIVERED)) &&
+        activityType === ActivityType.EMAIL_DELIVERED &&
         isInDateRange(email.deliveredAt)
       ) {
         activities.push({
@@ -724,7 +746,7 @@ export class ActivityService {
       if (
         email.deliveredAt &&
         email.sourceType === 'INBOUND' &&
-        (!types || types.includes(ActivityType.EMAIL_RECEIVED)) &&
+        activityType === ActivityType.EMAIL_RECEIVED &&
         isInDateRange(email.deliveredAt)
       ) {
         activities.push({
@@ -737,7 +759,7 @@ export class ActivityService {
         });
       }
 
-      if (email.openedAt && (!types || types.includes(ActivityType.EMAIL_OPENED)) && isInDateRange(email.openedAt)) {
+      if (email.openedAt && activityType === ActivityType.EMAIL_OPENED && isInDateRange(email.openedAt)) {
         activities.push({
           id: `${email.id}_opened`,
           type: ActivityType.EMAIL_OPENED,
@@ -751,7 +773,7 @@ export class ActivityService {
         });
       }
 
-      if (email.clickedAt && (!types || types.includes(ActivityType.EMAIL_CLICKED)) && isInDateRange(email.clickedAt)) {
+      if (email.clickedAt && activityType === ActivityType.EMAIL_CLICKED && isInDateRange(email.clickedAt)) {
         activities.push({
           id: `${email.id}_clicked`,
           type: ActivityType.EMAIL_CLICKED,
@@ -766,7 +788,7 @@ export class ActivityService {
         });
       }
 
-      if (email.bouncedAt && (!types || types.includes(ActivityType.EMAIL_BOUNCED)) && isInDateRange(email.bouncedAt)) {
+      if (email.bouncedAt && activityType === ActivityType.EMAIL_BOUNCED && isInDateRange(email.bouncedAt)) {
         activities.push({
           id: `${email.id}_bounced`,
           type: ActivityType.EMAIL_BOUNCED,
@@ -783,7 +805,7 @@ export class ActivityService {
 
       if (
         email.complainedAt &&
-        (!types || types.includes(ActivityType.EMAIL_COMPLAINT)) &&
+        activityType === ActivityType.EMAIL_COMPLAINT &&
         isInDateRange(email.complainedAt)
       ) {
         activities.push({

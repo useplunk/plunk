@@ -127,7 +127,14 @@ describe('ActivityService - email activity', () => {
     contactId = contact.id;
   });
 
-  async function createEmail(data: {clickedAt?: Date; bouncedAt?: Date}) {
+  async function createEmail(data: {
+    clickedAt?: Date;
+    bouncedAt?: Date;
+    openedAt?: Date;
+    sentAt?: Date;
+    deliveredAt?: Date | null;
+    createdAt?: Date;
+  }) {
     const now = new Date();
     return prisma.email.create({
       data: {
@@ -229,6 +236,37 @@ describe('ActivityService - email activity', () => {
 
     expect(data).toHaveLength(1);
     expect(data[0]?.metadata.bounceType).toBe('Permanent');
+  });
+
+  it('pages email activities by their own timestamp instead of createdAt', async () => {
+    const base = Date.now() - 60_000;
+    const oldSentAt = new Date(base - 60_000);
+    const oldOpenedAt = new Date(base + 15_000);
+    const oldEmail = await createEmail({
+      createdAt: oldSentAt,
+      sentAt: oldSentAt,
+      deliveredAt: oldSentAt,
+      openedAt: oldOpenedAt,
+    });
+
+    for (const offset of [0, 5_000, 10_000]) {
+      const sentAt = new Date(base + offset);
+      await createEmail({createdAt: sentAt, sentAt, deliveredAt: sentAt});
+    }
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await ActivityService.getActivities(projectId, 2, cursor, [
+        ActivityType.EMAIL_SENT,
+        ActivityType.EMAIL_OPENED,
+      ]);
+      seen.push(...page.data.map(activity => activity.id));
+      cursor = page.cursor;
+    } while (cursor);
+
+    expect(seen).toContain(`${oldEmail.id}_opened`);
+    expect(new Set(seen).size).toBe(seen.length);
   });
 });
 
