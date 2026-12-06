@@ -380,3 +380,52 @@ describe('delivered filter with newer inbound rows', () => {
     expect(data.map(a => a.id)).toEqual([`${outbound.id}_delivered`]);
   });
 });
+
+describe('getStats with inbound rows', () => {
+  const prisma = getPrismaClient();
+  let projectId: string;
+  let contactId: string;
+
+  beforeEach(async () => {
+    const {project} = await factories.createUserWithProject();
+    projectId = project.id;
+    contactId = (await factories.createContact({projectId})).id;
+  });
+
+  it('does not count received emails as sent, so open and click rates are not deflated', async () => {
+    await prisma.email.create({
+      data: {
+        projectId,
+        contactId,
+        subject: 'Outbound',
+        body: '<p>x</p>',
+        from: 'a@plunk.test',
+        sourceType: 'TRANSACTIONAL',
+        status: 'DELIVERED',
+        deliveredAt: new Date(),
+        openedAt: new Date(),
+        clickedAt: new Date(),
+      },
+    });
+    for (let i = 0; i < 3; i++) {
+      await prisma.email.create({
+        data: {
+          projectId,
+          contactId,
+          subject: `Inbound ${i}`,
+          body: '<p>x</p>',
+          from: 'inbox@plunk.test',
+          sourceType: 'INBOUND',
+          status: 'RECEIVED',
+          deliveredAt: new Date(),
+        },
+      });
+    }
+
+    const stats = await ActivityService.getStats(projectId);
+
+    expect(stats.totalEmailsSent).toBe(1);
+    expect(stats.openRate).toBe(100);
+    expect(stats.clickRate).toBe(100);
+  });
+});
