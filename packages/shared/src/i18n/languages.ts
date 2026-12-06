@@ -26,6 +26,7 @@ export const SUPPORTED_LANGUAGES: Language[] = [
   {code: 'lt', name: 'Lithuanian', nativeName: 'Lietuvių', flag: '🇱🇹'},
   {code: 'lv', name: 'Latvian', nativeName: 'Latviešu', flag: '🇱🇻'},
   {code: 'et', name: 'Estonian', nativeName: 'Eesti', flag: '🇪🇪'},
+  {code: 'ar', name: 'Arabic', nativeName: 'العربية', flag: '🇸🇦'},
 ];
 
 export const DEFAULT_LANGUAGE = 'en';

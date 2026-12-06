@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "إلغاء الاشتراك",
+      "description": "هل تريد إيقاف استلام رسائل البريد الإلكتروني من {projectName} على {email}؟",
+      "button": "إلغاء الاشتراك",
+      "buttonLoading": "جارٍ إلغاء الاشتراك...",
+      "managePreferences": "إدارة التفضيلات بدلًا من ذلك",
+      "successTitle": "تم إلغاء اشتراكك",
+      "successDescription": "لن يستقبل {email} أي رسائل بريد إلكتروني أخرى من {projectName}.",
+      "changedMind": "غيّرت رأيك؟",
+      "subscribeAgain": "الاشتراك مرة أخرى"
+    },
+    "subscribe": {
+      "title": "الاشتراك في التحديثات",
+      "description": "هل تريد استلام رسائل البريد الإلكتروني من {projectName} على {email}؟",
+      "button": "اشتراك",
+      "buttonLoading": "جارٍ الاشتراك...",
+      "successTitle": "تم الاشتراك!",
+      "successDescription": "سيستقبل {email} رسائل البريد الإلكتروني من {projectName} من الآن."
+    },
+    "manage": {
+      "title": "إدارة التفضيلات",
+      "description": "أدر الرسائل التي يرسلها {projectName} إلى {email}.",
+      "subscriptionLabel": "الاشتراك في البريد الإلكتروني",
+      "subscribedStatus": "أنت مشترك حاليًا في استلام رسائل البريد الإلكتروني",
+      "unsubscribedStatus": "أنت غير مشترك حاليًا في استلام رسائل البريد الإلكتروني",
+      "subscribedSuccess": "تم الاشتراك بنجاح!",
+      "unsubscribedSuccess": "تم إلغاء الاشتراك بنجاح!",
+      "unsubscribeCompletely": "إلغاء الاشتراك بالكامل",
+      "subscribeToEmails": "الاشتراك في رسائل البريد الإلكتروني",
+      "disclaimer": "تتيح لك هذه الصفحة إدارة تفضيلات البريد الإلكتروني. يتم تحديث حالة اشتراكك فورًا."
+    },
+    "snooze": {
+      "cta": "إيقاف الرسائل مؤقتًا بدلًا من ذلك",
+      "prompt": "لأي مدة نوقف رسائلك؟",
+      "duration_2_weeks": "أسبوعين",
+      "duration_1_month": "شهر واحد",
+      "duration_6_months": "ستة أشهر",
+      "duration_1_year": "سنة واحدة",
+      "buttonLoading": "جارٍ الإيقاف المؤقت...",
+      "cancel": "إلغاء",
+      "successTitle": "تم الإيقاف المؤقت لرسائلك",
+      "successDescription": "لن يستقبل {email} رسائل من {projectName} حتى {date}. ستُستأنف تلقائيًا.",
+      "status": "الإيقاف المؤقت حتى {date}",
+      "resume": "استئناف الرسائل الآن"
+    },
+    "common": {
+      "loading": "جارٍ التحميل...",
+      "error": "خطأ",
+      "loadFailed": "تعذّر تحميل تفضيلات بريدك الإلكتروني. تحقق من الرابط وحاول مرة أخرى.",
+      "actionFailed": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+      "sentWith": "أُرسلت عبر {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "تلقيت هذه الرسالة لأنك وافقت على استلام رسائل البريد الإلكتروني من {projectName}. إذا لم تعد ترغب في استلام رسائل من هذا النوع، فيرجى",
+      "updatePreferences": "تحديث تفضيلاتك"
+    }
+  }
+}
