@@ -3177,6 +3177,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@interlace/eslint-devkit@npm:^2.5.3":
+  version: 2.5.3
+  resolution: "@interlace/eslint-devkit@npm:2.5.3"
+  peerDependencies:
+    eslint: ^8.40.0 || ^9.0.0 || ^10.0.0
+    oxc-resolver: ^11.24.2
+    typescript: ">=4.8.4"
+  peerDependenciesMeta:
+    eslint:
+      optional: true
+    oxc-resolver:
+      optional: true
+    typescript:
+      optional: true
+  checksum: 10c0/9a1ce65921d0729d9f4dc5de0859df75623057710fbc58d5925fd72a7639da6c23574036f60fb48b39c5fc746bab35bb4070e5b2cb1403ec9e1dc745a163f669
+  languageName: node
+  linkType: hard
+
 "@ioredis/commands@npm:1.4.0":
   version: 1.4.0
   resolution: "@ioredis/commands@npm:1.4.0"
@@ -12319,6 +12337,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"eslint-plugin-secure-coding@npm:^6.5.10":
+  version: 6.5.10
+  resolution: "eslint-plugin-secure-coding@npm:6.5.10"
+  dependencies:
+    "@interlace/eslint-devkit": "npm:^2.5.3"
+  peerDependencies:
+    eslint: ^8.40.0 || ^9.0.0 || ^10.0.0
+    recheck: ^4.6.2
+  peerDependenciesMeta:
+    eslint:
+      optional: true
+    recheck:
+      optional: true
+  checksum: 10c0/b280d9c2ec6a3043767ca2d9314f6135bbefe0ade7fc494125a4d5cb2e647f503cc8748f000a5c512e30a94750761c5965ea3791a33733a78fd0c45f4bf0bfe3
+  languageName: node
+  linkType: hard
+
 "eslint-scope@npm:5.1.1":
   version: 5.1.1
   resolution: "eslint-scope@npm:5.1.1"
@@ -17545,6 +17580,7 @@ __metadata:
     eslint-config-next: "npm:^16.0.1"
     eslint-config-prettier: "npm:^10.1.5"
     eslint-plugin-import: "npm:^2.31.0"
+    eslint-plugin-secure-coding: "npm:^6.5.10"
     form-data: "npm:^4.0.6"
     prettier: "npm:^3.5.3"
     rimraf: "npm:^6.1.2"
