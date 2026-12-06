@@ -1,0 +1,841 @@
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  Checkbox,
+  Command,
+  CommandGroup,
+  CommandItem,
+  CommandList,
+  ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  IconSpinner,
+  Input,
+  Label,
+} from '@plunk/ui';
+import type {Workflow} from '@plunk/db';
+import type {PaginatedResponse} from '@plunk/types';
+import {EmptyState} from '@plunk/ui';
+import {
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+  type RowSelectionState,
+  type SortingState,
+  type VisibilityState,
+} from '@tanstack/react-table';
+import {DashboardLayout} from '../../components/DashboardLayout';
+import {
+  DEFAULT_ENTRY_RULE,
+  entryRuleError,
+  entryRulePayload,
+  WorkflowEntryRules,
+} from '../../components/WorkflowEntryRules';
+import {
+  BulkActionBar,
+  DataTable,
+  DataTableColumnHeader,
+  DataTableViewOptions,
+  DataTableViewSwitcher,
+  FilterPill,
+  NoResultsState,
+  SearchInput,
+  isDataTableView,
+  type DataTableColumnMeta,
+  type DataTableView,
+} from '../../components/data-table';
+import {network} from '../../lib/network';
+import {formatRelativeTime} from '../../lib/dateUtils';
+import {useColumnVisibility} from '../../lib/hooks/useColumnVisibility';
+import {usePersistentState} from '../../lib/hooks/usePersistentState';
+import {useShiftClickSelection} from '../../lib/hooks/useShiftClickSelection';
+import {Clock, Copy, MoreHorizontal, Plus, Power, PowerOff, Trash2, Webhook, Workflow as WorkflowIcon, Zap} from 'lucide-react';
+import {NextSeo} from 'next-seo';
+import Link from 'next/link';
+import {useEffect, useMemo, useState} from 'react';
+import {toast} from 'sonner';
+import useSWR from 'swr';
+import {WorkflowSchemas} from '@plunk/shared';
+import dayjs from 'dayjs';
+
+type WorkflowRow = Workflow & {_count?: {steps: number; executions: number}};
+
+// Status facet values. Maps onto the API's `?status=active|disabled` filter
+// (which the backend resolves to the `enabled` boolean).
+type StatusFilter = 'ALL' | 'active' | 'disabled';
+
+const VIEW_STORAGE_KEY = 'plunk:workflows:view';
+const COLUMNS_STORAGE_KEY = 'plunk:workflows:columns';
+
+const STATUS_OPTIONS: ReadonlyArray<{value: Exclude<StatusFilter, 'ALL'>; label: string}> = [
+  {value: 'active', label: 'Active'},
+  {value: 'disabled', label: 'Disabled'},
+];
+
+// Name + Actions are locked-visible (see lockedColumnIds below). `select` is
+// also locked. Everything starts visible.
+const DEFAULT_COLUMN_VISIBILITY: VisibilityState = {
+  select: true,
+  name: true,
+  trigger: true,
+  status: true,
+  steps: true,
+  executions: true,
+  updatedAt: true,
+  actions: true,
+};
+
+/**
+ * What starts the workflow, for every trigger type. Event triggers name the event; the others
+ * are rare, but an empty "—" for them would read as a broken workflow.
+ */
+function Trigger({workflow}: {workflow: WorkflowRow}) {
+  const config = workflow.triggerConfig && typeof workflow.triggerConfig === 'object' ? workflow.triggerConfig : {};
+  let Icon = Zap;
+  let label: string;
+  let code: string | null = null;
+  if (workflow.triggerType === 'SCHEDULE') {
+    Icon = Clock;
+    label = 'On schedule';
+    code = 'schedule' in config ? String(config.schedule) : null;
+  } else if (workflow.triggerType === 'MANUAL') {
+    Icon = Webhook;
+    label = 'Started via API';
+  } else {
+    label = 'On';
+    code = 'eventName' in config ? String(config.eventName) : null;
+    if (!code) label = 'No trigger event set';
+  }
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-neutral-500">
+      <Icon className="h-3 w-3 shrink-0" />
+      <span className="shrink-0">{label}</span>
+      {code && (
+        <code className="truncate font-mono bg-neutral-100 px-1.5 py-0.5 rounded text-neutral-700">{code}</code>
+      )}
+    </span>
+  );
+}
+
+function EditedAt({date, className = ''}: {date: Date | string; className?: string}) {
+  return (
+    <div className={'group relative inline-block cursor-help whitespace-nowrap ' + className}>
+      Edited {formatRelativeTime(date)}
+      <div className="hidden group-hover:block absolute z-10 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
+        {dayjs(date).format('DD MMMM YYYY, HH:mm')}
+      </div>
+    </div>
+  );
+}
+
+function StatusBadge({enabled}: {enabled: boolean}) {
+  return (
+    <Badge variant={enabled ? 'success' : 'neutral'} className="shrink-0">
+      {enabled ? 'Active' : 'Disabled'}
+    </Badge>
+  );
+}
+
+export default function WorkflowsPage() {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [workflowToDelete, setWorkflowToDelete] = useState<string | null>(null);
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
+  const [bulkDeleteStatus, setBulkDeleteStatus] = useState<'idle' | 'loading'>('idle');
+  const [view, setView] = usePersistentState<DataTableView>(VIEW_STORAGE_KEY, 'card', isDataTableView);
+
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnVisibility, setColumnVisibility] = useColumnVisibility(COLUMNS_STORAGE_KEY, DEFAULT_COLUMN_VISIBILITY);
+  // Row-selection state drives the BulkActionBar above the table.
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+
+  // Build the sort query string from tanstack state. The backend is
+  // authoritative (`?sort=<field>&dir=asc|desc`); without those params it falls
+  // back to its default order. manualSorting is on, so the client only mirrors.
+  const sortParam = sorting[0]?.id ?? '';
+  const dirParam = sorting[0] ? (sorting[0].desc ? 'desc' : 'asc') : '';
+
+  const {data, mutate, isLoading} = useSWR<PaginatedResponse<WorkflowRow>>(
+    `/workflows?page=${page}&pageSize=20${search ? `&search=${encodeURIComponent(search)}` : ''}${
+      statusFilter !== 'ALL' ? `&status=${statusFilter}` : ''
+    }${sortParam ? `&sort=${sortParam}&dir=${dirParam}` : ''}`,
+    {revalidateOnFocus: false},
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Clear row selection whenever the visible data set changes (page, search).
+  // Selections only make sense for currently-visible rows — keeping a stale
+  // selection across pagination would let the user bulk-delete workflows they
+  // can no longer see.
+  useEffect(() => {
+    setRowSelection({});
+  }, [page, search, statusFilter]);
+
+  const handleDelete = async () => {
+    if (!workflowToDelete) return;
+
+    try {
+      await network.fetch('DELETE', `/workflows/${workflowToDelete}`);
+      toast.success('Workflow deleted');
+      void mutate();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the workflow. Try again.');
+    } finally {
+      setWorkflowToDelete(null);
+    }
+  };
+
+  const handleDuplicate = async (workflowId: string) => {
+    try {
+      await network.fetch('POST', `/workflows/${workflowId}/duplicate`);
+      toast.success('Workflow duplicated');
+      void mutate();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Couldn’t duplicate the workflow. Try again.');
+    }
+  };
+
+  const handleToggleEnabled = async (workflowId: string, currentlyEnabled: boolean) => {
+    try {
+      await network.fetch<Workflow, typeof WorkflowSchemas.update>('PATCH', `/workflows/${workflowId}`, {
+        enabled: !currentlyEnabled,
+      });
+      toast.success(`Workflow ${!currentlyEnabled ? 'enabled' : 'disabled'}`);
+      void mutate();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Couldn’t change the workflow. Try again.');
+    }
+  };
+
+  const selectedIds = useMemo(() => Object.keys(rowSelection).filter(id => rowSelection[id]), [rowSelection]);
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setBulkDeleteStatus('loading');
+    try {
+      const result = await network.fetch<{deleted?: number}, typeof WorkflowSchemas.bulkUpdate>(
+        'POST',
+        '/workflows/bulk-update',
+        {
+          ids: selectedIds,
+          delete: true,
+        },
+      );
+      const count = result?.deleted ?? selectedIds.length;
+      toast.success(`${count} workflow${count === 1 ? '' : 's'} deleted`);
+      setRowSelection({});
+      void mutate();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Couldn’t delete those workflows. Try again.');
+    } finally {
+      // ConfirmDialog closes itself after onConfirm resolves.
+      setBulkDeleteStatus('idle');
+    }
+  };
+
+  // One menu per row instead of four icon buttons. Enable/disable lives here rather than as an
+  // inline toggle: switching on a workflow that sends email deserves a deliberate click.
+  const actionsMenu = (workflow: WorkflowRow) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" aria-label={`Actions for ${workflow.name}`} title="Actions">
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuItem
+          className="gap-2 cursor-pointer"
+          onClick={() => void handleToggleEnabled(workflow.id, workflow.enabled)}
+        >
+          {workflow.enabled ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
+          {workflow.enabled ? 'Disable' : 'Enable'}
+        </DropdownMenuItem>
+        <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => void handleDuplicate(workflow.id)}>
+          <Copy className="h-4 w-4" />
+          Duplicate
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="gap-2 cursor-pointer text-red-600 focus:text-red-600"
+          onClick={() => {
+            setWorkflowToDelete(workflow.id);
+            setShowDeleteDialog(true);
+          }}
+        >
+          <Trash2 className="h-4 w-4" />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  const columns = useMemo<Array<ColumnDef<WorkflowRow, unknown>>>(
+    () => [
+      {
+        id: 'select',
+        enableSorting: false,
+        enableHiding: false, // Selection column is locked-visible.
+        meta: {label: 'Select', headClassName: 'w-10', cellClassName: 'w-10'} satisfies DataTableColumnMeta,
+        header: ({table}) => (
+          <Checkbox
+            aria-label="Select all rows on this page"
+            checked={
+              table.getIsAllPageRowsSelected()
+                ? true
+                : table.getIsSomePageRowsSelected()
+                  ? 'indeterminate'
+                  : false
+            }
+            onCheckedChange={value => table.toggleAllPageRowsSelected(!!value)}
+          />
+        ),
+        cell: ({row}) => (
+          <Checkbox
+            aria-label={`Select ${row.original.name}`}
+            checked={row.getIsSelected()}
+            // Capture shift-key state before the toggle, then apply range
+            // selection on change (see useShiftClickSelection below).
+            onClick={e => {
+              e.stopPropagation();
+              shiftSelect.onClick(e);
+            }}
+            onCheckedChange={value => shiftSelect.onCheckedChange(row, value)}
+          />
+        ),
+      },
+      {
+        id: 'name',
+        accessorKey: 'name',
+        enableHiding: false, // Name column is locked-visible.
+        meta: {label: 'Name', cellClassName: 'max-w-[18rem]'} satisfies DataTableColumnMeta,
+        header: ({column}) => <DataTableColumnHeader column={column}>Name</DataTableColumnHeader>,
+        cell: ({row}) => (
+          <div className="min-w-0">
+            <Link
+              href={`/workflows/${row.original.id}`}
+              className="block truncate text-sm font-medium text-neutral-900 hover:text-neutral-700 focus-visible:outline-none focus-visible:underline"
+            >
+              {row.original.name}
+            </Link>
+            {row.original.description && (
+              <p className="truncate text-xs text-neutral-500" title={row.original.description}>
+                {row.original.description}
+              </p>
+            )}
+          </div>
+        ),
+      },
+      {
+        id: 'trigger',
+        enableSorting: false, // No backend sort field for trigger.
+        meta: {label: 'Trigger', cellClassName: 'max-w-[16rem]'} satisfies DataTableColumnMeta,
+        header: ({column}) => <DataTableColumnHeader column={column}>Trigger</DataTableColumnHeader>,
+        cell: ({row}) => <Trigger workflow={row.original} />,
+      },
+      {
+        id: 'status',
+        enableSorting: false, // Status is faceted-filtered, not sorted.
+        meta: {label: 'Status'} satisfies DataTableColumnMeta,
+        header: ({column}) => <DataTableColumnHeader column={column}>Status</DataTableColumnHeader>,
+        cell: ({row}) => <StatusBadge enabled={row.original.enabled} />,
+      },
+      {
+        id: 'steps',
+        // Sorts by the related step count. The backend maps `?sort=steps` onto
+        // Prisma's `orderBy: {steps: {_count}}`. Larger counts feel more natural
+        // on the first click, so flip to descending first.
+        enableSorting: true,
+        sortDescFirst: true,
+        meta: {label: 'Steps', headClassName: 'text-right', cellClassName: 'text-right'} satisfies DataTableColumnMeta,
+        header: ({column}) => (
+          <DataTableColumnHeader column={column} align="right">
+            Steps
+          </DataTableColumnHeader>
+        ),
+        cell: ({row}) => (
+          <span className="text-sm font-semibold tabular-nums text-neutral-900">{row.original._count?.steps ?? 0}</span>
+        ),
+      },
+      {
+        id: 'executions',
+        enableSorting: false, // The API only sorts on steps among the counts.
+        meta: {label: 'Executions', headClassName: 'text-right', cellClassName: 'text-right'} satisfies DataTableColumnMeta,
+        header: ({column}) => (
+          <DataTableColumnHeader column={column} align="right">
+            Executions
+          </DataTableColumnHeader>
+        ),
+        cell: ({row}) => (
+          <span className="text-sm font-semibold tabular-nums text-neutral-900">
+            {(row.original._count?.executions ?? 0).toLocaleString()}
+          </span>
+        ),
+      },
+      {
+        id: 'updatedAt',
+        accessorKey: 'updatedAt',
+        // ISO-string values sort ascending on first click by default; flip so
+        // the first click on "Edited" surfaces the most recently edited rows.
+        sortDescFirst: true,
+        meta: {label: 'Edited'} satisfies DataTableColumnMeta,
+        header: ({column}) => <DataTableColumnHeader column={column}>Edited</DataTableColumnHeader>,
+        cell: ({row}) => <EditedAt date={row.original.updatedAt} className="text-sm text-neutral-500" />,
+      },
+      {
+        id: 'actions',
+        enableSorting: false,
+        enableHiding: false, // Actions column is locked-visible.
+        meta: {label: 'Actions', headClassName: 'text-right w-12', cellClassName: 'text-right'} satisfies DataTableColumnMeta,
+        header: () => <span className="sr-only">Actions</span>,
+        cell: ({row}) => <div className="flex justify-end">{actionsMenu(row.original)}</div>,
+      },
+    ],
+    // Re-creating columns on every render is cheap and avoids stale-closure bugs
+    // for the toggle/delete/duplicate handlers and the status-facet state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [statusFilter],
+  );
+
+  const table = useReactTable<WorkflowRow>({
+    data: data?.data ?? [],
+    columns,
+    state: {sorting, columnVisibility, rowSelection},
+    onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
+    enableRowSelection: true,
+    enableMultiSort: false,
+    manualSorting: true, // Backend handles sorting; client just exposes ?sort=&dir=.
+    getCoreRowModel: getCoreRowModel(),
+    getRowId: row => row.id,
+  });
+
+  // Range (shift-click) selection for the checkbox column.
+  const shiftSelect = useShiftClickSelection(table);
+
+  const hasData = data && data.data.length > 0;
+
+  // Whether any search/facet filter is currently narrowing the list. Drives the
+  // "no results vs first-run empty" distinction below.
+  const hasActiveFilters = search !== '' || statusFilter !== 'ALL';
+
+  // Reset everything that can hide rows (search + status + pagination) so the
+  // user can recover from a filter combination that matched nothing.
+  const clearFilters = () => {
+    setSearchInput('');
+    setSearch('');
+    setStatusFilter('ALL');
+    setPage(1);
+  };
+
+  return (
+    <>
+      <NextSeo title="Workflows" />
+      <DashboardLayout>
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex-1 min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Workflows</h1>
+              <p className="text-neutral-500 mt-2 text-sm sm:text-base">
+                Automated emails triggered by contact events.{' '}
+                {data?.total ? `${data.total} total` : ''}
+              </p>
+            </div>
+            <Button onClick={() => setShowCreateDialog(true)} className="w-full sm:w-auto">
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Create workflow</span>
+              <span className="sm:hidden">Create</span>
+            </Button>
+          </div>
+
+          {/* Control row. One aligned cluster of 32px-tall controls:
+              - Search input: always present (both views).
+              - Status filter: a FilterPill, the same in both views.
+              - Columns selector: TABLE VIEW ONLY.
+              - A hairline divider separates the data controls (filter/columns)
+                from the layout control (view switcher). */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <SearchInput
+              value={searchInput}
+              onChange={setSearchInput}
+              onClear={() => {
+                setSearchInput('');
+                setSearch('');
+                setPage(1);
+              }}
+              placeholder="Search workflows…"
+              className="flex-1"
+            />
+            <div className="flex items-center gap-2 shrink-0">
+              <FilterPill
+                title="Status"
+                multiple={false}
+                options={STATUS_OPTIONS.map(s => ({value: s.value, label: s.label}))}
+                selected={statusFilter === 'ALL' ? [] : [statusFilter]}
+                onChange={next => {
+                  setStatusFilter((next[0] as StatusFilter) ?? 'ALL');
+                  setPage(1);
+                }}
+              />
+              {view === 'table' && (
+                <DataTableViewOptions table={table} lockedColumnIds={['select', 'name', 'actions']} />
+              )}
+              <span className="hidden sm:block h-5 w-px bg-neutral-200" aria-hidden="true" />
+              <DataTableViewSwitcher view={view} onChange={setView} />
+            </div>
+          </div>
+
+          {/* Bulk action bar — table view only (the selection column lives
+              there). Wires the delete action; the children slot stays open for
+              future bulk operations. */}
+          {view === 'table' && (
+            <BulkActionBar selectedCount={selectedIds.length} itemNoun="workflow" onClear={() => setRowSelection({})}>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => setShowBulkDeleteDialog(true)}
+                disabled={bulkDeleteStatus === 'loading'}
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete selected
+              </Button>
+            </BulkActionBar>
+          )}
+
+          <div>
+            {isLoading ? (
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center justify-center py-12">
+                    <IconSpinner />
+                  </div>
+                </CardContent>
+              </Card>
+            ) : !hasData ? (
+              <Card>
+                <CardContent>
+                  {hasActiveFilters ? (
+                    // Items exist, but the active search/status filters matched
+                    // none — offer a one-click recovery.
+                    <NoResultsState icon={WorkflowIcon} itemNoun="workflows" onClear={clearFilters} />
+                  ) : (
+                    // Genuinely empty project — first-run state.
+                    <EmptyState
+                      icon={WorkflowIcon}
+                      title="No workflows yet"
+                      description="Automate emails triggered by contact events."
+                      action={
+                        <Button onClick={() => setShowCreateDialog(true)}>
+                          <Plus className="h-4 w-4" />
+                          Create workflow
+                        </Button>
+                      }
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                {view === 'card' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {data?.data.map(workflow => (
+                      <Card
+                        key={workflow.id}
+                        className="transition-colors hover:border-neutral-300 flex flex-col [&:has([data-card-link]:focus-visible)]:ring-2 [&:has([data-card-link]:focus-visible)]:ring-ring [&:has([data-card-link]:focus-visible)]:ring-offset-2"
+                      >
+                        <Link
+                          href={`/workflows/${workflow.id}`}
+                          data-card-link=""
+                          className="flex-1 block p-6 pb-4 hover:bg-neutral-50/50 transition-colors rounded-t-xl focus-visible:outline-none"
+                          aria-label={`Open ${workflow.name}`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <h3 className="font-semibold text-neutral-900 leading-snug truncate">{workflow.name}</h3>
+                            <StatusBadge enabled={workflow.enabled} />
+                          </div>
+                          {workflow.description && (
+                            <p className="mt-0.5 text-sm text-neutral-500 truncate">{workflow.description}</p>
+                          )}
+                          <div className="mt-3">
+                            <Trigger workflow={workflow} />
+                          </div>
+                          <div className="mt-4 flex items-center gap-3 text-sm">
+                            <span>
+                              <strong className="font-semibold text-neutral-900 tabular-nums">
+                                {workflow._count?.steps ?? 0}
+                              </strong>
+                              <span className="text-neutral-400 ml-1 text-xs">steps</span>
+                            </span>
+                            <span className="h-3 w-px bg-neutral-200" aria-hidden="true" />
+                            <span>
+                              <strong className="font-semibold text-neutral-900 tabular-nums">
+                                {(workflow._count?.executions ?? 0).toLocaleString()}
+                              </strong>
+                              <span className="text-neutral-400 ml-1 text-xs">executions</span>
+                            </span>
+                          </div>
+                        </Link>
+                        <div className="px-6 py-2 border-t border-neutral-100 flex items-center justify-between">
+                          <EditedAt date={workflow.updatedAt} className="text-xs text-neutral-400" />
+                          {actionsMenu(workflow)}
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <Card>
+                    <CardContent className="p-0">
+                      <DataTable table={table} />
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Pagination — shared by both views. */}
+                {data && data.totalPages > 1 && (
+                  <div className="flex items-center justify-between mt-6">
+                    <p className="text-sm text-neutral-500">
+                      Showing {(page - 1) * data.pageSize + 1} to {Math.min(page * data.pageSize, data.total)} of{' '}
+                      {data.total} workflows
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setPage(p => p - 1)} disabled={page === 1}>
+                        Previous
+                      </Button>
+                      <span className="text-sm text-neutral-700">
+                        Page {page} of {data.totalPages}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPage(p => p + 1)}
+                        disabled={page === data.totalPages}
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        <CreateWorkflowDialog open={showCreateDialog} onOpenChange={setShowCreateDialog} onSuccess={() => mutate()} />
+
+        <ConfirmDialog
+          open={showDeleteDialog}
+          onOpenChange={setShowDeleteDialog}
+          onConfirm={handleDelete}
+          title="Delete this workflow?"
+          description="Its steps and execution history are deleted too. This can't be undone."
+          confirmText="Delete workflow"
+          variant="destructive"
+        />
+
+        <ConfirmDialog
+          open={showBulkDeleteDialog}
+          onOpenChange={setShowBulkDeleteDialog}
+          onConfirm={handleBulkDelete}
+          title={`Delete ${selectedIds.length} workflow${selectedIds.length === 1 ? '' : 's'}?`}
+          description="Their steps and execution history go too, and this can't be undone. A workflow with active executions can't be deleted — if your selection includes one, nothing will be deleted."
+          confirmText="Delete workflows"
+          variant="destructive"
+          status={bulkDeleteStatus}
+        />
+      </DashboardLayout>
+    </>
+  );
+}
+
+interface CreateWorkflowDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
+}
+
+function CreateWorkflowDialog({open, onOpenChange, onSuccess}: CreateWorkflowDialogProps) {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [eventName, setEventName] = useState('');
+  const [eventPopoverOpen, setEventPopoverOpen] = useState(false);
+  const [entryRule, setEntryRule] = useState(DEFAULT_ENTRY_RULE);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const {data: eventNamesData} = useSWR<{eventNames: string[]}>(open ? '/events/names' : null, {
+    revalidateOnFocus: false,
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+
+    try {
+      const workflow = await network.fetch<Workflow, typeof WorkflowSchemas.create>('POST', '/workflows', {
+        name,
+        description: description || undefined,
+        eventName: eventName.trim(),
+        ...entryRulePayload(entryRule),
+        enabled: false,
+      });
+
+      toast.success('Workflow created');
+      setName('');
+      setDescription('');
+      setEventName('');
+      setEntryRule(DEFAULT_ENTRY_RULE);
+      onOpenChange(false);
+      onSuccess();
+
+      window.location.href = `/workflows/${workflow.id}`;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Couldn’t create the workflow. Try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <DialogTitle>Create new workflow</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="name">Name
+            <span className="text-red-500"> *</span>
+          </Label>
+            <Input
+              id="name"
+              type="text"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              required
+              placeholder="e.g., Welcome sequence"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="description">Description</Label>
+            <textarea
+              id="description"
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              placeholder="e.g., Three emails over the first week"
+              className="w-full px-3 py-2 border border-neutral-200 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              rows={3}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="createEventName">Trigger event
+            <span className="text-red-500"> *</span>
+          </Label>
+            {/* Combobox: free-text event name, with tracked events offered as suggestions */}
+            <div className="relative">
+              <Input
+                id="createEventName"
+                type="text"
+                value={eventName}
+                onChange={e => {
+                  setEventName(e.target.value);
+                  setEventPopoverOpen(true);
+                }}
+                onFocus={() => setEventPopoverOpen(true)}
+                onBlur={() => {
+                  // Delay closing so CommandItem's onSelect has time to fire
+                  setTimeout(() => setEventPopoverOpen(false), 150);
+                }}
+                placeholder="e.g., user.signup, email.open"
+                required
+                autoComplete="off"
+              />
+              {eventPopoverOpen && ((eventNamesData?.eventNames?.length ?? 0) > 0 || eventName?.trim()) && (
+                <div className="absolute z-50 w-full mt-1 rounded-md border border-neutral-200 bg-white shadow-md">
+                  <Command>
+                    <CommandList>
+                      <CommandGroup>
+                        {eventNamesData?.eventNames
+                          ?.filter(n => !eventName || n.toLowerCase().includes(eventName.toLowerCase()))
+                          .map(n => (
+                            <CommandItem
+                              key={n}
+                              value={n}
+                              onSelect={() => {
+                                setEventName(n);
+                                setEventPopoverOpen(false);
+                              }}
+                            >
+                              {n}
+                            </CommandItem>
+                          ))}
+                        {eventName?.trim() && !eventNamesData?.eventNames?.some(n => n === eventName.trim()) && (
+                          <CommandItem
+                            key="__custom__"
+                            value={eventName.trim()}
+                            onSelect={() => {
+                              setEventName(eventName.trim());
+                              setEventPopoverOpen(false);
+                            }}
+                          >
+                            Use &ldquo;{eventName.trim()}&rdquo;
+                          </CommandItem>
+                        )}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">
+              The event that triggers this workflow to start for a contact
+            </p>
+          </div>
+
+          <WorkflowEntryRules value={entryRule} onChange={setEntryRule} eventName={eventName} />
+
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={isSubmitting}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting || entryRuleError(entryRule) !== null}
+              className="w-full sm:w-auto"
+            >
+              {isSubmitting ? 'Creating…' : 'Create Workflow'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

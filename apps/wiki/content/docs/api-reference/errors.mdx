@@ -1,0 +1,444 @@
+---
+title: Errors
+description: The error format, status codes and error codes, and how to handle them
+---
+
+Every failed request returns the same JSON shape: a machine-readable `code`, a message, the HTTP status, a `requestId` to quote to support and, where it helps, a `suggestion` and the fields that failed validation.
+
+## Error format
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request validation failed",
+    "statusCode": 422,
+    "requestId": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+    "errors": [
+      {
+        "field": "email",
+        "message": "Invalid email",
+        "code": "invalid_string"
+      }
+    ],
+    "suggestion": "One or more fields have incorrect types. Check that strings are quoted, numbers are unquoted, and booleans are true/false."
+  },
+  "timestamp": "2025-11-30T10:30:00.000Z"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `success` | boolean | Always `false` for errors |
+| `error.code` | string | Machine-readable error code (see below) |
+| `error.message` | string | Human-readable error description |
+| `error.statusCode` | number | HTTP status code |
+| `error.requestId` | string | Unique request identifier for debugging |
+| `error.errors` | array | Field-level validation errors (validation errors only) |
+| `error.details` | object | Additional context about the error (optional) |
+| `error.suggestion` | string | Helpful guidance for fixing the error (optional) |
+| `timestamp` | string | ISO 8601 timestamp when the error occurred |
+
+## Status codes
+
+| Status | Meaning |
+| ------ | ------- |
+| `200 OK` | The request succeeded. |
+| `201 Created` | The resource was created. |
+| `400 Bad Request` | The request is malformed or has invalid parameters. Check the error details. |
+| `401 Unauthorized` | Authentication is missing or failed. Check your API key. |
+| `402 Payment Required` | A billing limit was reached or the operation needs a plan upgrade. Returned with `BILLING_LIMIT_EXCEEDED` and `UPGRADE_REQUIRED`. |
+| `403 Forbidden` | Not allowed: check permissions and project status. Also returned when email verification is required (`EMAIL_VERIFICATION_REQUIRED`) or the project is disabled (`PROJECT_DISABLED`). |
+| `404 Not Found` | The resource does not exist. Check the ID. |
+| `409 Conflict` | The request conflicts with the resource's current state, such as creating a contact with an email that already exists. Returned with `CONFLICT`. |
+| `422 Unprocessable Entity` | Validation failed. The `errors` array lists the fields. |
+| `429 Too Many Requests` | Rate limit exceeded. Wait before retrying. |
+| `500 Internal Server Error` | Something went wrong on our side. Contact support with the request ID. |
+
+## Error codes
+
+Handle errors by `code` rather than by status: several codes share a status.
+
+### Authentication and access
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `UNAUTHORIZED` | 401 | General authentication failure |
+| `INVALID_CREDENTIALS` | 401 | Login credentials are incorrect |
+| `MISSING_AUTH` | 401 | Authorization header is missing or malformed |
+| `INVALID_API_KEY` | 401 | API key is invalid or not found |
+| `FORBIDDEN` | 403 | Not allowed to perform this action |
+| `PROJECT_ACCESS_DENIED` | 403 | No access to this project |
+| `PROJECT_DISABLED` | 403 | Project has been disabled |
+| `EMAIL_VERIFICATION_REQUIRED` | 403 | The user's email address must be verified before this action |
+
+### Validation
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `BAD_REQUEST` | 400 | General request error |
+| `VALIDATION_ERROR` | 422 | Request validation failed (includes field errors) |
+| `INVALID_EMAIL` | 422 | Email format is invalid |
+| `INVALID_REQUEST_BODY` | 400 | Request body is malformed |
+| `MISSING_REQUIRED_FIELD` | 422 | Required field is missing |
+
+### Resources
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `RESOURCE_NOT_FOUND` | 404 | Generic resource not found |
+| `CONTACT_NOT_FOUND` | 404 | Contact does not exist |
+| `TEMPLATE_NOT_FOUND` | 404 | Template does not exist |
+| `CAMPAIGN_NOT_FOUND` | 404 | Campaign does not exist |
+| `WORKFLOW_NOT_FOUND` | 404 | Workflow does not exist |
+| `CONFLICT` | 409 | Resource conflict (e.g., duplicate) |
+| `EMAIL_NOT_SCHEDULED` | 409 | The email can no longer be rescheduled or cancelled: it is sending, sent or already cancelled |
+
+### Rate limits and billing
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `RATE_LIMIT_EXCEEDED` | 429 | Too many requests |
+| `BILLING_LIMIT_EXCEEDED` | 402 | Billing limit reached |
+| `UPGRADE_REQUIRED` | 402 | Feature requires plan upgrade |
+
+### Server
+
+| Code | Status | Description |
+|------|--------|-------------|
+| `INTERNAL_SERVER_ERROR` | 500 | Unexpected server error |
+| `DATABASE_ERROR` | 500 | Database operation failed |
+| `EXTERNAL_SERVICE_ERROR` | 500 | External service unavailable |
+
+## Examples
+
+<Accordions type="single">
+
+<Accordion title="Invalid API key">
+
+Check your API key is correct. Secret endpoints require keys starting with `sk_`, while tracking endpoints use `pk_` keys.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "INVALID_API_KEY",
+    "message": "Invalid secret API key. This endpoint requires a secret key (sk_*), not a public key.",
+    "statusCode": 401,
+    "requestId": "abc-123",
+    "suggestion": "Verify your API key is correct and starts with \"sk_\" for secret keys or \"pk_\" for public keys."
+  },
+  "timestamp": "2025-11-30T10:30:00.000Z"
+}
+```
+
+</Accordion>
+
+<Accordion title="Missing Authorization header">
+
+Add the `Authorization` header with your API key in Bearer token format.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "MISSING_AUTH",
+    "message": "Authorization header is required",
+    "statusCode": 401,
+    "requestId": "abc-123",
+    "suggestion": "Include an Authorization header with format: \"Authorization: Bearer YOUR_API_KEY\""
+  },
+  "timestamp": "2025-11-30T10:30:00.000Z"
+}
+```
+
+</Accordion>
+
+<Accordion title="Invalid email address">
+
+Provide a valid email address. The `errors` array shows which fields failed validation.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request validation failed",
+    "statusCode": 422,
+    "requestId": "abc-123",
+    "errors": [
+      {
+        "field": "email",
+        "message": "Invalid email",
+        "code": "invalid_string"
+      }
+    ],
+    "suggestion": "One or more fields have incorrect types. Check that strings are quoted, numbers are unquoted, and booleans are true/false."
+  },
+  "timestamp": "2025-11-30T10:30:00.000Z"
+}
+```
+
+</Accordion>
+
+<Accordion title="Missing required fields">
+
+Include all required fields in your request body.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request validation failed",
+    "statusCode": 422,
+    "requestId": "abc-123",
+    "errors": [
+      {
+        "field": "event",
+        "message": "Required",
+        "code": "invalid_type"
+      },
+      {
+        "field": "email",
+        "message": "Required",
+        "code": "invalid_type"
+      }
+    ],
+    "suggestion": "Required fields are missing. Ensure all required fields are included in your request."
+  },
+  "timestamp": "2025-11-30T10:30:00.000Z"
+}
+```
+
+</Accordion>
+
+<Accordion title="Template not found">
+
+Verify the template ID exists and belongs to your project.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "TEMPLATE_NOT_FOUND",
+    "message": "Template with ID \"tpl_abc123\" was not found",
+    "statusCode": 404,
+    "requestId": "abc-123",
+    "details": {
+      "resource": "Template",
+      "id": "tpl_abc123"
+    },
+    "suggestion": "Ensure the template ID is correct and belongs to your project. You can list available templates via the API."
+  },
+  "timestamp": "2025-11-30T10:30:00.000Z"
+}
+```
+
+</Accordion>
+
+<Accordion title="Rate limit exceeded">
+
+Implement exponential backoff and retry logic. Consider upgrading your plan for higher limits.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "RATE_LIMIT_EXCEEDED",
+    "message": "Rate limit exceeded. Please try again later.",
+    "statusCode": 429,
+    "requestId": "abc-123",
+    "suggestion": "You have exceeded the rate limit. Wait a moment before retrying, or upgrade your plan."
+  },
+  "timestamp": "2025-11-30T10:30:00.000Z"
+}
+```
+
+</Accordion>
+
+</Accordions>
+
+## Handling errors in your code
+
+Check `success` before reading `data`, log the `requestId`, and branch on `error.code`:
+
+<Tabs groupId="language" persist items={['Node.js', 'Python']}>
+
+<Tab value="Node.js">
+
+```typescript
+try {
+  const response = await fetch('{{API_URL}}/v1/track', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${publicKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      event: 'purchase',
+      email: 'user@example.com'
+    })
+  });
+
+  const data = await response.json();
+
+  if (!data.success) {
+    // Handle error
+    console.error(`Error [${data.error.code}]:`, data.error.message);
+
+    // Show suggestion to user
+    if (data.error.suggestion) {
+      console.log('Suggestion:', data.error.suggestion);
+    }
+
+    // Log request ID for support
+    console.log('Request ID:', data.error.requestId);
+
+    // Handle specific error types
+    switch (data.error.code) {
+      case 'VALIDATION_ERROR':
+        // Show field-level errors
+        data.error.errors?.forEach(err => {
+          console.log(`${err.field}: ${err.message}`);
+        });
+        break;
+      case 'INVALID_API_KEY':
+        // Prompt user to check their API key
+        break;
+      case 'RATE_LIMIT_EXCEEDED':
+        // Implement retry with backoff
+        break;
+    }
+
+    return;
+  }
+
+  // Handle success
+  console.log('Event tracked:', data.data);
+} catch (error) {
+  console.error('Network error:', error);
+}
+```
+
+</Tab>
+
+<Tab value="Python">
+
+```python
+import requests
+
+response = requests.post(
+    '{{API_URL}}/v1/track',
+    headers={
+        'Authorization': f'Bearer {public_key}',
+        'Content-Type': 'application/json'
+    },
+    json={
+        'event': 'purchase',
+        'email': 'user@example.com'
+    }
+)
+
+data = response.json()
+
+if not data.get('success'):
+    error = data['error']
+    print(f"Error [{error['code']}]: {error['message']}")
+
+    # Show suggestion
+    if 'suggestion' in error:
+        print(f"Suggestion: {error['suggestion']}")
+
+    # Log request ID
+    print(f"Request ID: {error['requestId']}")
+
+    # Handle validation errors
+    if error['code'] == 'VALIDATION_ERROR':
+        for err in error.get('errors', []):
+            print(f"{err['field']}: {err['message']}")
+else:
+    print(f"Event tracked: {data['data']}")
+```
+
+</Tab>
+
+</Tabs>
+
+Retry only what can succeed later: `429` and `5xx` responses, with exponential backoff (1s, 2s, 4s, 8s). A `4xx` other than `429` fails the same way until the request changes.
+
+## Request IDs
+
+Every response carries a request ID, in `error.requestId` on errors and in the `X-Request-ID` header on every response, successful ones included. It traces the request through the API, database, queues and workers, so support can see exactly what happened without asking you for more.
+
+```javascript
+// Example: Logging request ID in your application
+const response = await fetch('{{API_URL}}/v1/send', {
+  // ... your request
+});
+
+const requestId = response.headers.get('X-Request-ID');
+console.log('Request ID:', requestId);  // Log for correlation
+
+const data = await response.json();
+if (!data.success) {
+  console.error('Error:', data.error.message);
+  console.error('Request ID:', data.error.requestId);  // Same as header
+}
+```
+
+When you contact support, include the request ID, what you were trying to do and, if you can, the full error response.
+
+## Common issues
+
+<Accordions type="single">
+
+<Accordion title="401: INVALID_API_KEY or MISSING_AUTH">
+
+- Verify your API key is copied correctly (no extra spaces).
+- Check you're using the right key type (`sk_` for secret, `pk_` for public).
+- Ensure the `Authorization` header uses Bearer token format.
+- Verify the key hasn't been revoked or regenerated.
+
+</Accordion>
+
+<Accordion title="422: VALIDATION_ERROR">
+
+- Check the `errors` array for specific field issues.
+- Verify all required fields are included.
+- Ensure field types match (strings quoted, numbers unquoted).
+- Review the API reference for the correct request format.
+
+</Accordion>
+
+<Accordion title="404: TEMPLATE_NOT_FOUND, CONTACT_NOT_FOUND and others">
+
+- Verify the resource ID is correct.
+- Check the resource belongs to your project.
+- Ensure the resource hasn't been deleted.
+- List available resources via the API to confirm IDs.
+
+</Accordion>
+
+<Accordion title="429: RATE_LIMIT_EXCEEDED">
+
+- Implement exponential backoff (wait 1s, 2s, 4s, 8s between retries).
+- Reduce request frequency.
+- Consider upgrading your plan for higher limits.
+- Batch operations when possible.
+
+</Accordion>
+
+<Accordion title="500: INTERNAL_SERVER_ERROR">
+
+- Note the request ID from the error response.
+- Wait a moment and retry the request.
+- Check [status.useplunk.com](https://status.useplunk.com) for incidents.
+- Contact support with the request ID if the issue persists.
+
+</Accordion>
+
+</Accordions>
+
+If you are still stuck, check the `suggestion` field, search these docs for the error code, and contact support with the request ID.

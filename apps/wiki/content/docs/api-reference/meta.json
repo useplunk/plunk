@@ -1,0 +1,25 @@
+{
+  "title": "API reference",
+  "description": "Endpoints, requests and responses",
+  "root": true,
+  "icon": "Braces",
+  "pages": [
+    "index",
+    "errors",
+    "endpoints",
+    "---Public API---",
+    "public-api/sendEmail",
+    "public-api/trackEvent",
+    "public-api/verifyEmail",
+    "---Emails---",
+    "...emails",
+    "---Contacts---",
+    "...contacts",
+    "---Templates---",
+    "...templates",
+    "---Campaigns---",
+    "...campaigns",
+    "---Segments---",
+    "...segments"
+  ]
+}

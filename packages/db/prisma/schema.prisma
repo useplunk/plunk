@@ -1,0 +1,997 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_DATABASE_URL")
+}
+
+// ============================================
+// CORE MODELS
+// ============================================
+
+model User {
+  id String @id @default(uuid())
+
+  // Credentials
+  email         String     @unique
+  password      String?
+  type          AuthMethod
+  emailVerified Boolean    @default(false)
+
+  // Terms of Service and DPA acceptance at signup, on the hosted service only (TERMS_VERSION in @plunk/shared)
+  termsAcceptedAt DateTime?
+  termsVersion    String?
+
+  // Relations
+  memberships      Membership[]
+  mfaFactors       MfaFactor[]
+  mfaRecoveryCodes MfaRecoveryCode[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+/// A second factor a user signs in with. Kept off the User row because UserService caches whole
+/// users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
+/// added later as another type with their own columns.
+model MfaFactor {
+  id     String        @id @default(uuid())
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  type   MfaFactorType
+
+  // TOTP: the shared secret, AES-256-GCM encrypted with TWO_FACTOR_ENCRYPTION_KEY ("v1:iv:tag:ciphertext")
+  secret       String?
+  // TOTP: the last 30-second time step accepted, so a code cannot be used twice
+  lastUsedStep Int?
+
+  // Null while setup is unfinished: the user has scanned the secret but not yet confirmed a code
+  verifiedAt DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@map("mfa_factors")
+}
+
+/// Single-use codes for signing in without the second factor. Stored as an HMAC keyed with
+/// TWO_FACTOR_ENCRYPTION_KEY: the codes are random and high-entropy, so a fast keyed hash is safe
+/// and lets a submitted code be found with one indexed lookup.
+model MfaRecoveryCode {
+  id        String    @id @default(uuid())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("mfa_recovery_codes")
+}
+
+model Project {
+  id String @id @default(uuid())
+
+  // Details
+  name String
+
+  // API
+  public String @unique
+  secret String @unique
+
+  // Admin
+  disabled       Boolean                @default(false)
+  disabledReason ProjectDisabledReason?
+
+  // Billing
+  customer     String? @unique
+  subscription String? @unique
+
+  // Card verification: Checkout saves the card while the customer is present, which proves
+  // nothing about whether it accepts the merchant-initiated renewal a month later. A single
+  // off-session charge at activation tests that directly. See CardVerificationService.
+  cardVerification       CardVerificationStatus?
+  cardVerificationIntent String? // PaymentIntent of the last attempt, for support/debugging
+  cardVerificationAt     DateTime? // When the current status was set; drives the reconciliation sweep
+  cardVerificationSession String? // Attempt key (checkout session, or payment method on a card change); a retry reuses its Stripe idempotency key
+  cardVerificationPaymentMethod String? // Card the current attempt tests; dedupes the webhooks a single card change fires
+  cardVerificationFingerprint String? // Fingerprint of the last verified card, so re-adding the same card skips a charge
+  cardVerificationAttempts Int @default(0) // Sweep retries spent; bounds them and marks escalation
+
+  // Billing Limits (per calendar month, null = unlimited)
+  billingLimitWorkflows     Int? // Max workflow emails per month
+  billingLimitCampaigns     Int? // Max campaign emails per month
+  billingLimitTransactional Int? // Max transactional emails per month
+  billingLimitInbound       Int? // Max inbound emails per month
+
+  // Email Tracking
+  tracking TrackingMode @default(ENABLED) // Open and click tracking mode
+
+  // Localization
+  language String @default("en") // Language code for customer-facing content (ISO 639-1)
+
+  // Relations
+  members     Membership[]
+  contacts    Contact[]
+  templates   Template[]
+  segments    Segment[]
+  workflows   Workflow[]
+  campaigns   Campaign[]
+  emails      Email[]
+  events      Event[]
+  domains     Domain[]
+  apiRequests ApiRequest[]
+
+  idempotencyKeys IdempotencyKey[]
+  throttleClaims  ThrottleClaim[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([cardVerification, cardVerificationAt]) // Supports the reconciliation sweep
+  @@map("projects")
+}
+
+model Membership {
+  user      User    @relation(fields: [userId], references: [id])
+  userId    String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  // Details
+  role Role @default(MEMBER)
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, projectId])
+  @@map("memberships")
+}
+
+model Domain {
+  id String @id @default(uuid())
+
+  // Domain details
+  domain   String
+  verified Boolean @default(false)
+
+  // DKIM tokens for DNS verification
+  dkimTokens Json? // Array of DKIM token strings
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, domain])
+  @@index([projectId])
+  @@index([projectId, verified])
+  @@map("domains")
+}
+
+// ============================================
+// CONTACTS & TEMPLATES
+// ============================================
+
+model Contact {
+  id String @id @default(uuid())
+
+  // Details
+  email String
+  data  Json? // Custom fields: { firstName: "John", plan: "pro", ... }
+
+  // Subscription
+  subscribed Boolean @default(true)
+
+  /// When set, `subscribed = false` is temporary rather than permanent: the snooze
+  /// sweep resubscribes the contact once this passes. Suppression itself is still
+  /// carried entirely by `subscribed`, so every send path filters snoozed contacts
+  /// out without knowing this column exists.
+  ///
+  /// Cleared by every other write to `subscribed` — including the bounce and
+  /// complaint paths, so a suppressed address can never be woken back up.
+  snoozedUntil DateTime?
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  emails             Email[]
+  workflowExecutions WorkflowExecution[]
+  events             Event[]
+  segmentMemberships SegmentMembership[]
+  throttleClaims     ThrottleClaim[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, email])
+  @@index([projectId])
+  @@index([projectId, subscribed])
+  @@index([snoozedUntil]) // Drives the snooze sweep's "who is due?" query
+  @@index([data(ops: JsonbOps)], type: Gin) // GIN index for fast JSON queries on Contact.data
+  @@map("contacts")
+}
+
+model Template {
+  id String @id @default(uuid())
+
+  // Details
+  name        String
+  description String?
+
+  // Content
+  subject  String
+  body     String // HTML content with {{variable}} placeholders
+  from     String
+  fromName String?
+  replyTo  String?
+
+  // Type
+  type TemplateType @default(MARKETING)
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  emails        Email[]
+  workflowSteps WorkflowStep[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([projectId, type])
+  @@map("templates")
+}
+
+// ============================================
+// SEGMENTS (Dynamic audience groups)
+// ============================================
+
+model Segment {
+  id String @id @default(uuid())
+
+  // Details
+  name        String
+  description String?
+
+  // Segment type: DYNAMIC (filter-based) or STATIC (manually managed)
+  type SegmentType @default(DYNAMIC)
+
+  // Filter condition (evaluated dynamically, null for STATIC segments)
+  condition Json?
+  // Nested filter structure with AND/OR logic:
+  // {
+  //   logic: "OR",
+  //   groups: [
+  //     {
+  //       filters: [
+  //         { field: "data.plan", operator: "equals", value: "VIP" },
+  //         { field: "subscribed", operator: "equals", value: true }
+  //       ]
+  //     },
+  //     {
+  //       filters: [
+  //         { field: "createdAt", operator: "within", value: 30, unit: "days" }
+  //       ],
+  //       conditions: {
+  //         logic: "AND",
+  //         groups: [...]
+  //       }
+  //     }
+  //   ]
+  // }
+  // Operators: equals, notEquals, contains, greaterThan, lessThan, within, exists, etc.
+
+  // Track membership changes (enables segment entry/exit events)
+  trackMembership Boolean @default(false)
+
+  // Stats (computed)
+  memberCount Int @default(0)
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  memberships SegmentMembership[]
+  campaigns   Campaign[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([condition(ops: JsonbOps)], type: Gin) // GIN index for segment condition queries
+  @@map("segments")
+}
+
+model SegmentMembership {
+  // Relations
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String
+
+  segment   Segment @relation(fields: [segmentId], references: [id], onDelete: Cascade)
+  segmentId String
+
+  // Membership tracking
+  enteredAt DateTime  @default(now())
+  exitedAt  DateTime? // null = currently in segment
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([contactId, segmentId])
+  @@index([segmentId, exitedAt]) // Active members (exitedAt = null)
+  @@index([contactId, exitedAt])
+  @@index([enteredAt])
+  @@map("segment_memberships")
+}
+
+// ============================================
+// CAMPAIGNS (One-time broadcasts)
+// ============================================
+
+model Campaign {
+  id String @id @default(uuid())
+
+  // Details
+  name        String
+  description String?
+  status      CampaignStatus @default(DRAFT)
+
+  // Email content
+  subject  String
+  body     String  @db.Text
+  from     String
+  fromName String?
+  replyTo  String?
+
+  // Campaign type
+  type TemplateType @default(MARKETING)
+
+  // Audience selection
+  audienceType      CampaignAudienceType @default(ALL)
+  audienceCondition Json? // For FILTERED: manual filter condition with AND/OR logic (same structure as Segment.condition)
+
+  segment   Segment? @relation(fields: [segmentId], references: [id])
+  segmentId String? // For SEGMENT: reference to saved segment
+
+  // Scheduling
+  scheduledFor DateTime?
+
+  // Stats (computed)
+  totalRecipients Int @default(0)
+  sentCount       Int @default(0)
+  deliveredCount  Int @default(0)
+  openedCount     Int @default(0)
+  clickedCount    Int @default(0)
+  bouncedCount    Int @default(0)
+  // Recipients who reported this campaign as spam. Traced to the exact email by
+  // the SES complaint webhook, which stamps Email.complainedAt.
+  complainedCount Int @default(0)
+  // Recipients who opted out from this campaign's mail. Counts deliberate
+  // unsubscribes only; bounce- and complaint-driven suppression is reported by
+  // bouncedCount and complainedCount, and would otherwise be counted twice.
+  unsubscribedCount Int @default(0)
+
+  // Hides a campaign from the default list without touching its data. Orthogonal to
+  // `status` on purpose: a campaign is both SENT and archived, so this is not a sixth
+  // CampaignStatus value. Stats, emails and analytics ignore it entirely -- archiving
+  // is a view preference, it must never move a number.
+  archived Boolean @default(false)
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  emails Email[]
+
+  // Timestamps
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([projectId, status])
+  // Serves the scoped campaign list (every list query filters projectId + archived and
+  // defaults to `ORDER BY createdAt DESC`) and, via its projectId+archived prefix, the
+  // archived-count query that drives the list's Archived toggle.
+  @@index([projectId, archived, createdAt])
+  @@index([scheduledFor])
+  @@index([segmentId])
+  @@index([audienceCondition(ops: JsonbOps)], type: Gin) // GIN index for campaign audience condition queries
+  @@map("campaigns")
+}
+
+// ============================================
+// WORKFLOWS (Automated sequences)
+// ============================================
+
+model Workflow {
+  id String @id @default(uuid())
+
+  // Details
+  name        String
+  description String?
+  enabled     Boolean @default(false)
+
+  // Entry point
+  triggerType   WorkflowTriggerType
+  triggerConfig Json? // { eventName: "user.signup" } or { schedule: "0 9 * * *" }
+
+  // Re-entry behavior
+  allowReentry Boolean @default(false) // If true, contacts can enter workflow multiple times
+
+  // Entry throttle (requires allowReentry): a contact enters at most once per window, counted
+  // separately per value of throttleKey (a field path such as "event.orgId"). A key without a
+  // window means once per key value. Claims live in throttle_claims under "wf:<workflowId>:".
+  throttleWindowSeconds Int?
+  throttleKey           String?
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  steps          WorkflowStep[]
+  executions     WorkflowExecution[]
+  throttleClaims ThrottleClaim[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([projectId, enabled])
+  @@map("workflows")
+}
+
+model WorkflowStep {
+  id String @id @default(uuid())
+
+  // Step details
+  type     WorkflowStepType
+  name     String
+  position Json // { x: 100, y: 200 } for visual editor
+
+  // Step configuration (flexible JSON)
+  config Json
+  // Examples by type:
+  // TRIGGER: { eventName: "user.signup" }
+  // SEND_EMAIL: { templateId: "uuid", from: "team@example.com" }
+  // DELAY: { amount: 24, unit: "hours" }
+  // WAIT_FOR_EVENT: { eventName: "email.clicked", timeout: 86400 }
+  // CONDITION: { field: "contact.data.plan", operator: "equals", value: "pro" }
+  // EXIT: { reason: "unsubscribed" }
+
+  // Relations
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflowId String
+
+  template   Template? @relation(fields: [templateId], references: [id])
+  templateId String? // For SEND_EMAIL steps
+
+  // Graph connections
+  outgoingTransitions WorkflowTransition[] @relation("FromStep")
+  incomingTransitions WorkflowTransition[] @relation("ToStep")
+
+  // Execution tracking
+  executions                WorkflowStepExecution[]
+  currentWorkflowExecutions WorkflowExecution[] // Executions currently on this step
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workflowId])
+  @@index([templateId])
+  @@map("workflow_steps")
+}
+
+model WorkflowTransition {
+  id String @id @default(uuid())
+
+  // From -> To
+  fromStep   WorkflowStep @relation("FromStep", fields: [fromStepId], references: [id], onDelete: Cascade)
+  fromStepId String
+
+  toStep   WorkflowStep @relation("ToStep", fields: [toStepId], references: [id], onDelete: Cascade)
+  toStepId String
+
+  // Conditional routing
+  condition Json? // null = always follow, or { branch: "yes" } for condition steps
+  priority  Int   @default(0) // Order to evaluate transitions
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([fromStepId])
+  @@index([toStepId])
+  @@map("workflow_transitions")
+}
+
+model WorkflowExecution {
+  id String @id @default(uuid())
+
+  // Relations
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflowId String
+
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String
+
+  // Execution state
+  status WorkflowExecutionStatus @default(RUNNING)
+
+  // Current position
+  currentStep   WorkflowStep? @relation(fields: [currentStepId], references: [id])
+  currentStepId String?
+
+  // Exit information
+  exitReason String?
+
+  // Context data (merged with contact.data when executing)
+  context Json? // Additional variables for this execution
+
+  // Relations
+  stepExecutions WorkflowStepExecution[]
+  emails         Email[]
+
+  // Timestamps
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workflowId, contactId])
+  @@index([workflowId, status])
+  @@index([contactId, status])
+  @@index([status, currentStepId])
+  @@map("workflow_executions")
+}
+
+model WorkflowStepExecution {
+  id String @id @default(uuid())
+
+  // Relations
+  execution   WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  executionId String
+
+  step   WorkflowStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  stepId String
+
+  // Execution state
+  status StepExecutionStatus @default(PENDING)
+
+  // Delay/scheduling
+  scheduledFor DateTime? // When this step should execute (for DELAY steps)
+  executeAfter DateTime? // Don't execute before this time (for WAIT_FOR_EVENT timeout)
+
+  // Result tracking
+  output Json? // Step execution result
+  error  String?
+
+  // Relations
+  emails Email[] // Emails sent by this step execution
+
+  // Timestamps
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([executionId, status])
+  @@index([stepId])
+  @@index([status, scheduledFor]) // For delay queue processor
+  @@index([scheduledFor])
+  @@map("workflow_step_executions")
+}
+
+// ============================================
+// EMAILS (Unified tracking for all sends)
+// ============================================
+
+model Email {
+  id String @id @default(uuid())
+
+  // Recipient
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String
+  toName    String? // Recipient display name for To header
+
+  // Content (denormalized for history)
+  subject     String
+  body        String // Rendered HTML
+  from        String
+  fromName    String?
+  replyTo     String?
+  headers     Json? // Custom email headers
+  attachments Json? // Array of {filename: string, content: string (base64), contentType: string}
+
+  // AWS SES Message ID (for tracking webhooks)
+  messageId String? @unique
+
+  // Source - identifies how this email was triggered
+  sourceType EmailSourceType
+
+  // Relations to source (one will be set based on sourceType)
+  template   Template? @relation(fields: [templateId], references: [id])
+  templateId String? // For TRANSACTIONAL
+
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignId String? // For CAMPAIGN
+
+  workflowExecution   WorkflowExecution? @relation(fields: [workflowExecutionId], references: [id], onDelete: Cascade)
+  workflowExecutionId String? // For WORKFLOW
+
+  workflowStepExecution   WorkflowStepExecution? @relation(fields: [workflowStepExecutionId], references: [id], onDelete: Cascade)
+  workflowStepExecutionId String? // For WORKFLOW (specific step)
+
+  // Delivery
+  status EmailStatus @default(PENDING)
+
+  /// When a transactional email sent with `delivery.at` is due. Only meaningful while the
+  /// status is SCHEDULED; the delayed queue job is the timer and the scheduled-email sweep
+  /// re-queues any row still SCHEDULED past this time. The partial index on SCHEDULED rows
+  /// is built by the background index builder, not a migration (see background-index-builder.ts).
+  scheduledFor DateTime?
+
+  // Event timestamps
+  sentAt       DateTime?
+  deliveredAt  DateTime?
+  openedAt     DateTime? // First open
+  clickedAt    DateTime? // First click
+  bouncedAt    DateTime?
+  complainedAt DateTime?
+
+  /// When the recipient opted out from this email (unsubscribe or snooze). Only set for
+  /// opt-outs attributed to a campaign email and counted in `Campaign.unsubscribedCount`,
+  /// in the same transaction, so the stamped rows are the list behind that figure. Indexed
+  /// by a partial index built in the background (see background-index-builder.ts).
+  unsubscribedAt DateTime?
+
+  // Event counts
+  opens  Int @default(0)
+  clicks Int @default(0)
+
+  /// The address handed to SES belonged to the mailbox simulator
+  /// (`@simulator.amazonses.com`), stamped at send time from the address actually used --
+  /// which is the recipient override when one is set, not necessarily `contact.email`.
+  ///
+  /// AWS itself excludes simulator mail from bounce rates, complaint rates, sending quotas
+  /// and reputation metrics, so Plunk's security rates exclude it from both the numerator
+  /// and the denominator. The events themselves are untouched: the webhook fires, the
+  /// activity feed shows the bounce, the contact is still suppressed.
+  simulated Boolean @default(false)
+
+  // Error tracking
+  error String?
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  events Event[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId, contactId])
+  @@index([contactId])
+  @@index([campaignId])
+  @@index([campaignId, status]) // Cheap "any email still pending?" probe for campaign finalization
+  @@index([workflowExecutionId])
+  @@index([workflowStepExecutionId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([projectId, sourceType, createdAt]) // For billing limit queries
+  @@index([contactId, openedAt]) // For email activity segment queries
+  @@index([contactId, clickedAt]) // For email activity segment queries
+  @@index([contactId, bouncedAt]) // For email activity segment queries
+  @@index([contactId, complainedAt]) // For email activity segment queries
+  @@map("emails")
+}
+
+// ============================================
+// EVENTS (Webhook tracking & workflow triggers)
+// ============================================
+
+model Event {
+  id String @id @default(uuid())
+
+  // Event details
+  name String // e.g., "email.opened", "email.clicked", "user.signup"
+  data Json? // Event payload
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String?
+
+  email   Email?  @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  emailId String?
+
+  // Timestamps
+  createdAt DateTime @default(now())
+
+  @@index([projectId, name])
+  @@index([contactId])
+  @@index([emailId])
+  @@index([createdAt])
+  @@index([projectId, contactId, name, createdAt]) // For event-based segment queries
+  @@index([contactId, name, createdAt]) // For per-contact event lookups
+  @@index([projectId, name, createdAt]) // For event stats and analytics by type over time
+  @@index([contactId, createdAt]) // For contact activity timeline (recent events)
+  @@index([data(ops: JsonbOps)], type: Gin) // GIN index for event data queries
+  @@map("events")
+}
+
+// ============================================
+// IDEMPOTENCY
+// ============================================
+
+model IdempotencyKey {
+  id String @id @default(uuid())
+
+  // The client-supplied Idempotency-Key header value
+  key String
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  // Which request claimed the key (surfaced in the 409 response)
+  method String
+  path   String
+
+  // Response status of the claiming request, once known. Null while in flight.
+  statusCode Int?
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  expiresAt DateTime // Key becomes reusable after this point
+
+  @@unique([projectId, key]) // Enforces the guarantee; the claim races on this constraint
+  @@index([expiresAt]) // Supports the cleanup job's expired-key sweep
+  @@map("idempotency_keys")
+}
+
+/// One transactional notification held for one recipient (or for the whole project) by a
+/// send with `delivery.throttle`. While it is held, the same notification is not sent again.
+///
+/// The claim is taken by inserting (or taking over an expired) row, so the unique constraint
+/// decides the race between concurrent sends, like `IdempotencyKey`. It is held from the
+/// moment the send is accepted, re-anchored to the real send time once SES has the message,
+/// and released when the email never gets there (cancelled, or failed before sending).
+model ThrottleClaim {
+  id String @id @default(uuid())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  // The notification: template id (or "-" for inline sends) plus the caller's optional key
+  key String
+
+  // Who it is held for: the contact id, or "*" for `scope: 'project'`
+  recipientKey String
+
+  // Set for recipient-scoped claims, so deleting the contact deletes what was held for it
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contactId String?
+
+  // The email holding the claim; null only in the moment between claiming and creating it
+  emailId String?
+
+  // Set for a workflow's entry throttle, so deleting the workflow deletes its claims
+  workflow   Workflow? @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflowId String?
+
+  // Window length; null holds the claim forever ("once ever")
+  windowSeconds Int?
+
+  // When the notification may be sent again; null while held forever
+  expiresAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, key, recipientKey]) // Enforces the guarantee; the claim races on this constraint
+  @@index([emailId]) // Re-anchor and release look the claim up by its email
+  @@index([workflowId]) // Cascade from a deleted workflow
+  @@index([contactId]) // Cascade from a deleted contact without scanning every claim
+  @@index([expiresAt]) // Supports the cleanup job's expired-claim sweep
+  @@map("throttle_claims")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum ProjectDisabledReason {
+  PAYMENT_FAILED // Subscription renewal payment failed
+  EMAIL_REPUTATION // Bounce or complaint rate thresholds exceeded
+  PHISHING_DETECTED // Phishing content detected by LLM scan
+  CARD_VERIFICATION_FAILED // Card hard-declined the off-session verification charge
+  CARD_VERIFICATION_REQUIRED // Verification needs the customer (SCA, soft decline); paused until they update the card
+  MANUAL // Disabled by support/admin (e.g. directly in DB)
+}
+
+enum CardVerificationStatus {
+  PENDING // Off-session charge queued or in flight
+  VERIFIED // Card accepted a merchant-initiated charge
+  REQUIRES_ACTION // SCA demanded or soft decline. Sending paused until the owner updates the card.
+  // The sweep also parks stalled verifications here, without pausing them.
+  FAILED // Hard decline. Sending paused until the owner updates the card.
+}
+
+enum MfaFactorType {
+  TOTP
+}
+
+enum AuthMethod {
+  PASSWORD
+  GOOGLE_OAUTH
+  GITHUB_OAUTH
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum TemplateType {
+  TRANSACTIONAL
+  MARKETING
+  HEADLESS
+}
+
+enum TrackingMode {
+  ENABLED // Track opens and clicks for all emails
+  DISABLED // No tracking for any emails
+  MARKETING_ONLY // Track only marketing/campaign emails, not transactional
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  CANCELLED
+}
+
+enum CampaignAudienceType {
+  ALL // All contacts
+  FILTERED // Based on audienceCondition
+  SEGMENT // Predefined segment
+}
+
+enum WorkflowTriggerType {
+  EVENT // Triggered by an event (e.g., user.signup)
+  MANUAL // Manually started via API
+  SCHEDULE // Runs on a schedule (cron)
+}
+
+enum WorkflowStepType {
+  TRIGGER // Entry point
+  SEND_EMAIL // Send an email
+  DELAY // Wait for X time
+  WAIT_FOR_EVENT // Wait for specific event (with timeout)
+  CONDITION // If/else branching
+  EXIT // Early exit point
+  WEBHOOK // Call external webhook
+  UPDATE_CONTACT // Update contact fields
+}
+
+enum WorkflowExecutionStatus {
+  RUNNING // Currently executing
+  WAITING // Waiting for event or delay
+  COMPLETED // Finished normally
+  EXITED // Exited early (via EXIT step)
+  FAILED // Failed with error
+  CANCELLED // Manually cancelled
+}
+
+// ============================================
+// API REQUEST LOGGING
+// ============================================
+
+model ApiRequest {
+  id String @id // Request ID (UUID from X-Request-ID header)
+
+  // Request metadata
+  method     String // HTTP method (GET, POST, etc.)
+  path       String // Request path (/v1/send, /contacts, etc.)
+  statusCode Int // HTTP response status code
+  duration   Int // Response time in milliseconds
+
+  // Authentication context
+  projectId String? // Project that made the request (if authenticated)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  userId    String? // User that made the request (if JWT auth)
+  authType  String? // "apiKey" or "jwt"
+
+  // Request details
+  ip        String? // Client IP address
+  userAgent String? // User-Agent header
+
+  // Error information (if status >= 400)
+  errorCode    String? // Machine-readable error code (VALIDATION_ERROR, etc.)
+  errorMessage String? // Human-readable error message
+
+  // Size tracking (for analytics)
+  requestSize  Int? // Request body size in bytes
+  responseSize Int? // Response body size in bytes
+
+  // Timestamps
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt(sort: Desc)]) // Query requests by project, most recent first
+  @@index([userId, createdAt(sort: Desc)]) // Query requests by user
+  @@index([statusCode, createdAt(sort: Desc)]) // Query errors (WHERE statusCode >= 400)
+  @@index([path, createdAt(sort: Desc)]) // Query by endpoint
+  @@index([createdAt(sort: Desc)]) // General time-based queries
+  @@index([projectId, statusCode, createdAt(sort: Desc)]) // Composite for project error queries
+  @@map("api_requests")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum StepExecutionStatus {
+  PENDING // Not yet started
+  SCHEDULED // Scheduled for future execution (DELAY)
+  WAITING // Waiting for event (WAIT_FOR_EVENT)
+  RUNNING // Currently executing
+  COMPLETED // Successfully completed
+  SKIPPED // Skipped (e.g., condition not met)
+  FAILED // Failed with error
+}
+
+enum SegmentType {
+  DYNAMIC // Filter-based segment evaluated against contacts at query time
+  STATIC // Manually curated list of contacts managed via memberships
+}
+
+enum EmailSourceType {
+  TRANSACTIONAL // Sent via API call
+  CAMPAIGN // Sent as part of broadcast
+  WORKFLOW // Sent via workflow automation
+  INBOUND // Received via SES inbound
+}
+
+enum EmailStatus {
+  SCHEDULED // Accepted with `delivery.at`, waiting for its time
+  CANCELLED // Scheduled, then cancelled before it was sent
+  PENDING // Queued for sending
+  SENDING // Currently being sent
+  SENT // Successfully sent to provider
+  DELIVERED // Confirmed delivered
+  RECEIVED // Received by platform (inbound)
+  OPENED // Recipient opened email
+  CLICKED // Recipient clicked link
+  BOUNCED // Bounced (hard or soft)
+  COMPLAINED // Marked as spam
+  FAILED // Failed to send
+}

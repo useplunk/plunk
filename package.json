@@ -1,41 +1,54 @@
 {
-	"name": "plunk",
-	"version": "1.3.6",
-	"private": true,
-	"license": "agpl-3.0",
-	"workspaces": {
-		"packages": [
-			"packages/*"
-		]
-	},
-	"engines": {
-		"npm": ">=6.14.x",
-		"yarn": "4.3.x",
-		"node": ">=18.x"
-	},
-	"devDependencies": {
-		"@biomejs/biome": "^1.8.3",
-		"lerna": "^8.1.6",
-		"prisma": "^5.17.0",
-		"rimraf": "^5.0.9"
-	},
-	"dependencies": {
-		"@prisma/client": "^5.17.0"
-	},
-	"scripts": {
-		"dev:api": "yarn workspace @plunk/api dev",
-		"dev:dashboard": "yarn workspace @plunk/dashboard dev",
-		"dev:shared": "yarn workspace @plunk/shared dev",
-		"build:api": "yarn build:shared && yarn workspace @plunk/api build",
-		"build:dashboard": "yarn build:shared && yarn workspace @plunk/dashboard build",
-		"build:shared": "yarn generate && yarn workspace @plunk/shared build",
-		"clean": "rimraf node_modules yarn.lock && yarn add lerna -DW && lerna run clean",
-		"preinstall": "node tools/preinstall.js",
-		"migrate": "prisma migrate dev",
-		"migrate:deploy": "prisma migrate deploy",
-		"generate": "prisma generate",
-		"services:up": "docker compose -f docker-compose.dev.yml up -d",
-		"services:down": "docker compose -f docker-compose.dev.yml down"
-	},
-	"packageManager": "yarn@4.3.0"
+  "name": "plunk",
+  "version": "0.19.0",
+  "private": true,
+  "scripts": {
+    "build": "turbo build",
+    "start": "turbo start",
+    "dev": "turbo dev",
+    "lint": "turbo lint",
+    "clean": "turbo clean --concurrency 20 && rimraf node_modules .turbo",
+    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "services:up": "docker compose -f docker/docker-compose.dev.yml up -d",
+    "services:down": "docker compose -f docker/docker-compose.dev.yml down",
+    "test": "vitest",
+    "test:watch": "vitest --watch",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest --coverage",
+    "test:run": "vitest run"
+  },
+  "resolutions": {
+    "fumadocs-core": "16.19.9"
+  },
+  "//zod": "apps/mcp needs zod 4 (the MCP SDK requires it) while the rest of the monorepo is on zod 3. Declaring zod 3 here keeps it as the hoisted root copy so packages that import zod without declaring it — @hookform/resolvers in web, and anything else that relies on hoisting — keep resolving 3. zod 4 nests under apps/mcp. Remove this only when the whole repo moves to zod 4.",
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@formatjs/cli": "^6.7.4",
+    "@types/supertest": "^6.0.3",
+    "@vitest/coverage-v8": "^4.0.14",
+    "@vitest/ui": "^4.0.14",
+    "dotenv": "^17.0.1",
+    "eslint": "^9.27.0",
+    "eslint-config-next": "^16.0.1",
+    "eslint-config-prettier": "^10.1.5",
+    "eslint-plugin-import": "^2.31.0",
+    "form-data": "^4.0.6",
+    "prettier": "^3.5.3",
+    "rimraf": "^6.1.2",
+    "supertest": "^7.1.4",
+    "turbo": "^2.6.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.48.0",
+    "vitest": "^4.1.11",
+    "vitest-mock-extended": "^3.1.0",
+    "zod": "^3.23.8"
+  },
+  "engines": {
+    "node": ">=24.22.1"
+  },
+  "packageManager": "yarn@4.9.1",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }
