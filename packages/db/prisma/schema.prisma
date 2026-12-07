@@ -117,6 +117,10 @@ model Project {
   // Localization
   language String @default("en") // Language code for customer-facing content (ISO 639-1)
 
+  // IP allowlist: when enabled, secret API keys and SMTP credentials only work from these ranges
+  ipWhitelistingEnabled Boolean            @default(false)
+  ipAllowlist           IpAllowlistEntry[]
+
   // Relations
   members     Membership[]
   contacts    Contact[]
@@ -179,6 +183,29 @@ model Domain {
   @@index([projectId])
   @@index([projectId, verified])
   @@map("domains")
+}
+
+/// A CIDR range allowed to use a project's secret API key and SMTP credentials.
+/// Only enforced while Project.ipWhitelistingEnabled is true; dashboard sessions
+/// and public keys are never affected.
+model IpAllowlistEntry {
+  id String @id @default(uuid())
+
+  // Stored in canonical form: "203.0.113.4/32" or "2001:db8::/32"
+  cidr        String
+  description String?
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, cidr])
+  @@index([projectId])
+  @@map("ip_allowlist_entries")
 }
 
 // ============================================
