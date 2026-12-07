@@ -215,7 +215,7 @@ export class ActivityService {
           projectId,
           createdAt: dateFilter,
           // Received (INBOUND) emails are not sent by the project and can never be opened or clicked
-          sourceType: {not: 'INBOUND'},
+          sourceType: {not: EmailSourceType.INBOUND},
         },
         // _all rather than id: COUNT(*) can be served from emails_projectId_createdAt_stats_idx
         // alone, COUNT("id") would need every row fetched since id is not in that index
