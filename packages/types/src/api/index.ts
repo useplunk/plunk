@@ -8,3 +8,4 @@ export * from './membership.js';
 export * from './user.js';
 export * from './verification.js';
 export * from './workflow.js';
+export * from './apiKey.js';

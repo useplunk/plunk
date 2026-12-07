@@ -1,11 +1,13 @@
 import {Prisma} from '@plunk/db';
-import type {ApiKeyPermissions} from '@plunk/shared';
-import {hashApiKey, lastFour, parseApiKey} from '@plunk/shared/api-keys';
+import type {ApiKeyPermissions, ApiKeyRollWindow} from '@plunk/shared';
+import {API_KEY_ROLL_WINDOW_MS, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
+import {generateApiKey, hashApiKey, lastFour, parseApiKey} from '@plunk/shared/api-keys';
+import type {ApiKeyList, ApiKeyMetadata, ApiKeyWithSecret} from '@plunk/types';
 import signale from 'signale';
 
 import {prisma} from '../database/prisma.js';
 import {redis, REDIS_ONE_MINUTE} from '../database/redis.js';
-import {ErrorCode, HttpException} from '../exceptions/index.js';
+import {BadRequest, ConflictError, ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
 import {Keys} from './keys.js';
 
 /** What authentication needs about a key, cached by hash. Dates are ISO strings once cached. */
@@ -37,6 +39,56 @@ const LAST_USED_THROTTLE_SECONDS = 5 * 60;
 
 export const NOT_A_SECRET_KEY_MESSAGE =
   'Invalid secret API key. This endpoint requires a secret key (sk_*), not a public key.';
+
+const METADATA_SELECT = {
+  id: true,
+  name: true,
+  lastFour: true,
+  format: true,
+  fullAccess: true,
+  permissions: true,
+  domainRestricted: true,
+  domains: {select: {domain: {select: {id: true, domain: true}}}},
+  expiresAt: true,
+  createdAt: true,
+  createdByEmail: true,
+  lastUsedAt: true,
+  revokedAt: true,
+  revokedByEmail: true,
+  revokeReason: true,
+  replacedById: true,
+} satisfies Prisma.ApiKeySelect;
+
+type MetadataRow = Prisma.ApiKeyGetPayload<{select: typeof METADATA_SELECT}>;
+
+function present(row: MetadataRow): ApiKeyMetadata {
+  return {
+    ...row,
+    permissions: (row.permissions ?? {}) as ApiKeyMetadata['permissions'],
+    domains: row.domains.map(d => d.domain).sort((a, b) => a.domain.localeCompare(b.domain)),
+    expiresAt: row.expiresAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+    revokedAt: row.revokedAt?.toISOString() ?? null,
+  };
+}
+
+/** Usable keys: not revoked and not past their expiry. */
+function activeWhere(projectId: string, now = new Date()): Prisma.ApiKeyWhereInput {
+  return {projectId, revokedAt: null, OR: [{expiresAt: null}, {expiresAt: {gt: now}}]};
+}
+
+export interface Actor {
+  id: string;
+  email: string;
+}
+
+export interface ApiKeyScopeInput {
+  fullAccess: boolean;
+  permissions?: ApiKeyPermissions;
+  /** null: any domain of the project */
+  domainIds?: string[] | null;
+}
 
 function formatDate(iso: string): string {
   return new Date(iso).toISOString().slice(0, 10);
@@ -216,4 +268,266 @@ export class ApiKeyService {
 
     return {revoked: revoked.length, inserted};
   }
+
+  public static async list(projectId: string, status: 'active' | 'revoked'): Promise<ApiKeyList> {
+    const now = new Date();
+    const active = activeWhere(projectId, now);
+    const inactive: Prisma.ApiKeyWhereInput = {projectId, NOT: active};
+
+    const [rows, activeCount, inactiveCount] = await Promise.all([
+      prisma.apiKey.findMany({
+        where: status === 'active' ? active : inactive,
+        select: METADATA_SELECT,
+        orderBy: status === 'active' ? {createdAt: 'desc'} : [{revokedAt: {sort: 'desc', nulls: 'last'}}, {expiresAt: 'desc'}],
+        take: status === 'active' ? MAX_ACTIVE_API_KEYS * 2 : 200,
+      }),
+      prisma.apiKey.count({where: active}),
+      prisma.apiKey.count({where: inactive}),
+    ]);
+
+    return {keys: rows.map(present), counts: {active: activeCount, inactive: inactiveCount}};
+  }
+
+  public static async get(projectId: string, keyId: string): Promise<ApiKeyMetadata & {hash: string}> {
+    const row = await prisma.apiKey.findFirst({
+      where: {id: keyId, projectId},
+      select: {...METADATA_SELECT, hash: true},
+    });
+    if (!row) {
+      throw new NotFound('API key');
+    }
+    return {...present(row), hash: row.hash};
+  }
+
+  /** Domains a key may be limited to: verified domains of this project only. */
+  private static async assertDomains(projectId: string, domainIds: string[]): Promise<void> {
+    const unique = [...new Set(domainIds)];
+    const found = await prisma.domain.count({where: {id: {in: unique}, projectId, verified: true}});
+    if (found !== unique.length) {
+      throw new BadRequest('A key can only be limited to verified domains of this project.');
+    }
+  }
+
+  private static scopeData(scope: ApiKeyScopeInput) {
+    return {
+      fullAccess: scope.fullAccess,
+      permissions: (scope.fullAccess ? {} : (scope.permissions ?? {})) as Prisma.InputJsonValue,
+      domainRestricted: Array.isArray(scope.domainIds),
+    };
+  }
+
+  public static async create(
+    projectId: string,
+    actor: Actor,
+    input: ApiKeyScopeInput & {name: string; expiresAt?: Date | null},
+  ): Promise<ApiKeyWithSecret> {
+    if (input.domainIds) {
+      await this.assertDomains(projectId, input.domainIds);
+    }
+
+    const activeCount = await prisma.apiKey.count({where: activeWhere(projectId)});
+    if (activeCount >= MAX_ACTIVE_API_KEYS) {
+      throw new ConflictError(
+        `A project can have at most ${MAX_ACTIVE_API_KEYS} active API keys. Revoke one you no longer use first.`,
+      );
+    }
+
+    const key = generateApiKey();
+    const row = await prisma.apiKey.create({
+      data: {
+        projectId,
+        name: input.name,
+        hash: hashApiKey(key),
+        lastFour: lastFour(key),
+        format: 'V1',
+        ...this.scopeData(input),
+        expiresAt: input.expiresAt ?? null,
+        createdById: actor.id,
+        createdByEmail: actor.email,
+        domains: input.domainIds?.length ? {create: [...new Set(input.domainIds)].map(domainId => ({domainId}))} : undefined,
+      },
+      select: METADATA_SELECT,
+    });
+
+    return {...present(row), key};
+  }
+
+  /** The key as an edit would leave it, for deciding whether the edit widens it. */
+  public static nextScope(
+    current: ApiKeyMetadata,
+    input: {fullAccess?: boolean; permissions?: ApiKeyPermissions; domainIds?: string[] | null},
+  ) {
+    const fullAccess = input.fullAccess ?? current.fullAccess;
+    const permissions = fullAccess ? {} : ((input.permissions ?? current.permissions) as ApiKeyPermissions);
+    const domainRestricted = input.domainIds === undefined ? current.domainRestricted : input.domainIds !== null;
+    const domainIds =
+      input.domainIds === undefined ? current.domains.map(d => d.id) : (input.domainIds ?? []);
+    return {fullAccess, permissions, domainRestricted, domainIds};
+  }
+
+  public static async update(
+    projectId: string,
+    keyId: string,
+    input: {name?: string; fullAccess?: boolean; permissions?: ApiKeyPermissions; domainIds?: string[] | null},
+  ): Promise<ApiKeyMetadata> {
+    const current = await this.get(projectId, keyId);
+    this.assertUsable(current, 'edited');
+
+    if (input.domainIds) {
+      await this.assertDomains(projectId, input.domainIds);
+    }
+
+    const next = this.nextScope(current, input);
+
+    const row = await prisma.$transaction(async tx => {
+      if (input.domainIds !== undefined) {
+        await tx.apiKeyDomain.deleteMany({where: {apiKeyId: keyId}});
+        if (input.domainIds?.length) {
+          await tx.apiKeyDomain.createMany({data: [...new Set(input.domainIds)].map(domainId => ({apiKeyId: keyId, domainId}))});
+        }
+      }
+      return tx.apiKey.update({
+        where: {id: keyId},
+        data: {
+          name: input.name,
+          fullAccess: next.fullAccess,
+          permissions: next.permissions as Prisma.InputJsonValue,
+          domainRestricted: next.domainRestricted,
+        },
+        select: METADATA_SELECT,
+      });
+    });
+
+    await this.invalidate([current.hash]);
+    return present(row);
+  }
+
+  private static assertUsable(key: ApiKeyMetadata, action: 'edited' | 'rolled' | 'revoked'): void {
+    if (key.revokedAt) {
+      throw new ConflictError(`This key was revoked and can't be ${action}.`);
+    }
+    if (action !== 'revoked' && key.replacedById) {
+      throw new ConflictError(`This key was already rolled and can't be ${action}. Use its replacement.`);
+    }
+    if (action !== 'revoked' && key.expiresAt && new Date(key.expiresAt).getTime() <= Date.now()) {
+      throw new ConflictError(`This key has expired and can't be ${action}.`);
+    }
+  }
+
+  /**
+   * Replaces a key with a new one that has the same name, access and domains. The old key keeps
+   * working until the chosen window ends (never later than it would have anyway). The new key's
+   * expiry is the old key's original lifetime, counted from now.
+   */
+  public static async roll(
+    projectId: string,
+    keyId: string,
+    actor: Actor,
+    window: ApiKeyRollWindow,
+  ): Promise<{replaced: ApiKeyMetadata; key: ApiKeyWithSecret}> {
+    const current = await this.get(projectId, keyId);
+    this.assertUsable(current, 'rolled');
+
+    const now = Date.now();
+    const lifetime = current.expiresAt ? new Date(current.expiresAt).getTime() - new Date(current.createdAt).getTime() : null;
+    const windowEnd = now + API_KEY_ROLL_WINDOW_MS[window];
+    const oldExpiry = current.expiresAt ? Math.min(windowEnd, new Date(current.expiresAt).getTime()) : windowEnd;
+
+    const key = generateApiKey();
+
+    const [created, replaced] = await prisma.$transaction(async tx => {
+      const created = await tx.apiKey.create({
+        data: {
+          projectId,
+          name: current.name,
+          hash: hashApiKey(key),
+          lastFour: lastFour(key),
+          format: 'V1',
+          fullAccess: current.fullAccess,
+          permissions: current.permissions as Prisma.InputJsonValue,
+          domainRestricted: current.domainRestricted,
+          expiresAt: lifetime !== null ? new Date(now + lifetime) : null,
+          createdById: actor.id,
+          createdByEmail: actor.email,
+          domains: current.domains.length ? {create: current.domains.map(d => ({domainId: d.id}))} : undefined,
+        },
+        select: METADATA_SELECT,
+      });
+
+      // Conditional on not being rolled yet, so two rolls racing can't both succeed.
+      const {count} = await tx.apiKey.updateMany({
+        where: {id: keyId, replacedById: null, revokedAt: null},
+        data: {replacedById: created.id, expiresAt: new Date(oldExpiry)},
+      });
+      if (count !== 1) {
+        throw new ConflictError('This key was already rolled or revoked.');
+      }
+
+      if (current.format === 'LEGACY') {
+        await this.clearLegacySecret(tx, projectId, current.hash);
+      }
+
+      const replaced = await tx.apiKey.findUniqueOrThrow({where: {id: keyId}, select: METADATA_SELECT});
+      return [created, replaced] as const;
+    });
+
+    await this.invalidate([current.hash]);
+    return {replaced: present(replaced), key: {...present(created), key}};
+  }
+
+  public static async revoke(projectId: string, keyId: string, actor: Actor, reason?: string): Promise<ApiKeyMetadata> {
+    const current = await this.get(projectId, keyId);
+    this.assertUsable(current, 'revoked');
+
+    const row = await prisma.$transaction(async tx => {
+      const {count} = await tx.apiKey.updateMany({
+        where: {id: keyId, revokedAt: null},
+        data: {revokedAt: new Date(), revokedById: actor.id, revokedByEmail: actor.email, revokeReason: reason || null},
+      });
+      if (count !== 1) {
+        throw new ConflictError("This key was revoked and can't be revoked.");
+      }
+
+      if (current.format === 'LEGACY') {
+        await this.clearLegacySecret(tx, projectId, current.hash);
+      }
+
+      return tx.apiKey.findUniqueOrThrow({where: {id: keyId}, select: METADATA_SELECT});
+    });
+
+    await this.invalidate([current.hash]);
+    return present(row);
+  }
+
+  /**
+   * Release A: once the migrated Default key is revoked or rolled, its plaintext copy in
+   * projects.secret goes too, so rolling back to an old container can't bring it back.
+   */
+  private static async clearLegacySecret(tx: Prisma.TransactionClient, projectId: string, hash: string) {
+    await tx.$executeRaw`
+      UPDATE "projects" SET "secret" = NULL, "updatedAt" = now()
+      WHERE "id" = ${projectId} AND "secret" IS NOT NULL
+        AND encode(sha256(convert_to("secret", 'UTF8')), 'hex') = ${hash}
+    `;
+  }
+
+  /**
+   * Keys that stop working within `withinDays`, not yet warned about. Rolled keys are left out:
+   * their replacement already exists and the roll itself set the date.
+   */
+  public static async findExpiringUnwarned(withinDays: number, take: number) {
+    const now = new Date();
+    return prisma.apiKey.findMany({
+      where: {
+        revokedAt: null,
+        replacedById: null,
+        expiryWarnedAt: null,
+        expiresAt: {gt: now, lte: new Date(now.getTime() + withinDays * 24 * 60 * 60 * 1000)},
+      },
+      select: {id: true, projectId: true, name: true, expiresAt: true},
+      orderBy: {expiresAt: 'asc'},
+      take,
+    });
+  }
+
 }

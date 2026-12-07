@@ -1,7 +1,8 @@
 import {randomBytes} from 'node:crypto';
 
 import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '@overnightjs/core';
-import {BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
+import {ApiKeySchemas, BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
+import type {StepUpResult} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
 
 import {
@@ -17,8 +18,10 @@ import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
 import {BadRequest, ErrorCode, HttpException, NotAuthenticated, NotFound, RateLimitError} from '../exceptions/index.js';
 import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
+import {recordStepUp} from '../middleware/stepUp.js';
 import {AuthService} from '../services/AuthService.js';
 import {BillingLimitService} from '../services/BillingLimitService.js';
+import {MfaService} from '../services/MfaService.js';
 import {VERIFICATION_AMOUNT} from '../services/CardVerificationService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {NtfyService} from '../services/NtfyService.js';
@@ -188,6 +191,32 @@ export class Users {
       .status(200)
       .cookie(UserService.COOKIE_NAME, '', UserService.cookieOptions(new Date()))
       .json({success: true, message: 'Account deleted successfully'});
+  }
+
+  /**
+   * Answer a second-factor prompt before a sensitive action (API keys, adding or promoting
+   * members). Opens a five-minute window for this session only. Wrong codes count against the
+   * same limit as sign-in.
+   */
+  @Post('@me/step-up')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  @CatchAsync
+  public async stepUp(req: Request, res: Response, _next: NextFunction) {
+    const userId = res.locals.auth.userId!;
+    const {code} = ApiKeySchemas.stepUp.parse(req.body);
+
+    if (!(await MfaService.isEnabled(userId))) {
+      throw new BadRequest('Two-factor authentication is not turned on for your account.');
+    }
+
+    const result = await MfaService.verifySecondFactor(userId, code);
+    if (!result.ok) {
+      throw new BadRequest('That code didn’t work. Try the newest one.');
+    }
+
+    const expiresAt = await recordStepUp(req);
+    const response: StepUpResult = {expiresAt: expiresAt.toISOString()};
+    return res.json(response);
   }
 
   @Get('@me/projects')

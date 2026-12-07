@@ -67,3 +67,12 @@ export interface ScheduledEmailSweepJobData {
 export interface ContactFieldsJobData {
   projectId: string;
 }
+
+/**
+ * Job data for the daily API key expiry reminder
+ * Used by: apiKeyExpiryQueue worker
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface ApiKeyExpiryJobData {
+  // Empty - warns admins about keys that expire within 7 days
+}

@@ -9,6 +9,7 @@
 import {Worker} from 'bullmq';
 import signale from 'signale';
 
+import {createApiKeyExpiryWorker} from './api-key-expiry-processor.js';
 import {createApiRequestCleanupWorker} from './api-request-cleanup-processor.js';
 import {buildBackgroundIndexes} from './background-index-builder.js';
 import {createIdempotencyKeyCleanupWorker} from './idempotency-key-cleanup-processor.js';
@@ -112,6 +113,10 @@ async function startWorkers() {
     const cardVerificationSweepWorker = createCardVerificationSweepWorker();
     workers.push({name: 'card-verification-sweep', worker: cardVerificationSweepWorker});
     signale.success('[WORKER] Card verification sweep worker started');
+
+    const apiKeyExpiryWorker = createApiKeyExpiryWorker();
+    workers.push({name: 'api-key-expiry', worker: apiKeyExpiryWorker});
+    signale.success('[WORKER] API key expiry worker started');
 
     signale.success('[WORKER] All workers started successfully');
 

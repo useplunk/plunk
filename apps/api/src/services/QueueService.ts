@@ -3,6 +3,7 @@ import {type Job, Queue} from 'bullmq';
 import type {RedisOptions} from 'ioredis';
 import signale from 'signale';
 import type {
+  ApiKeyExpiryJobData,
   ApiRequestCleanupJobData,
   BulkContactActionJobData,
   BulkContactActionSelector,
@@ -129,6 +130,19 @@ export const domainVerificationQueue = new Queue<DomainVerificationJobData>('dom
 });
 
 export const apiRequestCleanupQueue = new Queue<ApiRequestCleanupJobData>('api-request-cleanup', {
+  connection: redisConnection,
+  defaultJobOptions: {
+    attempts: 2,
+    backoff: {
+      type: 'exponential',
+      delay: 30000,
+    },
+    removeOnComplete: 5,
+    removeOnFail: 20,
+  },
+});
+
+export const apiKeyExpiryQueue = new Queue<ApiKeyExpiryJobData>('api-key-expiry', {
   connection: redisConnection,
   defaultJobOptions: {
     attempts: 2,

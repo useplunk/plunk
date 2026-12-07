@@ -811,6 +811,10 @@ const requirePermissionsWhenCustom = (
 };
 
 export const ApiKeySchemas = {
+  keyParams: z.object({
+    id: uuid,
+    keyId: uuid,
+  }),
   list: z.object({
     status: z.enum(['active', 'revoked']).default('active'),
   }),

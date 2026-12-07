@@ -50,6 +50,7 @@ import {Config} from './controllers/Config.js';
 import {prisma} from './database/prisma.js';
 import {ErrorCode, type FieldError, HttpException, ValidationError} from './exceptions/index.js';
 import {
+  apiKeyExpiryQueue,
   apiRequestCleanupQueue,
   campaignStatsSweepQueue,
   domainVerificationQueue,
@@ -510,6 +511,20 @@ void prisma.$connect().then(async () => {
   );
 
   signale.info('[BACKGROUND-JOB] API request cleanup scheduled (BullMQ repeatable job, runs daily at 3 AM)');
+
+  // Daily: warns admins once about secret keys that expire within 7 days
+  await apiKeyExpiryQueue.add(
+    'warn-expiring-api-keys',
+    {},
+    {
+      repeat: {
+        pattern: '0 9 * * *', // Daily at 9 AM
+      },
+      jobId: 'api-key-expiry-repeatable', // Fixed ID to prevent duplicates
+    },
+  );
+
+  signale.info('[BACKGROUND-JOB] API key expiry reminder scheduled (BullMQ repeatable job, runs daily at 9 AM)');
 
   // Runs hourly: expiry is what makes a key reusable, so the sweep should track the TTL
   await idempotencyKeyCleanupQueue.add(
