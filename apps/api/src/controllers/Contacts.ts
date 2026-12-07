@@ -6,6 +6,7 @@ import type {BulkContactActionSelector, ContactSubscriptionStatus} from '@plunk/
 import {CONTACT_SUBSCRIPTION_STATUSES} from '@plunk/types';
 import signale from 'signale';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {requirePermission} from '../middleware/permissions.js';
 import {contactWriteRateLimit} from '../middleware/rateLimit.js';
 import {HttpException} from '../exceptions/index.js';
 import {ContactFieldService} from '../services/ContactFieldService.js';
@@ -48,7 +49,7 @@ export class Contacts {
    * List all contacts for the authenticated project with cursor-based pagination
    */
   @Get('')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -87,7 +88,7 @@ export class Contacts {
    * Returns field names with inferred types (string, number, boolean, date)
    */
   @Get('fields')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getAvailableFields(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -108,7 +109,7 @@ export class Contacts {
    * Example: /contacts/fields/data.plan/values or /contacts/fields/subscribed/values
    */
   @Get('fields/:field/values')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getFieldValues(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -141,7 +142,7 @@ export class Contacts {
    * Get a specific contact by ID
    */
   @Get(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -161,7 +162,7 @@ export class Contacts {
    * Create or update a contact (upsert)
    */
   @Post('')
-  @Middleware([requireAuth, requireEmailVerified, contactWriteRateLimit])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified, contactWriteRateLimit])
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -191,7 +192,7 @@ export class Contacts {
    * Update a contact
    */
   @Patch(':id')
-  @Middleware([requireAuth, requireEmailVerified, contactWriteRateLimit])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified, contactWriteRateLimit])
   @CatchAsync
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -212,7 +213,7 @@ export class Contacts {
    * Delete a contact
    */
   @Delete(':id')
-  @Middleware([requireAuth, requireEmailVerified, contactWriteRateLimit])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified, contactWriteRateLimit])
   @CatchAsync
   public async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -365,7 +366,7 @@ export class Contacts {
    * Bulk-check which emails already exist in the project (max 500)
    */
   @Post('lookup')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async lookup(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -389,7 +390,7 @@ export class Contacts {
    * Import contacts from CSV file
    */
   @Post('import')
-  @Middleware([requireAuth, upload.single('file')])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), upload.single('file')])
   @CatchAsync
   public async importCsv(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -422,7 +423,7 @@ export class Contacts {
    * Get import job status
    */
   @Get('import/:jobId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getImportStatus(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -454,7 +455,7 @@ export class Contacts {
    * Returns information about where the field is used and whether it can be safely deleted
    */
   @Get('fields/:field/usage')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getFieldUsage(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -481,7 +482,7 @@ export class Contacts {
    * Only works if the field is not used in any segments or campaigns
    */
   @Delete('fields/:field')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
   @CatchAsync
   public async deleteField(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -507,7 +508,7 @@ export class Contacts {
    * Queue bulk subscribe operation
    */
   @Post('bulk-subscribe')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
   @CatchAsync
   public async bulkSubscribe(req: Request, res: Response, _next: NextFunction) {
     return queueBulkAction(req, res, 'subscribe');
@@ -518,7 +519,7 @@ export class Contacts {
    * Queue bulk unsubscribe operation
    */
   @Post('bulk-unsubscribe')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
   @CatchAsync
   public async bulkUnsubscribe(req: Request, res: Response, _next: NextFunction) {
     return queueBulkAction(req, res, 'unsubscribe');
@@ -529,7 +530,7 @@ export class Contacts {
    * Queue bulk delete operation
    */
   @Post('bulk-delete')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
   @CatchAsync
   public async bulkDelete(req: Request, res: Response, _next: NextFunction) {
     return queueBulkAction(req, res, 'delete');
@@ -540,7 +541,7 @@ export class Contacts {
    * Get bulk action job status
    */
   @Get('bulk/:jobId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getBulkActionStatus(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;

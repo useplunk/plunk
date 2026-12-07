@@ -39,6 +39,7 @@ interface SendEmailParams {
   recipientEmail?: string; // Optional custom recipient email (overrides contact.email)
   isTransactional?: boolean; // Override source type to TRANSACTIONAL (e.g. for transactional campaigns)
   scheduledFor?: Date; // Transactional only: hold the email until then (`delivery.at`)
+  apiKeyId?: string; // Transactional only: the secret key that sent it (/v1/send, SMTP)
 }
 
 /**
@@ -97,6 +98,7 @@ export class EmailService {
         templateId: params.templateId,
         status: params.scheduledFor ? EmailStatus.SCHEDULED : EmailStatus.PENDING,
         scheduledFor: params.scheduledFor,
+        apiKeyId: params.apiKeyId,
       },
     });
 

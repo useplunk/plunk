@@ -3,6 +3,7 @@ import {ActionSchemas} from '@plunk/shared';
 import type {SendEmailResult} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
 import {requirePublicKey, requireSecretKey} from '../middleware/auth.js';
+import {requirePermission} from '../middleware/permissions.js';
 import {idempotency} from '../middleware/idempotency.js';
 import {sendRateLimit, trackRateLimit} from '../middleware/rateLimit.js';
 import {prisma} from '../database/prisma.js';
@@ -181,7 +182,7 @@ export class Actions {
    * }
    */
   @Post('send')
-  @Middleware([requireSecretKey, sendRateLimit, idempotency])
+  @Middleware([requireSecretKey, requirePermission('emails', 'write'), sendRateLimit, idempotency])
   @CatchAsync
   public async send(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -271,7 +272,7 @@ export class Actions {
       );
     }
 
-    await DomainService.verifyEmailDomain(emailFrom, auth.projectId);
+    await DomainService.verifyEmailDomain(emailFrom, auth.projectId, auth.domainRestriction);
 
     const replyToEmail = emailReplyTo;
 
@@ -386,6 +387,7 @@ export class Actions {
           attachments: attachments || undefined,
           templateId: templateId,
           scheduledFor,
+          apiKeyId: auth.apiKeyId,
         });
       } catch (error) {
         // Refused (billing limit, marketing template to an unsubscribed contact): nothing was
@@ -460,7 +462,7 @@ export class Actions {
    * }
    */
   @Post('verify')
-  @Middleware([requireSecretKey])
+  @Middleware([requireSecretKey, requirePermission('emails', 'write')])
   @CatchAsync
   public async verify(req: Request, res: Response, _next: NextFunction) {
     // Zod validation - errors automatically handled by global error handler

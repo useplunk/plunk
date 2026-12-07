@@ -2,10 +2,11 @@ import React from 'react';
 import signale from 'signale';
 import {getDomain} from 'tldts';
 import {DomainUnverifiedEmail, DomainVerifiedEmail, sendPlatformEmail} from '@plunk/email';
+import type {ApiKeyDomainRestriction} from '@plunk/types';
 import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {redis, wrapRedis} from '../database/redis.js';
-import {HttpException} from '../exceptions/index.js';
+import {ErrorCode, HttpException} from '../exceptions/index.js';
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
@@ -312,37 +313,36 @@ export class DomainService {
   }
 
   /**
-   * Verify that an email domain belongs to the specified project and is verified
+   * Verify that an email domain belongs to the specified project and is verified, and, for an API key
+   * with a sending-domain limit, that the key may send from it.
    * @param email Full email address (e.g., "hello@example.com")
    * @param projectId Project ID to verify ownership
+   * @param restriction The calling key's domain limit (`res.locals.auth.domainRestriction`); null or
+   *   undefined when there is none (dashboard sessions, unrestricted keys)
    * @returns The verified domain object
-   * @throws HttpException if domain not found, not owned by project, or not verified
+   * @throws HttpException if domain not found in the project, not verified, or not allowed for the key
    */
-  public static async verifyEmailDomain(email: string, projectId: string) {
+  public static async verifyEmailDomain(
+    email: string,
+    projectId: string,
+    restriction?: ApiKeyDomainRestriction | null,
+  ) {
     const emailParts = email.split('@');
     if (emailParts.length !== 2) {
       throw new HttpException(400, 'Invalid email format');
     }
 
-    const domainName = emailParts[1];
+    const domainName = emailParts[1]!;
 
-    const domain = await prisma.domain.findFirst({
-      where: {
-        domain: domainName,
-      },
+    // Scoped to the project: another project may have registered the same domain name.
+    const domain = await prisma.domain.findUnique({
+      where: {projectId_domain: {projectId, domain: domainName}},
     });
 
     if (!domain) {
       throw new HttpException(
         403,
-        `Domain "${domainName}" is not registered. Please add and verify this domain in your project settings.`,
-      );
-    }
-
-    if (domain.projectId !== projectId) {
-      throw new HttpException(
-        403,
-        `Domain "${domainName}" belongs to a different project. You cannot use this domain.`,
+        `Domain "${domainName}" is not registered in this project. Please add and verify this domain in your project settings.`,
       );
     }
 
@@ -353,7 +353,58 @@ export class DomainService {
       );
     }
 
+    if (restriction) {
+      await this.assertKeyMaySendFrom(domain.id, projectId, restriction);
+    }
+
     return domain;
+  }
+
+  /**
+   * Refuses a domain outside an API key's sending-domain limit. An empty limit (its last domain
+   * was deleted) refuses everything rather than opening the key up.
+   */
+  public static async assertKeyMaySendFrom(
+    domainId: string,
+    projectId: string,
+    restriction: ApiKeyDomainRestriction,
+  ): Promise<void> {
+    if (restriction.domainIds.includes(domainId)) {
+      return;
+    }
+
+    const allowed = restriction.domainIds.length
+      ? await prisma.domain.findMany({
+          where: {id: {in: restriction.domainIds}, projectId},
+          select: {domain: true},
+          orderBy: {domain: 'asc'},
+        })
+      : [];
+
+    const message = allowed.length
+      ? `This API key can only send from: ${allowed.map(d => d.domain).join(', ')}.`
+      : 'This API key cannot send from any domain: the domains it was limited to have been removed.';
+
+    throw new HttpException(403, message, ErrorCode.API_KEY_DOMAIN_NOT_ALLOWED);
+  }
+
+  /**
+   * For an API key with a sending-domain limit, checks every sender address an action would copy or
+   * send from (duplicates, enabling a workflow, starting an execution). Does nothing without a
+   * limit, so these actions behave as before for dashboard sessions and unrestricted keys.
+   */
+  public static async verifySenders(
+    senders: Iterable<string | null | undefined>,
+    projectId: string,
+    restriction?: ApiKeyDomainRestriction | null,
+  ): Promise<void> {
+    if (!restriction) {
+      return;
+    }
+    const unique = new Set([...senders].filter((s): s is string => !!s));
+    for (const sender of unique) {
+      await this.verifyEmailDomain(sender, projectId, restriction);
+    }
   }
 
   /**

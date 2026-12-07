@@ -444,6 +444,11 @@ describe('CampaignService', () => {
   });
 
   describe('send', () => {
+    // send() checks the sender domain for every caller; the factory sends from campaign@example.com
+    beforeEach(async () => {
+      await factories.createDomain({projectId, domain: 'example.com', verified: true});
+    });
+
     it('should throw error when campaign has no recipients', async () => {
       // Create campaign with no contacts in project
       const campaign = await factories.createCampaign({

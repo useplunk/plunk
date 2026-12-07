@@ -192,9 +192,10 @@ describe('Domain Verification and Ownership Tests', () => {
         data: {verified: true},
       });
 
-      // Try to use from different project
+      // Try to use from different project: the lookup is scoped to the project, so to project2
+      // the domain is simply not registered (and nothing says another project has it)
       await expect(DomainService.verifyEmailDomain(`sender@${domain}`, project2.id)).rejects.toThrow(
-        /belongs to a different project/i,
+        /not registered in this project/i,
       );
     });
 
