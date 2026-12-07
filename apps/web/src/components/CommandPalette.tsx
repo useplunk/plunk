@@ -19,6 +19,7 @@ import {
   Copy,
   FileText,
   FolderOpen,
+  KeyRound,
   Layers,
   LayoutDashboard,
   Megaphone,
@@ -202,13 +203,6 @@ export function CommandPalette() {
   const navigate = (href: string, label: string) => {
     void router.push(href);
     addRecentPage({label, href});
-    setOpen(false);
-  };
-
-  const copySecretKey = () => {
-    if (!activeProject?.secret) return;
-    void navigator.clipboard.writeText(activeProject.secret);
-    toast.success('Secret key copied');
     setOpen(false);
   };
 
@@ -407,13 +401,13 @@ export function CommandPalette() {
           <>
             <CommandSeparator />
             <CommandGroup heading="Developer">
-              {activeProject?.secret && (!shouldSearch || matches('copy secret key private developer', query)) && (
-                <CommandItem value="copy-secret-key-private-developer" onSelect={copySecretKey}>
-                  <Copy className="mr-3 h-4 w-4 text-neutral-400 shrink-0" />
-                  <span>Copy secret key</span>
-                  <span className="ml-auto font-mono text-xs text-neutral-400 truncate max-w-[120px]">
-                    {activeProject.secret.slice(0, 8)}…
-                  </span>
+              {(!shouldSearch || matches('manage api keys secret create roll revoke developer', query)) && (
+                <CommandItem
+                  value="manage-api-keys-secret-create-roll-revoke-developer"
+                  onSelect={() => navigate('/settings?tab=general#api-keys', 'API keys')}
+                >
+                  <KeyRound className="mr-3 h-4 w-4 text-neutral-400 shrink-0" />
+                  <span>Manage API keys</span>
                 </CommandItem>
               )}
               {activeProject?.public &&

@@ -87,10 +87,10 @@ export function isApiKeyWidening(current: KeyScope, next: KeyScope): boolean {
   return false;
 }
 
-/** "Full access" or "Custom · 4" for lists. */
+/** "Full access" or "Custom (4)" for lists, where 4 is the number of resources granted. */
 export function describeApiKeyAccess(key: {fullAccess: boolean; permissions: ApiKeyPermissions}): string {
   if (key.fullAccess) {
     return 'Full access';
   }
-  return `Custom · ${Object.keys(key.permissions).length}`;
+  return `Custom (${Object.keys(key.permissions).length})`;
 }

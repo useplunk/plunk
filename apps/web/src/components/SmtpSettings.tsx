@@ -1,7 +1,6 @@
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@plunk/ui';
 import {Mail, Server} from 'lucide-react';
-import {ApiKeyDisplay} from './ApiKeyDisplay';
-import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
+import Link from 'next/link';
 
 interface SmtpSettingsProps {
   smtpConfig: {
@@ -13,7 +12,6 @@ interface SmtpSettingsProps {
 }
 
 export function SmtpSettings({smtpConfig}: SmtpSettingsProps) {
-  const {activeProject} = useActiveProject();
 
   if (!smtpConfig.enabled) {
     return (
@@ -124,14 +122,19 @@ export function SmtpSettings({smtpConfig}: SmtpSettingsProps) {
                   <p className="text-xs text-neutral-500 mt-1">Always use &quot;plunk&quot; as the username</p>
                 </div>
 
-                {activeProject && (
-                  <ApiKeyDisplay
-                    label="Password"
-                    value={activeProject.secret}
-                    description="Use your project secret key as the SMTP password"
-                    isSecret
-                  />
-                )}
+                <div>
+                  <span className="text-sm font-medium text-neutral-700 block mb-2">Password</span>
+                  <p className="text-sm text-neutral-600">
+                    Use one of your secret API keys. The key needs Emails: write, and only sends from the domains it
+                    allows.{' '}
+                    <Link
+                      href="/settings?tab=general#api-keys"
+                      className="font-medium text-neutral-900 underline underline-offset-2"
+                    >
+                      Manage API keys
+                    </Link>
+                  </p>
+                </div>
               </div>
             </div>
           </div>

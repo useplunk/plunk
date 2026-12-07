@@ -12,6 +12,7 @@ export function Segmented<T extends string>({
   onChange,
   label,
   size = 'sm',
+  quietValue,
 }: {
   /** Null when none of the options applies, e.g. a custom range is active */
   value: T | null;
@@ -20,6 +21,8 @@ export function Segmented<T extends string>({
   /** Accessible name for the group */
   label: string;
   size?: 'sm' | 'md';
+  /** An "off" option (e.g. None) that stays quiet when chosen, so the rows that are on stand out. */
+  quietValue?: T;
 }) {
   return (
     <div
@@ -39,7 +42,11 @@ export function Segmented<T extends string>({
             className={cn(
               'whitespace-nowrap rounded-[5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-1',
               size === 'sm' ? 'h-6 px-2 text-xs' : 'h-7 px-2.5 text-xs sm:text-sm',
-              active ? 'bg-neutral-900 text-white' : 'text-neutral-500 hover:text-neutral-900',
+              active
+                ? option.value === quietValue
+                  ? 'bg-neutral-100 text-neutral-700'
+                  : 'bg-neutral-900 text-white'
+                : 'text-neutral-500 hover:text-neutral-900',
             )}
           >
             {option.label}

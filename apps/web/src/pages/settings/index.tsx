@@ -36,7 +36,6 @@ import {
   CreditCard,
   Database,
   Globe,
-  KeyRound,
   Mail,
   RotateCcw,
   Settings as SettingsIcon,
@@ -51,7 +50,7 @@ import {BillingLimits} from '../../components/BillingLimits';
 import {BillingConsumption} from '../../components/BillingConsumption';
 import {BillingInvoices} from '../../components/BillingInvoices';
 import {UnpaidInvoiceBanner} from '../../components/UnpaidInvoiceBanner';
-import {ApiKeyDisplay} from '../../components/ApiKeyDisplay';
+import {ApiKeysSection} from '../../components/ApiKeysSection';
 import {SmtpSettings} from '../../components/SmtpSettings';
 import {DataManagementSettings} from '../../components/DataManagementSettings';
 import {TeamSettings} from '../../components/TeamSettings';
@@ -100,14 +99,14 @@ const buildTabs = (options: {billingEnabled: boolean; smtpEnabled: boolean}): Ta
 
 export default function Settings() {
   const router = useRouter();
-  const {activeProject, setActiveProject, updateActiveProject} = useActiveProject();
+  const {activeProject, updateActiveProject} = useActiveProject();
   const {mutate: projectsMutate} = useProjects();
   const {data: config} = useConfig();
   const {data: user} = useUser();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  type SettingsDialog = {type: 'none'} | {type: 'regenerate'} | {type: 'delete'} | {type: 'reset'};
+  type SettingsDialog = {type: 'none'} | {type: 'delete'} | {type: 'reset'};
   const [dialog, setDialog] = useState<SettingsDialog>({type: 'none'});
   const [isLoadingBilling, setIsLoadingBilling] = useState(false);
 
@@ -221,36 +220,6 @@ export default function Settings() {
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Couldn’t save your project settings. Try again.');
     }
-  };
-
-  const handleRegenerateKeys = async () => {
-    if (!activeProject) return;
-
-    try {
-      setErrorMessage(null);
-      setSuccessMessage(null);
-
-      const updatedProject = await network.fetch<typeof activeProject>(
-        'POST',
-        `/users/@me/projects/${activeProject.id}/regenerate-keys`,
-      );
-
-      setActiveProject(updatedProject);
-
-      await projectsMutate();
-
-      setSuccessMessage('API keys regenerated');
-      setDialog({type: 'none'});
-
-      setTimeout(() => setSuccessMessage(null), 3000);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Couldn’t regenerate your API keys. Try again.');
-      setDialog({type: 'none'});
-    }
-  };
-
-  const promptRegenerateKeys = () => {
-    setDialog({type: 'regenerate'});
   };
 
   const handleStartSubscription = async () => {
@@ -490,32 +459,14 @@ export default function Settings() {
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle>API keys</CardTitle>
-                      <CardDescription>Use these keys to integrate with the Plunk API</CardDescription>
-                    </div>
-                    <Button type="button" variant="outline" size="sm" onClick={promptRegenerateKeys}>
-                      Regenerate keys
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <ApiKeyDisplay
-                    label="Public key"
-                    value={activeProject.public}
-                    description="Use this key for client-side integrations"
-                  />
-                  <ApiKeyDisplay
-                    label="Secret key"
-                    value={activeProject.secret}
-                    description="Keep this key secure and never expose it publicly"
-                    isSecret
-                  />
-                </CardContent>
-              </Card>
+              <ApiKeysSection
+                project={activeProject}
+                canManage={currentUserRole === 'OWNER' || currentUserRole === 'ADMIN'}
+                onProjectChange={project => {
+                  updateActiveProject(project);
+                  void projectsMutate();
+                }}
+              />
 
               <Card className="border-red-200">
                 <CardHeader className="border-b border-red-100 bg-red-50">
@@ -733,18 +684,6 @@ export default function Settings() {
             </TabsContent>
           </Tabs>
         </div>
-
-        <ConfirmDialog
-          open={dialog.type === 'regenerate'}
-          onOpenChange={open => !open && setDialog({type: 'none'})}
-          onConfirm={handleRegenerateKeys}
-          title="Regenerate API keys?"
-          description="Your current keys stop working immediately. Every integration using them fails until you swap in the new ones."
-          icon={KeyRound}
-          confirmText="Regenerate keys"
-          loadingText="Regenerating…"
-          variant="destructive"
-        />
 
         <ConfirmDialog
           open={dialog.type === 'reset'}

@@ -23,6 +23,17 @@ interface ApiResponse {
   [key: string]: unknown;
 }
 
+/** A failed API call. `code` is the API's error code (e.g. STEP_UP_REQUIRED), when it sent one. */
+export class ApiError extends Error {
+  public constructor(
+    message: string,
+    public readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 export class network {
   public static async fetch<T, Schema extends TypedSchema | void = void>(
     method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'PATCH',
@@ -64,7 +75,7 @@ export class network {
       }
 
       const errorMessage = res.error?.message ?? res.message ?? 'Something went wrong!';
-      throw new Error(errorMessage);
+      throw new ApiError(errorMessage, res.error?.code);
     }
 
     return res as T;
