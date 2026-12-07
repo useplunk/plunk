@@ -320,6 +320,31 @@ describe('SecurityService', () => {
       expect(metrics.status).not.toHaveProperty('criticalByMetric');
     });
   });
+  describe('Received (inbound) emails', () => {
+    it('should leave received emails out of the denominator', async () => {
+      // Received mail is not sent by the project and never bounces: counting it would turn
+      // 6 bounces in 100 sent emails (a warning) into 6 in 600 (1%, no warning).
+      await createEmails(100, {bouncedCount: 6});
+      await prisma.email.createMany({
+        data: Array.from({length: 500}, (_, i) => ({
+          projectId,
+          contactId,
+          subject: `Inbound ${i}`,
+          body: '<p>received</p>',
+          from: 'sender@example.com',
+          status: EmailStatus.RECEIVED,
+          sourceType: EmailSourceType.INBOUND,
+        })),
+      });
+
+      const status = await SecurityService.getSecurityStatus(projectId);
+
+      expect(status.sevenDay.total).toBe(100);
+      expect(status.sevenDay.bounceRate).toBeCloseTo(6, 5);
+      expect(status.warnings.length).toBeGreaterThan(0);
+    });
+  });
+
   describe('SES mailbox simulator', () => {
     /**
      * Mail to `@simulator.amazonses.com` never leaves AWS, and AWS excludes it from its own
