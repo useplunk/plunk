@@ -29,6 +29,7 @@ import {createMeterWorker} from './meter-processor.js';
 import {createScheduledCampaignWorker} from './scheduled-processor.js';
 import {createSegmentCountWorker} from './segment-count-processor.js';
 import {createWorkflowWorker} from './workflow-processor-queue.js';
+import {ApiKeyService} from '../services/ApiKeyService.js';
 
 const workers: {name: string; worker: Worker}[] = [];
 
@@ -116,6 +117,16 @@ async function startWorkers() {
 
     // Not awaited: index builds can take a long time and must not hold up job processing
     void buildBackgroundIndexes();
+
+    // Release A: catch secrets regenerated on an old container while this release rolled out.
+    // Idempotent, so running it on every worker boot is safe. Remove with projects.secret.
+    void ApiKeyService.reconcileLegacySecrets()
+      .then(({revoked, inserted}) => {
+        if (revoked || inserted) {
+          signale.info(`[API-KEYS] Legacy secret check: revoked ${revoked} stale key(s), added ${inserted}`);
+        }
+      })
+      .catch(error => signale.error('[API-KEYS] Legacy secret check failed, will retry on next boot:', error));
   } catch (error) {
     signale.error('[WORKER] Failed to start workers:', error);
     process.exit(1);

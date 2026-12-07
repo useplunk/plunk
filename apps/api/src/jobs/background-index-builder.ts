@@ -44,6 +44,12 @@ interface StatisticsTarget {
 // Ordered cheapest first, so the quick wins land before the long emails build
 const INDEXES: BackgroundIndex[] = [
   {
+    // Requests made by one API key, most recent first. api_requests keeps 30 days, so this
+    // is small next to the emails builds, but it is written on every API call.
+    name: 'api_requests_apiKeyId_createdAt_idx',
+    sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "api_requests_apiKeyId_createdAt_idx" ON "api_requests"("apiKeyId", "createdAt" DESC) WHERE "apiKeyId" IS NOT NULL`,
+  },
+  {
     // Contact list: ORDER BY createdAt DESC, id DESC LIMIT n as an ordered walk instead of
     // sorting every contact in the project. Only the default descending sort is covered,
     // since the id tiebreaker is always descending.

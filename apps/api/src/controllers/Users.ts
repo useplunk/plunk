@@ -227,13 +227,12 @@ export class Users {
     const {name} = ProjectSchemas.create.parse(req.body);
 
     const publicKey = `pk_${randomBytes(32).toString('hex')}`;
-    const secretKey = `sk_${randomBytes(32).toString('hex')}`;
 
+    // No secret key yet: the owner creates one, and sees it once, from the dashboard.
     const project = await prisma.project.create({
       data: {
         name,
         public: publicKey,
-        secret: secretKey,
         members: {
           create: {
             userId: auth.userId,
@@ -262,42 +261,6 @@ export class Users {
       where: {id},
       data,
     });
-
-    return res.status(200).json(project);
-  }
-
-  @Post('@me/projects/:id/regenerate-keys')
-  @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
-  public async regenerateProjectKeys(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
-    const {id} = UtilitySchemas.id.parse(req.params);
-
-    await MembershipService.requireAdminAccess(auth.userId!, id);
-
-    const publicKey = `pk_${randomBytes(32).toString('hex')}`;
-    const secretKey = `sk_${randomBytes(32).toString('hex')}`;
-
-    const project = await prisma.project.update({
-      where: {id},
-      data: {
-        public: publicKey,
-        secret: secretKey,
-      },
-      select: {
-        id: true,
-        name: true,
-        public: true,
-        secret: true,
-        createdAt: true,
-        updatedAt: true,
-        disabled: true,
-        customer: true,
-        subscription: true,
-      },
-    });
-
-    await NtfyService.notifyApiKeysRegenerated(project.name!, id!, auth.userId!);
 
     return res.status(200).json(project);
   }

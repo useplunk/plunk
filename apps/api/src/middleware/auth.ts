@@ -2,11 +2,10 @@ import dayjs from 'dayjs';
 import type {NextFunction, Request, Response} from 'express';
 import jsonwebtoken from 'jsonwebtoken';
 
-import type {AuthResponse} from '@plunk/types';
-
 import {JWT_SECRET, PLUNK_ENABLED} from '../app/constants.js';
 import {isAllowedOrigin} from '../app/origins.js';
 import {ErrorCode, HttpException, NotAllowed, NotAuthenticated} from '../exceptions/index.js';
+import {ApiKeyService} from '../services/ApiKeyService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {ProjectService} from '../services/ProjectService.js';
 import {UserService} from '../services/UserService.js';
@@ -91,6 +90,45 @@ export function parseJwt(request: Request): string {
 }
 
 /**
+ * The token from `Authorization: Bearer <token>`, or a 401 when the header is malformed.
+ */
+function bearerToken(authHeader: string): string {
+  const parts = authHeader.split(' ');
+  if (parts.length !== 2 || parts[0] !== 'Bearer') {
+    throw new HttpException(
+      401,
+      'Authorization header must use Bearer token format: "Authorization: Bearer YOUR_API_KEY"',
+      ErrorCode.MISSING_AUTH,
+    );
+  }
+
+  const apiKey = parts[1];
+
+  if (!apiKey) {
+    throw new HttpException(401, 'API key is required in Authorization header', ErrorCode.MISSING_AUTH);
+  }
+
+  return apiKey;
+}
+
+function rejectWritesToDisabledProject(req: Request, disabled: boolean | undefined) {
+  if (!disabled) {
+    return;
+  }
+
+  const method = req.method.toUpperCase();
+  const isWriteOperation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+
+  if (isWriteOperation) {
+    throw new HttpException(
+      403,
+      'This project has been disabled. Please contact support for assistance.',
+      ErrorCode.PROJECT_DISABLED,
+    );
+  }
+}
+
+/**
  * Middleware to require public API key authentication (for /v1/track endpoint only)
  * Validates that the request has a valid public key and sets the project
  */
@@ -102,21 +140,7 @@ export const requirePublicKey = async (req: Request, res: Response, next: NextFu
       throw new HttpException(401, 'Authorization header is required', ErrorCode.MISSING_AUTH);
     }
 
-    // Support "Bearer <key>" format
-    const parts = authHeader.split(' ');
-    if (parts.length !== 2 || parts[0] !== 'Bearer') {
-      throw new HttpException(
-        401,
-        'Authorization header must use Bearer token format: "Authorization: Bearer YOUR_API_KEY"',
-        ErrorCode.MISSING_AUTH,
-      );
-    }
-
-    const apiKey = parts[1];
-
-    if (!apiKey) {
-      throw new HttpException(401, 'API key is required in Authorization header', ErrorCode.MISSING_AUTH);
-    }
+    const apiKey = bearerToken(authHeader);
 
     // Public-key routes are called from browser code. Rejecting secret keys by name makes a key
     // pasted into a website fail on the first request instead of working while it sits exposed,
@@ -146,25 +170,31 @@ export const requirePublicKey = async (req: Request, res: Response, next: NextFu
       projectId: project.id,
     };
 
-    // Check if project is disabled - block write operations
-    if (project.disabled) {
-      const method = req.method.toUpperCase();
-      const isWriteOperation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-
-      if (isWriteOperation) {
-        throw new HttpException(
-          403,
-          'This project has been disabled. Please contact support for assistance.',
-          ErrorCode.PROJECT_DISABLED,
-        );
-      }
-    }
+    rejectWritesToDisabledProject(req, project.disabled);
 
     next();
   } catch (error) {
     next(error);
   }
 };
+
+/**
+ * Authenticates a secret key and sets res.locals.auth, including what the key may do.
+ */
+async function authenticateSecretKey(req: Request, res: Response, authHeader: string): Promise<void> {
+  const key = await ApiKeyService.authenticate(bearerToken(authHeader));
+
+  // Set before the disabled check so the request is logged against the project and key
+  res.locals.auth = {
+    type: 'apiKey',
+    projectId: key.projectId,
+    apiKeyId: key.apiKeyId,
+    permissions: {fullAccess: key.fullAccess, permissions: key.permissions},
+    domainRestriction: key.domainIds ? {domainIds: key.domainIds} : null,
+  };
+
+  rejectWritesToDisabledProject(req, key.projectDisabled);
+}
 
 /**
  * Middleware to require secret API key authentication
@@ -178,52 +208,7 @@ export const requireSecretKey = async (req: Request, res: Response, next: NextFu
       throw new HttpException(401, 'Authorization header is required', ErrorCode.MISSING_AUTH);
     }
 
-    // Support "Bearer <key>" format
-    const parts = authHeader.split(' ');
-    if (parts.length !== 2 || parts[0] !== 'Bearer') {
-      throw new HttpException(
-        401,
-        'Authorization header must use Bearer token format: "Authorization: Bearer YOUR_API_KEY"',
-        ErrorCode.MISSING_AUTH,
-      );
-    }
-
-    const apiKey = parts[1];
-
-    if (!apiKey) {
-      throw new HttpException(401, 'API key is required in Authorization header', ErrorCode.MISSING_AUTH);
-    }
-
-    // Look up project by secret key only
-    const project = await ProjectService.secret(apiKey);
-
-    if (!project) {
-      throw new HttpException(
-        401,
-        'Invalid secret API key. This endpoint requires a secret key (sk_*), not a public key.',
-        ErrorCode.INVALID_API_KEY,
-      );
-    }
-
-    // Set auth response with project ID (before disabled check so it's available for logging)
-    res.locals.auth = {
-      type: 'apiKey',
-      projectId: project.id,
-    };
-
-    // Check if project is disabled - block write operations
-    if (project.disabled) {
-      const method = req.method.toUpperCase();
-      const isWriteOperation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-
-      if (isWriteOperation) {
-        throw new HttpException(
-          403,
-          'This project has been disabled. Please contact support for assistance.',
-          ErrorCode.PROJECT_DISABLED,
-        );
-      }
-    }
+    await authenticateSecretKey(req, res, authHeader);
 
     next();
   } catch (error) {
@@ -238,57 +223,11 @@ export const requireSecretKey = async (req: Request, res: Response, next: NextFu
  */
 export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    // Check for API key first (Authorization header with Bearer token)
     const authHeader = req.headers.authorization;
 
     // If Authorization header is provided, use secret key authentication
     if (authHeader) {
-      // Support "Bearer <key>" format
-      const parts = authHeader.split(' ');
-      if (parts.length !== 2 || parts[0] !== 'Bearer') {
-        throw new HttpException(
-          401,
-          'Authorization header must use Bearer token format: "Authorization: Bearer YOUR_API_KEY"',
-          ErrorCode.MISSING_AUTH,
-        );
-      }
-
-      const apiKey = parts[1];
-
-      if (!apiKey) {
-        throw new HttpException(401, 'API key is required in Authorization header', ErrorCode.MISSING_AUTH);
-      }
-      // Look up project by secret key only (public keys not allowed)
-      const project = await ProjectService.secret(apiKey);
-
-      if (!project) {
-        throw new HttpException(
-          401,
-          'Invalid secret API key. This endpoint requires a secret key (sk_*), not a public key.',
-          ErrorCode.INVALID_API_KEY,
-        );
-      }
-
-      // Set auth response with project ID (before disabled check so it's available for logging)
-      res.locals.auth = {
-        type: 'apiKey',
-        projectId: project.id,
-      } as AuthResponse;
-
-      // Check if project is disabled - block write operations
-      if (project.disabled) {
-        const method = req.method.toUpperCase();
-        const isWriteOperation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-
-        if (isWriteOperation) {
-          throw new HttpException(
-            403,
-            'This project has been disabled. Please contact support for assistance.',
-            ErrorCode.PROJECT_DISABLED,
-          );
-        }
-      }
-
+      await authenticateSecretKey(req, res, authHeader);
       return next();
     }
 
@@ -319,19 +258,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       projectId,
     };
 
-    // Check if project is disabled - block write operations
-    if (project?.disabled) {
-      const method = req.method.toUpperCase();
-      const isWriteOperation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-
-      if (isWriteOperation) {
-        throw new HttpException(
-          403,
-          'This project has been disabled. Please contact support for assistance.',
-          ErrorCode.PROJECT_DISABLED,
-        );
-      }
-    }
+    rejectWritesToDisabledProject(req, project?.disabled);
 
     next();
   } catch (error) {

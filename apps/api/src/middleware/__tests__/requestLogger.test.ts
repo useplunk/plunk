@@ -104,6 +104,21 @@ describe('Request Logger Middleware', () => {
       expect(loggedRequest?.responseSize).toBeGreaterThan(0);
     });
 
+    it('records which API key made the request', async () => {
+      res.locals = {
+        requestId: 'api-key-request-id',
+        auth: {type: 'apiKey', projectId, apiKeyId: 'key-123'},
+      };
+
+      databaseRequestLogger(req as Request, res as Response, next);
+      await res.json!({success: true});
+
+      const loggedRequest = await waitForLog(prisma, 'api-key-request-id');
+
+      expect(loggedRequest?.apiKeyId).toBe('key-123');
+      expect(loggedRequest?.authType).toBe('apiKey');
+    });
+
     it('should log request without auth information', async () => {
       res.locals = {
         requestId: 'public-request-id',

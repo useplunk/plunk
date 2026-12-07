@@ -9,22 +9,14 @@ export class ProjectService {
     });
   }
 
-  public static async secret(key: string) {
-    return wrapRedis(Keys.Project.secret(key), async () => {
-      return prisma.project.findUnique({
-        where: {
-          secret: key,
-        },
-      });
-    });
-  }
-
+  /** The project behind a public key, with only what `/v1/track` needs. */
   public static async public(key: string) {
     return wrapRedis(Keys.Project.public(key), async () => {
       return prisma.project.findUnique({
         where: {
           public: key,
         },
+        select: {id: true, disabled: true},
       });
     });
   }
