@@ -14,6 +14,7 @@ import fs from 'fs';
 import path from 'path';
 
 import {prisma} from './database/prisma.js';
+import {extractCustomHeaders, toApiAttachments} from './message.js';
 
 const API_URI = process.env.API_URI ?? 'http://localhost:3000';
 const SMTP_DOMAIN = process.env.SMTP_DOMAIN ?? '';
@@ -368,7 +369,8 @@ function handleData(
   session: ExtendedSession,
   callback: (err?: Error | null) => void,
 ): void {
-  simpleParser(stream, async (err, parsed) => {
+  // keepCidLinks: leave cid: image links in the HTML so inline images can be sent inline
+  simpleParser(stream, {keepCidLinks: true}, async (err, parsed) => {
     if (err) {
       signale.error('Email parsing error:', err);
       return callback(new Error('Failed to parse email'));
@@ -438,64 +440,13 @@ function handleData(
       return name ? {name, email: to.address} : to.address;
     });
 
-    const attachments = parsed.attachments
-      ? parsed.attachments.map(attachment => ({
-          filename: attachment.filename || 'attachment',
-          content: attachment.content.toString('base64'),
-          contentType: attachment.contentType,
-        }))
-      : undefined;
+    const attachments = parsed.attachments?.length ? toApiAttachments(parsed.attachments, parsed.html) : undefined;
 
-    // Extract custom headers from the parsed email
-    // Filter out standard headers that are automatically set
-    const standardHeaders = new Set([
-      'from',
-      'to',
-      'cc',
-      'bcc',
-      'subject',
-      'date',
-      'message-id',
-      'mime-version',
-      'content-type',
-      'content-transfer-encoding',
-      'reply-to',
-      'return-path',
-      'received',
-      'dkim-signature',
-    ]);
-
-    // RFC 5322 header name validation: printable ASCII except colon and space
-    const headerNameRegex = /^[!-9;-~]+$/;
-    const MAX_CUSTOM_HEADERS = 50;
-
-    const customHeaders: Record<string, string> = {};
-    if (parsed.headers) {
-      for (const [key, value] of parsed.headers) {
-        const normalizedKey = key.toLowerCase();
-
-        if (standardHeaders.has(normalizedKey)) {
-          continue;
-        }
-
-        if (!headerNameRegex.test(key)) {
-          return callback(new Error(`Invalid header name: ${key}`));
-        }
-
-        // Limit number of custom headers to prevent abuse
-        if (Object.keys(customHeaders).length >= MAX_CUSTOM_HEADERS) {
-          return callback(new Error(`Too many custom headers (max ${MAX_CUSTOM_HEADERS})`));
-        }
-
-        const headerValue = Array.isArray(value) ? value.join(', ') : String(value);
-
-        // Validate header value length (RFC 5322 recommends max 998 chars per line)
-        if (headerValue.length > 998) {
-          return callback(new Error(`Header value too long for ${key} (max 998 characters)`));
-        }
-
-        customHeaders[key] = headerValue;
-      }
+    let customHeaders: Record<string, string>;
+    try {
+      customHeaders = extractCustomHeaders(parsed.headerLines);
+    } catch (error) {
+      return callback(error as Error);
     }
 
     try {
