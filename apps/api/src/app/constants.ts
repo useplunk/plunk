@@ -90,6 +90,13 @@ export const GOOGLE_OAUTH_CLIENT = validateEnv('GOOGLE_OAUTH_CLIENT', '');
 export const GOOGLE_OAUTH_SECRET = validateEnv('GOOGLE_OAUTH_SECRET', '');
 export const GOOGLE_OAUTH_ENABLED = GOOGLE_OAUTH_CLIENT !== '' && GOOGLE_OAUTH_SECRET !== '';
 
+// AUTHENTIK_OAUTH_URL is the address of your Authentik, e.g. https://auth.example.com
+export const AUTHENTIK_OAUTH_URL = validateEnv('AUTHENTIK_OAUTH_URL', '');
+export const AUTHENTIK_OAUTH_CLIENT = validateEnv('AUTHENTIK_OAUTH_CLIENT', '');
+export const AUTHENTIK_OAUTH_SECRET = validateEnv('AUTHENTIK_OAUTH_SECRET', '');
+export const AUTHENTIK_OAUTH_ENABLED =
+  AUTHENTIK_OAUTH_URL !== '' && AUTHENTIK_OAUTH_CLIENT !== '' && AUTHENTIK_OAUTH_SECRET !== '';
+
 // Cloudflare Turnstile (optional - captcha on email/password login and signup)
 export const TURNSTILE_SITE_KEY = validateEnv('TURNSTILE_SITE_KEY', '');
 export const TURNSTILE_SECRET_KEY = validateEnv('TURNSTILE_SECRET_KEY', '');

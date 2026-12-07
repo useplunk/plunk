@@ -3,6 +3,7 @@ import type {Request, Response} from 'express';
 
 import {
   API_URI,
+  AUTHENTIK_OAUTH_ENABLED,
   AWS_SES_REGION,
   DASHBOARD_URI,
   DISABLE_SIGNUPS,
@@ -49,6 +50,7 @@ export class Config {
           s3Enabled: S3_ENABLED,
         },
         authProviders: {
+          authentik: AUTHENTIK_OAUTH_ENABLED,
           github: GITHUB_OAUTH_ENABLED,
           google: GOOGLE_OAUTH_ENABLED,
         },

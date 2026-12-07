@@ -11,7 +11,7 @@ export interface ConfigResponse {
   features: {
     billing: {enabled: boolean};
     storage: {s3Enabled: boolean};
-    authProviders: {github: boolean; google: boolean};
+    authProviders: {authentik: boolean; github: boolean; google: boolean};
     signup: {signupsDisabled: boolean};
     captcha: {turnstileSiteKey: string | null};
     twoFactor: {enabled: boolean};

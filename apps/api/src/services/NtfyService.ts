@@ -385,7 +385,7 @@ export class NtfyService {
   public static async notifyUserOAuthSignup(
     userEmail: string,
     userId: string,
-    provider: 'GitHub' | 'Google',
+    provider: 'GitHub' | 'Google' | 'Authentik',
   ): Promise<void> {
     await this.send({
       title: `New User - ${provider} OAuth`,

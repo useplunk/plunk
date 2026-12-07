@@ -45,6 +45,7 @@ const SIGN_IN_METHODS: Record<AuthMethod, string> = {
   PASSWORD: 'Email and password',
   GITHUB_OAUTH: 'GitHub',
   GOOGLE_OAUTH: 'Google',
+  AUTHENTIK_OAUTH: 'Authentik',
 };
 
 const ROLE_LABELS: Record<Role, string> = {

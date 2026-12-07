@@ -9,6 +9,7 @@ import signale from 'signale';
 import {ZodError} from 'zod';
 
 import {
+  AUTHENTIK_OAUTH_ENABLED,
   GITHUB_OAUTH_ENABLED,
   GOOGLE_OAUTH_ENABLED,
   LANDING_URI,
@@ -418,6 +419,11 @@ void prisma.$connect().then(async () => {
       name: 'OAuth - Google',
       enabled: GOOGLE_OAUTH_ENABLED,
       details: GOOGLE_OAUTH_ENABLED ? 'Google login enabled' : 'Google OAuth not configured',
+    },
+    {
+      name: 'OAuth - Authentik',
+      enabled: AUTHENTIK_OAUTH_ENABLED,
+      details: AUTHENTIK_OAUTH_ENABLED ? 'Authentik login enabled' : 'Authentik OAuth not configured',
     },
     {
       name: 'Captcha (Turnstile)',

@@ -117,12 +117,19 @@ The optional SMTP relay lets you send emails through Plunk via the SMTP protocol
 
 Enables social login. Register an OAuth app with each provider and add the credentials here.
 
-| Variable              | Required | Description                     |
-| --------------------- | -------- | ------------------------------- |
-| `GITHUB_OAUTH_CLIENT` | No       | GitHub OAuth app client ID.     |
-| `GITHUB_OAUTH_SECRET` | No       | GitHub OAuth app client secret. |
-| `GOOGLE_OAUTH_CLIENT` | No       | Google OAuth app client ID.     |
-| `GOOGLE_OAUTH_SECRET` | No       | Google OAuth app client secret. |
+| Variable                 | Required | Description                                                 |
+| ------------------------ | -------- | ----------------------------------------------------------- |
+| `GITHUB_OAUTH_CLIENT`    | No       | GitHub OAuth app client ID.                                 |
+| `GITHUB_OAUTH_SECRET`    | No       | GitHub OAuth app client secret.                             |
+| `GOOGLE_OAUTH_CLIENT`    | No       | Google OAuth app client ID.                                 |
+| `GOOGLE_OAUTH_SECRET`    | No       | Google OAuth app client secret.                             |
+| `AUTHENTIK_OAUTH_URL`    | No       | Address of your Authentik, e.g. `https://auth.example.com`. |
+| `AUTHENTIK_OAUTH_CLIENT` | No       | Authentik OAuth2/OpenID provider client ID.                 |
+| `AUTHENTIK_OAUTH_SECRET` | No       | Authentik OAuth2/OpenID provider client secret.             |
+
+For [Authentik](https://goauthentik.io), create an OAuth2/OpenID provider with a confidential client and an application
+that uses it, and register `<API_URI>/oauth/authentik/callback` as the redirect URI. Users are matched by the email
+address on their Authentik account.
 
 ## Captcha
 
