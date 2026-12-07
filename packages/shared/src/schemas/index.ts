@@ -9,6 +9,7 @@ import {
   MIN_THROTTLE_WINDOW_SECONDS,
   parseDuration,
 } from '../delivery.js';
+import {normalizeCidr, parseCidr} from '../ip-allowlist.js';
 
 const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null(), z.date()]);
 type Literal = z.infer<typeof literalSchema>;
@@ -463,6 +464,33 @@ export const DomainSchemas = {
           message: 'Invalid domain format',
         },
       ),
+  }),
+  projectId: z.object({
+    projectId: uuid,
+  }),
+};
+
+export const IpAllowlistSchemas = {
+  create: z.object({
+    projectId: uuid,
+    cidr: z
+      .string()
+      .trim()
+      .min(1, 'Enter an IP address or CIDR range')
+      .max(64)
+      .refine(value => parseCidr(value) !== null, {
+        message: 'Enter a valid IPv4 or IPv6 address or CIDR range',
+      })
+      .transform(value => normalizeCidr(value)!),
+    description: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .transform(value => value || undefined),
+  }),
+  update: z.object({
+    enabled: z.boolean(),
   }),
   projectId: z.object({
     projectId: uuid,

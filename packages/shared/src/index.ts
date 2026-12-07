@@ -1,4 +1,5 @@
 export * from './schemas/index.js';
+export * from './ip-allowlist.js';
 export * from './operators.js';
 export * from './template/index.js';
 export * from './i18n/index.js';
