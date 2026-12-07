@@ -38,6 +38,7 @@ import {
   Globe,
   KeyRound,
   Mail,
+  Network,
   RotateCcw,
   Settings as SettingsIcon,
   Shield,
@@ -56,6 +57,7 @@ import {SmtpSettings} from '../../components/SmtpSettings';
 import {DataManagementSettings} from '../../components/DataManagementSettings';
 import {TeamSettings} from '../../components/TeamSettings';
 import {SecuritySettings} from '../../components/SecuritySettings';
+import {IpWhitelistingSettings} from '../../components/IpWhitelistingSettings';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 import {network} from '../../lib/network';
 import {useProjects} from '../../lib/hooks/useProject';
@@ -65,7 +67,7 @@ import {useProjectSecurity} from '../../lib/hooks/useProjectSecurity';
 import useSWR from 'swr';
 import {StatusMessage} from '../../components/StatusMessage';
 
-type TabId = 'general' | 'billing' | 'domains' | 'smtp' | 'data' | 'team' | 'security';
+type TabId = 'general' | 'billing' | 'domains' | 'smtp' | 'data' | 'team' | 'security' | 'ip-whitelisting';
 
 interface Tab {
   id: TabId;
@@ -90,6 +92,7 @@ const buildTabs = (options: {billingEnabled: boolean; smtpEnabled: boolean}): Ta
     {id: 'general', label: 'General', icon: SettingsIcon},
     {id: 'team', label: 'Team', icon: Users},
     {id: 'security', label: 'Security', icon: Shield},
+    {id: 'ip-whitelisting', label: 'IP Whitelisting', icon: Network},
     {id: 'billing', label: 'Billing', icon: CreditCard, condition: billingEnabled},
     {id: 'domains', label: 'Domains', icon: Globe},
     {id: 'smtp', label: 'SMTP', icon: Mail, condition: smtpEnabled},
@@ -718,6 +721,13 @@ export default function Settings() {
                   </CardContent>
                 </Card>
               )}
+            </TabsContent>
+
+            <TabsContent value="ip-whitelisting">
+              <IpWhitelistingSettings
+                projectId={activeProject.id}
+                canManage={currentUserRole === 'ADMIN' || currentUserRole === 'OWNER'}
+              />
             </TabsContent>
 
             <TabsContent value="domains">
