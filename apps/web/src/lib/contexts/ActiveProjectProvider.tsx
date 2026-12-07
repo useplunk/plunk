@@ -1,4 +1,7 @@
-import type {Project} from '@plunk/db';
+import type {ProjectRecord} from '@plunk/types';
+
+// Interim until the API keys dashboard lands in this branch: the API no longer returns `secret`.
+type Project = ProjectRecord & {secret: string};
 import {createContext, type ReactNode, use, useEffect, useState} from 'react';
 import {useSWRConfig} from 'swr';
 
@@ -7,8 +10,8 @@ import {useProjects} from '../hooks/useProject';
 
 interface ActiveProjectContextValue {
   activeProject: Project | null;
-  setActiveProject: (project: Project) => void;
-  updateActiveProject: (project: Project) => void;
+  setActiveProject: (project: ProjectRecord) => void;
+  updateActiveProject: (project: ProjectRecord) => void;
   availableProjects: Project[];
   isLoading: boolean;
 }
@@ -27,7 +30,7 @@ export function ActiveProjectProvider({children}: {children: ReactNode}) {
   useEffect(() => {
     if (!projects) return;
 
-    const choice = pickActiveProject(projects, localStorage.getItem('activeProjectId'));
+    const choice = pickActiveProject(projects as unknown as Project[], localStorage.getItem('activeProjectId'));
     if (!choice) return;
 
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -43,8 +46,8 @@ export function ActiveProjectProvider({children}: {children: ReactNode}) {
     }
   }, [projects, mutate]);
 
-  const setActiveProject = (project: Project) => {
-    setActiveProjectState(project);
+  const setActiveProject = (project: ProjectRecord) => {
+    setActiveProjectState(project as Project);
     localStorage.setItem('activeProjectId', project.id);
 
     // Invalidate all SWR cache to refetch data for new project
@@ -53,15 +56,15 @@ export function ActiveProjectProvider({children}: {children: ReactNode}) {
 
   // Updates the active project's data in-place without invalidating the SWR cache.
   // Use this when saving settings for the current project, not when switching projects.
-  const updateActiveProject = (project: Project) => {
-    setActiveProjectState(project);
+  const updateActiveProject = (project: ProjectRecord) => {
+    setActiveProjectState(project as Project);
   };
 
   const value: ActiveProjectContextValue = {
     activeProject,
     setActiveProject,
     updateActiveProject,
-    availableProjects: projects ?? [],
+    availableProjects: (projects ?? []) as unknown as Project[],
     isLoading,
   };
 

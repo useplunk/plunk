@@ -30,6 +30,8 @@ model User {
   memberships      Membership[]
   mfaFactors       MfaFactor[]
   mfaRecoveryCodes MfaRecoveryCode[]
+  apiKeysCreated   ApiKey[]          @relation("ApiKeyCreatedBy")
+  apiKeysRevoked   ApiKey[]          @relation("ApiKeyRevokedBy")
 
   // Timestamps
   createdAt DateTime @default(now())
@@ -83,8 +85,10 @@ model Project {
   name String
 
   // API
-  public String @unique
-  secret String @unique
+  public String  @unique
+  /// Legacy plaintext secret key, kept in Release A only as a fallback while old containers run.
+  /// Both Prisma clients omit it by default; secret keys live hashed in `api_keys`. Dropped in Release B.
+  secret String? @unique
 
   // Admin
   disabled       Boolean                @default(false)
@@ -128,6 +132,7 @@ model Project {
   events      Event[]
   domains     Domain[]
   apiRequests ApiRequest[]
+  apiKeys     ApiKey[]
 
   idempotencyKeys IdempotencyKey[]
   throttleClaims  ThrottleClaim[]
@@ -166,6 +171,8 @@ model Domain {
 
   // DKIM tokens for DNS verification
   dkimTokens Json? // Array of DKIM token strings
+
+  apiKeys ApiKeyDomain[]
 
   // Relations
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -374,6 +381,10 @@ model Campaign {
 
   // Scheduling
   scheduledFor DateTime?
+
+  /// The API key that sent or scheduled the campaign; null when sent from the dashboard. No foreign
+  /// key: key rows are never deleted. Campaign emails carry no key of their own.
+  sentByApiKeyId String?
 
   // Stats (computed)
   totalRecipients Int @default(0)
@@ -684,6 +695,10 @@ model Email {
   // Error tracking
   error String?
 
+  /// The API key behind a transactional send (`/v1/send` or SMTP). No foreign key: key rows are
+  /// never deleted. Not indexed yet.
+  apiKeyId String?
+
   // Relations
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   projectId String
@@ -844,6 +859,11 @@ enum CardVerificationStatus {
   FAILED // Hard decline. Sending paused until the owner updates the card.
 }
 
+enum ApiKeyFormat {
+  LEGACY
+  V1
+}
+
 enum MfaFactorType {
   TOTP
 }
@@ -913,6 +933,69 @@ enum WorkflowExecutionStatus {
 }
 
 // ============================================
+// API KEYS
+// ============================================
+
+/// A secret API key. Only the sha256 of the key is stored; the key itself is shown once. Rows are
+/// never deleted: revoked keys keep who revoked them and why, and requests and emails point here.
+model ApiKey {
+  id        String  @id @default(uuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  name     String // 1-64 characters
+  hash     String       @unique // sha256 hex of the full key
+  lastFour String
+  format   ApiKeyFormat // LEGACY (migrated from projects.secret) or V1
+
+  /// fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps
+  /// resource -> "read" | "write"; a missing resource means no access.
+  fullAccess  Boolean @default(true)
+  permissions Json    @default("{}")
+
+  /// A separate flag so deleting the last allowed domain blocks the key instead of opening it up
+  domainRestricted Boolean        @default(false)
+  domains          ApiKeyDomain[]
+
+  expiresAt      DateTime?
+  expiryWarnedAt DateTime?
+
+  createdAt      DateTime  @default(now())
+  createdById    String?
+  createdBy      User?     @relation("ApiKeyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdByEmail String? // snapshot; null for migrated keys
+  lastUsedAt     DateTime?
+
+  revokedAt      DateTime?
+  revokedById    String?
+  revokedBy      User?     @relation("ApiKeyRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+  revokedByEmail String?
+  revokeReason   String? // at most 200 characters
+
+  /// Set on the old key when it is rolled
+  replacedById String? @unique
+  replacedBy   ApiKey? @relation("ApiKeyRoll", fields: [replacedById], references: [id])
+  replaces     ApiKey? @relation("ApiKeyRoll")
+
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId, revokedAt])
+  @@index([expiresAt])
+  @@map("api_keys")
+}
+
+model ApiKeyDomain {
+  apiKeyId String
+  apiKey   ApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  domainId String
+  domain   Domain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@id([apiKeyId, domainId])
+  @@index([domainId])
+  @@map("api_key_domains")
+}
+
+// ============================================
 // API REQUEST LOGGING
 // ============================================
 
@@ -930,6 +1013,9 @@ model ApiRequest {
   project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
   userId    String? // User that made the request (if JWT auth)
   authType  String? // "apiKey" or "jwt"
+  /// Secret key that made the request. No foreign key: key rows are never deleted. Its index
+  /// (apiKeyId, createdAt DESC) is built by the background index builder.
+  apiKeyId  String?
 
   // Request details
   ip        String? // Client IP address
