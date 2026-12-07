@@ -19,6 +19,7 @@ import cyTranslations from './locales/cy.json' with {type: 'json'};
 import ltTranslations from './locales/lt.json' with {type: 'json'};
 import lvTranslations from './locales/lv.json' with {type: 'json'};
 import etTranslations from './locales/et.json' with {type: 'json'};
+import arTranslations from './locales/ar.json' with {type: 'json'};
 
 export {
   SUPPORTED_LANGUAGES,
@@ -64,6 +65,7 @@ const translationsMap: Record<string, Translations> = {
   'lt': ltTranslations,
   'lv': lvTranslations,
   'et': etTranslations,
+  'ar': arTranslations,
 };
 
 const translationCache = new Map<string, Translations>();
