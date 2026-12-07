@@ -19504,6 +19504,7 @@ __metadata:
   resolution: "smtp@workspace:apps/smtp"
   dependencies:
     "@plunk/db": "npm:*"
+    "@plunk/shared": "npm:*"
     "@types/mailparser": "npm:^3.4.4"
     "@types/node": "npm:^24.10.0"
     "@types/signale": "npm:^1.4.7"

@@ -13,6 +13,8 @@ import {
 import fs from 'fs';
 import path from 'path';
 
+import {isIpAllowed} from '@plunk/shared';
+
 import {prisma} from './database/prisma.js';
 import {extractCustomHeaders, toApiAttachments} from './message.js';
 
@@ -285,11 +287,35 @@ async function handleAuth(
       select: {
         id: true,
         secret: true,
+        ipWhitelistingEnabled: true,
+        ipAllowlist: {
+          select: {cidr: true},
+        },
       },
     });
 
     if (!project) {
       return callback(new Error('Invalid API key'));
+    }
+
+    // The SMTP listener is exposed directly, so session.remoteAddress is the
+    // client's real IP. Rejecting here also stops MAIL FROM/RCPT TO for this
+    // session, because smtp-server requires successful authentication first.
+    // An enabled project with no entries fails closed, like the API.
+    if (project.ipWhitelistingEnabled) {
+      const allowed =
+        project.ipAllowlist.length > 0 &&
+        isIpAllowed(
+          session.remoteAddress,
+          project.ipAllowlist.map(entry => entry.cidr),
+        );
+
+      if (!allowed) {
+        signale.warn(
+          `SMTP authentication rejected for project ${project.id}: ${session.remoteAddress ?? 'unknown IP'} is not on the allowlist`,
+        );
+        return callback(new Error('Authentication failed'));
+      }
     }
 
     // Store the API key in the session for later use
