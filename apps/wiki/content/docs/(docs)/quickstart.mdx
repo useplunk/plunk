@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: Verify a domain, take your secret key, and send your first email from code
+description: Verify a domain, create a secret key, and send your first email from code
 icon: Rocket
 ---
 
@@ -32,15 +32,15 @@ Plunk checks the records in the background. The domain turns **Verified** once t
 
 <Step>
 
-### Copy your secret key
+### Create a secret key
 
-Open **Settings → API Keys** and copy the secret key (`sk_…`). Keep it on your server, in an environment variable:
+Open **Settings → General → API keys** and click **Create API key**. Name it after the app that will use it, and keep full access for now. The key (`sk_plunk_…`) is shown once, so copy it straight into an environment variable on your server:
 
 ```bash title=".env"
-PLUNK_SECRET_KEY=sk_your_secret_key
+PLUNK_SECRET_KEY=sk_plunk_your_secret_key
 ```
 
-The public key (`pk_…`) only works with `POST /v1/track`. Everything else, sending included, takes the secret key. See [API keys](/api-keys).
+The public key (`pk_…`) only works with `POST /v1/track`. Everything else, sending included, takes a secret key. See [API keys](/api-keys) for permissions, domain limits and rolling keys.
 
 </Step>
 

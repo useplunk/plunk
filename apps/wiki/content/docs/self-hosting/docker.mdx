@@ -42,6 +42,8 @@ See [Environment Variables](/self-hosting/environment-variables) for all options
 | `minio` | S3-compatible storage |
 | `ntfy` | Notifications |
 
+If you bring your own database instead of the bundled one, it needs PostgreSQL 13 or later. The migration that moves existing secret keys into the API keys table hashes them with the built-in `sha256()` function, which arrived in PostgreSQL 13.
+
 ## Ports
 
 | Port  | Service                                  |
@@ -115,6 +117,10 @@ certbot certonly -d smtp.yourdomain.com --deploy-hook \
 For a certificate certbot already manages, add the hook with `certbot reconfigure --cert-name smtp.yourdomain.com --deploy-hook '...'`.
 
 If no certificates are mounted, SMTP runs without TLS.
+
+### Connecting a mail client
+
+Mail clients and apps log in with the username `plunk` and one of the project's secret API keys as the password. The key needs `emails: write`, and a key limited to some [sending domains](/api-keys#sending-domains) can only use `MAIL FROM` addresses on those domains. A revoked, expired or under-permitted key is refused with `535`, and a sender outside the key's domains with `550`. The dashboard's **Settings → SMTP** tab shows the host and ports, but never a key: create one in **Settings → General → API keys**.
 
 Certificates issued or renewed while Plunk is running are picked up within about a minute, without restarting the container.
 

@@ -13,8 +13,11 @@ The package is published as [`@plunk/mcp`](https://www.npmjs.com/package/@plunk/
 
 ## Setup
 
-You need a **secret key** (`sk_…`) from **Settings → API Keys**. See [API Keys](/api-keys)
-for how the two key types differ.
+You need a **secret key** (`sk_plunk_…`). Create one in **Settings → General → API keys** and give it
+only the permissions the agent needs: a read-only agent can use a custom key with read access, and the
+[README](https://github.com/useplunk/plunk/tree/next/apps/mcp#readme) lists the permission each tool
+needs. A tool whose key lacks a permission returns the API's message, such as "This API key needs
+campaigns: write." See [API keys](/api-keys).
 
 import {Tab, Tabs} from 'fumadocs-ui/components/tabs';
 
@@ -183,7 +186,7 @@ yours, so the server starts with it only when `--allow-unconfirmed-sends` is pas
 
 ## Safety
 
-A Plunk secret key grants full access to its project, so the server adds its own limits on top:
+A full-access secret key can do anything the API allows in its project, so the server adds its own limits on top:
 
 - **Sends ask for confirmation.** Sending a campaign, or an email to more than one recipient, prompts
   you first and tells you how many people will receive it. Enabling a workflow that sends email prompts
@@ -191,12 +194,12 @@ A Plunk secret key grants full access to its project, so the server adds its own
   MCP client. A client that cannot show a prompt cannot send.
 - **Read-only mode is structural.** With `PLUNK_READ_ONLY=true` the mutating tools are never
   registered, so they cannot be invoked even by name.
-- **Account-level actions are out of reach.** Billing, project deletion, and key rotation all require
-  a dashboard session rather than an API key, so no tool can reach them.
+- **Account-level actions are out of reach.** Billing, project deletion, team members and API keys all
+  require a dashboard session rather than an API key, so no tool can reach them.
 
-Use a separate project for anything you would rather an agent could not change, and rotate the key
-(**Settings → API Keys**) if you stop trusting a machine that held it. Note that rotation replaces both
-keys at once.
+Give the agent a custom key with only the permissions it needs, limit its sending domains, and use a
+separate project for anything you would rather it could not change. If you stop trusting a machine that
+held the key, revoke it in **Settings → General → API keys**. Your other keys keep working.
 
 ## Things to know
 

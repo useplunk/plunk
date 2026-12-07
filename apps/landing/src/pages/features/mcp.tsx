@@ -254,7 +254,7 @@ export default function MCPFeature() {
 
         <FeatureSection
           title={'Connected in a minute'}
-          intro={'Grab a secret key from Settings, API Keys, then point your client at @plunk/mcp.'}
+          intro={'Create a secret key in Settings, then point your client at @plunk/mcp.'}
         >
           <div className={'flex flex-wrap gap-2'}>
             {clients.map(client => {
@@ -284,7 +284,7 @@ export default function MCPFeature() {
 
         <FeatureHighlights
           title={'Guardrails'}
-          intro={'A secret key opens the whole project, so the server adds its own limits on top.'}
+          intro={'Give the agent a key with only the permissions it needs. The server adds its own limits on top.'}
           claims={guardrails}
           extras={guardrailExtras}
         />
