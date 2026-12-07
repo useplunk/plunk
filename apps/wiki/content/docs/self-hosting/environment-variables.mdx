@@ -212,6 +212,7 @@ Plunk bundles a self-hosted [ntfy](https://ntfy.sh) server for internal system n
 
 | Variable                      | Required | Description                                                                                                                                                | Default |
 | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `TRUST_PROXY`                 | No       | Which proxies may set `X-Forwarded-For`, in the format Express accepts (`loopback`, an address, a CIDR, a hop count, or `false`). IP whitelisting reads the client address from this header, so set it to your proxy when not using the bundled nginx. | `loopback` |
 | `AUTO_PROJECT_DISABLE`        | No       | When `true`, projects are automatically suspended when bounce or complaint rate thresholds are exceeded. Set to `false` to manage project status manually. | `true`  |
 | `EMAIL_RATE_LIMIT_PER_SECOND` | No       | Override the email sending rate limit. If not set, Plunk automatically fetches the quota from your AWS SES account.                                        | —       |
 | `EMAIL_WORKER_CONCURRENCY`    | No       | Number of emails the worker processes in parallel. When unset, derived from the effective rate limit so a higher SES quota scales throughput automatically. | —       |

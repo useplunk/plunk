@@ -24,6 +24,12 @@ export const NODE_ENV = validateEnv('NODE_ENV', 'development');
 export const JWT_SECRET = validateEnv('JWT_SECRET');
 export const PORT = Number(validateEnv('PORT', '8080'));
 
+// Which proxies may set X-Forwarded-For. The bundled image runs nginx on
+// loopback in front of the API, so trusting loopback recovers the real client
+// IP without letting a direct caller spoof it. Set to "false" when the API is
+// exposed directly, or to your proxy's address/CIDR when it is not local.
+export const TRUST_PROXY = validateEnv('TRUST_PROXY', 'loopback');
+
 // URLs
 export const API_URI = validateEnv('API_URI');
 export const DASHBOARD_URI = validateEnv('DASHBOARD_URI');

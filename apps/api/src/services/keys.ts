@@ -169,4 +169,9 @@ export const Keys = {
       return `project:public:${key}`;
     },
   },
+  IpAllowlist: {
+    project(projectId: string): string {
+      return `ip_allowlist:project:${projectId}`;
+    },
+  },
 } as const;

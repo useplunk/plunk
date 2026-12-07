@@ -11,6 +11,7 @@ export enum ErrorCode {
   FORBIDDEN = 'FORBIDDEN',
   PROJECT_ACCESS_DENIED = 'PROJECT_ACCESS_DENIED',
   PROJECT_DISABLED = 'PROJECT_DISABLED',
+  IP_NOT_ALLOWED = 'IP_NOT_ALLOWED',
   EMAIL_VERIFICATION_REQUIRED = 'EMAIL_VERIFICATION_REQUIRED',
 
   // Resource Errors (404-409)
@@ -103,6 +104,19 @@ export class NotAllowed extends HttpException {
    */
   public constructor(msg = 'You are not allowed to perform this action', reason?: string) {
     super(403, msg, ErrorCode.FORBIDDEN, reason ? {reason} : undefined);
+  }
+}
+
+/**
+ * The request's IP is outside the project's allowlist (403)
+ */
+export class IpNotAllowed extends HttpException {
+  public constructor() {
+    super(
+      403,
+      'Requests from this IP address are not allowed for this project. An admin can update the IP whitelist in project settings.',
+      ErrorCode.IP_NOT_ALLOWED,
+    );
   }
 }
 

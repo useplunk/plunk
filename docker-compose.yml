@@ -126,6 +126,8 @@ services:
 
       # Security
       JWT_SECRET: ${JWT_SECRET}
+      # Bundled nginx proxies from loopback; trust it so req.ip is the client IP
+      TRUST_PROXY: ${TRUST_PROXY:-loopback}
 
       # Nginx configuration
       NGINX_PORT: ${NGINX_PORT:-80}

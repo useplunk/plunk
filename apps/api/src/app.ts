@@ -23,6 +23,7 @@ import {
   SMTP_ENABLED,
   STRIPE_ENABLED,
   TRACKING_TOGGLE_ENABLED,
+  TRUST_PROXY,
   TURNSTILE_ENABLED,
   TWO_FACTOR_ENABLED,
 } from './app/constants.js';
@@ -36,6 +37,7 @@ import {Contacts} from './controllers/Contacts.js';
 import {Domains} from './controllers/Domains.js';
 import {Emails} from './controllers/Emails.js';
 import {Events} from './controllers/Events.js';
+import {IpAllowlist} from './controllers/IpAllowlist.js';
 import {Oauth} from './controllers/Oauth/index.js';
 import {Projects} from './controllers/Projects.js';
 import {Segments} from './controllers/Segments.js';
@@ -66,9 +68,26 @@ import {requestIdMiddleware} from './middleware/requestId.js';
 import {databaseRequestLogger} from './middleware/requestLogger.js';
 import {logger, requestLogger} from './utils/logger.js';
 
+function parseTrustProxy(value: string): boolean | number | string {
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
+  if (/^\d+$/.test(value)) {
+    return Number(value);
+  }
+  return value;
+}
+
 const server = new (class extends Server {
   public constructor() {
     super();
+
+    // Needed for req.ip behind the bundled nginx (and any reverse proxy the
+    // operator configures); the IP allowlist reads req.ip.
+    this.app.set('trust proxy', parseTrustProxy(TRUST_PROXY));
 
     // Specify that we need raw json for the webhook
     this.app.use('/webhooks/incoming/stripe', raw({type: 'application/json'}));
@@ -155,6 +174,7 @@ const server = new (class extends Server {
       new Mfa(),
       new Contacts(),
       new Domains(),
+      new IpAllowlist(),
       new Emails(),
       new Projects(),
       new Segments(),

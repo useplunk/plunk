@@ -6,7 +6,8 @@ import type {AuthResponse} from '@plunk/types';
 
 import {JWT_SECRET, PLUNK_ENABLED} from '../app/constants.js';
 import {isAllowedOrigin} from '../app/origins.js';
-import {ErrorCode, HttpException, NotAllowed, NotAuthenticated} from '../exceptions/index.js';
+import {ErrorCode, HttpException, IpNotAllowed, NotAllowed, NotAuthenticated} from '../exceptions/index.js';
+import {IpAllowlistService} from '../services/IpAllowlistService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {ProjectService} from '../services/ProjectService.js';
 import {UserService} from '../services/UserService.js';
@@ -225,6 +226,10 @@ export const requireSecretKey = async (req: Request, res: Response, next: NextFu
       }
     }
 
+    if (!(await IpAllowlistService.isRequestAllowed(project.id, req.ip))) {
+      throw new IpNotAllowed();
+    }
+
     next();
   } catch (error) {
     next(error);
@@ -287,6 +292,12 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
             ErrorCode.PROJECT_DISABLED,
           );
         }
+      }
+
+      // IP allowlists guard secret keys only. Dashboard sessions (JWT) are not
+      // restricted, so an admin can always sign in and fix a bad entry.
+      if (!(await IpAllowlistService.isRequestAllowed(project.id, req.ip))) {
+        throw new IpNotAllowed();
       }
 
       return next();
