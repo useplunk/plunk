@@ -17,7 +17,7 @@ import {useContactFields, useContacts, useSegmentContacts} from '../../lib/hooks
 import {useConfig} from '../../lib/hooks/useConfig';
 import {useTemplateFieldWarnings, useTemplateValidation} from '../../lib/hooks/useTemplateValidation';
 import {useEffect, useRef, useState} from 'react';
-import {detectCustomHtmlPatterns, renderTemplate} from '@plunk/shared';
+import {detectEditorCustomHtmlPatterns, renderTemplate} from '@plunk/shared';
 import {
   Button,
   ConfirmDialog,
@@ -61,7 +61,7 @@ const commonVariables = [
 
 export function EmailEditor({value, onChange, placeholder, subject, from, replyTo, segmentId}: EmailEditorProps) {
   // Detect if initial value has custom HTML and start in appropriate mode
-  const initialMode = detectCustomHtmlPatterns(value) ? 'html' : 'visual';
+  const initialMode = detectEditorCustomHtmlPatterns(value) ? 'html' : 'visual';
 
   const [mode, setMode] = useState<'visual' | 'html'>(initialMode);
   const [htmlContent, setHtmlContent] = useState(value);
@@ -168,7 +168,7 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
   useEffect(() => {
     if (editor && value !== editor.getHTML() && value !== htmlContent) {
       // Only update editor if in visual mode or if value is simple HTML
-      const isCustomHtml = detectCustomHtmlPatterns(value);
+      const isCustomHtml = detectEditorCustomHtmlPatterns(value);
 
       if (!isCustomHtml && mode === 'visual') {
         editor.commands.setContent(value || '');
@@ -187,7 +187,7 @@ export function EmailEditor({value, onChange, placeholder, subject, from, replyT
 
   // Use the same pattern detection as initialization (no editor manipulation)
   const detectCustomHtml = (html: string): boolean => {
-    return detectCustomHtmlPatterns(html);
+    return detectEditorCustomHtmlPatterns(html);
   };
 
   const handleModeToggle = () => {

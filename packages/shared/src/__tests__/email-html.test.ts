@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {detectCustomHtmlPatterns} from '../email-html.js';
+import {detectCustomHtmlPatterns, detectEditorCustomHtmlPatterns} from '../email-html.js';
 
 describe('detectCustomHtmlPatterns', () => {
   describe('empty / whitespace input', () => {
@@ -46,13 +46,10 @@ describe('detectCustomHtmlPatterns', () => {
       expect(detectCustomHtmlPatterns('<p style="text-align: center">centered</p>')).toBe(false);
     });
 
-    it('returns false for a heading with text-align (TextAlign types include heading)', () => {
-      expect(detectCustomHtmlPatterns('<h1 style="text-align: right">Title</h1>')).toBe(false);
-      expect(detectCustomHtmlPatterns('<h2 style="text-align: justify">Title</h2>')).toBe(false);
-    });
-
     it('returns false when an href URL contains "id=" or "contactId=" (must not match custom-attr regex)', () => {
-      expect(detectCustomHtmlPatterns('<a href="https://example.com/u?contactId=abc&id=123">unsub</a>')).toBe(false);
+      expect(
+        detectCustomHtmlPatterns('<a href="https://example.com/u?contactId=abc&id=123">unsub</a>'),
+      ).toBe(false);
     });
 
     it('returns false for allowed class prefixes', () => {
@@ -62,7 +59,13 @@ describe('detectCustomHtmlPatterns', () => {
     });
 
     it('returns false for a TipTap-style colored span wrapped in a paragraph', () => {
-      expect(detectCustomHtmlPatterns('<p>Hello <span style="color: rgb(220, 38, 38);">world</span>!</p>')).toBe(false);
+      expect(
+        detectCustomHtmlPatterns('<p>Hello <span style="color: rgb(220, 38, 38);">world</span>!</p>'),
+      ).toBe(false);
+    });
+
+    it('keeps returning false for <p> with margin so sending still wraps it in the prose layout', () => {
+      expect(detectCustomHtmlPatterns('<p style="margin:0 0 12px">Hi {{name}}</p><p>...</p>')).toBe(false);
     });
   });
 
@@ -73,41 +76,6 @@ describe('detectCustomHtmlPatterns', () => {
 
     it('returns true for <span> with font-size alongside color', () => {
       expect(detectCustomHtmlPatterns('<p><span style="color: red; font-size: 20px">hi</span></p>')).toBe(true);
-    });
-
-    it('returns true for <p> with font-size (TextAlign only keeps text-align)', () => {
-      expect(detectCustomHtmlPatterns('<p style="font-size: 16px">hi</p>')).toBe(true);
-    });
-
-    it('returns true for <p> with margin', () => {
-      expect(detectCustomHtmlPatterns('<p style="margin: 0 0 16px">hi</p>')).toBe(true);
-    });
-
-    it('returns true for <p> with text-align plus an unsupported declaration', () => {
-      expect(detectCustomHtmlPatterns('<p style="text-align: center; font-size: 16px">hi</p>')).toBe(true);
-      expect(detectCustomHtmlPatterns('<p style="text-align: left; margin: 0">hi</p>')).toBe(true);
-    });
-
-    it('returns true for <p> with a text-align value TextAlign does not keep', () => {
-      expect(detectCustomHtmlPatterns('<p style="text-align: start">hi</p>')).toBe(true);
-    });
-
-    it('returns true for <a> with font-size', () => {
-      expect(detectCustomHtmlPatterns('<a href="https://example.com" style="font-size: 16px">link</a>')).toBe(true);
-    });
-
-    it('returns true for <a> with margin', () => {
-      expect(detectCustomHtmlPatterns('<a href="https://example.com" style="margin: 0">link</a>')).toBe(true);
-    });
-
-    it('returns true for <a> with color plus font-size', () => {
-      expect(
-        detectCustomHtmlPatterns('<a href="https://example.com" style="color: red; font-size: 16px">link</a>'),
-      ).toBe(true);
-    });
-
-    it('returns true for a heading with font-size', () => {
-      expect(detectCustomHtmlPatterns('<h2 style="font-size: 20px">Title</h2>')).toBe(true);
     });
 
     it('returns true for <div>', () => {
@@ -167,5 +135,38 @@ describe('detectCustomHtmlPatterns', () => {
       expect(detectCustomHtmlPatterns('<iframe src="x"></iframe>')).toBe(true);
       expect(detectCustomHtmlPatterns('<svg><circle /></svg>')).toBe(true);
     });
+  });
+});
+
+describe('detectEditorCustomHtmlPatterns', () => {
+  it('returns false for styles TipTap round-trips on paragraphs, headings, and spans', () => {
+    expect(detectEditorCustomHtmlPatterns('<p style="text-align: center">centered</p>')).toBe(false);
+    expect(detectEditorCustomHtmlPatterns('<p style=text-align:center>centered</p>')).toBe(false);
+    expect(detectEditorCustomHtmlPatterns('<h1 style="text-align: right">Title</h1>')).toBe(false);
+    expect(detectEditorCustomHtmlPatterns('<h2 style="text-align: justify">Title</h2>')).toBe(false);
+    expect(detectEditorCustomHtmlPatterns('<span style="color: rgb(220, 38, 38)">red</span>')).toBe(false);
+    expect(detectEditorCustomHtmlPatterns('<span style="background-color: initial">stuff</span>')).toBe(false);
+  });
+
+  it('returns true for <p> with font-size, margin, or unquoted unsupported style', () => {
+    expect(detectEditorCustomHtmlPatterns('<p style="font-size: 16px">hi</p>')).toBe(true);
+    expect(detectEditorCustomHtmlPatterns('<p style="margin: 0 0 16px">hi</p>')).toBe(true);
+    expect(detectEditorCustomHtmlPatterns('<p style=font-size:20px>hi</p>')).toBe(true);
+    expect(detectEditorCustomHtmlPatterns('<p style="text-align: center; font-size: 16px">hi</p>')).toBe(true);
+    expect(detectEditorCustomHtmlPatterns('<p style="text-align: left; margin: 0">hi</p>')).toBe(true);
+    expect(detectEditorCustomHtmlPatterns('<p style="text-align: start">hi</p>')).toBe(true);
+  });
+
+  it('returns true for <a> with inline style including color (TipTap Link does not parse style)', () => {
+    expect(detectEditorCustomHtmlPatterns('<a href="https://example.com" style="color: red">link</a>')).toBe(true);
+    expect(detectEditorCustomHtmlPatterns('<a href="https://example.com" style="font-size: 16px">link</a>')).toBe(true);
+    expect(detectEditorCustomHtmlPatterns('<a href="https://example.com" style="margin: 0">link</a>')).toBe(true);
+    expect(
+      detectEditorCustomHtmlPatterns('<a href="https://example.com" style="color: red; font-size: 16px">link</a>'),
+    ).toBe(true);
+  });
+
+  it('returns true for a heading with font-size', () => {
+    expect(detectEditorCustomHtmlPatterns('<h2 style="font-size: 20px">Title</h2>')).toBe(true);
   });
 });
