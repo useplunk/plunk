@@ -17,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
+  Label,
 } from '@plunk/ui';
 import dayjs from 'dayjs';
 import {Check, ChevronDown, Copy, KeyRound, MoreHorizontal, Plus, RefreshCw, X} from 'lucide-react';
@@ -34,9 +35,8 @@ import {CopiedSwap} from './CopiedSwap';
 
 type View = 'active' | 'revoked';
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
-}
+const viewLinkClass =
+  'rounded text-sm text-neutral-500 underline-offset-4 transition-colors hover:text-neutral-900 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
@@ -83,157 +83,117 @@ function StatusBadge({apiKey}: {apiKey: ApiKeyMetadata}) {
 
 /** The line under a key's name: enough to recognise it without opening it. */
 function KeySummary({apiKey}: {apiKey: ApiKeyMetadata}) {
-  const parts: ReactNode[] = [
-    <code key="key" className="font-mono text-[13px] text-neutral-600">
-      {maskedKey(apiKey)}
-    </code>,
-    apiKey.lastUsedAt ? (
-      <span key="used" title={formatDateTime(apiKey.lastUsedAt)}>
-        Used {formatRelativeTime(apiKey.lastUsedAt)}
+  const dot = (
+    <span aria-hidden className="text-neutral-300">
+      ·
+    </span>
+  );
+
+  return (
+    // On phones the key gets its own line and the rest follows; wider, it's all one line.
+    <span className="mt-0.5 flex flex-col text-sm text-neutral-500 sm:flex-row sm:items-center sm:gap-x-1.5">
+      <code className="font-mono text-xs text-neutral-600">{maskedKey(apiKey)}</code>
+      <span className="flex flex-wrap items-center gap-x-1.5">
+        <span className="hidden sm:contents">{dot}</span>
+        {apiKey.fullAccess ? 'Full access' : 'Custom access'}
+        {dot}
+        {apiKey.lastUsedAt ? (
+          <span title={formatDateTime(apiKey.lastUsedAt)}>Used {formatRelativeTime(apiKey.lastUsedAt)}</span>
+        ) : (
+          'Never used'
+        )}
       </span>
-    ) : (
-      <span key="used">Never used</span>
-    ),
-  ];
-  if (apiKey.domainRestricted) {
-    const [first, ...rest] = apiKey.domains;
-    parts.push(
-      <span key="domains" className={cn(!first && 'text-amber-700')}>
-        {first
-          ? `Sends from ${first.domain}${rest.length > 0 ? ` +${rest.length}` : ''}`
-          : 'Can’t send: no domains left'}
-      </span>,
-    );
-  }
-
-  return (
-    // Stacked on phones, so a separator never dangles at the end of a wrapped line.
-    <p className="mt-1 flex flex-col gap-y-0.5 text-sm text-neutral-500 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
-      {parts.map((part, index) => (
-        <span key={index} className="contents">
-          {index > 0 && (
-            <span aria-hidden className="hidden text-neutral-300 sm:inline">
-              ·
-            </span>
-          )}
-          {part}
-        </span>
-      ))}
-    </p>
+    </span>
   );
 }
 
-function DetailGroup({title, children}: {title: string; children: ReactNode}) {
+function Detail({label, children}: {label: string; children: ReactNode}) {
   return (
-    <div className="min-w-0">
-      <h4 className="mb-2.5 text-xs font-medium text-neutral-500">{title}</h4>
-      {children}
+    <div className="grid gap-1 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
+      <dt className="text-neutral-500">{label}</dt>
+      <dd className="min-w-0 text-neutral-900">{children}</dd>
     </div>
   );
 }
 
-function DetailRow({label, children}: {label: string; children: ReactNode}) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-1">
-      <dt className="shrink-0 text-neutral-600">{label}</dt>
-      <dd className="min-w-0 text-right text-neutral-900">{children}</dd>
-    </div>
-  );
+function Muted({children}: {children: ReactNode}) {
+  return <span className="text-neutral-500">{children}</span>;
 }
 
-/** Everything about one key, opened from its row: access, where it sends from, and its history. */
+/** Everything about one key, as one left-aligned list so it reads top to bottom. */
 function KeyDetails({apiKey, replacement}: {apiKey: ApiKeyMetadata; replacement?: ApiKeyMetadata}) {
   const granted = grantedPermissions(apiKey);
-  const withoutAccess = API_KEY_RESOURCES.length - granted.length;
 
   return (
-    <div className="mt-4 grid gap-x-10 gap-y-6 border-t border-neutral-100 pt-4 text-sm md:grid-cols-3">
-      <DetailGroup title="Access">
+    <dl className="space-y-3 text-sm">
+      <Detail label="Access">
         {apiKey.fullAccess ? (
-          <p className="text-neutral-900">
-            Full access
-            <span className="mt-0.5 block text-neutral-500">Everything the API can do in this project.</span>
-          </p>
+          <>
+            Full access <Muted>· everything the API can do in this project</Muted>
+          </>
         ) : (
-          <dl>
+          <ul className="space-y-1">
             {granted.map(permission => (
-              <DetailRow key={permission.label} label={permission.label}>
-                {permission.level === 'write' ? 'Read and write' : 'Read'}
-              </DetailRow>
+              <li key={permission.label}>
+                {permission.label} <Muted>· {permission.level === 'write' ? 'read and write' : 'read'}</Muted>
+              </li>
             ))}
-            {withoutAccess > 0 && (
-              <p className="pt-1 text-neutral-500">
-                No access to the other {withoutAccess} {withoutAccess === 1 ? 'resource' : 'resources'}.
-              </p>
-            )}
-          </dl>
+            <li className="text-neutral-500">No access to anything else</li>
+          </ul>
         )}
-      </DetailGroup>
-
-      <DetailGroup title="Sending domains">
+      </Detail>
+      <Detail label="Sends from">
         {!apiKey.domainRestricted ? (
-          <p className="text-neutral-900">
-            Any domain
-            <span className="mt-0.5 block text-neutral-500">Every verified domain in this project.</span>
-          </p>
+          <>
+            Any domain <Muted>· every verified domain in this project</Muted>
+          </>
         ) : apiKey.domains.length === 0 ? (
-          <p className="text-amber-700">Its domains were removed, so it can’t send. Edit it to pick new ones.</p>
+          <span className="text-amber-700">
+            No domains: they were removed, so it can’t send. Edit it to pick new ones.
+          </span>
         ) : (
           <ul className="space-y-1">
             {apiKey.domains.map(domain => (
-              <li key={domain.id} className="truncate py-1 text-neutral-900">
-                {domain.domain}
-              </li>
+              <li key={domain.id}>{domain.domain}</li>
             ))}
           </ul>
         )}
-      </DetailGroup>
-
-      <DetailGroup title="History">
-        <dl>
-          <DetailRow label="Created">
-            <span title={formatDateTime(apiKey.createdAt)}>{formatDate(apiKey.createdAt)}</span>
-          </DetailRow>
-          {apiKey.createdByEmail && (
-            <DetailRow label="By">
-              <span className="block truncate">{apiKey.createdByEmail}</span>
-            </DetailRow>
-          )}
-          <DetailRow label="Last used">
-            {apiKey.lastUsedAt ? (
-              <span title={formatDateTime(apiKey.lastUsedAt)}>{formatRelativeTime(apiKey.lastUsedAt)}</span>
-            ) : (
-              'Never'
-            )}
-          </DetailRow>
-          {apiKey.revokedAt ? (
-            <>
-              <DetailRow label="Revoked">
-                <span title={formatDateTime(apiKey.revokedAt)}>{formatDate(apiKey.revokedAt)}</span>
-              </DetailRow>
-              {apiKey.revokedByEmail && (
-                <DetailRow label="By">
-                  <span className="block truncate">{apiKey.revokedByEmail}</span>
-                </DetailRow>
-              )}
-            </>
-          ) : (
-            <DetailRow label={isExpired(apiKey) ? 'Expired' : apiKey.replacedById ? 'Stops' : 'Expires'}>
-              {apiKey.expiresAt ? formatDateTime(apiKey.expiresAt) : 'Never'}
-            </DetailRow>
-          )}
-        </dl>
-        {apiKey.revokeReason && <p className="mt-2 text-neutral-600">“{apiKey.revokeReason}”</p>}
-        {apiKey.replacedById && !apiKey.revokedAt && (
-          <p className="mt-2 text-neutral-500">
-            Rolled{replacement ? ` into ${maskedKey(replacement)}` : ''}. Both keys work until then.
-          </p>
+      </Detail>
+      <Detail label="Created">
+        {formatDateTime(apiKey.createdAt)}
+        {apiKey.createdByEmail && <Muted> · by {apiKey.createdByEmail}</Muted>}
+      </Detail>
+      <Detail label="Last used">
+        {apiKey.lastUsedAt ? (
+          <>
+            {formatRelativeTime(apiKey.lastUsedAt)} <Muted>· {formatDateTime(apiKey.lastUsedAt)}</Muted>
+          </>
+        ) : (
+          'Never'
         )}
-        {apiKey.format === 'LEGACY' && (
-          <p className="mt-2 text-neutral-500">The project’s key from before multiple keys.</p>
-        )}
-      </DetailGroup>
-    </div>
+      </Detail>
+      {apiKey.revokedAt ? (
+        <Detail label="Revoked">
+          {formatDateTime(apiKey.revokedAt)}
+          {apiKey.revokedByEmail && <Muted> · by {apiKey.revokedByEmail}</Muted>}
+          {apiKey.revokeReason && <span className="mt-1 block text-neutral-600">“{apiKey.revokeReason}”</span>}
+        </Detail>
+      ) : (
+        <Detail label={isExpired(apiKey) ? 'Expired' : apiKey.replacedById ? 'Stops working' : 'Expires'}>
+          {apiKey.expiresAt ? formatDateTime(apiKey.expiresAt) : 'Never'}
+          {apiKey.replacedById && (
+            <span className="mt-1 block text-neutral-500">
+              Rolled{replacement ? ` into ${maskedKey(replacement)}` : ''}. Both keys work until then.
+            </span>
+          )}
+        </Detail>
+      )}
+      {apiKey.format === 'LEGACY' && (
+        <Detail label="Note">
+          <Muted>The project’s key from before multiple keys.</Muted>
+        </Detail>
+      )}
+    </dl>
   );
 }
 
@@ -257,68 +217,64 @@ function KeyItem({
   onRevoke: () => void;
 }) {
   const inactive = isInactive(apiKey);
-  const headingId = `api-key-${apiKey.id}`;
   const detailsId = `api-key-details-${apiKey.id}`;
 
   return (
-    <li aria-labelledby={headingId} className="px-6 py-4">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h3
-              id={headingId}
-              className={cn('truncate text-sm font-semibold', inactive ? 'text-neutral-500' : 'text-neutral-900')}
-            >
-              {apiKey.name}
-            </h3>
-            <Badge variant="neutral" className="shrink-0 border-neutral-200">
-              {apiKey.fullAccess ? 'Full access' : 'Custom access'}
-            </Badge>
-            <StatusBadge apiKey={apiKey} />
-          </div>
-          <KeySummary apiKey={apiKey} />
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            aria-label={`Details for ${apiKey.name}`}
-            onClick={onToggle}
-            className="text-neutral-600"
-          >
-            <span className="hidden sm:inline">Details</span>
-            <ChevronDown className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
-          </Button>
-          {canManage && !inactive && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Actions for ${apiKey.name}`}
-                  className="w-8 px-0 text-neutral-500"
-                >
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem onClick={onEdit}>Edit access</DropdownMenuItem>
-                {!apiKey.replacedById && <DropdownMenuItem onClick={onRoll}>Roll key</DropdownMenuItem>}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-red-600 focus:text-red-600" onClick={onRevoke}>
-                  Revoke key
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
+    <li>
+      <div className="flex items-center gap-2 pr-2 transition-colors hover:bg-neutral-50">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={onToggle}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-3 pl-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className={cn('truncate text-sm font-medium', inactive ? 'text-neutral-500' : 'text-neutral-900')}>
+                {apiKey.name}
+              </span>
+              <StatusBadge apiKey={apiKey} />
+            </span>
+            <KeySummary apiKey={apiKey} />
+          </span>
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              'h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-150',
+              expanded && 'rotate-180',
+            )}
+          />
+        </button>
+        {canManage && !inactive ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Actions for ${apiKey.name}`}
+                className="w-8 px-0 text-neutral-500"
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem onClick={onEdit}>Edit access</DropdownMenuItem>
+              {!apiKey.replacedById && <DropdownMenuItem onClick={onRoll}>Roll key</DropdownMenuItem>}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-red-600 focus:text-red-600" onClick={onRevoke}>
+                Revoke key
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          // Keeps the chevrons in one column whether or not a row has a menu.
+          <span aria-hidden className="w-8 shrink-0" />
+        )}
       </div>
 
       {expanded && (
-        <div id={detailsId}>
+        <div id={detailsId} className="border-t border-neutral-100 bg-neutral-50/70 px-4 py-4">
           <KeyDetails apiKey={apiKey} replacement={replacement} />
         </div>
       )}
@@ -326,7 +282,7 @@ function KeyItem({
   );
 }
 
-/** The public key: shown in full, because it's meant to be public. */
+/** The public key, laid out like a form field: it's meant to be public, so it's shown in full. */
 function PublicKey({project, canManage, onRoll}: {project: ProjectRecord; canManage: boolean; onRoll: () => void}) {
   const [copied, setCopied] = useState(false);
 
@@ -341,13 +297,13 @@ function PublicKey({project, canManage, onRoll}: {project: ProjectRecord; canMan
   };
 
   return (
-    <section aria-labelledby="public-key-heading" className="border-t border-neutral-200 px-6 py-5">
-      <h3 id="public-key-heading" className="text-sm font-semibold text-neutral-900">
-        Public key
-      </h3>
-      <p className="mt-1 text-sm text-neutral-500">Only tracks events, so it’s safe to use in browser and app code.</p>
-      <div className="mt-3 flex items-center gap-2">
-        <code className="flex h-9 min-w-0 flex-1 items-center truncate rounded-lg border border-neutral-200 bg-neutral-50 px-3 font-mono text-xs text-neutral-900 select-all">
+    <div className="mt-8 space-y-2">
+      <Label htmlFor="public-key">Public key</Label>
+      <div className="flex items-center gap-2">
+        <code
+          id="public-key"
+          className="flex h-9 min-w-0 flex-1 items-center rounded-md border border-neutral-200 bg-neutral-50 px-3 font-mono text-xs text-neutral-900 select-all"
+        >
           <span className="truncate">{project.public}</span>
         </code>
         <Button
@@ -372,7 +328,8 @@ function PublicKey({project, canManage, onRoll}: {project: ProjectRecord; canMan
           </Button>
         )}
       </div>
-    </section>
+      <p className="text-[0.8rem] text-neutral-500">Only tracks events, so it’s safe to use in browser and app code.</p>
+    </div>
   );
 }
 
@@ -430,6 +387,11 @@ export function ApiKeysSection({
   const atLimit = (counts?.active ?? 0) >= MAX_ACTIVE_API_KEYS;
   const showViewSwitch = (counts?.inactive ?? 0) > 0 || view === 'revoked';
 
+  const switchView = (next: View) => {
+    setView(next);
+    setExpanded(null);
+  };
+
   const rollPublicKey = async () => {
     try {
       const response = await network.fetch<{data: ProjectRecord}>('POST', `/projects/${project.id}/public-key/roll`);
@@ -464,9 +426,9 @@ export function ApiKeysSection({
         </div>
       </CardHeader>
 
-      <CardContent className="p-0">
+      <CardContent>
         {canManage && hasLegacy && legacyNotice === 'shown' && (
-          <div className="mx-6 mb-5 flex items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3">
+          <div className="mb-4 flex items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3">
             <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" aria-hidden />
             <p className="flex-1 text-sm text-pretty text-neutral-700">
               Secret keys are now shown only once. Your existing key keeps working as “Default”. Roll it if you need the
@@ -484,38 +446,29 @@ export function ApiKeysSection({
         )}
 
         {view === 'revoked' && (
-          <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-6 py-3">
-            <p className="text-sm text-neutral-600">Revoked and expired keys. They no longer work.</p>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-neutral-600"
-              onClick={() => {
-                setView('active');
-                setExpanded(null);
-              }}
-            >
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <p className="text-sm font-medium text-neutral-900">Revoked and expired keys</p>
+            <button type="button" className={viewLinkClass} onClick={() => switchView('active')}>
               Back to active keys
-            </Button>
+            </button>
           </div>
         )}
 
         {isLoading && !data ? (
-          <p className="border-t border-neutral-200 px-6 py-6 text-sm text-neutral-500">Loading keys…</p>
+          <p className="rounded-lg border border-neutral-200 px-4 py-6 text-sm text-neutral-500">Loading keys…</p>
         ) : keys.length === 0 ? (
-          <div className="border-t border-neutral-200">
-            <EmptyState
-              icon={KeyRound}
-              title="No secret keys"
-              description={
-                canManage
-                  ? 'Create one to send email and manage contacts from your server.'
-                  : 'An admin of this project can create one.'
-              }
-            />
-          </div>
+          <EmptyState
+            icon={KeyRound}
+            title="No secret keys"
+            className="rounded-lg border border-dashed border-neutral-200 py-10"
+            description={
+              canManage
+                ? 'Create one to send email and manage contacts from your server.'
+                : 'An admin of this project can create one.'
+            }
+          />
         ) : (
-          <ul className="divide-y divide-neutral-200 border-t border-neutral-200">
+          <ul className="divide-y divide-neutral-200 overflow-hidden rounded-lg border border-neutral-200">
             {keys.map(key => (
               <KeyItem
                 key={key.id}
@@ -533,19 +486,9 @@ export function ApiKeysSection({
         )}
 
         {view === 'active' && showViewSwitch && (
-          <div className="border-t border-neutral-200 px-6 py-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-3 text-neutral-600"
-              onClick={() => {
-                setView('revoked');
-                setExpanded(null);
-              }}
-            >
-              Show revoked and expired ({counts?.inactive ?? 0})
-            </Button>
-          </div>
+          <button type="button" className={cn(viewLinkClass, 'mt-3')} onClick={() => switchView('revoked')}>
+            Show revoked and expired keys ({counts?.inactive ?? 0})
+          </button>
         )}
 
         <PublicKey project={project} canManage={canManage} onRoll={() => setRollingPublic(true)} />

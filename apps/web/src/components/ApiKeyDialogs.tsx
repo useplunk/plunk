@@ -517,7 +517,7 @@ export function ApiKeyFormDialog({
                   <FieldLabel htmlFor={expiryId}>Expires</FieldLabel>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Select value={expiry} onValueChange={value => setExpiry(value as Expiry)}>
-                      <SelectTrigger id={expiryId} className="sm:w-44">
+                      <SelectTrigger id={expiryId}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
