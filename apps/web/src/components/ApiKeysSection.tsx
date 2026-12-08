@@ -16,15 +16,10 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  EmptyState,
 } from '@plunk/ui';
 import dayjs from 'dayjs';
-import {Check, ChevronRight, Copy, KeyRound, MoreHorizontal, Plus, RefreshCw, X} from 'lucide-react';
+import {Check, ChevronDown, Copy, KeyRound, MoreHorizontal, Plus, RefreshCw, X} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
@@ -47,8 +42,12 @@ function formatDateTime(value: string): string {
   return new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 }
 
+function isExpired(key: ApiKeyMetadata): boolean {
+  return key.expiresAt !== null && new Date(key.expiresAt) <= new Date();
+}
+
 function isInactive(key: ApiKeyMetadata): boolean {
-  return Boolean(key.revokedAt) || (key.expiresAt !== null && new Date(key.expiresAt) <= new Date());
+  return Boolean(key.revokedAt) || isExpired(key);
 }
 
 function grantedPermissions(key: ApiKeyMetadata) {
@@ -59,127 +58,186 @@ function grantedPermissions(key: ApiKeyMetadata) {
   }));
 }
 
-function accessSummary(key: ApiKeyMetadata): string {
-  if (key.fullAccess) return 'Full access';
-  const count = grantedPermissions(key).length;
-  return `Custom · ${count} ${count === 1 ? 'resource' : 'resources'}`;
-}
-
-function domainsSummary(key: ApiKeyMetadata): string {
-  if (!key.domainRestricted) return 'Any domain';
-  const [first, ...rest] = key.domains;
-  if (!first) return 'No domains left';
-  return rest.length > 0 ? `${first.domain} +${rest.length}` : first.domain;
-}
-
-/** The expiry column: quiet when it's far off, amber when the key stops working within a week. */
-function ExpiryCell({apiKey}: {apiKey: ApiKeyMetadata}) {
-  if (apiKey.revokedAt) return <span className="text-neutral-500">Revoked {formatDate(apiKey.revokedAt)}</span>;
-  if (!apiKey.expiresAt) return <span className="text-neutral-500">Never</span>;
+/** The one state worth a coloured badge: anything that ends or ended the key. */
+function StatusBadge({apiKey}: {apiKey: ApiKeyMetadata}) {
+  if (apiKey.revokedAt) return <Badge variant="destructive">Revoked</Badge>;
+  if (!apiKey.expiresAt) return null;
+  if (isExpired(apiKey)) return <Badge>Expired</Badge>;
   const at = dayjs(apiKey.expiresAt);
-  if (at.isBefore(dayjs())) return <span className="text-neutral-500">Expired {formatDate(apiKey.expiresAt)}</span>;
-  if (apiKey.replacedById || at.diff(dayjs(), 'day') < 7) {
+  if (apiKey.replacedById) {
     return (
-      <span className="text-amber-700" title={formatDateTime(apiKey.expiresAt)}>
-        {apiKey.replacedById ? 'Rolled, ends ' : ''}
-        {at.fromNow()}
-      </span>
+      <Badge variant="warning" title={formatDateTime(apiKey.expiresAt)}>
+        Rolled · stops {at.fromNow()}
+      </Badge>
     );
   }
-  return <span className="text-neutral-700">{formatDate(apiKey.expiresAt)}</span>;
+  if (at.diff(dayjs(), 'day') < 7) {
+    return (
+      <Badge variant="warning" title={formatDateTime(apiKey.expiresAt)}>
+        Expires {at.fromNow()}
+      </Badge>
+    );
+  }
+  return null;
 }
 
-function Detail({label, children}: {label: string; children: ReactNode}) {
+/** The line under a key's name: enough to recognise it without opening it. */
+function KeySummary({apiKey}: {apiKey: ApiKeyMetadata}) {
+  const parts: ReactNode[] = [
+    <code key="key" className="font-mono text-[13px] text-neutral-600">
+      {maskedKey(apiKey)}
+    </code>,
+    apiKey.lastUsedAt ? (
+      <span key="used" title={formatDateTime(apiKey.lastUsedAt)}>
+        Used {formatRelativeTime(apiKey.lastUsedAt)}
+      </span>
+    ) : (
+      <span key="used">Never used</span>
+    ),
+  ];
+  if (apiKey.domainRestricted) {
+    const [first, ...rest] = apiKey.domains;
+    parts.push(
+      <span key="domains" className={cn(!first && 'text-amber-700')}>
+        {first
+          ? `Sends from ${first.domain}${rest.length > 0 ? ` +${rest.length}` : ''}`
+          : 'Can’t send: no domains left'}
+      </span>,
+    );
+  }
+
   return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 py-1.5 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
-      <dt className="text-[13px] text-neutral-500">{label}</dt>
-      <dd className="min-w-0 text-[13px] text-neutral-900">{children}</dd>
+    // Stacked on phones, so a separator never dangles at the end of a wrapped line.
+    <p className="mt-1 flex flex-col gap-y-0.5 text-sm text-neutral-500 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+      {parts.map((part, index) => (
+        <span key={index} className="contents">
+          {index > 0 && (
+            <span aria-hidden className="hidden text-neutral-300 sm:inline">
+              ·
+            </span>
+          )}
+          {part}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function DetailGroup({title, children}: {title: string; children: ReactNode}) {
+  return (
+    <div className="min-w-0">
+      <h4 className="mb-2.5 text-xs font-medium text-neutral-500">{title}</h4>
+      {children}
     </div>
   );
 }
 
-/** Everything about one key, opened from its row: what the list can only summarise. */
+function DetailRow({label, children}: {label: string; children: ReactNode}) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-1">
+      <dt className="shrink-0 text-neutral-600">{label}</dt>
+      <dd className="min-w-0 text-right text-neutral-900">{children}</dd>
+    </div>
+  );
+}
+
+/** Everything about one key, opened from its row: access, where it sends from, and its history. */
 function KeyDetails({apiKey, replacement}: {apiKey: ApiKeyMetadata; replacement?: ApiKeyMetadata}) {
   const granted = grantedPermissions(apiKey);
+  const withoutAccess = API_KEY_RESOURCES.length - granted.length;
 
   return (
-    <div className="grid gap-x-10 gap-y-3 md:grid-cols-2">
-      <dl>
-        <Detail label="Created">
-          {formatDateTime(apiKey.createdAt)}
-          {apiKey.createdByEmail && <span className="block text-neutral-500">by {apiKey.createdByEmail}</span>}
-          {apiKey.format === 'LEGACY' && (
-            <span className="block text-neutral-500">The project’s key from before multiple keys</span>
-          )}
-        </Detail>
-        <Detail label="Last used">
-          {apiKey.lastUsedAt ? (
-            <>
-              {formatRelativeTime(apiKey.lastUsedAt)}
-              <span className="block text-neutral-500">{formatDateTime(apiKey.lastUsedAt)}</span>
-            </>
-          ) : (
-            'Never'
-          )}
-        </Detail>
-        {!apiKey.revokedAt && (
-          <Detail label="Expires">
-            {apiKey.expiresAt ? formatDateTime(apiKey.expiresAt) : 'Never'}
-            {apiKey.replacedById && (
-              <span className="block text-neutral-500">
-                Rolled{replacement ? ` into ${replacement.name} ${maskedKey(replacement)}` : ''}. It works until then.
-              </span>
+    <div className="mt-4 grid gap-x-10 gap-y-6 border-t border-neutral-100 pt-4 text-sm md:grid-cols-3">
+      <DetailGroup title="Access">
+        {apiKey.fullAccess ? (
+          <p className="text-neutral-900">
+            Full access
+            <span className="mt-0.5 block text-neutral-500">Everything the API can do in this project.</span>
+          </p>
+        ) : (
+          <dl>
+            {granted.map(permission => (
+              <DetailRow key={permission.label} label={permission.label}>
+                {permission.level === 'write' ? 'Read and write' : 'Read'}
+              </DetailRow>
+            ))}
+            {withoutAccess > 0 && (
+              <p className="pt-1 text-neutral-500">
+                No access to the other {withoutAccess} {withoutAccess === 1 ? 'resource' : 'resources'}.
+              </p>
             )}
-          </Detail>
+          </dl>
         )}
-        {apiKey.revokedAt && (
-          <Detail label="Revoked">
-            {formatDateTime(apiKey.revokedAt)}
-            {apiKey.revokedByEmail && <span className="block text-neutral-500">by {apiKey.revokedByEmail}</span>}
-            {apiKey.revokeReason && <span className="mt-1 block text-neutral-700">“{apiKey.revokeReason}”</span>}
-          </Detail>
-        )}
-      </dl>
+      </DetailGroup>
 
-      <dl>
-        <Detail label="Permissions">
-          {apiKey.fullAccess ? (
-            'Full access to everything the API can do'
-          ) : (
+      <DetailGroup title="Sending domains">
+        {!apiKey.domainRestricted ? (
+          <p className="text-neutral-900">
+            Any domain
+            <span className="mt-0.5 block text-neutral-500">Every verified domain in this project.</span>
+          </p>
+        ) : apiKey.domains.length === 0 ? (
+          <p className="text-amber-700">Its domains were removed, so it can’t send. Edit it to pick new ones.</p>
+        ) : (
+          <ul className="space-y-1">
+            {apiKey.domains.map(domain => (
+              <li key={domain.id} className="truncate py-1 text-neutral-900">
+                {domain.domain}
+              </li>
+            ))}
+          </ul>
+        )}
+      </DetailGroup>
+
+      <DetailGroup title="History">
+        <dl>
+          <DetailRow label="Created">
+            <span title={formatDateTime(apiKey.createdAt)}>{formatDate(apiKey.createdAt)}</span>
+          </DetailRow>
+          {apiKey.createdByEmail && (
+            <DetailRow label="By">
+              <span className="block truncate">{apiKey.createdByEmail}</span>
+            </DetailRow>
+          )}
+          <DetailRow label="Last used">
+            {apiKey.lastUsedAt ? (
+              <span title={formatDateTime(apiKey.lastUsedAt)}>{formatRelativeTime(apiKey.lastUsedAt)}</span>
+            ) : (
+              'Never'
+            )}
+          </DetailRow>
+          {apiKey.revokedAt ? (
             <>
-              <ul className="grid max-w-64 gap-1">
-                {granted.map(permission => (
-                  <li key={permission.label} className="flex items-center justify-between gap-3">
-                    {permission.label}
-                    <Badge variant={permission.level === 'write' ? 'default' : 'neutral'} className="font-medium">
-                      {permission.level === 'write' ? 'Write' : 'Read'}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-              <span className="mt-1.5 block text-neutral-500">No access to anything else.</span>
+              <DetailRow label="Revoked">
+                <span title={formatDateTime(apiKey.revokedAt)}>{formatDate(apiKey.revokedAt)}</span>
+              </DetailRow>
+              {apiKey.revokedByEmail && (
+                <DetailRow label="By">
+                  <span className="block truncate">{apiKey.revokedByEmail}</span>
+                </DetailRow>
+              )}
             </>
-          )}
-        </Detail>
-        <Detail label="Sends from">
-          {!apiKey.domainRestricted ? (
-            'Any verified domain'
-          ) : apiKey.domains.length === 0 ? (
-            <span className="text-amber-700">None: its domains were removed, so it can’t send.</span>
           ) : (
-            <ul>
-              {apiKey.domains.map(domain => (
-                <li key={domain.id}>{domain.domain}</li>
-              ))}
-            </ul>
+            <DetailRow label={isExpired(apiKey) ? 'Expired' : apiKey.replacedById ? 'Stops' : 'Expires'}>
+              {apiKey.expiresAt ? formatDateTime(apiKey.expiresAt) : 'Never'}
+            </DetailRow>
           )}
-        </Detail>
-      </dl>
+        </dl>
+        {apiKey.revokeReason && <p className="mt-2 text-neutral-600">“{apiKey.revokeReason}”</p>}
+        {apiKey.replacedById && !apiKey.revokedAt && (
+          <p className="mt-2 text-neutral-500">
+            Rolled{replacement ? ` into ${maskedKey(replacement)}` : ''}. Both keys work until then.
+          </p>
+        )}
+        {apiKey.format === 'LEGACY' && (
+          <p className="mt-2 text-neutral-500">The project’s key from before multiple keys.</p>
+        )}
+      </DetailGroup>
     </div>
   );
 }
 
-function KeyRow({
+function KeyItem({
   apiKey,
   replacement,
   expanded,
@@ -199,65 +257,51 @@ function KeyRow({
   onRevoke: () => void;
 }) {
   const inactive = isInactive(apiKey);
-  const detailsId = `api-key-${apiKey.id}`;
+  const headingId = `api-key-${apiKey.id}`;
+  const detailsId = `api-key-details-${apiKey.id}`;
 
   return (
-    <>
-      <TableRow
-        onClick={onToggle}
-        data-state={expanded ? 'selected' : undefined}
-        className={cn('cursor-pointer', expanded && 'border-b-0 bg-neutral-50 data-[state=selected]:bg-neutral-50')}
-      >
-        <TableCell className="py-3 pl-6">
-          {/* The real control for keyboard and screen readers; the row click is a shortcut for the mouse. */}
-          <button
-            type="button"
+    <li aria-labelledby={headingId} className="px-6 py-4">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <h3
+              id={headingId}
+              className={cn('truncate text-sm font-semibold', inactive ? 'text-neutral-500' : 'text-neutral-900')}
+            >
+              {apiKey.name}
+            </h3>
+            <Badge variant="neutral" className="shrink-0 border-neutral-200">
+              {apiKey.fullAccess ? 'Full access' : 'Custom access'}
+            </Badge>
+            <StatusBadge apiKey={apiKey} />
+          </div>
+          <KeySummary apiKey={apiKey} />
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
             aria-expanded={expanded}
             aria-controls={detailsId}
-            onClick={event => {
-              event.stopPropagation();
-              onToggle();
-            }}
-            className="-m-1 flex min-w-0 items-start gap-2 rounded-md p-1 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            aria-label={`Details for ${apiKey.name}`}
+            onClick={onToggle}
+            className="text-neutral-600"
           >
-            <ChevronRight
-              aria-hidden
-              className={cn(
-                'mt-0.5 h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-150',
-                expanded && 'rotate-90',
-              )}
-            />
-            <span className="min-w-0">
-              <span className={cn('block truncate font-medium', inactive ? 'text-neutral-500' : 'text-neutral-900')}>
-                {apiKey.name}
-              </span>
-              <code className="mt-0.5 block font-mono text-xs text-neutral-500">{maskedKey(apiKey)}</code>
-              <span className="mt-1 block text-xs text-neutral-500 sm:hidden">
-                {accessSummary(apiKey)} · {domainsSummary(apiKey)}
-              </span>
-            </span>
-          </button>
-        </TableCell>
-        <TableCell className="hidden py-3 sm:table-cell">
-          <span className="block truncate text-neutral-900">{accessSummary(apiKey)}</span>
-          <span className="mt-0.5 block truncate text-xs text-neutral-500">{domainsSummary(apiKey)}</span>
-        </TableCell>
-        <TableCell className="hidden py-3 text-neutral-700 sm:table-cell">
-          {apiKey.lastUsedAt ? (
-            <span title={formatDateTime(apiKey.lastUsedAt)}>{formatRelativeTime(apiKey.lastUsedAt)}</span>
-          ) : (
-            <span className="text-neutral-500">Never</span>
-          )}
-        </TableCell>
-        <TableCell className="hidden py-3 md:table-cell">
-          <ExpiryCell apiKey={apiKey} />
-        </TableCell>
-        <TableCell className="w-12 py-3 pr-4" onClick={event => event.stopPropagation()}>
+            <span className="hidden sm:inline">Details</span>
+            <ChevronDown className={cn('transition-transform duration-150', expanded && 'rotate-180')} />
+          </Button>
           {canManage && !inactive && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${apiKey.name}`}>
-                  <MoreHorizontal className="h-4 w-4" />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Actions for ${apiKey.name}`}
+                  className="w-8 px-0 text-neutral-500"
+                >
+                  <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
@@ -270,20 +314,19 @@ function KeyRow({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-        </TableCell>
-      </TableRow>
+        </div>
+      </div>
+
       {expanded && (
-        <TableRow className="bg-neutral-50 hover:bg-neutral-50">
-          <TableCell id={detailsId} colSpan={5} className="px-6 pt-1 pb-5 sm:pl-12">
-            <KeyDetails apiKey={apiKey} replacement={replacement} />
-          </TableCell>
-        </TableRow>
+        <div id={detailsId}>
+          <KeyDetails apiKey={apiKey} replacement={replacement} />
+        </div>
       )}
-    </>
+    </li>
   );
 }
 
-/** The public key: shown in full (it's meant to be public), copied with one click on the value. */
+/** The public key: shown in full, because it's meant to be public. */
 function PublicKey({project, canManage, onRoll}: {project: ProjectRecord; canManage: boolean; onRoll: () => void}) {
   const [copied, setCopied] = useState(false);
 
@@ -299,45 +342,44 @@ function PublicKey({project, canManage, onRoll}: {project: ProjectRecord; canMan
 
   return (
     <section aria-labelledby="public-key-heading" className="border-t border-neutral-200 px-6 py-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h3 id="public-key-heading" className="text-sm font-medium text-neutral-900">
-            Public key
-          </h3>
-          <p className="mt-0.5 text-[13px] text-neutral-500">
-            Only tracks events, so it’s safe in browser and app code.
-          </p>
-        </div>
+      <h3 id="public-key-heading" className="text-sm font-semibold text-neutral-900">
+        Public key
+      </h3>
+      <p className="mt-1 text-sm text-neutral-500">Only tracks events, so it’s safe to use in browser and app code.</p>
+      <div className="mt-3 flex items-center gap-2">
+        <code className="flex h-9 min-w-0 flex-1 items-center truncate rounded-lg border border-neutral-200 bg-neutral-50 px-3 font-mono text-xs text-neutral-900 select-all">
+          <span className="truncate">{project.public}</span>
+        </code>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => void copy()}
+          aria-label={copied ? 'Public key copied' : 'Copy public key'}
+          title="Copy"
+          className="h-9 w-9 shrink-0 overflow-hidden"
+        >
+          <CopiedSwap
+            copied={copied}
+            idle={<Copy className="h-4 w-4" />}
+            done={<Check className="h-4 w-4 text-green-600" />}
+          />
+        </Button>
         {canManage && (
-          <Button type="button" variant="outline" size="sm" onClick={onRoll} className="shrink-0">
+          <Button type="button" variant="outline" onClick={onRoll} className="h-9 shrink-0">
             <RefreshCw />
             Roll
           </Button>
         )}
       </div>
-      <button
-        type="button"
-        onClick={() => void copy()}
-        aria-label={copied ? 'Public key copied' : `Copy public key ${project.public}`}
-        className="group mt-3 flex w-full items-center gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-left transition-colors hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        <code className="min-w-0 flex-1 truncate font-mono text-xs text-neutral-900">{project.public}</code>
-        <span className={cn('shrink-0', copied ? 'text-green-600' : 'text-neutral-400 group-hover:text-neutral-900')}>
-          <CopiedSwap
-            copied={copied}
-            idle={<Copy className="h-3.5 w-3.5" />}
-            done={<Check className="h-3.5 w-3.5" />}
-          />
-        </span>
-      </button>
     </section>
   );
 }
 
 /**
- * Settings → General → API keys: the project's secret keys as a table (one row per key, its
- * details opened in place) and the public key below them. Members see the same table without the
- * create button or the row menus.
+ * Settings → General → API keys: the project's secret keys, one row each with its details opened in
+ * place, and the public key below them. Members see the same list without the create button or the
+ * row menus.
  */
 export function ApiKeysSection({
   project,
@@ -405,13 +447,12 @@ export function ApiKeysSection({
           <div>
             <CardTitle>API keys</CardTitle>
             <CardDescription>
-              Secret keys call the API from your server. Each is shown once, when it’s created.
+              Secret keys call the API from your server. Each one is shown once, when it’s created.
             </CardDescription>
           </div>
           {canManage && (
             <Button
               type="button"
-              size="sm"
               onClick={() => setCreating(true)}
               disabled={atLimit}
               title={atLimit ? `A project can have ${MAX_ACTIVE_API_KEYS} active keys. Revoke one first.` : undefined}
@@ -425,9 +466,9 @@ export function ApiKeysSection({
 
       <CardContent className="p-0">
         {canManage && hasLegacy && legacyNotice === 'shown' && (
-          <div className="mx-6 mb-4 flex items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-3">
+          <div className="mx-6 mb-5 flex items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3">
             <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" aria-hidden />
-            <p className="flex-1 text-[13px] leading-5 text-pretty text-neutral-600">
+            <p className="flex-1 text-sm text-pretty text-neutral-700">
               Secret keys are now shown only once. Your existing key keeps working as “Default”. Roll it if you need the
               value again.
             </p>
@@ -443,76 +484,67 @@ export function ApiKeysSection({
         )}
 
         {view === 'revoked' && (
-          <p className="border-t border-neutral-200 px-6 py-2.5 text-[13px] text-neutral-500">
-            Revoked and expired keys no longer work. They stay here so you can see what happened to them.
-          </p>
-        )}
-
-        {/* Fixed columns, so they don't shift when a row opens or the view changes. */}
-        <Table className="table-fixed border-t border-neutral-200">
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="h-9 pl-6 text-xs font-medium">Name</TableHead>
-              <TableHead className="hidden h-9 w-[30%] text-xs font-medium sm:table-cell">Access</TableHead>
-              <TableHead className="hidden h-9 w-28 text-xs font-medium sm:table-cell">Last used</TableHead>
-              <TableHead className="hidden h-9 w-52 text-xs font-medium md:table-cell">
-                {view === 'active' ? 'Expires' : 'Ended'}
-              </TableHead>
-              <TableHead className="h-9 w-12 pr-4">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading && !data ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={5} className="py-6 pl-6 text-neutral-500">
-                  Loading keys…
-                </TableCell>
-              </TableRow>
-            ) : keys.length === 0 ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={5} className="py-8 text-center">
-                  <p className="font-medium text-neutral-900">No secret keys</p>
-                  <p className="mt-1 text-[13px] text-neutral-500">
-                    {canManage
-                      ? 'Create one to send email and manage contacts from your server.'
-                      : 'An admin of this project can create one.'}
-                  </p>
-                </TableCell>
-              </TableRow>
-            ) : (
-              keys.map(key => (
-                <KeyRow
-                  key={key.id}
-                  apiKey={key}
-                  replacement={key.replacedById ? byId.get(key.replacedById) : undefined}
-                  expanded={expanded === key.id}
-                  onToggle={() => setExpanded(current => (current === key.id ? null : key.id))}
-                  canManage={canManage}
-                  onEdit={() => setEditing(key)}
-                  onRoll={() => setRolling(key)}
-                  onRevoke={() => setRevoking(key)}
-                />
-              ))
-            )}
-          </TableBody>
-        </Table>
-
-        {showViewSwitch && (
-          <div className="border-t border-neutral-200 px-6 py-2.5">
-            <button
-              type="button"
+          <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-6 py-3">
+            <p className="text-sm text-neutral-600">Revoked and expired keys. They no longer work.</p>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-neutral-600"
               onClick={() => {
-                setView(view === 'active' ? 'revoked' : 'active');
+                setView('active');
                 setExpanded(null);
               }}
-              className="-mx-1 rounded px-1 text-[13px] font-medium text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              {view === 'active'
-                ? `Show revoked and expired (${counts?.inactive ?? 0})`
-                : `Back to active keys (${counts?.active ?? 0})`}
-            </button>
+              Back to active keys
+            </Button>
+          </div>
+        )}
+
+        {isLoading && !data ? (
+          <p className="border-t border-neutral-200 px-6 py-6 text-sm text-neutral-500">Loading keys…</p>
+        ) : keys.length === 0 ? (
+          <div className="border-t border-neutral-200">
+            <EmptyState
+              icon={KeyRound}
+              title="No secret keys"
+              description={
+                canManage
+                  ? 'Create one to send email and manage contacts from your server.'
+                  : 'An admin of this project can create one.'
+              }
+            />
+          </div>
+        ) : (
+          <ul className="divide-y divide-neutral-200 border-t border-neutral-200">
+            {keys.map(key => (
+              <KeyItem
+                key={key.id}
+                apiKey={key}
+                replacement={key.replacedById ? byId.get(key.replacedById) : undefined}
+                expanded={expanded === key.id}
+                onToggle={() => setExpanded(current => (current === key.id ? null : key.id))}
+                canManage={canManage}
+                onEdit={() => setEditing(key)}
+                onRoll={() => setRolling(key)}
+                onRevoke={() => setRevoking(key)}
+              />
+            ))}
+          </ul>
+        )}
+
+        {view === 'active' && showViewSwitch && (
+          <div className="border-t border-neutral-200 px-6 py-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-3 text-neutral-600"
+              onClick={() => {
+                setView('revoked');
+                setExpanded(null);
+              }}
+            >
+              Show revoked and expired ({counts?.inactive ?? 0})
+            </Button>
           </div>
         )}
 
