@@ -38,6 +38,10 @@ type View = 'active' | 'revoked';
 const viewLinkClass =
   'rounded text-sm text-neutral-500 underline-offset-4 transition-colors hover:text-neutral-900 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
+function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
+}
+
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 }
@@ -59,51 +63,62 @@ function grantedPermissions(key: ApiKeyMetadata) {
 }
 
 /** The one state worth a coloured badge: anything that ends or ended the key. */
+function endsSoon(key: ApiKeyMetadata): boolean {
+  return Boolean(key.replacedById) || dayjs(key.expiresAt).diff(dayjs(), 'day') < 7;
+}
+
+/** A badge only for a key that was ended or replaced; the Expires column covers the dates. */
 function StatusBadge({apiKey}: {apiKey: ApiKeyMetadata}) {
   if (apiKey.revokedAt) return <Badge variant="destructive">Revoked</Badge>;
   if (!apiKey.expiresAt) return null;
   if (isExpired(apiKey)) return <Badge>Expired</Badge>;
-  const at = dayjs(apiKey.expiresAt);
-  if (apiKey.replacedById) {
+  if (apiKey.replacedById) return <Badge variant="warning">Rolled</Badge>;
+  if (endsSoon(apiKey)) {
+    // Below md there's no Expires column to show it.
     return (
-      <Badge variant="warning" title={formatDateTime(apiKey.expiresAt)}>
-        Rolled · stops {at.fromNow()}
-      </Badge>
-    );
-  }
-  if (at.diff(dayjs(), 'day') < 7) {
-    return (
-      <Badge variant="warning" title={formatDateTime(apiKey.expiresAt)}>
-        Expires {at.fromNow()}
+      <Badge variant="warning" className="md:hidden">
+        Expires {dayjs(apiKey.expiresAt).fromNow()}
       </Badge>
     );
   }
   return null;
 }
 
-/** The line under a key's name: enough to recognise it without opening it. */
-function KeySummary({apiKey}: {apiKey: ApiKeyMetadata}) {
-  const dot = (
-    <span aria-hidden className="text-neutral-300">
-      ·
+/** The Expires column, or "Ended" in the revoked view: amber when the key stops within a week. */
+function ExpiryText({apiKey}: {apiKey: ApiKeyMetadata}) {
+  if (apiKey.revokedAt) return <span title={formatDateTime(apiKey.revokedAt)}>{formatDate(apiKey.revokedAt)}</span>;
+  if (!apiKey.expiresAt) return <span className="text-neutral-400">Never</span>;
+  if (isExpired(apiKey) || !endsSoon(apiKey)) {
+    return <span title={formatDateTime(apiKey.expiresAt)}>{formatDate(apiKey.expiresAt)}</span>;
+  }
+  return (
+    <span className="text-amber-700" title={formatDateTime(apiKey.expiresAt)}>
+      {dayjs(apiKey.expiresAt).fromNow()}
     </span>
   );
+}
 
-  return (
-    // On phones the key gets its own line and the rest follows; wider, it's all one line.
-    <span className="mt-0.5 flex flex-col text-sm text-neutral-500 sm:flex-row sm:items-center sm:gap-x-1.5">
-      <code className="font-mono text-xs text-neutral-600">{maskedKey(apiKey)}</code>
-      <span className="flex flex-wrap items-center gap-x-1.5">
-        <span className="hidden sm:contents">{dot}</span>
-        {apiKey.fullAccess ? 'Full access' : 'Custom access'}
-        {dot}
-        {apiKey.lastUsedAt ? (
-          <span title={formatDateTime(apiKey.lastUsedAt)}>Used {formatRelativeTime(apiKey.lastUsedAt)}</span>
-        ) : (
-          'Never used'
-        )}
-      </span>
-    </span>
+// One template for the header and every row, so the columns line up down the list.
+const ROW_GRID = 'sm:grid-cols-[minmax(0,1fr)_11rem_7rem_1rem] md:grid-cols-[minmax(0,1fr)_11rem_7rem_7rem_1rem]';
+
+function accessSummary(key: ApiKeyMetadata): string {
+  if (key.fullAccess) return 'Full access';
+  const count = grantedPermissions(key).length;
+  return `Custom · ${count} ${count === 1 ? 'resource' : 'resources'}`;
+}
+
+function domainsSummary(key: ApiKeyMetadata): string {
+  if (!key.domainRestricted) return 'Any domain';
+  const [first, ...rest] = key.domains;
+  if (!first) return 'No domains left';
+  return rest.length > 0 ? `${first.domain} +${rest.length}` : first.domain;
+}
+
+function LastUsed({apiKey}: {apiKey: ApiKeyMetadata}) {
+  return apiKey.lastUsedAt ? (
+    <span title={formatDateTime(apiKey.lastUsedAt)}>{formatRelativeTime(apiKey.lastUsedAt)}</span>
+  ) : (
+    <span className="text-neutral-400">Never</span>
   );
 }
 
@@ -227,23 +242,44 @@ function KeyItem({
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-3 pl-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className={cn(
+            'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-4 rounded-lg py-3.5 pl-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            ROW_GRID,
+          )}
         >
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0">
             <span className="flex min-w-0 items-center gap-2">
               <span className={cn('truncate text-sm font-medium', inactive ? 'text-neutral-500' : 'text-neutral-900')}>
                 {apiKey.name}
               </span>
               <StatusBadge apiKey={apiKey} />
             </span>
-            <KeySummary apiKey={apiKey} />
+            <code className="mt-0.5 block font-mono text-xs text-neutral-500">{maskedKey(apiKey)}</code>
+            {/* Phones have no room for the columns, so their facts go under the key instead. */}
+            <span className="mt-1 block text-sm text-neutral-500 sm:hidden">
+              {accessSummary(apiKey)} · <LastUsed apiKey={apiKey} />
+            </span>
+          </span>
+          <span className="hidden min-w-0 sm:block">
+            <span className="block truncate text-sm text-neutral-900">{accessSummary(apiKey)}</span>
+            <span
+              className={cn(
+                'mt-0.5 block truncate text-xs',
+                apiKey.domainRestricted && apiKey.domains.length === 0 ? 'text-amber-700' : 'text-neutral-500',
+              )}
+            >
+              {domainsSummary(apiKey)}
+            </span>
+          </span>
+          <span className="hidden text-sm text-neutral-700 sm:block">
+            <LastUsed apiKey={apiKey} />
+          </span>
+          <span className="hidden text-sm text-neutral-700 md:block">
+            <ExpiryText apiKey={apiKey} />
           </span>
           <ChevronDown
             aria-hidden
-            className={cn(
-              'h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-150',
-              expanded && 'rotate-180',
-            )}
+            className={cn('h-4 w-4 text-neutral-400 transition-transform duration-150', expanded && 'rotate-180')}
           />
         </button>
         {canManage && !inactive ? (
@@ -468,21 +504,40 @@ export function ApiKeysSection({
             }
           />
         ) : (
-          <ul className="divide-y divide-neutral-200 overflow-hidden rounded-lg border border-neutral-200">
-            {keys.map(key => (
-              <KeyItem
-                key={key.id}
-                apiKey={key}
-                replacement={key.replacedById ? byId.get(key.replacedById) : undefined}
-                expanded={expanded === key.id}
-                onToggle={() => setExpanded(current => (current === key.id ? null : key.id))}
-                canManage={canManage}
-                onEdit={() => setEditing(key)}
-                onRoll={() => setRolling(key)}
-                onRevoke={() => setRevoking(key)}
-              />
-            ))}
-          </ul>
+          <div className="overflow-hidden rounded-lg border border-neutral-200">
+            <div
+              aria-hidden
+              className="hidden items-center gap-2 border-b border-neutral-200 bg-neutral-50 pr-2 sm:flex"
+            >
+              <div
+                className={cn(
+                  'grid flex-1 items-center gap-x-4 py-2 pl-4 text-xs font-medium text-neutral-500',
+                  ROW_GRID,
+                )}
+              >
+                <span>Key</span>
+                <span>Access</span>
+                <span>Last used</span>
+                <span className="hidden md:block">{view === 'active' ? 'Expires' : 'Ended'}</span>
+              </div>
+              <span className="w-8 shrink-0" />
+            </div>
+            <ul className="divide-y divide-neutral-200">
+              {keys.map(key => (
+                <KeyItem
+                  key={key.id}
+                  apiKey={key}
+                  replacement={key.replacedById ? byId.get(key.replacedById) : undefined}
+                  expanded={expanded === key.id}
+                  onToggle={() => setExpanded(current => (current === key.id ? null : key.id))}
+                  canManage={canManage}
+                  onEdit={() => setEditing(key)}
+                  onRoll={() => setRolling(key)}
+                  onRevoke={() => setRevoking(key)}
+                />
+              ))}
+            </ul>
+          </div>
         )}
 
         {view === 'active' && showViewSwitch && (
