@@ -10,6 +10,9 @@ import {useCanManageApiKeys} from '../lib/hooks/useProject';
 import {ApiKeyDisplay} from './ApiKeyDisplay';
 import {ApiKeyFormDialog, maskedKey} from './ApiKeyDialogs';
 
+// The rest are one click away in settings; the home page only needs to show that keys exist.
+const SHOWN = 3;
+
 /**
  * The home page's API keys band: the public key to copy, and the secret keys by count, since their
  * values are only shown once. Without any secret key, admins can create one right here.
@@ -20,7 +23,6 @@ export function ApiKeysSummary({project}: {project: ProjectRecord}) {
   const [creating, setCreating] = useState(false);
 
   const keys = data?.data.keys ?? [];
-  const newest = keys[0];
 
   return (
     <Card>
@@ -47,17 +49,24 @@ export function ApiKeysSummary({project}: {project: ProjectRecord}) {
             {!data ? (
               <div className="h-9 rounded-lg border border-neutral-200 bg-neutral-50" />
             ) : keys.length > 0 ? (
-              <div className="flex h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-xs text-neutral-700">
-                <span className="tabular-nums">
-                  {keys.length} active {keys.length === 1 ? 'key' : 'keys'}
-                </span>
-                <span aria-hidden className="text-neutral-300">
-                  ·
-                </span>
-                <span className="truncate text-neutral-500">
-                  Newest: {newest!.name} <code className="font-mono">{maskedKey(newest!)}</code>
-                </span>
-              </div>
+              <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">
+                {keys.slice(0, SHOWN).map(key => (
+                  <li key={key.id} className="flex items-center gap-3 px-3 py-2 text-xs">
+                    <span className="min-w-0 flex-1 truncate font-medium text-neutral-900">{key.name}</span>
+                    <code className="shrink-0 font-mono text-neutral-500">{maskedKey(key)}</code>
+                  </li>
+                ))}
+                {keys.length > SHOWN && (
+                  <li className="px-3 py-2 text-xs">
+                    <Link
+                      href="/settings?tab=general#api-keys"
+                      className="font-medium text-neutral-500 transition-colors hover:text-neutral-900"
+                    >
+                      {keys.length - SHOWN} more
+                    </Link>
+                  </li>
+                )}
+              </ul>
             ) : canManage ? (
               <Button type="button" size="sm" className="h-9" onClick={() => setCreating(true)}>
                 <Plus className="h-4 w-4" />

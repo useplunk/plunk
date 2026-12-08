@@ -61,7 +61,7 @@ export function useStepUp() {
     />
   );
 
-  return {run, prompt};
+  return {run, prompt, prompting: open};
 }
 
 function StepUpDialog({open, onVerified, onCancel}: {open: boolean; onVerified: () => void; onCancel: () => void}) {
@@ -102,13 +102,24 @@ function StepUpDialog({open, onVerified, onCancel}: {open: boolean; onVerified: 
   };
 
   return (
+    // Opens inside another dialog, which hides itself meanwhile (see `prompting`). Non-modal, so
+    // its overlay doesn't stack on that dialog's: one dialog on screen, on one backdrop.
     <Dialog
       open={open}
+      modal={false}
       onOpenChange={next => {
         if (!next && !submitting) onCancel();
       }}
     >
-      <DialogContent showCloseButton={false} className={accountDialogClass}>
+      <DialogContent
+        showCloseButton={false}
+        className={accountDialogClass}
+        // Radix would focus the first button ("Use a recovery code"); the code field is what you type into.
+        onOpenAutoFocus={event => {
+          event.preventDefault();
+          codeRef.current?.focus();
+        }}
+      >
         <AccountDialogShell
           icon={ShieldCheck}
           title="Confirm it’s you"

@@ -47,27 +47,34 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-/** The one time a key is shown: the value, a copy button, and an acknowledgement before closing. */
+/** A field label with an optional quiet line under it, the way every field in these dialogs starts. */
+function FieldLabel({htmlFor, children}: {htmlFor: string; children: ReactNode}) {
+  return (
+    <Label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-neutral-900">
+      {children}
+    </Label>
+  );
+}
+
+/**
+ * The one time a key is shown. The dialog around it can't be dismissed by Esc or a click outside,
+ * so the key only goes away through Done.
+ */
 function KeyRevealStep({
   apiKey,
-  title,
   description,
   onDone,
 }: {
   apiKey: ApiKeyWithSecret;
-  title: string;
   description: ReactNode;
   onDone: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const checkboxId = useId();
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(apiKey.key);
       setCopied(true);
-      setSaved(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error('Couldn’t copy. Select the key and copy it yourself.');
@@ -77,42 +84,31 @@ function KeyRevealStep({
   return (
     <AccountDialogShell
       icon={KeyRound}
-      title={title}
+      title="Save your new key"
       description={description}
       footer={
-        <Button type="button" onClick={onDone} disabled={!saved} className="w-full sm:w-auto">
+        <Button type="button" onClick={onDone} className="w-full sm:w-auto">
           Done
         </Button>
       }
     >
-      <div className="overflow-hidden rounded-lg border border-neutral-200">
-        <p className="bg-neutral-50 px-4 py-3 font-mono text-[13px] leading-5 break-all text-neutral-900 select-all">
+      <p className="mb-2 text-sm font-medium text-neutral-900">{apiKey.name}</p>
+      <div className="flex items-start gap-3 rounded-lg border border-neutral-200 bg-neutral-50 py-2 pr-2 pl-3.5">
+        <code className="min-w-0 flex-1 py-1.5 font-mono text-[13px] leading-5 break-all text-neutral-900 select-all">
           {apiKey.key}
-        </p>
-        <div className="flex border-t border-neutral-200 bg-white">
-          {/* Focus lands here when the key appears: copying it is the only thing left to do. */}
-          <button
-            type="button"
-            autoFocus
-            onClick={() => void copy()}
-            className="flex flex-1 items-center justify-center gap-2 py-2.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-          >
-            <CopiedSwap copied={copied} idle={<Copy className="h-4 w-4" />} done={<Check className="h-4 w-4" />} />
-            {copied ? 'Copied' : 'Copy key'}
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-5 flex items-start gap-3">
-        <Checkbox
-          id={checkboxId}
-          checked={saved}
-          onCheckedChange={value => setSaved(value === true)}
-          className="mt-0.5"
-        />
-        <Label htmlFor={checkboxId} className="text-sm leading-snug font-normal text-neutral-700">
-          I’ve stored this key somewhere safe
-        </Label>
+        </code>
+        {/* Focus lands here when the key appears: copying it is the only thing left to do. */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          autoFocus
+          onClick={() => void copy()}
+          className="shrink-0 bg-white"
+        >
+          <CopiedSwap copied={copied} idle={<Copy />} done={<Check className="text-green-600" />} />
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
       </div>
     </AccountDialogShell>
   );
@@ -121,6 +117,7 @@ function KeyRevealStep({
 type Access = 'full' | 'custom';
 type DomainScope = 'all' | 'some';
 type Expiry = 'never' | '30d' | '90d' | '1y' | 'custom';
+type PermissionChoice = ApiKeyLevel | 'none';
 
 const EXPIRY_OPTIONS: {value: Expiry; label: string}[] = [
   {value: 'never', label: 'Never'},
@@ -148,11 +145,14 @@ function expiryDate(expiry: Expiry, customDate: string): Date | null {
   }
 }
 
-type PermissionChoice = ApiKeyLevel | 'none';
-
+const LEVELS: PermissionChoice[] = ['none', 'read', 'write'];
 const LEVEL_LABEL: Record<PermissionChoice, string> = {none: 'None', read: 'Read', write: 'Write'};
 
-function PermissionsField({
+/**
+ * One row per resource, one radio column per level: the matrix reads down a column ("what can it
+ * write?") as easily as across a row. The column headings set every row at once.
+ */
+function PermissionsMatrix({
   value,
   onChange,
   invalid,
@@ -168,43 +168,99 @@ function PermissionsField({
     onChange(next);
   };
 
-  return (
-    <ul
-      className={cn('divide-y divide-neutral-100 rounded-lg border', invalid ? 'border-red-500' : 'border-neutral-200')}
-    >
-      {API_KEY_RESOURCES.map(resource => (
-        <li key={resource.id} className="flex items-center justify-between gap-3 py-1.5 pr-1.5 pl-3">
-          <span className="text-sm text-neutral-700">{resource.label}</span>
-          {/* Fixed width, left-aligned: None and Read line up on rows that have no Write. */}
-          <div className="flex w-[8.75rem] justify-start">
-            <Segmented<PermissionChoice>
-              label={`${resource.label} access`}
-              quietValue="none"
-              value={value[resource.id] ?? 'none'}
-              options={(['none', ...resource.levels] as PermissionChoice[]).map(level => ({
-                value: level,
-                label: LEVEL_LABEL[level],
-              }))}
-              onChange={level => set(resource.id, level)}
-            />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
+  const setAll = (level: PermissionChoice) => {
+    const next: ApiKeyPermissions = {};
+    if (level !== 'none') {
+      for (const resource of API_KEY_RESOURCES) {
+        // Read-only resources take read when every row is set to write
+        next[resource.id] = (resource.levels as readonly ApiKeyLevel[]).includes(level) ? level : 'read';
+      }
+    }
+    onChange(next);
+  };
 
-function ChoiceRow({value, id, label, hint}: {value: string; id: string; label: string; hint?: string}) {
   return (
-    <div className="flex items-start gap-2.5">
-      <RadioGroupItem value={value} id={id} className="mt-0.5" />
-      <Label htmlFor={id} className="grid gap-0.5 font-normal">
-        <span className="text-sm text-neutral-900">{label}</span>
-        {hint && <span className="text-[13px] text-neutral-500">{hint}</span>}
-      </Label>
+    <div
+      className={cn(
+        'grid grid-cols-[minmax(0,1fr)_repeat(3,3.5rem)] rounded-lg border',
+        invalid ? 'border-red-500' : 'border-neutral-200',
+      )}
+    >
+      <div className="col-span-full grid grid-cols-subgrid items-center border-b border-neutral-200 bg-neutral-50/70 py-1.5 pl-3 text-xs text-neutral-500">
+        <span>Resource</span>
+        {LEVELS.map(level => (
+          <button
+            key={level}
+            type="button"
+            title={`Set every resource to ${LEVEL_LABEL[level].toLowerCase()}`}
+            onClick={() => setAll(level)}
+            className="justify-self-center rounded px-1.5 py-0.5 transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {LEVEL_LABEL[level]}
+          </button>
+        ))}
+      </div>
+      {API_KEY_RESOURCES.map(resource => {
+        const current = value[resource.id] ?? 'none';
+        return (
+          <RadioGroup
+            key={resource.id}
+            aria-label={`${resource.label} access`}
+            orientation="horizontal"
+            value={current}
+            onValueChange={level => set(resource.id, level as PermissionChoice)}
+            className="col-span-full grid grid-cols-subgrid items-center gap-0 py-2 pl-3 not-last:border-b not-last:border-neutral-100"
+          >
+            <span className={cn('text-sm', current === 'none' ? 'text-neutral-500' : 'font-medium text-neutral-900')}>
+              {resource.label}
+            </span>
+            {LEVELS.map(level =>
+              level === 'none' || (resource.levels as readonly string[]).includes(level) ? (
+                <RadioGroupItem
+                  key={level}
+                  value={level}
+                  aria-label={`${resource.label}: ${LEVEL_LABEL[level]}`}
+                  className="justify-self-center border-neutral-300"
+                />
+              ) : (
+                <span key={level} aria-hidden className="justify-self-center text-neutral-300">
+                  –
+                </span>
+              ),
+            )}
+          </RadioGroup>
+        );
+      })}
     </div>
   );
 }
+
+/** A setting whose label sits left of a two-way switch, with the explanation or detail below. */
+function SwitchField<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  children,
+}: {
+  label: string;
+  value: T;
+  options: readonly {value: T; label: string}[];
+  onChange: (value: T) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-neutral-900">{label}</p>
+        <Segmented<T> label={label} size="md" value={value} options={options} onChange={onChange} />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+const hintClass = 'text-[13px] text-neutral-500';
 
 /**
  * Creates a key, or edits one when `existing` is given. Editing can't change the expiry (rolling
@@ -227,7 +283,7 @@ export function ApiKeyFormDialog({
 }) {
   const {domains} = useDomains(open ? projectId : undefined);
   const verifiedDomains = (domains ?? []).filter(domain => domain.verified);
-  const {run, prompt} = useStepUp();
+  const {run, prompt, prompting} = useStepUp();
   const editing = Boolean(existing);
 
   const [name, setName] = useState('');
@@ -241,15 +297,8 @@ export function ApiKeyFormDialog({
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<ApiKeyWithSecret | null>(null);
-  const ids = {
-    name: useId(),
-    full: useId(),
-    custom: useId(),
-    all: useId(),
-    some: useId(),
-    expiry: useId(),
-    date: useId(),
-  };
+  const nameId = useId();
+  const expiryId = useId();
 
   // Start from the key being edited, or from a blank form; closing throws away a shown key.
   useEffect(() => {
@@ -303,7 +352,7 @@ export function ApiKeyFormDialog({
             scope,
           ),
         );
-        toast.success('Key updated');
+        toast.success(`${scope.name} updated`);
         onSaved();
         onOpenChange(false);
       } else {
@@ -311,10 +360,7 @@ export function ApiKeyFormDialog({
           network.fetch<{data: ApiKeyWithSecret}, typeof ApiKeySchemas.create>(
             'POST',
             `/projects/${projectId}/api-keys`,
-            {
-              ...scope,
-              expiresAt: chosenExpiry,
-            },
+            {...scope, expiresAt: chosenExpiry},
           ),
         );
         setCreated(response.data);
@@ -328,6 +374,10 @@ export function ApiKeyFormDialog({
     }
   };
 
+  // Only rendered with an error, so a valid form keeps its spacing tight.
+  const fieldError = (message: string | null) =>
+    showErrors && message ? <FieldMessage error={message} className="mt-1.5" /> : null;
+
   return (
     <Dialog
       open={open}
@@ -337,12 +387,14 @@ export function ApiKeyFormDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent showCloseButton={false} className={cn(accountDialogClass, 'sm:max-w-lg')}>
+      <DialogContent
+        showCloseButton={false}
+        className={cn(accountDialogClass, 'sm:max-w-[30rem]', prompting && 'invisible')}
+      >
         {created ? (
           <KeyRevealStep
             apiKey={created}
-            title="Copy your new key"
-            description="You won’t be able to see this key again. Put it in your server’s environment variables or secret manager."
+            description="This is the only time it’s shown. Put it in your server’s environment variables or secret manager."
             onDone={() => onOpenChange(false)}
           />
         ) : (
@@ -351,8 +403,8 @@ export function ApiKeyFormDialog({
             title={editing ? `Edit ${existing!.name}` : 'Create API key'}
             description={
               editing
-                ? 'Changes apply to the key straight away. To change when it expires, roll it.'
-                : 'A secret key calls the API from your server. Give each app or service its own key.'
+                ? 'Changes apply within a few seconds. To change when the key expires, roll it.'
+                : 'Give each app or service its own key, with only the access it needs.'
             }
             onSubmit={() => void submit()}
             footer={
@@ -367,11 +419,11 @@ export function ApiKeyFormDialog({
               </>
             }
           >
-            <div className="grid gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor={ids.name}>Name</Label>
+            <div className="grid gap-6">
+              <div>
+                <FieldLabel htmlFor={nameId}>Name</FieldLabel>
                 <Input
-                  id={ids.name}
+                  id={nameId}
                   value={name}
                   maxLength={64}
                   autoFocus
@@ -381,102 +433,91 @@ export function ApiKeyFormDialog({
                   aria-invalid={showErrors && errors.name !== null}
                   className={accountFieldClass}
                 />
-                <FieldMessage error={showErrors ? errors.name : null} />
+                {fieldError(errors.name)}
               </div>
 
-              <fieldset className="space-y-2.5">
-                <legend className="mb-2.5 text-sm font-medium text-neutral-900">Access</legend>
-                <RadioGroup value={access} onValueChange={value => setAccess(value as Access)} className="gap-2.5">
-                  <ChoiceRow
-                    value="full"
-                    id={ids.full}
-                    label="Full access"
-                    hint="Everything the API can do in this project."
-                  />
-                  <ChoiceRow value="custom" id={ids.custom} label="Custom" hint="Only what you choose below." />
-                </RadioGroup>
-                {access === 'custom' && (
-                  <div className="pt-1">
-                    <PermissionsField
+              <SwitchField<Access>
+                label="Access"
+                value={access}
+                options={[
+                  {value: 'full', label: 'Full access'},
+                  {value: 'custom', label: 'Custom'},
+                ]}
+                onChange={setAccess}
+              >
+                {access === 'full' ? (
+                  <p className={hintClass}>Everything the API can do in this project.</p>
+                ) : (
+                  <>
+                    <PermissionsMatrix
                       value={permissions}
-                      onChange={next => setPermissions(next)}
+                      onChange={setPermissions}
                       invalid={showErrors && errors.permissions !== null}
                     />
-                    <FieldMessage
-                      error={showErrors ? errors.permissions : null}
-                      hint="Write includes read."
-                      className="mt-1.5"
-                    />
-                  </div>
+                    {fieldError(errors.permissions) ?? <p className={cn(hintClass, 'mt-1.5')}>Write includes read.</p>}
+                  </>
                 )}
-              </fieldset>
+              </SwitchField>
 
-              <fieldset className="space-y-2.5">
-                <legend className="mb-2.5 text-sm font-medium text-neutral-900">Sending domains</legend>
-                <RadioGroup
-                  value={domainScope}
-                  onValueChange={value => setDomainScope(value as DomainScope)}
-                  className="gap-2.5"
-                >
-                  <ChoiceRow value="all" id={ids.all} label="Any verified domain" />
-                  <ChoiceRow
-                    value="some"
-                    id={ids.some}
-                    label="Only these domains"
-                    hint="Emails, campaigns, templates and workflows can only use senders on these domains."
-                  />
-                </RadioGroup>
-                {domainScope === 'some' && (
-                  <div className="pt-1">
-                    {verifiedDomains.length === 0 ? (
-                      <p className="rounded-lg border border-dashed border-neutral-200 px-3 py-2.5 text-[13px] text-neutral-500">
-                        No verified domains yet.{' '}
-                        <Link
-                          href="/settings?tab=domains"
-                          className="font-medium text-neutral-900 underline underline-offset-2"
-                        >
-                          Add one
-                        </Link>{' '}
-                        first.
-                      </p>
-                    ) : (
-                      <ul
-                        className={cn(
-                          'max-h-48 divide-y divide-neutral-100 overflow-y-auto rounded-lg border',
-                          showErrors && errors.domains ? 'border-red-500' : 'border-neutral-200',
-                        )}
-                      >
-                        {verifiedDomains.map(domain => {
-                          const checked = domainIds.includes(domain.id);
-                          return (
-                            <li key={domain.id}>
-                              <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-neutral-800">
-                                <Checkbox
-                                  checked={checked}
-                                  onCheckedChange={value =>
-                                    setDomainIds(current =>
-                                      value === true ? [...current, domain.id] : current.filter(id => id !== domain.id),
-                                    )
-                                  }
-                                />
-                                {domain.domain}
-                              </label>
-                            </li>
-                          );
-                        })}
-                      </ul>
+              <SwitchField<DomainScope>
+                label="Sending domains"
+                value={domainScope}
+                options={[
+                  {value: 'all', label: 'Any'},
+                  {value: 'some', label: 'Only some'},
+                ]}
+                onChange={setDomainScope}
+              >
+                {domainScope === 'all' ? (
+                  <p className={hintClass}>Can send from any verified domain in this project.</p>
+                ) : verifiedDomains.length === 0 ? (
+                  <p className={hintClass}>
+                    This project has no verified domains yet.{' '}
+                    <Link
+                      href="/settings?tab=domains"
+                      className="font-medium text-neutral-900 underline underline-offset-2"
+                    >
+                      Add one
+                    </Link>{' '}
+                    first.
+                  </p>
+                ) : (
+                  <>
+                    <ul
+                      className={cn(
+                        'max-h-44 divide-y divide-neutral-100 overflow-y-auto rounded-lg border',
+                        showErrors && errors.domains ? 'border-red-500' : 'border-neutral-200',
+                      )}
+                    >
+                      {verifiedDomains.map(domain => (
+                        <li key={domain.id}>
+                          <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-neutral-900 hover:bg-neutral-50">
+                            <Checkbox
+                              checked={domainIds.includes(domain.id)}
+                              onCheckedChange={checked =>
+                                setDomainIds(current =>
+                                  checked === true ? [...current, domain.id] : current.filter(id => id !== domain.id),
+                                )
+                              }
+                            />
+                            {domain.domain}
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                    {fieldError(errors.domains) ?? (
+                      <p className={cn(hintClass, 'mt-1.5')}>Applies to emails, campaigns, templates and workflows.</p>
                     )}
-                    <FieldMessage error={showErrors ? errors.domains : null} className="mt-1.5" />
-                  </div>
+                  </>
                 )}
-              </fieldset>
+              </SwitchField>
 
               {!editing && (
-                <div className="space-y-1.5">
-                  <Label htmlFor={ids.expiry}>Expires</Label>
+                <div>
+                  <FieldLabel htmlFor={expiryId}>Expires</FieldLabel>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Select value={expiry} onValueChange={value => setExpiry(value as Expiry)}>
-                      <SelectTrigger id={ids.expiry} className="sm:w-44">
+                      <SelectTrigger id={expiryId} className="sm:w-44">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -489,7 +530,6 @@ export function ApiKeyFormDialog({
                     </Select>
                     {expiry === 'custom' && (
                       <Input
-                        id={ids.date}
                         type="date"
                         aria-label="Expiry date"
                         value={customDate}
@@ -499,10 +539,11 @@ export function ApiKeyFormDialog({
                       />
                     )}
                   </div>
-                  <FieldMessage error={showErrors ? errors.expiry : serverError} />
+                  {fieldError(errors.expiry)}
                 </div>
               )}
-              {editing && serverError && <FieldMessage error={serverError} />}
+
+              {serverError && <FieldMessage error={serverError} className="-mt-3" />}
             </div>
           </AccountDialogShell>
         )}
@@ -512,11 +553,11 @@ export function ApiKeyFormDialog({
   );
 }
 
-const ROLL_OPTIONS: {value: ApiKeyRollWindow; label: string; phrase: string}[] = [
-  {value: 'now', label: 'Immediately', phrase: 'has stopped working'},
-  {value: '1h', label: 'In 1 hour', phrase: 'stops working in 1 hour'},
-  {value: '24h', label: 'In 24 hours', phrase: 'stops working in 24 hours'},
-  {value: '7d', label: 'In 7 days', phrase: 'stops working in 7 days'},
+const ROLL_OPTIONS: {value: ApiKeyRollWindow; label: string; after: string}[] = [
+  {value: 'now', label: 'Immediately', after: 'The old key has stopped working.'},
+  {value: '1h', label: 'In 1 hour', after: 'The old key keeps working for 1 hour.'},
+  {value: '24h', label: 'In 24 hours', after: 'The old key keeps working for 24 hours.'},
+  {value: '7d', label: 'In 7 days', after: 'The old key keeps working for 7 days.'},
 ];
 
 /**
@@ -534,14 +575,14 @@ export function RollApiKeyDialog({
   onClose: () => void;
   onRolled: () => void;
 }) {
-  const {run, prompt} = useStepUp();
+  const {run, prompt, prompting} = useStepUp();
   const [overlap, setOverlap] = useState<ApiKeyRollWindow>('24h');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rolled, setRolled] = useState<ApiKeyWithSecret | null>(null);
   // Keep the last key while the dialog animates out, so its copy doesn't vanish mid-fade.
   const [shown, setShown] = useState<ApiKeyMetadata | null>(apiKey);
-  const groupId = useId();
+  const selectId = useId();
 
   useEffect(() => {
     if (apiKey) {
@@ -574,7 +615,8 @@ export function RollApiKeyDialog({
     }
   };
 
-  const phrase = ROLL_OPTIONS.find(option => option.value === overlap)!.phrase;
+  const option = ROLL_OPTIONS.find(item => item.value === overlap)!;
+  const lastUsed = shown ? `${lastUsedText(shown)}.` : '';
 
   return (
     <Dialog
@@ -584,21 +626,18 @@ export function RollApiKeyDialog({
         if (!next) onClose();
       }}
     >
-      <DialogContent showCloseButton={false} className={accountDialogClass}>
+      <DialogContent showCloseButton={false} className={cn(accountDialogClass, prompting && 'invisible')}>
         {rolled ? (
           <KeyRevealStep
             apiKey={rolled}
-            title="Copy the new key"
-            description={`The old key ${phrase}. You won’t be able to see this key again.`}
+            description={`${option.after} This is the only time the new key is shown.`}
             onDone={onClose}
           />
         ) : (
           <AccountDialogShell
             icon={RefreshCw}
-            title={`Roll ${shown?.name ?? 'key'}?`}
-            description={
-              <>You get a new key with the same access and domains. {shown ? `${lastUsedText(shown)}.` : ''}</>
-            }
+            title={`Roll ${shown?.name ?? 'key'}`}
+            description="You get a new key with the same access and domains. Keep the old one working until the new one is deployed."
             onSubmit={() => void submit()}
             footer={
               <>
@@ -612,25 +651,24 @@ export function RollApiKeyDialog({
               </>
             }
           >
-            <fieldset>
-              <legend className="mb-2.5 text-sm font-medium text-neutral-900">The old key stops working</legend>
-              <RadioGroup
-                value={overlap}
-                onValueChange={value => setOverlap(value as ApiKeyRollWindow)}
-                className="gap-2.5"
-              >
-                {ROLL_OPTIONS.map(option => (
-                  <ChoiceRow
-                    key={option.value}
-                    value={option.value}
-                    id={`${groupId}-${option.value}`}
-                    label={option.label}
-                    hint={option.value === 'now' ? 'Anything still using it fails right away.' : undefined}
-                  />
+            <FieldLabel htmlFor={selectId}>Old key stops working</FieldLabel>
+            <Select value={overlap} onValueChange={value => setOverlap(value as ApiKeyRollWindow)}>
+              <SelectTrigger id={selectId}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ROLL_OPTIONS.map(item => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
                 ))}
-              </RadioGroup>
-              <FieldMessage error={error} className="mt-3" />
-            </fieldset>
+              </SelectContent>
+            </Select>
+            <FieldMessage
+              className="mt-1.5"
+              error={error}
+              hint={overlap === 'now' ? `Anything still using it fails right away. ${lastUsed}` : lastUsed}
+            />
           </AccountDialogShell>
         )}
       </DialogContent>
@@ -651,7 +689,7 @@ export function RevokeApiKeyDialog({
   onClose: () => void;
   onRevoked: () => void;
 }) {
-  const {run, prompt} = useStepUp();
+  const {run, prompt, prompting} = useStepUp();
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -676,9 +714,7 @@ export function RevokeApiKeyDialog({
         network.fetch<unknown, typeof ApiKeySchemas.revoke>(
           'POST',
           `/projects/${projectId}/api-keys/${shown.id}/revoke`,
-          {
-            reason: reason.trim() || undefined,
-          },
+          {reason: reason.trim() || undefined},
         ),
       );
       toast.success(`${shown.name} revoked`);
@@ -698,16 +734,14 @@ export function RevokeApiKeyDialog({
         if (!next && !submitting) onClose();
       }}
     >
-      <DialogContent showCloseButton={false} className={accountDialogClass}>
+      <DialogContent showCloseButton={false} className={cn(accountDialogClass, prompting && 'invisible')}>
         <AccountDialogShell
           icon={Ban}
           tone="destructive"
           title={`Revoke ${shown?.name ?? 'key'}?`}
-          description={
-            shown?.lastUsedAt
-              ? `${lastUsedText(shown)}. Anything using this key stops working now. This can’t be undone.`
-              : 'This key has never been used. It stops working now, and this can’t be undone.'
-          }
+          description={`Anything using this key stops working right away. This can’t be undone. ${
+            shown ? `${lastUsedText(shown)}.` : ''
+          }`}
           onSubmit={() => void submit()}
           footer={
             <>
@@ -721,20 +755,18 @@ export function RevokeApiKeyDialog({
             </>
           }
         >
-          <div className="space-y-1.5">
-            <Label htmlFor={reasonId}>
-              Reason <span className="font-normal text-neutral-500">(optional)</span>
-            </Label>
-            <Input
-              id={reasonId}
-              value={reason}
-              maxLength={200}
-              autoComplete="off"
-              placeholder="Leaked in a public repository"
-              onChange={event => setReason(event.target.value)}
-            />
-            <FieldMessage error={error} hint="Shown with the key in the revoked list." />
-          </div>
+          <FieldLabel htmlFor={reasonId}>
+            Reason <span className="font-normal text-neutral-500">(optional)</span>
+          </FieldLabel>
+          <Input
+            id={reasonId}
+            value={reason}
+            maxLength={200}
+            autoComplete="off"
+            placeholder="Leaked in a public repository"
+            onChange={event => setReason(event.target.value)}
+          />
+          <FieldMessage className="mt-1.5" error={error} hint="Kept with the revoked key, for your team." />
         </AccountDialogShell>
       </DialogContent>
       {prompt}
