@@ -20,7 +20,8 @@ import {
   Label,
 } from '@plunk/ui';
 import dayjs from 'dayjs';
-import {Check, ChevronDown, Copy, KeyRound, MoreHorizontal, Plus, RefreshCw, X} from 'lucide-react';
+import {Ban, Check, ChevronDown, Copy, Eye, KeyRound, MoreHorizontal, PenLine, Plus, RefreshCw, X} from 'lucide-react';
+import type {LucideIcon} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
@@ -122,140 +123,120 @@ function LastUsed({apiKey}: {apiKey: ApiKeyMetadata}) {
   );
 }
 
-function PanelSection({title, children}: {title: string; children: ReactNode}) {
+function Tag({children}: {children: ReactNode}) {
   return (
-    <section className="min-w-0">
-      <h4 className="mb-3 text-xs font-medium text-neutral-500">{title}</h4>
+    <span className="inline-flex items-center rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-sm text-neutral-900">
       {children}
-    </section>
+    </span>
   );
 }
 
-/** Every resource, so what the key can't touch is as visible as what it can. */
-function PermissionGrid({apiKey, editable}: {apiKey: ApiKeyMetadata; editable: boolean}) {
+function LevelRow({icon: Icon, label, children}: {icon: LucideIcon; label: string; children: ReactNode}) {
+  return (
+    <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-start">
+      <dt className="flex items-center gap-2 text-sm text-neutral-600 sm:pt-0.5">
+        <Icon aria-hidden className="h-4 w-4 text-neutral-400" />
+        {label}
+      </dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+/** Resources grouped by level, so a key's scope reads in three lines instead of ten cells. */
+function Permissions({apiKey}: {apiKey: ApiKeyMetadata}) {
   if (apiKey.fullAccess) {
     return (
-      <div className="rounded-lg border border-neutral-200 bg-white px-4 py-3 text-sm">
-        <p className="font-medium text-neutral-900">Full access</p>
-        <p className="mt-0.5 text-neutral-500">
-          Reads and changes everything the API offers in this project.
-          {editable && ' Edit it to limit what it can do.'}
-        </p>
-      </div>
+      <dl>
+        <LevelRow icon={PenLine} label="Read and write">
+          <span className="text-sm text-neutral-900 sm:leading-7">
+            Everything <span className="text-neutral-500">the API offers in this project</span>
+          </span>
+        </LevelRow>
+      </dl>
     );
   }
 
   const permissions = apiKey.permissions as ApiKeyPermissions;
+  const byLevel = (level: 'write' | 'read' | undefined) =>
+    API_KEY_RESOURCES.filter(resource => permissions[resource.id] === level).map(resource => resource.label);
+  const write = byLevel('write');
+  const read = byLevel('read');
+  const none = byLevel(undefined);
+
   return (
-    <ul className="grid gap-x-6 rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm sm:grid-cols-2">
-      {API_KEY_RESOURCES.map(resource => {
-        const level = permissions[resource.id];
-        return (
-          <li key={resource.id} className="flex items-center justify-between gap-3 py-1.5">
-            <span className={level ? 'text-neutral-900' : 'text-neutral-400'}>{resource.label}</span>
-            <span
-              className={cn(
-                'text-xs',
-                level === 'write' && 'font-medium text-neutral-900',
-                level === 'read' && 'text-neutral-600',
-                !level && 'text-neutral-400',
-              )}
-            >
-              {level === 'write' ? 'Read and write' : level === 'read' ? 'Read only' : 'No access'}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <dl className="space-y-2.5">
+      {write.length > 0 && (
+        <LevelRow icon={PenLine} label="Read and write">
+          <span className="flex flex-wrap gap-1.5">
+            {write.map(label => (
+              <Tag key={label}>{label}</Tag>
+            ))}
+          </span>
+        </LevelRow>
+      )}
+      {read.length > 0 && (
+        <LevelRow icon={Eye} label="Read only">
+          <span className="flex flex-wrap gap-1.5">
+            {read.map(label => (
+              <Tag key={label}>{label}</Tag>
+            ))}
+          </span>
+        </LevelRow>
+      )}
+      {none.length > 0 && (
+        <LevelRow icon={Ban} label="No access">
+          <span className="block text-sm text-neutral-500 sm:leading-7">{none.join(', ')}</span>
+        </LevelRow>
+      )}
+    </dl>
   );
 }
 
-interface TimelineEvent {
-  title: string;
-  at?: string | null;
-  detail?: ReactNode;
-  tone?: 'default' | 'warning' | 'danger' | 'muted';
-}
-
-function Timeline({events}: {events: TimelineEvent[]}) {
+function Fact({label, children}: {label: string; children: ReactNode}) {
   return (
-    <ol>
-      {events.map((event, index) => (
-        <li key={event.title} className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-x-3">
-          <div className="flex flex-col items-center">
-            <span
-              className={cn(
-                'mt-1.5 h-2 w-2 shrink-0 rounded-full',
-                event.tone === 'warning' && 'bg-amber-500',
-                event.tone === 'danger' && 'bg-red-500',
-                event.tone === 'muted' && 'border border-neutral-300 bg-white',
-                (!event.tone || event.tone === 'default') && 'bg-neutral-400',
-              )}
-            />
-            {index < events.length - 1 && <span aria-hidden className="mt-1 w-px flex-1 bg-neutral-200" />}
-          </div>
-          <div className={cn('min-w-0 text-sm', index < events.length - 1 && 'pb-3')}>
-            <p className={event.tone === 'muted' ? 'text-neutral-500' : 'text-neutral-900'}>
-              {event.title}
-              {event.at && <span className="text-neutral-500"> · {formatDateTime(event.at)}</span>}
-            </p>
-            {event.detail && <p className="mt-0.5 text-neutral-500">{event.detail}</p>}
-          </div>
-        </li>
-      ))}
-    </ol>
+    <div className="min-w-0">
+      <dt className="text-xs font-medium text-neutral-500">{label}</dt>
+      <dd className="mt-1 text-sm text-neutral-900">{children}</dd>
+    </div>
   );
 }
 
-function historyOf(apiKey: ApiKeyMetadata, replacement?: ApiKeyMetadata): TimelineEvent[] {
-  const events: TimelineEvent[] = [
-    {
-      title: 'Created',
-      at: apiKey.createdAt,
-      detail:
-        apiKey.format === 'LEGACY'
-          ? 'The project’s key from before multiple keys'
-          : apiKey.createdByEmail
-            ? `By ${apiKey.createdByEmail}`
-            : undefined,
-    },
-    apiKey.lastUsedAt
-      ? {title: `Last used ${formatRelativeTime(apiKey.lastUsedAt)}`, at: apiKey.lastUsedAt}
-      : {title: 'Not used yet', tone: 'muted'},
-  ];
-
+/** Where the key stands: the one fact the columns can only hint at. */
+function StatusFact({apiKey, replacement}: {apiKey: ApiKeyMetadata; replacement?: ApiKeyMetadata}) {
   if (apiKey.revokedAt) {
-    events.push({
-      title: 'Revoked',
-      at: apiKey.revokedAt,
-      tone: 'danger',
-      detail: [
-        apiKey.revokedByEmail && `By ${apiKey.revokedByEmail}`,
-        apiKey.revokeReason && `“${apiKey.revokeReason}”`,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    });
-  } else if (apiKey.replacedById && apiKey.expiresAt) {
-    events.push({
-      title: isExpired(apiKey) ? 'Stopped working' : 'Stops working',
-      at: apiKey.expiresAt,
-      tone: 'warning',
-      detail: `Rolled${replacement ? ` into ${maskedKey(replacement)}` : ''}. Both keys work until then.`,
-    });
-  } else if (apiKey.expiresAt) {
-    events.push({
-      title: isExpired(apiKey) ? 'Expired' : 'Expires',
-      at: apiKey.expiresAt,
-      tone: endsSoon(apiKey) || isExpired(apiKey) ? 'warning' : 'muted',
-    });
-  } else {
-    events.push({title: 'Never expires', tone: 'muted'});
+    return (
+      <Fact label="Revoked">
+        <span className="text-red-700">{formatDateTime(apiKey.revokedAt)}</span>
+        {apiKey.revokedByEmail && <span className="block text-neutral-500">by {apiKey.revokedByEmail}</span>}
+        {apiKey.revokeReason && <span className="mt-1 block text-neutral-700">“{apiKey.revokeReason}”</span>}
+      </Fact>
+    );
   }
-  return events;
+  if (apiKey.replacedById && apiKey.expiresAt) {
+    return (
+      <Fact label={isExpired(apiKey) ? 'Stopped working' : 'Stops working'}>
+        <span className="text-amber-700">{formatDateTime(apiKey.expiresAt)}</span>
+        <span className="block text-neutral-500">
+          Rolled{replacement ? ` into ${maskedKey(replacement)}` : ''}; both work until then
+        </span>
+      </Fact>
+    );
+  }
+  if (apiKey.expiresAt) {
+    return (
+      <Fact label={isExpired(apiKey) ? 'Expired' : 'Expires'}>
+        <span className={cn(endsSoon(apiKey) && !isExpired(apiKey) && 'text-amber-700')}>
+          {formatDateTime(apiKey.expiresAt)}
+        </span>
+        {!isExpired(apiKey) && <span className="block text-neutral-500">{dayjs(apiKey.expiresAt).fromNow()}</span>}
+      </Fact>
+    );
+  }
+  return <Fact label="Expires">Never</Fact>;
 }
 
-/** Opened from a row: what the key can do, where it sends from, what happened to it, and what to do next. */
+/** Opened from a row: the key's exact scope, the facts behind it, and what you can do with it. */
 function KeyDetails({
   apiKey,
   replacement,
@@ -266,55 +247,57 @@ function KeyDetails({
   actions?: {onEdit: () => void; onRoll: () => void; onRevoke: () => void};
 }) {
   return (
-    <div className="space-y-6">
-      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <PanelSection title="Permissions">
-          <PermissionGrid apiKey={apiKey} editable={actions !== undefined} />
-        </PanelSection>
-        <div className="space-y-6">
-          <PanelSection title="Sends from">
-            {!apiKey.domainRestricted ? (
-              <p className="text-sm text-neutral-900">
-                Any verified domain <span className="text-neutral-500">in this project</span>
-              </p>
-            ) : apiKey.domains.length === 0 ? (
-              <p className="text-sm text-amber-700">
-                No domains left: they were removed, so it can’t send. Edit it to pick new ones.
-              </p>
-            ) : (
-              <ul className="flex flex-wrap gap-1.5">
-                {apiKey.domains.map(domain => (
-                  <li
-                    key={domain.id}
-                    className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-sm text-neutral-900"
-                  >
-                    {domain.domain}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </PanelSection>
-          <PanelSection title="History">
-            <Timeline events={historyOf(apiKey, replacement)} />
-          </PanelSection>
-        </div>
-      </div>
+    <div>
+      <h4 className="mb-3 text-xs font-medium text-neutral-500">Permissions</h4>
+      <Permissions apiKey={apiKey} />
+
+      <dl className="mt-5 grid gap-x-8 gap-y-4 border-t border-neutral-200/70 pt-5 sm:grid-cols-3">
+        <Fact label="Sends from">
+          {!apiKey.domainRestricted ? (
+            <>
+              Any domain
+              <span className="block text-neutral-500">Every verified domain in this project</span>
+            </>
+          ) : apiKey.domains.length === 0 ? (
+            <span className="text-amber-700">No domains left, so it can’t send</span>
+          ) : (
+            <span className="flex flex-wrap gap-1.5">
+              {apiKey.domains.map(domain => (
+                <Tag key={domain.id}>{domain.domain}</Tag>
+              ))}
+            </span>
+          )}
+        </Fact>
+        <Fact label="Created">
+          {formatDateTime(apiKey.createdAt)}
+          <span className="block truncate text-neutral-500">
+            {apiKey.format === 'LEGACY'
+              ? 'Before multiple keys'
+              : apiKey.createdByEmail
+                ? `by ${apiKey.createdByEmail}`
+                : null}
+          </span>
+        </Fact>
+        <StatusFact apiKey={apiKey} replacement={replacement} />
+      </dl>
 
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-neutral-200 pt-4">
+        <div className="mt-6 flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" size="sm" className="bg-white" onClick={actions.onEdit}>
+            <PenLine />
             Edit access
           </Button>
           {!apiKey.replacedById && (
             <Button type="button" variant="outline" size="sm" className="bg-white" onClick={actions.onRoll}>
+              <RefreshCw />
               Roll key
             </Button>
           )}
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
-            className="ml-auto text-red-600 hover:bg-red-50 hover:text-red-700"
+            className="bg-white text-red-600 hover:bg-red-50 hover:text-red-700 sm:ml-auto"
             onClick={actions.onRevoke}
           >
             Revoke key
