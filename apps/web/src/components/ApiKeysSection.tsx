@@ -139,14 +139,6 @@ function LastUsed({apiKey}: {apiKey: ApiKeyMetadata}) {
   );
 }
 
-function Tag({children}: {children: ReactNode}) {
-  return (
-    <span className="inline-flex h-7 items-center rounded-md border border-neutral-200 bg-white px-2.5 text-sm text-neutral-900">
-      {children}
-    </span>
-  );
-}
-
 /**
  * One row of the details panel. Every section shares this grid, so section names sit in one column
  * and everything they describe starts on one left edge.
@@ -202,16 +194,12 @@ function Permissions({apiKey}: {apiKey: ApiKeyMetadata}) {
     <dl className="space-y-2">
       {write.length > 0 && (
         <LevelRow icon={PenLine} label="Read and write">
-          {write.map(label => (
-            <Tag key={label}>{label}</Tag>
-          ))}
+          <span>{write.join(', ')}</span>
         </LevelRow>
       )}
       {read.length > 0 && (
         <LevelRow icon={Eye} label="Read only">
-          {read.map(label => (
-            <Tag key={label}>{label}</Tag>
-          ))}
+          <span>{read.join(', ')}</span>
         </LevelRow>
       )}
       {none.length > 0 && (
@@ -284,16 +272,8 @@ function History({apiKey, replacement}: {apiKey: ApiKeyMetadata; replacement?: A
   );
 }
 
-/** Opened from a row: the key's scope, where it sends from, its history, and what you can do with it. */
-function KeyDetails({
-  apiKey,
-  replacement,
-  actions,
-}: {
-  apiKey: ApiKeyMetadata;
-  replacement?: ApiKeyMetadata;
-  actions?: {onEdit: () => void; onRoll: () => void; onRevoke: () => void};
-}) {
+/** Opened from a row: the key's scope, where it sends from, and its history. Actions live in the row's menu. */
+function KeyDetails({apiKey, replacement}: {apiKey: ApiKeyMetadata; replacement?: ApiKeyMetadata}) {
   return (
     <div className="divide-y divide-neutral-200/70">
       <DetailSection title="Permissions">
@@ -310,7 +290,7 @@ function KeyDetails({
             ) : apiKey.domains.length === 0 ? (
               <span className="text-amber-700">No domains left, so it can’t send. Edit it to pick some.</span>
             ) : (
-              apiKey.domains.map(domain => <Tag key={domain.id}>{domain.domain}</Tag>)
+              <span>{apiKey.domains.map(domain => domain.domain).join(', ')}</span>
             )}
           </LevelRow>
         </dl>
@@ -319,32 +299,6 @@ function KeyDetails({
       <DetailSection title="History">
         <History apiKey={apiKey} replacement={replacement} />
       </DetailSection>
-
-      {actions && (
-        <DetailSection>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" className="bg-white" onClick={actions.onEdit}>
-              <PenLine />
-              Edit access
-            </Button>
-            {!apiKey.replacedById && (
-              <Button type="button" variant="outline" size="sm" className="bg-white" onClick={actions.onRoll}>
-                <RefreshCw />
-                Roll key
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="bg-white text-red-600 hover:bg-red-50 hover:text-red-700 sm:ml-auto"
-              onClick={actions.onRevoke}
-            >
-              Revoke key
-            </Button>
-          </div>
-        </DetailSection>
-      )}
     </div>
   );
 }
@@ -448,11 +402,7 @@ function KeyItem({
 
       {expanded && (
         <div id={detailsId} className="border-t border-neutral-100 bg-neutral-50/70 px-4 py-6">
-          <KeyDetails
-            apiKey={apiKey}
-            replacement={replacement}
-            actions={canManage && !inactive ? {onEdit, onRoll, onRevoke} : undefined}
-          />
+          <KeyDetails apiKey={apiKey} replacement={replacement} />
         </div>
       )}
     </li>
