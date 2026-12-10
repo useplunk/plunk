@@ -132,8 +132,8 @@ export class TestFactories {
   }
 
   /**
-   * Creates a project shaped like one migrated by `add_api_keys`: a legacy `secret` plus its hashed
-   * full-access "Default" key, so `Bearer ${project.secret}` authenticates as it did before.
+   * Creates a project with a full-access "Default" key in the old `sk_` format, the way
+   * `add_api_keys` migrated existing projects. The key exists only in the returned `secret`.
    */
   async createProject(options: ProjectFactoryOptions = {}) {
     const secret = `sk_${uniqueId()}`;
@@ -141,7 +141,6 @@ export class TestFactories {
       data: {
         name: options.name || `Test Project ${uniqueId()}`,
         public: `pk_${uniqueId()}`,
-        secret,
         disabled: options.disabled || false,
         tracking: options.tracking ?? TrackingMode.ENABLED,
         billingLimitWorkflows: options.billingLimitWorkflows,
@@ -158,7 +157,7 @@ export class TestFactories {
         format: 'LEGACY',
       },
     });
-    return project as typeof project & {secret: string};
+    return {...project, secret};
   }
 
   /** A V1 key. Returns the row plus `key`, the plaintext the API would show once. */

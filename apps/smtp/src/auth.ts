@@ -26,7 +26,6 @@ export class SmtpAuthError extends Error {
 /**
  * Checks an SMTP AUTH password the way the API checks a Bearer token: format and checksum, lookup
  * by hash, revoked, expired, and `emails: write` (the only thing SMTP can do). Failures are 535.
- * No legacy fallback through projects.secret here: migrated keys are already in api_keys.
  */
 export async function authenticateSmtpKey(password: string): Promise<SmtpKey> {
   if (parseApiKey(password).format === 'INVALID') {

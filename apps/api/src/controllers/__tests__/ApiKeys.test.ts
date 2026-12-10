@@ -254,7 +254,7 @@ describe('API key management', () => {
     expect((after.mock.calls[0]![0] as HttpException).errorCode).toBe(ErrorCode.API_KEY_EXPIRED);
   });
 
-  it('revokes with who and why, and clears the legacy secret when it is the Default key', async () => {
+  it('revokes with who and why', async () => {
     const defaultKey = await prisma.apiKey.findFirstOrThrow({where: {projectId, format: 'LEGACY'}});
 
     const res = await call(projects.revokeApiKey!, {
@@ -265,21 +265,12 @@ describe('API key management', () => {
 
     expect(res.body.data).toMatchObject({revokeReason: 'Leaked in a log'});
     expect(res.body.data.revokedByEmail).toMatch(/@test\.com$/);
-    const project = await prisma.project.findUnique({where: {id: projectId}});
-    expect(project?.secret).toBeNull();
 
     const twice = await call(projects.revokeApiKey!, {userId: adminId, params: {id: projectId, keyId: defaultKey.id}});
     expect(twice.error?.code).toBe(409);
 
     const inactive = await call(projects.listApiKeys!, {userId: adminId, params: {id: projectId}, query: {status: 'revoked'}});
     expect(inactive.body.data.keys.map((k: {id: string}) => k.id)).toEqual([defaultKey.id]);
-  });
-
-  it('does not touch the legacy secret when another key is revoked', async () => {
-    const key = await factories.createApiKey({projectId});
-    await call(projects.revokeApiKey!, {userId: adminId, params: {id: projectId, keyId: key.id}});
-    const project = await prisma.project.findUnique({where: {id: projectId}});
-    expect(project?.secret).not.toBeNull();
   });
 
   it('rolls the public key immediately', async () => {
