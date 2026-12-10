@@ -37,6 +37,7 @@ export default function Signup() {
   const oauthConfig = {
     github: config?.features.authProviders.github ?? false,
     google: config?.features.authProviders.google ?? false,
+    authentik: config?.features.authProviders.authentik ?? false,
   };
   const signupsDisabled = config?.features.signup.signupsDisabled ?? false;
   const turnstileSiteKey = config?.features.captcha.turnstileSiteKey ?? null;
@@ -98,9 +99,9 @@ export default function Signup() {
   return (
     <>
       <NextSeo title="Sign up" />
-      {/* The footer also covers the Google and GitHub buttons, which create an account too. */}
+      {/* The footer also covers the Google, GitHub and Authentik buttons, which create an account too. */}
       <AuthLayout title="Create your account" footer={<LegalConsent lead="By creating an account," />}>
-        <OAuthButtons google={oauthConfig.google} github={oauthConfig.github} />
+        <OAuthButtons google={oauthConfig.google} github={oauthConfig.github} authentik={oauthConfig.authentik} />
 
         <Form {...form}>
           <form

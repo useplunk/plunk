@@ -869,6 +869,7 @@ enum AuthMethod {
   PASSWORD
   GOOGLE_OAUTH
   GITHUB_OAUTH
+  AUTHENTIK_OAUTH
 }
 
 enum Role {

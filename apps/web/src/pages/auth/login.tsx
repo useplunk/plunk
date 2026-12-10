@@ -276,12 +276,18 @@ export default function Login() {
   const oauthConfig = {
     github: config?.features.authProviders.github ?? false,
     google: config?.features.authProviders.google ?? false,
+    authentik: config?.features.authProviders.authentik ?? false,
   };
   const signupsDisabled = config?.features.signup.signupsDisabled ?? false;
   const turnstileSiteKey = config?.features.captcha.turnstileSiteKey ?? null;
   const turnstileRef = useRef<TurnstileHandle>(null);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
+
+  // A provider sign-in that failed comes back here with the reason in the address
+  const providerMessage =
+    typeof router.query.message === 'string' && router.query.message ? router.query.message : null;
+  const shownError = errorMessage ?? providerMessage;
 
   async function completeLogin() {
     setErrorMessage(null);
@@ -355,14 +361,19 @@ export default function Login() {
       <AuthLayout
         title="Log in to Plunk"
         footer={
-          // Continuing with Google or GitHub here creates an account for a new user, who never
-          // sees the signup page.
-          (oauthConfig.github || oauthConfig.google) && (
-            <LegalConsent lead="New here? Continuing with Google or GitHub creates an account, and" />
+          // Continuing with Google, GitHub or Authentik here creates an account for a new user, who
+          // never sees the signup page.
+          (oauthConfig.github || oauthConfig.google || oauthConfig.authentik) && (
+            <LegalConsent lead="New here? Continuing with Google, GitHub or Authentik creates an account, and" />
           )
         }
       >
-        <OAuthButtons google={oauthConfig.google} github={oauthConfig.github} lastUsed={lastUsed} />
+        <OAuthButtons
+          google={oauthConfig.google}
+          github={oauthConfig.github}
+          authentik={oauthConfig.authentik}
+          lastUsed={lastUsed}
+        />
 
         <Form {...form}>
           <form
@@ -434,11 +445,7 @@ export default function Login() {
                         on this page appears under a field. */}
                     <FieldMessage
                       error={
-                        fieldState.error
-                          ? field.value
-                            ? 'At least 6 characters'
-                            : 'Enter your password'
-                          : errorMessage
+                        fieldState.error ? (field.value ? 'At least 6 characters' : 'Enter your password') : shownError
                       }
                     />
                   </FormItem>

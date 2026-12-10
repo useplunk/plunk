@@ -8,6 +8,7 @@ import type {NextFunction, Request, Response} from 'express';
 import * as React from 'react';
 
 import {
+  AUTHENTIK_OAUTH_ENABLED,
   DASHBOARD_URI,
   DISABLE_SIGNUPS,
   EMAIL_VERIFICATION_RATE_LIMIT,
@@ -220,6 +221,7 @@ export class Auth {
     return res.json({
       success: true,
       data: {
+        authentik: AUTHENTIK_OAUTH_ENABLED,
         github: GITHUB_OAUTH_ENABLED,
         google: GOOGLE_OAUTH_ENABLED,
       },
