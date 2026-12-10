@@ -107,12 +107,7 @@ export class ApiKeyService {
       throw new HttpException(401, NOT_A_SECRET_KEY_MESSAGE, ErrorCode.INVALID_API_KEY);
     }
 
-    const hash = hashApiKey(key);
-    let found = await this.lookup(hash);
-
-    if (!found && parsed.format === 'LEGACY') {
-      found = await this.adoptLegacySecret(key, hash);
-    }
+    const found = await this.lookup(hashApiKey(key));
 
     if (!found) {
       throw new HttpException(401, NOT_A_SECRET_KEY_MESSAGE, ErrorCode.INVALID_API_KEY);
@@ -187,33 +182,6 @@ export class ApiKeyService {
     return value;
   }
 
-  /**
-   * Release A only: a legacy key with no row is looked up once in projects.secret, where an old
-   * container may have written it (a project created or regenerated during the rollout). If it is
-   * there, its row is created and used. Removed with projects.secret in Release B.
-   */
-  private static async adoptLegacySecret(key: string, hash: string): Promise<CachedApiKey | null> {
-    const project = await prisma.project.findUnique({where: {secret: key}, select: {id: true}});
-    if (!project) {
-      return null;
-    }
-
-    try {
-      await prisma.apiKey.upsert({
-        where: {hash},
-        create: {projectId: project.id, name: 'Default', hash, lastFour: lastFour(key), format: 'LEGACY'},
-        update: {},
-      });
-    } catch (error) {
-      // Two requests racing on the same new key: the other one created the row.
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) {
-        throw error;
-      }
-    }
-
-    return this.lookup(hash);
-  }
-
   /** Writes lastUsedAt at most every 5 minutes per key, without holding up the request. */
   private static markUsed(id: string): void {
     void redis
@@ -231,43 +199,6 @@ export class ApiKeyService {
     if (hashes.length) {
       await redis.del(...hashes.map(hash => Keys.ApiKey.hash(hash)));
     }
-  }
-
-  /**
-   * Post-deploy check for Release A, run at worker boot; safe to run any number of times.
-   *
-   * A project whose legacy secret no longer matches its migrated Default key had "Regenerate"
-   * clicked on an old container during the rollout. Its stale legacy row is revoked (as Regenerate
-   * would have done) and the current secret gets a row. Rolled legacy keys are left alone: rolling
-   * clears projects.secret, so those projects are not considered at all.
-   */
-  public static async reconcileLegacySecrets(): Promise<{revoked: number; inserted: number}> {
-    const revoked = await prisma.$queryRaw<{hash: string}[]>`
-      UPDATE "api_keys" AS k
-      SET "revokedAt" = now(), "revokeReason" = 'regenerated during migration', "updatedAt" = now()
-      FROM "projects" AS p
-      WHERE k."projectId" = p."id"
-        AND p."secret" IS NOT NULL
-        AND k."format" = 'LEGACY'
-        AND k."revokedAt" IS NULL
-        AND k."replacedById" IS NULL
-        AND k."hash" <> encode(sha256(convert_to(p."secret", 'UTF8')), 'hex')
-      RETURNING k."hash"
-    `;
-
-    const inserted = await prisma.$executeRaw`
-      INSERT INTO "api_keys" ("id", "projectId", "name", "hash", "lastFour", "format", "createdAt", "updatedAt")
-      SELECT gen_random_uuid(), p."id", 'Default',
-             encode(sha256(convert_to(p."secret", 'UTF8')), 'hex'),
-             right(p."secret", 4), 'LEGACY', now(), now()
-      FROM "projects" AS p
-      WHERE p."secret" IS NOT NULL
-      ON CONFLICT ("hash") DO NOTHING
-    `;
-
-    await this.invalidate(revoked.map(r => r.hash));
-
-    return {revoked: revoked.length, inserted};
   }
 
   public static async list(projectId: string, status: 'active' | 'revoked'): Promise<ApiKeyList> {
@@ -459,10 +390,6 @@ export class ApiKeyService {
         throw new ConflictError('This key was already rolled or revoked.');
       }
 
-      if (current.format === 'LEGACY') {
-        await this.clearLegacySecret(tx, projectId, current.hash);
-      }
-
       const replaced = await tx.apiKey.findUniqueOrThrow({where: {id: keyId}, select: METADATA_SELECT});
       return [created, replaced] as const;
     });
@@ -484,27 +411,11 @@ export class ApiKeyService {
         throw new ConflictError("This key was revoked and can't be revoked.");
       }
 
-      if (current.format === 'LEGACY') {
-        await this.clearLegacySecret(tx, projectId, current.hash);
-      }
-
       return tx.apiKey.findUniqueOrThrow({where: {id: keyId}, select: METADATA_SELECT});
     });
 
     await this.invalidate([current.hash]);
     return present(row);
-  }
-
-  /**
-   * Release A: once the migrated Default key is revoked or rolled, its plaintext copy in
-   * projects.secret goes too, so rolling back to an old container can't bring it back.
-   */
-  private static async clearLegacySecret(tx: Prisma.TransactionClient, projectId: string, hash: string) {
-    await tx.$executeRaw`
-      UPDATE "projects" SET "secret" = NULL, "updatedAt" = now()
-      WHERE "id" = ${projectId} AND "secret" IS NOT NULL
-        AND encode(sha256(convert_to("secret", 'UTF8')), 'hex') = ${hash}
-    `;
   }
 
   /**

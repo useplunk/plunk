@@ -174,53 +174,10 @@ describe('secret key authentication', () => {
     expect(await redis.ttl(Keys.ApiKey.used(apiKey.id))).toBeGreaterThan(0);
   });
 
-  it('adopts a legacy secret that has no row yet (written by an old container)', async () => {
-    const project = await factories.createProject();
-    const newSecret = `sk_${'f'.repeat(64)}${Date.now()}`;
-    await prisma.project.update({where: {id: project.id}, data: {secret: newSecret}});
+  it('refuses an old-format key that has no row', async () => {
+    const {error} = await run(`sk_${'f'.repeat(64)}`);
 
-    const {passed, res} = await run(newSecret);
-
-    expect(passed).toBe(true);
-    expect(res.locals.auth.projectId).toBe(project.id);
-    const rows = await prisma.apiKey.findMany({where: {projectId: project.id, hash: hashApiKey(newSecret)}});
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({name: 'Default', format: 'LEGACY', fullAccess: true});
-  });
-});
-
-describe('ApiKeyService.reconcileLegacySecrets', () => {
-  const prisma = getPrismaClient();
-
-  it('revokes a Default key whose secret was regenerated and adds the current one, idempotently', async () => {
-    const project = await factories.createProject();
-    const untouched = await factories.createProject();
-    const oldHash = hashApiKey(project.secret);
-    const newSecret = `sk_regenerated_${Date.now()}`;
-    await prisma.project.update({where: {id: project.id}, data: {secret: newSecret}});
-
-    await ApiKeyService.reconcileLegacySecrets();
-    await ApiKeyService.reconcileLegacySecrets();
-
-    const rows = await prisma.apiKey.findMany({where: {projectId: project.id}, orderBy: {createdAt: 'asc'}});
-    expect(rows).toHaveLength(2);
-    expect(rows.find(r => r.hash === oldHash)).toMatchObject({revokeReason: 'regenerated during migration'});
-    expect(rows.find(r => r.hash === hashApiKey(newSecret))).toMatchObject({revokedAt: null, name: 'Default'});
-
-    const others = await prisma.apiKey.findMany({where: {projectId: untouched.id}});
-    expect(others).toHaveLength(1);
-    expect(others[0]!.revokedAt).toBeNull();
-  });
-
-  it('leaves projects whose Default key was rolled or revoked (secret cleared) alone', async () => {
-    const project = await factories.createProject();
-    await prisma.project.update({where: {id: project.id}, data: {secret: null}});
-    await prisma.apiKey.updateMany({where: {projectId: project.id}, data: {revokedAt: new Date()}});
-
-    await ApiKeyService.reconcileLegacySecrets();
-
-    const rows = await prisma.apiKey.findMany({where: {projectId: project.id}});
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.revokeReason).toBeNull();
+    expect(error?.code).toBe(401);
+    expect(error?.errorCode).toBe(ErrorCode.INVALID_API_KEY);
   });
 });

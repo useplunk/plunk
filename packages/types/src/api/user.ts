@@ -22,11 +22,8 @@ export interface AccountUser {
   createdAt: Date;
 }
 
-/**
- * A project as the API returns it. The legacy plaintext secret key never leaves the API: both
- * Prisma clients omit it, and secret keys are listed through the API keys endpoints.
- */
-export type ProjectRecord = Omit<Project, 'secret'>;
+/** A project as the API returns it. Secret keys are listed through the API keys endpoints. */
+export type ProjectRecord = Project;
 
 /**
  * A project the current user belongs to, with their role in it.

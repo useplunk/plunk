@@ -717,7 +717,7 @@ export class EmailService {
   }: {
     content: string;
     contact: Contact;
-    project: Omit<Project, 'secret'>;
+    project: Project;
     includeUnsubscribe?: boolean;
     /**
      * Id of the email this footer is being rendered into, so an opt-out from the

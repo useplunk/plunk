@@ -86,9 +86,6 @@ model Project {
 
   // API
   public String  @unique
-  /// Legacy plaintext secret key, kept in Release A only as a fallback while old containers run.
-  /// Both Prisma clients omit it by default; secret keys live hashed in `api_keys`. Dropped in Release B.
-  secret String? @unique
 
   // Admin
   disabled       Boolean                @default(false)
@@ -946,7 +943,7 @@ model ApiKey {
   name     String // 1-64 characters
   hash     String       @unique // sha256 hex of the full key
   lastFour String
-  format   ApiKeyFormat // LEGACY (migrated from projects.secret) or V1
+  format   ApiKeyFormat // LEGACY (the old sk_ + hex format, migrated from projects) or V1
 
   /// fullAccess ignores `permissions` and includes future resources. Otherwise `permissions` maps
   /// resource -> "read" | "write"; a missing resource means no access.
