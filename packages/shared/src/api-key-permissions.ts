@@ -23,6 +23,60 @@ export type ApiKeyResource = (typeof API_KEY_RESOURCES)[number]['id'];
 /** resource -> level. A missing resource means no access. */
 export type ApiKeyPermissions = Partial<Record<ApiKeyResource, ApiKeyLevel>>;
 
+export type ApiKeyTemplateId = 'full' | 'backend' | 'send' | 'read';
+
+export type ApiKeyTemplate = {
+  id: ApiKeyTemplateId;
+  label: string;
+  description: string;
+  fullAccess: boolean;
+  permissions: ApiKeyPermissions;
+};
+
+/**
+ * Starting points in the create dialog. Not stored: a key matches a template when its access is
+ * exactly the template's, which is how the dashboard labels it.
+ */
+export const API_KEY_TEMPLATES: readonly ApiKeyTemplate[] = [
+  {
+    id: 'full',
+    label: 'Full access',
+    description: 'Everything the API can do in this project.',
+    fullAccess: true,
+    permissions: {},
+  },
+  {
+    id: 'backend',
+    label: 'App backend',
+    description: 'Send email, track events and keep contacts in sync.',
+    fullAccess: false,
+    permissions: {emails: 'write', contacts: 'write', events: 'write'},
+  },
+  {
+    id: 'send',
+    label: 'Send emails',
+    description: 'Transactional email from your code or over SMTP.',
+    fullAccess: false,
+    permissions: {emails: 'write'},
+  },
+  {
+    id: 'read',
+    label: 'Read only',
+    description: 'View everything, change nothing. For reporting and dashboards.',
+    fullAccess: false,
+    permissions: Object.fromEntries(API_KEY_RESOURCES.map(resource => [resource.id, 'read'])) as ApiKeyPermissions,
+  },
+];
+
+export function matchApiKeyTemplate(key: {fullAccess: boolean; permissions: ApiKeyPermissions}): ApiKeyTemplate | null {
+  return (
+    API_KEY_TEMPLATES.find(template => {
+      if (template.fullAccess || key.fullAccess) return template.fullAccess === key.fullAccess;
+      return API_KEY_RESOURCES.every(({id}) => template.permissions[id] === key.permissions[id]);
+    }) ?? null
+  );
+}
+
 export const MAX_ACTIVE_API_KEYS = 50;
 
 export const API_KEY_ROLL_WINDOWS = ['now', '1h', '24h', '7d'] as const;

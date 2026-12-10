@@ -1,5 +1,12 @@
-import type {ApiKeyLevel, ApiKeyPermissions, ApiKeyResource, ApiKeyRollWindow, ApiKeySchemas} from '@plunk/shared';
-import {API_KEY_RESOURCES} from '@plunk/shared';
+import type {
+  ApiKeyLevel,
+  ApiKeyPermissions,
+  ApiKeyResource,
+  ApiKeyRollWindow,
+  ApiKeySchemas,
+  ApiKeyTemplateId,
+} from '@plunk/shared';
+import {API_KEY_RESOURCES, API_KEY_TEMPLATES, matchApiKeyTemplate} from '@plunk/shared';
 import type {ApiKeyMetadata, ApiKeyWithSecret} from '@plunk/types';
 import {
   Button,
@@ -15,6 +22,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectItemWithDescription,
   SelectTrigger,
   SelectValue,
 } from '@plunk/ui';
@@ -31,7 +39,6 @@ import {network} from '../lib/network';
 import {AccountDialogShell, accountDialogClass, accountFieldClass} from './AccountSection';
 import {CopiedSwap} from './CopiedSwap';
 import {FieldMessage} from './FieldMessage';
-import {Segmented} from './Segmented';
 import {isStepUpCancelled, useStepUp} from './StepUpDialog';
 
 /** How a stored key is shown: its prefix and last four characters, never more. */
@@ -114,7 +121,7 @@ function KeyRevealStep({
   );
 }
 
-type Access = 'full' | 'custom';
+type AccessChoice = ApiKeyTemplateId | 'custom';
 type DomainScope = 'all' | 'some';
 type Expiry = 'never' | '30d' | '90d' | '1y' | 'custom';
 type PermissionChoice = ApiKeyLevel | 'none';
@@ -148,6 +155,28 @@ function expiryDate(expiry: Expiry, customDate: string): Date | null {
 const LEVELS: PermissionChoice[] = ['none', 'read', 'write'];
 const LEVEL_LABEL: Record<PermissionChoice, string> = {none: 'None', read: 'Read', write: 'Write'};
 
+/** Every resource at one level; read-only resources take read when the level is write. */
+function permissionsAt(level: PermissionChoice): ApiKeyPermissions {
+  const next: ApiKeyPermissions = {};
+  if (level === 'none') return next;
+  for (const resource of API_KEY_RESOURCES) {
+    next[resource.id] = (resource.levels as readonly ApiKeyLevel[]).includes(level) ? level : 'read';
+  }
+  return next;
+}
+
+/** Resources whose write access sets or uses a sender address, so a domain limit means something. */
+const SENDING_RESOURCES: readonly ApiKeyResource[] = ['emails', 'campaigns', 'templates', 'workflows'];
+
+const ACCESS_OPTIONS: readonly {value: AccessChoice; label: string; description: string}[] = [
+  ...API_KEY_TEMPLATES.map(template => ({
+    value: template.id,
+    label: template.label,
+    description: template.description,
+  })),
+  {value: 'custom', label: 'Custom', description: 'Choose the access for each resource.'},
+];
+
 /**
  * One row per resource, one radio column per level: the matrix reads down a column ("what can it
  * write?") as easily as across a row. The column headings set every row at once.
@@ -168,16 +197,7 @@ function PermissionsMatrix({
     onChange(next);
   };
 
-  const setAll = (level: PermissionChoice) => {
-    const next: ApiKeyPermissions = {};
-    if (level !== 'none') {
-      for (const resource of API_KEY_RESOURCES) {
-        // Read-only resources take read when every row is set to write
-        next[resource.id] = (resource.levels as readonly ApiKeyLevel[]).includes(level) ? level : 'read';
-      }
-    }
-    onChange(next);
-  };
+  const setAll = (level: PermissionChoice) => onChange(permissionsAt(level));
 
   return (
     <div
@@ -235,27 +255,44 @@ function PermissionsMatrix({
   );
 }
 
-/** A setting whose label sits left of a two-way switch, with the explanation or detail below. */
-function SwitchField<T extends string>({
-  label,
+/**
+ * One dropdown of templates, Custom last. The chosen option's description sits under it, and Custom
+ * opens the grid there, starting from the template that was selected.
+ */
+function AccessField({
   value,
-  options,
   onChange,
   children,
 }: {
-  label: string;
-  value: T;
-  options: readonly {value: T; label: string}[];
-  onChange: (value: T) => void;
+  value: AccessChoice;
+  onChange: (value: AccessChoice) => void;
   children: ReactNode;
 }) {
+  const id = useId();
+  const chosen = ACCESS_OPTIONS.find(option => option.value === value)!;
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-neutral-900">{label}</p>
-        <Segmented<T> label={label} size="md" value={value} options={options} onChange={onChange} />
-      </div>
-      {children}
+      <FieldLabel htmlFor={id}>Access</FieldLabel>
+      <Select value={value} onValueChange={next => onChange(next as AccessChoice)}>
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {ACCESS_OPTIONS.map(option => (
+            <SelectItemWithDescription
+              key={option.value}
+              value={option.value}
+              title={option.label}
+              description={option.description}
+            />
+          ))}
+        </SelectContent>
+      </Select>
+      {value === 'custom' ? (
+        <div className="mt-3">{children}</div>
+      ) : (
+        <p className={cn(hintClass, 'mt-1.5')}>{chosen.description}</p>
+      )}
     </div>
   );
 }
@@ -287,7 +324,7 @@ export function ApiKeyFormDialog({
   const editing = Boolean(existing);
 
   const [name, setName] = useState('');
-  const [access, setAccess] = useState<Access>('full');
+  const [access, setAccess] = useState<AccessChoice>('full');
   const [permissions, setPermissions] = useState<ApiKeyPermissions>({});
   const [domainScope, setDomainScope] = useState<DomainScope>('all');
   const [domainIds, setDomainIds] = useState<string[]>([]);
@@ -299,6 +336,7 @@ export function ApiKeyFormDialog({
   const [created, setCreated] = useState<ApiKeyWithSecret | null>(null);
   const nameId = useId();
   const expiryId = useId();
+  const domainsId = useId();
 
   // Start from the key being edited, or from a blank form; closing throws away a shown key.
   useEffect(() => {
@@ -307,8 +345,11 @@ export function ApiKeyFormDialog({
       return;
     }
     setName(existing?.name ?? '');
-    setAccess(existing && !existing.fullAccess ? 'custom' : 'full');
-    setPermissions((existing?.permissions as ApiKeyPermissions | undefined) ?? {});
+    const existingPermissions = (existing?.permissions as ApiKeyPermissions | undefined) ?? {};
+    setAccess(
+      existing ? (matchApiKeyTemplate({...existing, permissions: existingPermissions})?.id ?? 'custom') : 'full',
+    );
+    setPermissions(existingPermissions);
     setDomainScope(existing?.domainRestricted ? 'some' : 'all');
     setDomainIds(existing?.domains.map(domain => domain.id) ?? []);
     setExpiry('never');
@@ -317,12 +358,24 @@ export function ApiKeyFormDialog({
     setServerError(null);
   }, [open, existing]);
 
+  const template = API_KEY_TEMPLATES.find(item => item.id === access);
+  const fullAccess = template?.fullAccess ?? false;
+  const effectivePermissions = template ? template.permissions : permissions;
+  const canSend = fullAccess || SENDING_RESOURCES.some(resource => effectivePermissions[resource] === 'write');
+
+  const chooseAccess = (next: AccessChoice) => {
+    if (next === 'custom' && template) {
+      setPermissions(template.fullAccess ? permissionsAt('write') : {...template.permissions});
+    }
+    setAccess(next);
+  };
+
   const chosenExpiry = editing ? null : expiryDate(expiry, customDate);
   const errors = {
     name: name.trim() ? null : 'Give the key a name, like “Production server”.',
     permissions:
       access === 'custom' && Object.keys(permissions).length === 0 ? 'Choose at least one permission.' : null,
-    domains: domainScope === 'some' && domainIds.length === 0 ? 'Choose at least one domain.' : null,
+    domains: canSend && domainScope === 'some' && domainIds.length === 0 ? 'Choose at least one domain.' : null,
     expiry:
       !editing && expiry === 'custom' && (!chosenExpiry || chosenExpiry.getTime() <= Date.now())
         ? 'Pick a date after today.'
@@ -336,9 +389,10 @@ export function ApiKeyFormDialog({
 
     const scope = {
       name: name.trim(),
-      fullAccess: access === 'full',
-      permissions: access === 'custom' ? permissions : {},
-      domainIds: domainScope === 'some' ? domainIds : null,
+      fullAccess,
+      permissions: fullAccess ? {} : effectivePermissions,
+      // A key that can't send keeps any limit it has, but an empty one is dropped rather than blocking the save.
+      domainIds: domainScope === 'some' && domainIds.length > 0 ? domainIds : null,
     };
 
     setSubmitting(true);
@@ -404,7 +458,7 @@ export function ApiKeyFormDialog({
             description={
               editing
                 ? 'Changes apply within a few seconds. To change when the key expires, roll it.'
-                : 'Give each app or service its own key, with only the access it needs.'
+                : 'One key per app or service, with only the access it needs.'
             }
             onSubmit={() => void submit()}
             footer={
@@ -436,110 +490,111 @@ export function ApiKeyFormDialog({
                 {fieldError(errors.name)}
               </div>
 
-              <SwitchField<Access>
-                label="Access"
-                value={access}
-                options={[
-                  {value: 'full', label: 'Full access'},
-                  {value: 'custom', label: 'Custom'},
-                ]}
-                onChange={setAccess}
-              >
-                {access === 'full' ? (
-                  <p className={hintClass}>Everything the API can do in this project.</p>
-                ) : (
-                  <>
-                    <PermissionsMatrix
-                      value={permissions}
-                      onChange={setPermissions}
-                      invalid={showErrors && errors.permissions !== null}
-                    />
-                    {fieldError(errors.permissions) ?? <p className={cn(hintClass, 'mt-1.5')}>Write includes read.</p>}
-                  </>
-                )}
-              </SwitchField>
+              <AccessField value={access} onChange={chooseAccess}>
+                <PermissionsMatrix
+                  value={permissions}
+                  onChange={setPermissions}
+                  invalid={showErrors && errors.permissions !== null}
+                />
+                {fieldError(errors.permissions) ?? <p className={cn(hintClass, 'mt-1.5')}>Write includes read.</p>}
+              </AccessField>
 
-              <SwitchField<DomainScope>
-                label="Sending domains"
-                value={domainScope}
-                options={[
-                  {value: 'all', label: 'Any'},
-                  {value: 'some', label: 'Only some'},
-                ]}
-                onChange={setDomainScope}
-              >
-                {domainScope === 'all' ? (
-                  <p className={hintClass}>Can send from any verified domain in this project.</p>
-                ) : verifiedDomains.length === 0 ? (
-                  <p className={hintClass}>
-                    This project has no verified domains yet.{' '}
-                    <Link
-                      href="/settings?tab=domains"
-                      className="font-medium text-neutral-900 underline underline-offset-2"
-                    >
-                      Add one
-                    </Link>{' '}
-                    first.
-                  </p>
-                ) : (
-                  <>
-                    <ul
-                      className={cn(
-                        'max-h-44 divide-y divide-neutral-100 overflow-y-auto rounded-lg border',
-                        showErrors && errors.domains ? 'border-red-500' : 'border-neutral-200',
-                      )}
-                    >
-                      {verifiedDomains.map(domain => (
-                        <li key={domain.id}>
-                          <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-neutral-900 hover:bg-neutral-50">
-                            <Checkbox
-                              checked={domainIds.includes(domain.id)}
-                              onCheckedChange={checked =>
-                                setDomainIds(current =>
-                                  checked === true ? [...current, domain.id] : current.filter(id => id !== domain.id),
-                                )
-                              }
-                            />
-                            {domain.domain}
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                    {fieldError(errors.domains) ?? (
-                      <p className={cn(hintClass, 'mt-1.5')}>Applies to emails, campaigns, templates and workflows.</p>
-                    )}
-                  </>
-                )}
-              </SwitchField>
-
-              {!editing && (
+              {(canSend || !editing) && (
                 <div>
-                  <FieldLabel htmlFor={expiryId}>Expires</FieldLabel>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Select value={expiry} onValueChange={value => setExpiry(value as Expiry)}>
-                      <SelectTrigger id={expiryId}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {EXPIRY_OPTIONS.map(option => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {expiry === 'custom' && (
-                      <Input
-                        type="date"
-                        aria-label="Expiry date"
-                        value={customDate}
-                        onChange={event => setCustomDate(event.target.value)}
-                        aria-invalid={showErrors && errors.expiry !== null}
-                        className={cn(accountFieldClass, 'sm:w-44')}
-                      />
+                  {/* Two short choices on one row; a domain limit opens its checklist under both. */}
+                  <div className={cn('grid gap-x-3 gap-y-6', canSend && !editing && 'sm:grid-cols-2')}>
+                    {canSend && (
+                      <div className="min-w-0">
+                        <FieldLabel htmlFor={domainsId}>Sending domains</FieldLabel>
+                        <Select value={domainScope} onValueChange={value => setDomainScope(value as DomainScope)}>
+                          <SelectTrigger id={domainsId}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Any verified domain</SelectItem>
+                            <SelectItem value="some">Only some domains</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                    {!editing && (
+                      <div className="min-w-0">
+                        <FieldLabel htmlFor={expiryId}>Expires</FieldLabel>
+                        <Select value={expiry} onValueChange={value => setExpiry(value as Expiry)}>
+                          <SelectTrigger id={expiryId}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {EXPIRY_OPTIONS.map(option => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {expiry === 'custom' && (
+                          <Input
+                            type="date"
+                            aria-label="Expiry date"
+                            value={customDate}
+                            onChange={event => setCustomDate(event.target.value)}
+                            aria-invalid={showErrors && errors.expiry !== null}
+                            className={cn(accountFieldClass, 'mt-2')}
+                          />
+                        )}
+                        {fieldError(errors.expiry)}
+                      </div>
                     )}
                   </div>
-                  {fieldError(errors.expiry)}
+
+                  {canSend && domainScope === 'some' && (
+                    <div className="mt-3">
+                      {verifiedDomains.length === 0 ? (
+                        <p className={hintClass}>
+                          This project has no verified domains yet.{' '}
+                          <Link
+                            href="/settings?tab=domains"
+                            className="font-medium text-neutral-900 underline underline-offset-2"
+                          >
+                            Add one
+                          </Link>{' '}
+                          first.
+                        </p>
+                      ) : (
+                        <>
+                          <ul
+                            className={cn(
+                              'max-h-44 divide-y divide-neutral-100 overflow-y-auto rounded-lg border',
+                              showErrors && errors.domains ? 'border-red-500' : 'border-neutral-200',
+                            )}
+                          >
+                            {verifiedDomains.map(domain => (
+                              <li key={domain.id}>
+                                <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-neutral-900 hover:bg-neutral-50">
+                                  <Checkbox
+                                    checked={domainIds.includes(domain.id)}
+                                    onCheckedChange={checked =>
+                                      setDomainIds(current =>
+                                        checked === true
+                                          ? [...current, domain.id]
+                                          : current.filter(id => id !== domain.id),
+                                      )
+                                    }
+                                  />
+                                  {domain.domain}
+                                </label>
+                              </li>
+                            ))}
+                          </ul>
+                          {fieldError(errors.domains) ?? (
+                            <p className={cn(hintClass, 'mt-1.5')}>
+                              Applies to emails, campaigns, templates and workflows.
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

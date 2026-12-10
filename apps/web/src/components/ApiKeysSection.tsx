@@ -1,4 +1,4 @@
-import {API_KEY_RESOURCES, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
+import {API_KEY_RESOURCES, matchApiKeyTemplate, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
 import type {ApiKeyPermissions} from '@plunk/shared';
 import type {ApiKeyList, ApiKeyMetadata, ProjectRecord} from '@plunk/types';
 import {
@@ -21,7 +21,6 @@ import {
 } from '@plunk/ui';
 import dayjs from 'dayjs';
 import {
-  Ban,
   CalendarClock,
   CalendarPlus,
   Check,
@@ -31,6 +30,7 @@ import {
   Eye,
   Globe,
   KeyRound,
+  LayoutTemplate,
   MoreHorizontal,
   PenLine,
   Plus,
@@ -118,8 +118,14 @@ function ExpiryText({apiKey}: {apiKey: ApiKeyMetadata}) {
 // One template for the header and every row, so the columns line up down the list.
 const ROW_GRID = 'sm:grid-cols-[minmax(0,1fr)_11rem_7rem_1rem] md:grid-cols-[minmax(0,1fr)_11rem_7rem_7rem_1rem]';
 
+function keyTemplate(key: ApiKeyMetadata) {
+  return matchApiKeyTemplate({fullAccess: key.fullAccess, permissions: key.permissions as ApiKeyPermissions});
+}
+
+/** The template's name when the key matches one exactly, otherwise how much it can reach. */
 function accessSummary(key: ApiKeyMetadata): string {
-  if (key.fullAccess) return 'Full access';
+  const template = keyTemplate(key);
+  if (template) return template.label;
   const count = grantedPermissions(key).length;
   return `Custom · ${count} ${count === 1 ? 'resource' : 'resources'}`;
 }
@@ -169,7 +175,7 @@ function LevelRow({icon: Icon, label, children}: {icon: LucideIcon; label: strin
   );
 }
 
-/** Resources grouped by level, so a key's scope reads in three lines instead of ten cells. */
+/** Granted resources grouped by level; anything not listed has no access. */
 function Permissions({apiKey}: {apiKey: ApiKeyMetadata}) {
   if (apiKey.fullAccess) {
     return (
@@ -188,10 +194,15 @@ function Permissions({apiKey}: {apiKey: ApiKeyMetadata}) {
     API_KEY_RESOURCES.filter(resource => permissions[resource.id] === level).map(resource => resource.label);
   const write = byLevel('write');
   const read = byLevel('read');
-  const none = byLevel(undefined);
+  const template = keyTemplate(apiKey);
 
   return (
     <dl className="space-y-2">
+      {template && (
+        <LevelRow icon={LayoutTemplate} label="Template">
+          <span>{template.label}</span>
+        </LevelRow>
+      )}
       {write.length > 0 && (
         <LevelRow icon={PenLine} label="Read and write">
           <span>{write.join(', ')}</span>
@@ -200,11 +211,6 @@ function Permissions({apiKey}: {apiKey: ApiKeyMetadata}) {
       {read.length > 0 && (
         <LevelRow icon={Eye} label="Read only">
           <span>{read.join(', ')}</span>
-        </LevelRow>
-      )}
-      {none.length > 0 && (
-        <LevelRow icon={Ban} label="No access">
-          <span className="text-sm text-neutral-500">{none.join(', ')}</span>
         </LevelRow>
       )}
     </dl>
