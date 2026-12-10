@@ -1,6 +1,6 @@
 import {Prisma} from '@plunk/db';
 import type {ApiKeyAction, ApiKeyPermissions, ApiKeyRollWindow} from '@plunk/shared';
-import {API_KEY_ROLL_WINDOW_MS, apiKeyActionBlocker, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
+import {API_KEY_ROLL_WINDOW_MS, apiKeyActionBlocker, apiKeyState, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
 import {generateApiKey, hashApiKey, lastFour, parseApiKey} from '@plunk/shared/api-keys';
 import type {ApiKeyList, ApiKeyMetadata, ApiKeyWithSecret} from '@plunk/types';
 import signale from 'signale';
@@ -118,11 +118,12 @@ export class ApiKeyService {
       throw new HttpException(401, NOT_A_SECRET_KEY_MESSAGE, ErrorCode.INVALID_API_KEY);
     }
 
-    if (found.revokedAt) {
+    const state = apiKeyState(found);
+    if (state === 'revoked') {
       throw new HttpException(401, 'This API key has been revoked.', ErrorCode.API_KEY_REVOKED);
     }
 
-    if (found.expiresAt && new Date(found.expiresAt).getTime() <= Date.now()) {
+    if (state === 'expired' && found.expiresAt) {
       const message = found.replacedAt
         ? `This key was replaced on ${formatDate(found.replacedAt)} and stopped working on ${formatDate(found.expiresAt)}. Use the new key.`
         : `This API key expired on ${formatDate(found.expiresAt)}.`;

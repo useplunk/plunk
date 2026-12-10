@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {API_KEY_TEMPLATES, apiKeyActionBlocker, matchApiKeyTemplate} from '../api-key-permissions.js';
+import {API_KEY_TEMPLATES, apiKeyActionBlocker, apiKeyState, matchApiKeyTemplate} from '../api-key-permissions.js';
 
 describe('matchApiKeyTemplate', () => {
   it('matches every template to itself', () => {
@@ -44,5 +44,23 @@ describe('apiKeyActionBlocker', () => {
       expect(apiKeyActionBlocker(revoked, action, now)).toMatch(/revoked/);
       expect(apiKeyActionBlocker(expired, action, now)).toMatch(/expired/);
     }
+  });
+});
+
+describe('apiKeyState', () => {
+  const now = new Date('2026-12-10T12:00:00Z');
+  const past = '2026-12-10T11:59:59Z';
+  const future = '2026-12-11T12:00:00Z';
+
+  it('orders revoked over expired over rolled', () => {
+    expect(apiKeyState({revokedAt: past, expiresAt: past, replacedById: 'k'}, now)).toBe('revoked');
+    expect(apiKeyState({revokedAt: null, expiresAt: past, replacedById: 'k'}, now)).toBe('expired');
+    expect(apiKeyState({revokedAt: null, expiresAt: future, replacedById: 'k'}, now)).toBe('rolled');
+    expect(apiKeyState({revokedAt: null, expiresAt: future}, now)).toBe('active');
+    expect(apiKeyState({revokedAt: null, expiresAt: null}, now)).toBe('active');
+  });
+
+  it('treats the expiry moment itself as expired', () => {
+    expect(apiKeyState({revokedAt: null, expiresAt: now}, now)).toBe('expired');
   });
 });

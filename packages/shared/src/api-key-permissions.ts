@@ -140,13 +140,29 @@ export function isApiKeyWidening(current: KeyScope, next: KeyScope): boolean {
   return false;
 }
 
-export type ApiKeyAction = 'edit' | 'roll' | 'revoke';
+export type ApiKeyState = 'active' | 'rolled' | 'expired' | 'revoked';
 
 type KeyLifecycle = {
   revokedAt: Date | string | null;
-  replacedById: string | null;
   expiresAt: Date | string | null;
+  replacedById?: string | null;
 };
+
+/**
+ * Where a key is in its life. The API, the SMTP relay and the dashboard all read it from here.
+ * Revoked wins over expired, and expired over rolled: a rolled key works until its overlap ends.
+ */
+export function apiKeyState(key: KeyLifecycle, now = new Date()): ApiKeyState {
+  if (key.revokedAt) {
+    return 'revoked';
+  }
+  if (key.expiresAt && new Date(key.expiresAt).getTime() <= now.getTime()) {
+    return 'expired';
+  }
+  return key.replacedById ? 'rolled' : 'active';
+}
+
+export type ApiKeyAction = 'edit' | 'roll' | 'revoke';
 
 const ACTION_PAST: Record<ApiKeyAction, string> = {edit: 'edited', roll: 'rolled', revoke: 'revoked'};
 
@@ -157,13 +173,14 @@ const ACTION_PAST: Record<ApiKeyAction, string> = {edit: 'edited', roll: 'rolled
  */
 export function apiKeyActionBlocker(key: KeyLifecycle, action: ApiKeyAction, now = new Date()): string | null {
   const done = ACTION_PAST[action];
-  if (key.revokedAt) {
+  const state = apiKeyState(key, now);
+  if (state === 'revoked') {
     return `This key was revoked and can't be ${done}.`;
   }
-  if (key.expiresAt && new Date(key.expiresAt).getTime() <= now.getTime()) {
+  if (state === 'expired') {
     return `This key has expired and can't be ${done}.`;
   }
-  if (action !== 'revoke' && key.replacedById) {
+  if (state === 'rolled' && action !== 'revoke') {
     return `This key was already rolled and can't be ${done}. Use its replacement.`;
   }
   return null;

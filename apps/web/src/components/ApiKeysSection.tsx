@@ -1,4 +1,4 @@
-import {API_KEY_RESOURCES, apiKeyActionBlocker, matchApiKeyTemplate, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
+import {API_KEY_RESOURCES, apiKeyActionBlocker, apiKeyState, matchApiKeyTemplate, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
 import type {ApiKeyPermissions} from '@plunk/shared';
 import type {ApiKeyList, ApiKeyMetadata, ProjectRecord} from '@plunk/types';
 import {
@@ -64,11 +64,12 @@ function formatDateTime(value: string): string {
 }
 
 function isExpired(key: ApiKeyMetadata): boolean {
-  return key.expiresAt !== null && new Date(key.expiresAt) <= new Date();
+  return apiKeyState(key) === 'expired';
 }
 
 function isInactive(key: ApiKeyMetadata): boolean {
-  return Boolean(key.revokedAt) || isExpired(key);
+  const state = apiKeyState(key);
+  return state === 'revoked' || state === 'expired';
 }
 
 function grantedPermissions(key: ApiKeyMetadata) {

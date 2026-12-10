@@ -1,4 +1,4 @@
-import {hasApiKeyPermission} from '@plunk/shared';
+import {apiKeyState, hasApiKeyPermission} from '@plunk/shared';
 import type {ApiKeyPermissions} from '@plunk/shared';
 import {hashApiKey, parseApiKey} from '@plunk/shared/api-keys';
 
@@ -50,10 +50,11 @@ export async function authenticateSmtpKey(password: string): Promise<SmtpKey> {
   if (!row) {
     throw new SmtpAuthError('Invalid API key', 535);
   }
-  if (row.revokedAt) {
+  const state = apiKeyState(row);
+  if (state === 'revoked') {
     throw new SmtpAuthError('This API key has been revoked', 535);
   }
-  if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) {
+  if (state === 'expired') {
     throw new SmtpAuthError('This API key has expired', 535);
   }
   if (!hasApiKeyPermission({fullAccess: row.fullAccess, permissions: row.permissions as ApiKeyPermissions}, 'emails', 'write')) {
