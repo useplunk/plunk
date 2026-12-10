@@ -1,6 +1,6 @@
 import {Prisma} from '@plunk/db';
-import type {ApiKeyPermissions, ApiKeyRollWindow} from '@plunk/shared';
-import {API_KEY_ROLL_WINDOW_MS, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
+import type {ApiKeyAction, ApiKeyPermissions, ApiKeyRollWindow} from '@plunk/shared';
+import {API_KEY_ROLL_WINDOW_MS, apiKeyActionBlocker, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
 import {generateApiKey, hashApiKey, lastFour, parseApiKey} from '@plunk/shared/api-keys';
 import type {ApiKeyList, ApiKeyMetadata, ApiKeyWithSecret} from '@plunk/types';
 import signale from 'signale';
@@ -371,7 +371,7 @@ export class ApiKeyService {
     input: {name?: string; fullAccess?: boolean; permissions?: ApiKeyPermissions; domainIds?: string[] | null},
   ): Promise<ApiKeyMetadata> {
     const current = await this.get(projectId, keyId);
-    this.assertUsable(current, 'edited');
+    this.assertUsable(current, 'edit');
 
     if (input.domainIds) {
       await this.assertDomains(projectId, input.domainIds);
@@ -402,15 +402,10 @@ export class ApiKeyService {
     return present(row);
   }
 
-  private static assertUsable(key: ApiKeyMetadata, action: 'edited' | 'rolled' | 'revoked'): void {
-    if (key.revokedAt) {
-      throw new ConflictError(`This key was revoked and can't be ${action}.`);
-    }
-    if (action !== 'revoked' && key.replacedById) {
-      throw new ConflictError(`This key was already rolled and can't be ${action}. Use its replacement.`);
-    }
-    if (action !== 'revoked' && key.expiresAt && new Date(key.expiresAt).getTime() <= Date.now()) {
-      throw new ConflictError(`This key has expired and can't be ${action}.`);
+  private static assertUsable(key: ApiKeyMetadata, action: ApiKeyAction): void {
+    const blocker = apiKeyActionBlocker(key, action);
+    if (blocker) {
+      throw new ConflictError(blocker);
     }
   }
 
@@ -426,7 +421,7 @@ export class ApiKeyService {
     window: ApiKeyRollWindow,
   ): Promise<{replaced: ApiKeyMetadata; key: ApiKeyWithSecret}> {
     const current = await this.get(projectId, keyId);
-    this.assertUsable(current, 'rolled');
+    this.assertUsable(current, 'roll');
 
     const now = Date.now();
     const lifetime = current.expiresAt ? new Date(current.expiresAt).getTime() - new Date(current.createdAt).getTime() : null;
@@ -477,7 +472,7 @@ export class ApiKeyService {
 
   public static async revoke(projectId: string, keyId: string, actor: Actor, reason?: string): Promise<ApiKeyMetadata> {
     const current = await this.get(projectId, keyId);
-    this.assertUsable(current, 'revoked');
+    this.assertUsable(current, 'revoke');
 
     const row = await prisma.$transaction(async tx => {
       const {count} = await tx.apiKey.updateMany({

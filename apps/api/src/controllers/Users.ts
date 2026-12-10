@@ -214,7 +214,7 @@ export class Users {
 
     const result = await MfaService.verifySecondFactor(userId, code);
     if (!result.ok) {
-      throw new BadRequest('That code didn’t work. Try the newest one.');
+      throw new BadRequest('That code didn’t work. Try again.');
     }
 
     // Same warning as a recovery-code sign-in: a burnt code the owner didn't use means a takeover.

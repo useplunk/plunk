@@ -1,4 +1,4 @@
-import {API_KEY_RESOURCES, matchApiKeyTemplate, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
+import {API_KEY_RESOURCES, apiKeyActionBlocker, matchApiKeyTemplate, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
 import type {ApiKeyPermissions} from '@plunk/shared';
 import type {ApiKeyList, ApiKeyMetadata, ProjectRecord} from '@plunk/types';
 import {
@@ -329,6 +329,9 @@ function KeyItem({
   onRevoke: () => void;
 }) {
   const inactive = isInactive(apiKey);
+  const canEdit = canManage && !apiKeyActionBlocker(apiKey, 'edit');
+  const canRoll = canManage && !apiKeyActionBlocker(apiKey, 'roll');
+  const canRevoke = canManage && !apiKeyActionBlocker(apiKey, 'revoke');
   const detailsId = `api-key-details-${apiKey.id}`;
 
   return (
@@ -379,7 +382,7 @@ function KeyItem({
             className={cn('h-4 w-4 text-neutral-400 transition-transform duration-150', expanded && 'rotate-180')}
           />
         </button>
-        {canManage && !inactive ? (
+        {canEdit || canRoll || canRevoke ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -392,12 +395,14 @@ function KeyItem({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem onClick={onEdit}>Edit access</DropdownMenuItem>
-              {!apiKey.replacedById && <DropdownMenuItem onClick={onRoll}>Roll key</DropdownMenuItem>}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-red-600 focus:text-red-600" onClick={onRevoke}>
-                Revoke key
-              </DropdownMenuItem>
+              {canEdit && <DropdownMenuItem onClick={onEdit}>Edit access</DropdownMenuItem>}
+              {canRoll && <DropdownMenuItem onClick={onRoll}>Roll key</DropdownMenuItem>}
+              {(canEdit || canRoll) && canRevoke && <DropdownMenuSeparator />}
+              {canRevoke && (
+                <DropdownMenuItem className="text-red-600 focus:text-red-600" onClick={onRevoke}>
+                  Revoke key
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (

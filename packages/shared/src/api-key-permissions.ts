@@ -139,3 +139,32 @@ export function isApiKeyWidening(current: KeyScope, next: KeyScope): boolean {
   }
   return false;
 }
+
+export type ApiKeyAction = 'edit' | 'roll' | 'revoke';
+
+type KeyLifecycle = {
+  revokedAt: Date | string | null;
+  replacedById: string | null;
+  expiresAt: Date | string | null;
+};
+
+const ACTION_PAST: Record<ApiKeyAction, string> = {edit: 'edited', roll: 'rolled', revoke: 'revoked'};
+
+/**
+ * Why `action` is refused for this key, or null when it is allowed. The API rejects with this
+ * reason and the dashboard offers only the allowed actions, so the two can't drift apart.
+ * A rolled key can still be revoked (to end its overlap early); edits belong on its replacement.
+ */
+export function apiKeyActionBlocker(key: KeyLifecycle, action: ApiKeyAction, now = new Date()): string | null {
+  const done = ACTION_PAST[action];
+  if (key.revokedAt) {
+    return `This key was revoked and can't be ${done}.`;
+  }
+  if (key.expiresAt && new Date(key.expiresAt).getTime() <= now.getTime()) {
+    return `This key has expired and can't be ${done}.`;
+  }
+  if (action !== 'revoke' && key.replacedById) {
+    return `This key was already rolled and can't be ${done}. Use its replacement.`;
+  }
+  return null;
+}
