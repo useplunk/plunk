@@ -133,8 +133,9 @@ describe('DomainService', () => {
 
       await expect(DomainService.verifyEmailDomain('sender@project1.com', project2.id)).rejects.toThrow(HttpException);
 
+      // Scoped lookup: project2 is told the domain isn't registered with it, nothing about project1
       await expect(DomainService.verifyEmailDomain('sender@project1.com', project2.id)).rejects.toThrow(
-        /belongs to a different project/i,
+        /not registered in this project/i,
       );
     });
 

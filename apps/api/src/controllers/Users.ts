@@ -1,11 +1,15 @@
 import {randomBytes} from 'node:crypto';
 
 import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '@overnightjs/core';
-import {BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
+import {sendPlatformEmail, TwoFactorChangedEmail} from '@plunk/email';
+import {ApiKeySchemas, BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
+import type {StepUpResult} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
+import * as React from 'react';
 
 import {
   DASHBOARD_URI,
+  LANDING_URI,
   PASSWORD_CHANGE_RATE_LIMIT,
   PASSWORD_CHANGE_RATE_WINDOW,
   PLUNK_ENABLED,
@@ -17,8 +21,10 @@ import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
 import {BadRequest, ErrorCode, HttpException, NotAuthenticated, NotFound, RateLimitError} from '../exceptions/index.js';
 import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
+import {recordStepUp} from '../middleware/stepUp.js';
 import {AuthService} from '../services/AuthService.js';
 import {BillingLimitService} from '../services/BillingLimitService.js';
+import {MfaService} from '../services/MfaService.js';
 import {VERIFICATION_AMOUNT} from '../services/CardVerificationService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {NtfyService} from '../services/NtfyService.js';
@@ -190,6 +196,52 @@ export class Users {
       .json({success: true, message: 'Account deleted successfully'});
   }
 
+  /**
+   * Answer a second-factor prompt before a sensitive action (API keys, adding or promoting
+   * members). Opens a five-minute window for this session only. Wrong codes count against the
+   * same limit as sign-in.
+   */
+  @Post('@me/step-up')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  @CatchAsync
+  public async stepUp(req: Request, res: Response, _next: NextFunction) {
+    const userId = res.locals.auth.userId!;
+    const {code} = ApiKeySchemas.stepUp.parse(req.body);
+
+    if (!(await MfaService.isEnabled(userId))) {
+      throw new BadRequest('Two-factor authentication is not turned on for your account.');
+    }
+
+    const result = await MfaService.verifySecondFactor(userId, code);
+    if (!result.ok) {
+      throw new BadRequest('That code didn’t work. Try again.');
+    }
+
+    // Same warning as a recovery-code sign-in: a burnt code the owner didn't use means a takeover.
+    if (result.method === 'recovery') {
+      const [user, {recoveryCodesRemaining}] = await Promise.all([
+        prisma.user.findUnique({where: {id: userId}, select: {email: true}}),
+        MfaService.status(userId),
+      ]);
+      if (user) {
+        void sendPlatformEmail(
+          user.email,
+          'A recovery code was used to confirm a change',
+          React.createElement(TwoFactorChangedEmail, {
+            event: 'recovery-code-used-to-confirm',
+            recoveryCodesRemaining,
+            accountUrl: `${DASHBOARD_URI}/account`,
+            landingUrl: LANDING_URI,
+          }),
+        );
+      }
+    }
+
+    const expiresAt = await recordStepUp(req);
+    const response: StepUpResult = {expiresAt: expiresAt.toISOString()};
+    return res.json(response);
+  }
+
   @Get('@me/projects')
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
@@ -227,13 +279,12 @@ export class Users {
     const {name} = ProjectSchemas.create.parse(req.body);
 
     const publicKey = `pk_${randomBytes(32).toString('hex')}`;
-    const secretKey = `sk_${randomBytes(32).toString('hex')}`;
 
+    // No secret key yet: the owner creates one, and sees it once, from the dashboard.
     const project = await prisma.project.create({
       data: {
         name,
         public: publicKey,
-        secret: secretKey,
         members: {
           create: {
             userId: auth.userId,
@@ -262,42 +313,6 @@ export class Users {
       where: {id},
       data,
     });
-
-    return res.status(200).json(project);
-  }
-
-  @Post('@me/projects/:id/regenerate-keys')
-  @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
-  public async regenerateProjectKeys(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
-    const {id} = UtilitySchemas.id.parse(req.params);
-
-    await MembershipService.requireAdminAccess(auth.userId!, id);
-
-    const publicKey = `pk_${randomBytes(32).toString('hex')}`;
-    const secretKey = `sk_${randomBytes(32).toString('hex')}`;
-
-    const project = await prisma.project.update({
-      where: {id},
-      data: {
-        public: publicKey,
-        secret: secretKey,
-      },
-      select: {
-        id: true,
-        name: true,
-        public: true,
-        secret: true,
-        createdAt: true,
-        updatedAt: true,
-        disabled: true,
-        customer: true,
-        subscription: true,
-      },
-    });
-
-    await NtfyService.notifyApiKeysRegenerated(project.name!, id!, auth.userId!);
 
     return res.status(200).json(project);
   }

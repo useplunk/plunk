@@ -13,7 +13,7 @@ const settings = [
   {label: 'Host', value: 'next-smtp.useplunk.com'},
   {label: 'Port', value: '587'},
   {label: 'Username', value: 'plunk'},
-  {label: 'Password', value: 'Your secret key'},
+  {label: 'Password', value: 'A secret key with Emails: write'},
 ];
 
 export function SmtpSnippet() {

@@ -101,7 +101,8 @@ export function AccountDialogShell({
 }) {
   const body = (
     <>
-      <div className="max-h-[calc(90vh-4rem)] overflow-y-auto p-6">
+      {/* On phones the footer stacks its buttons, so the body leaves room for both of them. */}
+      <div className="max-h-[calc(90dvh-9rem)] overflow-y-auto p-6 sm:max-h-[calc(90vh-4rem)]">
         <div className="mb-4 flex items-center justify-between">
           <div
             className={cn(

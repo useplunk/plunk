@@ -162,11 +162,22 @@ export const Keys = {
     id(id: string): string {
       return `project:id:${id}`;
     },
-    secret(key: string): string {
-      return `project:secret:${key}`;
-    },
     public(key: string): string {
       return `project:public:${key}`;
+    },
+  },
+  ApiKey: {
+    /** What authentication needs about a secret key, by the key's sha256. Never the plaintext key. */
+    hash(hash: string): string {
+      return `apikey:${hash}`;
+    },
+    /** Set for 5 minutes after lastUsedAt is written, so it is written at most that often. */
+    used(id: string): string {
+      return `apikey:used:${id}`;
+    },
+    /** A dashboard session that recently answered a second-factor prompt, by sha256 of its token. */
+    stepUp(sessionHash: string): string {
+      return `stepup:${sessionHash}`;
     },
   },
 } as const;

@@ -8,7 +8,9 @@ Works with the hosted product and with self-hosted instances.
 
 ## Setup
 
-You need a **secret key** (`sk_…`) from your project's **Settings → API Keys** in the Plunk dashboard.
+You need a **secret key** (`sk_plunk_…`). Create one in your project's **Settings → General → API keys** in the
+Plunk dashboard. It's shown once, so copy it straight into your client's config. Give it only the
+[permissions](#permissions) the tools you use need.
 
 ### Claude Code
 
@@ -55,7 +57,7 @@ Point `PLUNK_API_URL` at your own API domain:
 
 | Variable                        | Required | Description                                                                                                |
 | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `PLUNK_API_KEY`                 | yes      | Your project's secret key (`sk_…`).                                                                          |
+| `PLUNK_API_KEY`                 | yes      | Your project's secret key (`sk_plunk_…`, or `sk_…` for keys from before multiple keys).                     |
 | `PLUNK_API_URL`                 | no       | API base URL. Defaults to the hosted API. Set this when self-hosting.                                        |
 | `PLUNK_PUBLIC_KEY`              | no       | Public key (`pk_…`). Lets `plunk_track_event` use the tracking endpoint directly — see below.                 |
 | `PLUNK_READ_ONLY`               | no       | `true` registers only read-only tools. Nothing can be created, changed, sent, or deleted.                     |
@@ -199,6 +201,34 @@ Writing tools:
 | `plunk_start_workflow_execution`   | Run a workflow for one contact now                        |
 | `plunk_cancel_workflow_executions` | Cancel one run or all runs in progress *(destructive)*    |
 
+### Permissions
+
+A full-access key works with every tool. A custom key only needs what its tools use; a tool whose key
+lacks a permission returns the API's message, such as "This API key needs campaigns: write." Write
+includes read.
+
+| Tools                                                                                                                                    | Permission                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `plunk_list_contacts`, `plunk_get_contact`                                                                                               | `contacts: read`                                               |
+| `plunk_create_contact`, `plunk_update_contact`, `plunk_subscribe_contact`, `plunk_unsubscribe_contact`, `plunk_delete_contact`         | `contacts: write`                                              |
+| `plunk_get_email`                                                                                                                        | `emails: read`                                                 |
+| `plunk_send_email`, `plunk_reschedule_email`, `plunk_cancel_email`                                                                       | `emails: write` (`plunk_send_email` with `subscribed` also needs `contacts: write`) |
+| `plunk_verify_email`                                                                                                                     | Any secret key                                                 |
+| `plunk_track_event`                                                                                                                      | `contacts: write` and `events: write` (none with `PLUNK_PUBLIC_KEY`) |
+| `plunk_list_templates`                                                                                                                   | `templates: read`                                              |
+| `plunk_create_template`                                                                                                                  | `templates: write`                                             |
+| `plunk_list_campaigns`, `plunk_get_campaign`, `plunk_get_campaign_stats`                                                                 | `campaigns: read`                                              |
+| `plunk_create_campaign`, `plunk_send_campaign`, `plunk_cancel_campaign`                                                                  | `campaigns: write`                                             |
+| `plunk_test_campaign`                                                                                                                    | `campaigns: write` and `emails: write`                         |
+| `plunk_list_segments`                                                                                                                    | `segments: read`                                               |
+| `plunk_create_segment`                                                                                                                   | `segments: write`                                              |
+| `plunk_list_domains`, `plunk_check_domain`                                                                                               | `domains: read`                                                |
+| `plunk_list_workflows`, `plunk_get_workflow`, `plunk_check_workflow`, `plunk_list_workflow_fields`, `plunk_list_workflow_executions`, `plunk_get_workflow_execution` | `workflows: read`                                              |
+| The other workflow tools                                                                                                                 | `workflows: write` (`plunk_start_workflow_execution` by email also needs `contacts: read`) |
+
+A key limited to some sending domains also limits the tools: sends, campaigns, templates and workflow
+email steps can only use senders on those domains.
+
 ### Building workflows
 
 The workflow tools cover every step type the dashboard builder offers — `SEND_EMAIL`, `DELAY`,
@@ -232,7 +262,7 @@ member of the same project does not have. Use the Plunk dashboard for those; the
 
 ## Safety
 
-Plunk's secret key is all-or-nothing over its project, so this server adds its own guardrails:
+A full-access secret key can do anything the API allows in its project, so this server adds its own guardrails:
 
 - **Sends require human confirmation.** `plunk_send_campaign`, and `plunk_send_email` with more than
   one recipient, ask you to confirm before anything goes out, and the prompt tells you how many people
@@ -243,11 +273,13 @@ Plunk's secret key is all-or-nothing over its project, so this server adds its o
   running headless and accept that.
 - **Read-only mode is enforced by registration**, not by convention. With `PLUNK_READ_ONLY=true` the
   mutating tools are never registered, so they cannot be called even by name.
-- **Billing, project deletion, and key rotation are unreachable.** Those endpoints require a dashboard
-  session, not an API key, so no tool here can touch them.
+- **Billing, project deletion, team members and API keys are unreachable.** Those endpoints require a
+  dashboard session, not an API key, so no tool here can touch them.
 
-An API key still grants full read and write access to its project's data. Use a separate Plunk project
-for anything you would not want an agent to change.
+The narrowest guardrail is the key itself: give the agent a custom key with only the permissions it
+needs (read access alone, for a reporting agent) and limit its sending domains. Use a separate Plunk
+project for anything you would not want an agent to change, and revoke the key in the dashboard if you
+stop trusting a machine that held it.
 
 ## Event tracking and the two key types
 

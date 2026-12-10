@@ -37,7 +37,7 @@ import Link from 'next/link';
 import {type Ref, useEffect, useMemo} from 'react';
 import useSWR from 'swr';
 import {AnimatedNumber} from '../components/AnimatedNumber';
-import {ApiKeyDisplay} from '../components/ApiKeyDisplay';
+import {ApiKeysSummary} from '../components/ApiKeysSummary';
 import {DashboardLayout} from '../components/DashboardLayout';
 import {HomeNotice} from '../components/HomeNotice';
 import {QuickStart} from '../components/QuickStart';
@@ -565,32 +565,7 @@ export default function Index() {
             </div>
           </div>
 
-          {/* API Keys — full-width slim band with the two keys side-by-side */}
-          <Card>
-            <CardHeader>
-              <CardTitle>API keys</CardTitle>
-              <CardDescription>Use these keys to integrate with Plunk</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {activeProject ? (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
-                  <ApiKeyDisplay
-                    label="Public key"
-                    value={activeProject.public}
-                    description="Use this key for client-side integrations"
-                  />
-                  <ApiKeyDisplay
-                    label="Secret key"
-                    value={activeProject.secret}
-                    description="Keep this key secure and never expose it publicly"
-                    isSecret
-                  />
-                </div>
-              ) : (
-                <p className="text-sm text-neutral-500">No project selected</p>
-              )}
-            </CardContent>
-          </Card>
+          {activeProject && <ApiKeysSummary project={activeProject} />}
         </div>
       </DashboardLayout>
     </>

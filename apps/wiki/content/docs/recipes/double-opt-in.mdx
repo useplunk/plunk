@@ -37,11 +37,11 @@ import {Step, Steps} from 'fumadocs-ui/components/steps';
 
 ### Trigger the signup from your backend
 
-Two calls: create the contact unsubscribed with your secret key (`sk_*`), then track the event that fires the confirmation workflow with your public key (`pk_*`). `/v1/track` only accepts public keys.
+Two calls: create the contact unsubscribed with a secret key (`sk_plunk_*`), then track the event that fires the confirmation workflow with your public key (`pk_*`). `/v1/track` only accepts public keys. The secret key only needs `contacts: write`, so a [custom key](/api-keys#permissions) with just that is enough.
 
 ```bash
 curl https://next-api.useplunk.com/contacts \
-  -H "Authorization: Bearer sk_your_secret_key" \
+  -H "Authorization: Bearer sk_plunk_your_secret_key" \
   -d '{ "email": "ada@example.com", "subscribed": false, "data": { "firstName": "Ada" } }'
 
 curl https://next-api.useplunk.com/v1/track \

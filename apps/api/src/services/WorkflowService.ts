@@ -2,6 +2,7 @@ import type {Workflow, WorkflowExecution, WorkflowStep, WorkflowTransition} from
 import {Prisma, WorkflowExecutionStatus} from '@plunk/db';
 import {formatDuration} from '@plunk/shared';
 import type {
+  ApiKeyDomainRestriction,
   PaginatedResponse,
   WorkflowExecutionWithDetails,
   WorkflowThrottle,
@@ -16,25 +17,57 @@ import {BadRequest, ConflictError, HttpException} from '../exceptions/index.js';
 import type {ListSort} from '../utils/listSort.js';
 
 import {ContactFieldService} from './ContactFieldService.js';
+import {DomainService} from './DomainService.js';
 import {EventService} from './EventService.js';
 import {NtfyService} from './NtfyService.js';
 import {WorkflowEntryService} from './WorkflowEntryService.js';
 import {WorkflowExecutionService} from './WorkflowExecutionService.js';
 
 export class WorkflowService {
-  private static async validateStepTemplate(projectId: string, templateId?: string | null): Promise<void> {
+  private static async validateStepTemplate(
+    projectId: string,
+    templateId?: string | null,
+    domainRestriction?: ApiKeyDomainRestriction | null,
+  ): Promise<void> {
     if (templateId === undefined || templateId === null) {
       return;
     }
 
     const template = await prisma.template.findFirst({
       where: {id: templateId, projectId},
-      select: {id: true},
+      select: {id: true, from: true},
     });
 
     if (!template) {
       throw new HttpException(404, 'Template not found');
     }
+
+    await DomainService.verifySenders([template.from], projectId, domainRestriction);
+  }
+
+  /**
+   * For a key with a sending-domain limit: refuses when any email step of the workflow sends from a
+   * domain outside it. Used where a key would make existing steps send (enable, start, duplicate).
+   */
+  private static async verifyStepSenders(
+    projectId: string,
+    workflowId: string,
+    domainRestriction?: ApiKeyDomainRestriction | null,
+  ): Promise<void> {
+    if (!domainRestriction) {
+      return;
+    }
+
+    const steps = await prisma.workflowStep.findMany({
+      where: {workflowId, templateId: {not: null}},
+      select: {template: {select: {from: true}}},
+    });
+
+    await DomainService.verifySenders(
+      steps.map(step => step.template?.from),
+      projectId,
+      domainRestriction,
+    );
   }
 
   public static async list(
@@ -239,8 +272,13 @@ export class WorkflowService {
       allowReentry?: boolean;
       throttle?: WorkflowThrottleOptions | null;
     },
+    domainRestriction?: ApiKeyDomainRestriction | null,
   ): Promise<Workflow> {
     const workflow = await this.get(projectId, workflowId);
+
+    if (data.enabled === true && !workflow.enabled) {
+      await this.verifyStepSenders(projectId, workflowId, domainRestriction);
+    }
     const entry =
       data.allowReentry !== undefined || data.throttle !== undefined
         ? this.entryRules(workflow.allowReentry, data.allowReentry, data.throttle)
@@ -459,8 +497,14 @@ export class WorkflowService {
    * The duplicate always starts disabled to prevent accidental triggering.
    * Runtime execution state is intentionally not copied.
    */
-  public static async duplicate(projectId: string, workflowId: string): Promise<Workflow> {
+  public static async duplicate(
+    projectId: string,
+    workflowId: string,
+    domainRestriction?: ApiKeyDomainRestriction | null,
+  ): Promise<Workflow> {
     const source = await this.get(projectId, workflowId);
+
+    await this.verifyStepSenders(projectId, workflowId, domainRestriction);
 
     const transitions = await prisma.workflowTransition.findMany({
       where: {fromStep: {workflowId}},
@@ -533,6 +577,7 @@ export class WorkflowService {
       templateId?: string;
       autoConnect?: boolean; // If true, automatically connect from the last step
     },
+    domainRestriction?: ApiKeyDomainRestriction | null,
   ): Promise<WorkflowStep> {
     const workflow = await this.get(projectId, workflowId);
 
@@ -543,7 +588,7 @@ export class WorkflowService {
       }
     }
 
-    await this.validateStepTemplate(projectId, data.templateId);
+    await this.validateStepTemplate(projectId, data.templateId, domainRestriction);
 
     const newStep = await prisma.workflowStep.create({
       data: {
@@ -593,6 +638,7 @@ export class WorkflowService {
       config?: Prisma.JsonValue;
       templateId?: string | null;
     },
+    domainRestriction?: ApiKeyDomainRestriction | null,
   ): Promise<WorkflowStep> {
     const workflow = await this.get(projectId, workflowId);
 
@@ -622,7 +668,7 @@ export class WorkflowService {
       }
     }
 
-    await this.validateStepTemplate(projectId, data.templateId);
+    await this.validateStepTemplate(projectId, data.templateId, domainRestriction);
 
     const updateData: Prisma.WorkflowStepUpdateInput = {};
 
@@ -855,6 +901,7 @@ export class WorkflowService {
       config: Prisma.JsonValue;
       templateId?: string;
     },
+    domainRestriction?: ApiKeyDomainRestriction | null,
   ): Promise<WorkflowStep> {
     await this.get(projectId, workflowId);
 
@@ -883,7 +930,7 @@ export class WorkflowService {
       );
     }
 
-    await this.validateStepTemplate(projectId, data.templateId);
+    await this.validateStepTemplate(projectId, data.templateId, domainRestriction);
 
     return prisma.$transaction(async tx => {
       const newStep = await tx.workflowStep.create({
@@ -1131,12 +1178,15 @@ export class WorkflowService {
     workflowId: string,
     contactId: string,
     context?: Prisma.JsonValue,
+    domainRestriction?: ApiKeyDomainRestriction | null,
   ): Promise<WorkflowExecution> {
     const workflow = await this.get(projectId, workflowId);
 
     if (!workflow.enabled) {
       throw new HttpException(400, 'Workflow is not enabled');
     }
+
+    await this.verifyStepSenders(projectId, workflowId, domainRestriction);
 
     // Verify contact belongs to project
     const contact = await prisma.contact.findFirst({

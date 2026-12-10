@@ -20,7 +20,7 @@ import type {Example, Framework} from '../../content/frameworks';
 import {WIKI_URI} from '../../lib/constants';
 
 const steps: Step[] = [
-  {title: 'Create a project', body: 'Sign up for free and copy your secret key from the project settings.'},
+  {title: 'Create a project', body: 'Sign up for free and create a secret key in the project settings.'},
   {title: 'Verify your domain', body: 'Add the DNS records Plunk shows you. It checks them and tells you when you can send.'},
   {title: 'Send', body: 'Use the API or your framework’s mailer, below. Every email shows up in the dashboard.'},
 ];

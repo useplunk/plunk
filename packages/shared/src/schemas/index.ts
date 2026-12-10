@@ -3,6 +3,8 @@ import type {FilterCondition, FilterGroup} from '@plunk/types';
 import {CONTACT_SUBSCRIPTION_STATUSES, SNOOZE_DURATIONS} from '@plunk/types';
 import {z} from 'zod';
 
+import {API_KEY_RESOURCES, API_KEY_ROLL_WINDOWS} from '../api-key-permissions.js';
+import type {ApiKeyPermissions} from '../api-key-permissions.js';
 import {
   MAX_SCHEDULE_DAYS,
   MAX_THROTTLE_WINDOW_SECONDS,
@@ -772,5 +774,78 @@ export const MembershipSchemas = {
   }),
   updateRole: z.object({
     role: z.enum(['ADMIN', 'MEMBER']),
+  }),
+} as const;
+
+const apiKeyName = z
+  .string()
+  .trim()
+  .min(1, 'Give the key a name')
+  .max(64, 'Use at most 64 characters')
+  .refine(val => !invisibleCharRegex.test(val), {message: 'Name contains invisible or formatting characters'});
+
+const apiKeyPermissions = z
+  .record(z.string(), z.enum(['read', 'write']))
+  .superRefine((value, ctx) => {
+    for (const [resource, level] of Object.entries(value)) {
+      const known = API_KEY_RESOURCES.find(r => r.id === resource);
+      if (!known) {
+        ctx.addIssue({code: z.ZodIssueCode.custom, message: `Unknown resource: ${resource}`});
+      } else if (!(known.levels as readonly string[]).includes(level)) {
+        ctx.addIssue({code: z.ZodIssueCode.custom, message: `${known.label} can only be set to read`});
+      }
+    }
+  })
+  .transform(value => value as ApiKeyPermissions);
+
+// An empty list would mean "no domain allowed"; refusing it keeps "all domains" an explicit null.
+const apiKeyDomainIds = z.array(uuid).min(1, 'Choose at least one domain').max(100);
+
+const requirePermissionsWhenCustom = (
+  value: {fullAccess?: boolean; permissions?: ApiKeyPermissions},
+  ctx: z.RefinementCtx,
+) => {
+  if (value.fullAccess === false && (!value.permissions || Object.keys(value.permissions).length === 0)) {
+    ctx.addIssue({code: z.ZodIssueCode.custom, path: ['permissions'], message: 'Give the key access to at least one resource'});
+  }
+};
+
+export const ApiKeySchemas = {
+  keyParams: z.object({
+    id: uuid,
+    keyId: uuid,
+  }),
+  list: z.object({
+    status: z.enum(['active', 'revoked']).default('active'),
+  }),
+  create: z
+    .object({
+      name: apiKeyName,
+      fullAccess: z.boolean().default(true),
+      permissions: apiKeyPermissions.optional(),
+      domainIds: apiKeyDomainIds.nullish(),
+      expiresAt: z.coerce
+        .date()
+        .refine(date => date.getTime() > Date.now(), {message: 'The expiry date must be in the future'})
+        .nullish(),
+    })
+    .superRefine(requirePermissionsWhenCustom),
+  update: z
+    .object({
+      name: apiKeyName.optional(),
+      fullAccess: z.boolean().optional(),
+      permissions: apiKeyPermissions.optional(),
+      // null lifts the domain limit; omit it to keep the current one
+      domainIds: apiKeyDomainIds.nullable().optional(),
+    })
+    .superRefine(requirePermissionsWhenCustom),
+  roll: z.object({
+    oldKeyExpiresIn: z.enum(API_KEY_ROLL_WINDOWS).default('24h'),
+  }),
+  revoke: z.object({
+    reason: z.string().trim().max(200, 'Use at most 200 characters').optional(),
+  }),
+  stepUp: z.object({
+    code: mfaCode,
   }),
 } as const;

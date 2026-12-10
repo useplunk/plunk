@@ -148,7 +148,7 @@ ${theirs}
 host:     next-smtp.useplunk.com
 port:     587 (STARTTLS) or 465 (TLS)
 username: plunk
-password: your Plunk secret key (sk_...)`}
+password: a Plunk secret key (sk_plunk_...)`}
       />
     </>
   );

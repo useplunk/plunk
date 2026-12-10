@@ -1,13 +1,36 @@
+import {randomBytes} from 'node:crypto';
+
 import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
-import {MembershipSchemas, UtilitySchemas} from '@plunk/shared';
+import {ApiKeySchemas, isApiKeyWidening, MembershipSchemas, UtilitySchemas} from '@plunk/shared';
 
 import {prisma} from '../database/prisma.js';
-import {HttpException} from '../exceptions/index.js';
-import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {redis} from '../database/redis.js';
+import {HttpException, NotAuthenticated} from '../exceptions/index.js';
+import {isAuthenticated, requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {dashboardOnly, requirePermission} from '../middleware/permissions.js';
+import {requireRecentStepUp} from '../middleware/stepUp.js';
+import type {Actor} from '../services/ApiKeyService.js';
+import {ApiKeyService} from '../services/ApiKeyService.js';
+import {Keys} from '../services/keys.js';
 import {MembershipService} from '../services/MembershipService.js';
+import {SecurityNoticeService} from '../services/SecurityNoticeService.js';
 import {SecurityService} from '../services/SecurityService.js';
+import {UserService} from '../services/UserService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+
+async function actor(userId: string | undefined): Promise<Actor> {
+  const user = userId ? await UserService.id(userId) : null;
+  if (!user) {
+    throw new NotAuthenticated();
+  }
+  return {id: user.id, email: user.email};
+}
+
+/** Responses that carry a plaintext key must never be stored by a browser or proxy. */
+function noStore(res: Response) {
+  res.set('Cache-Control', 'no-store');
+}
 
 @Controller('projects')
 export class Projects {
@@ -16,7 +39,7 @@ export class Projects {
    * GET /projects/:id/setup-state
    */
   @Get(':id/setup-state')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   private async getSetupState(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -77,7 +100,7 @@ export class Projects {
    * GET /projects/:id/security
    */
   @Get(':id/security')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   private async getSecurityMetrics(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -98,7 +121,7 @@ export class Projects {
    * GET /projects/:id/members
    */
   @Get(':id/members')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async getMembers(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -120,7 +143,7 @@ export class Projects {
    * Body: { email: string, role?: 'ADMIN' | 'MEMBER' }
    */
   @Post(':id/members')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async addMember(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -138,6 +161,7 @@ export class Projects {
     const {email, role} = parseResult.data;
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
+    await requireRecentStepUp(req, auth.userId!);
 
     const userToAdd = await prisma.user.findUnique({
       where: {email: email.toLowerCase()},
@@ -149,6 +173,12 @@ export class Projects {
     }
 
     const newMembership = await MembershipService.addMember(id, userToAdd.id, role);
+
+    void SecurityNoticeService.notifyAdmins(id, {
+      event: 'member-added',
+      actorEmail: (await actor(auth.userId)).email,
+      subject: userToAdd.email,
+    });
 
     return res.json({
       success: true,
@@ -166,7 +196,7 @@ export class Projects {
    * Body: { role: 'ADMIN' | 'MEMBER' }
    */
   @Patch(':id/members/:userId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async updateMemberRole(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -187,6 +217,9 @@ export class Projects {
     const {role} = parseResult.data;
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
+    if (role === 'ADMIN') {
+      await requireRecentStepUp(req, auth.userId!);
+    }
 
     const user = await prisma.user.findUnique({
       where: {id: userId},
@@ -215,7 +248,7 @@ export class Projects {
    * DELETE /projects/:id/members/:userId
    */
   @Delete(':id/members/:userId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async removeMember(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -242,5 +275,147 @@ export class Projects {
       success: true,
       data: {message: 'Member removed successfully'},
     });
+  }
+
+  /**
+   * Secret API keys of a project: metadata only, never a hash or a key. Any member may read it.
+   * GET /projects/:id/api-keys?status=active|revoked
+   *
+   * Key management uses isAuthenticated (the session cookie), never requireAuth, so no API key can
+   * call it. "revoked" lists every key that no longer works: revoked or expired.
+   */
+  @Get(':id/api-keys')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  @CatchAsync
+  private async listApiKeys(req: Request, res: Response, _next: NextFunction) {
+    const {id} = UtilitySchemas.id.parse(req.params);
+    const {status} = ApiKeySchemas.list.parse(req.query);
+
+    await MembershipService.requireAccess(res.locals.auth.userId!, id);
+
+    return res.json({success: true, data: await ApiKeyService.list(id, status)});
+  }
+
+  /**
+   * POST /projects/:id/api-keys
+   * Returns the key once, in `data.key`.
+   */
+  @Post(':id/api-keys')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  @CatchAsync
+  private async createApiKey(req: Request, res: Response, _next: NextFunction) {
+    const {userId} = res.locals.auth;
+    const {id} = UtilitySchemas.id.parse(req.params);
+
+    await MembershipService.requireAdminAccess(userId!, id);
+    const input = ApiKeySchemas.create.parse(req.body);
+    await requireRecentStepUp(req, userId!);
+
+    const by = await actor(userId);
+    const key = await ApiKeyService.create(id, by, input);
+
+    void SecurityNoticeService.notifyAdmins(id, {event: 'api-key-created', actorEmail: by.email, subject: key.name});
+
+    noStore(res);
+    return res.status(201).json({success: true, data: key});
+  }
+
+  /**
+   * PATCH /projects/:id/api-keys/:keyId
+   * Expiry isn't editable: roll the key instead. Edits that widen access need a recent code.
+   */
+  @Patch(':id/api-keys/:keyId')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  @CatchAsync
+  private async updateApiKey(req: Request, res: Response, _next: NextFunction) {
+    const {userId} = res.locals.auth;
+    const {id, keyId} = ApiKeySchemas.keyParams.parse(req.params);
+
+    await MembershipService.requireAdminAccess(userId!, id);
+    const input = ApiKeySchemas.update.parse(req.body);
+
+    const current = await ApiKeyService.get(id, keyId);
+    const currentScope = ApiKeyService.nextScope(current, {});
+    if (isApiKeyWidening(currentScope, ApiKeyService.nextScope(current, input))) {
+      await requireRecentStepUp(req, userId!);
+    }
+
+    return res.json({success: true, data: await ApiKeyService.update(id, keyId, input)});
+  }
+
+  /**
+   * POST /projects/:id/api-keys/:keyId/roll
+   * Body: { oldKeyExpiresIn: 'now' | '1h' | '24h' | '7d' }. Returns the new key once, in `data.key`.
+   */
+  @Post(':id/api-keys/:keyId/roll')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  @CatchAsync
+  private async rollApiKey(req: Request, res: Response, _next: NextFunction) {
+    const {userId} = res.locals.auth;
+    const {id, keyId} = ApiKeySchemas.keyParams.parse(req.params);
+
+    await MembershipService.requireAdminAccess(userId!, id);
+    const {oldKeyExpiresIn} = ApiKeySchemas.roll.parse(req.body ?? {});
+    await requireRecentStepUp(req, userId!);
+
+    const by = await actor(userId);
+    const {replaced, key} = await ApiKeyService.roll(id, keyId, by, oldKeyExpiresIn);
+
+    void SecurityNoticeService.notifyAdmins(id, {event: 'api-key-rolled', actorEmail: by.email, subject: key.name});
+
+    noStore(res);
+    return res.json({success: true, data: {key, replaced}});
+  }
+
+  /**
+   * POST /projects/:id/api-keys/:keyId/revoke
+   * Body: { reason?: string }. Immediate.
+   */
+  @Post(':id/api-keys/:keyId/revoke')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  @CatchAsync
+  private async revokeApiKey(req: Request, res: Response, _next: NextFunction) {
+    const {userId} = res.locals.auth;
+    const {id, keyId} = ApiKeySchemas.keyParams.parse(req.params);
+
+    await MembershipService.requireAdminAccess(userId!, id);
+    const {reason} = ApiKeySchemas.revoke.parse(req.body ?? {});
+    await requireRecentStepUp(req, userId!);
+
+    const by = await actor(userId);
+    const key = await ApiKeyService.revoke(id, keyId, by, reason);
+
+    void SecurityNoticeService.notifyAdmins(id, {event: 'api-key-revoked', actorEmail: by.email, subject: key.name});
+
+    return res.json({success: true, data: key});
+  }
+
+  /**
+   * Replaces the public key immediately. It only works on /v1/track and is meant to be public, so
+   * there is no overlap window and no code prompt.
+   * POST /projects/:id/public-key/roll
+   */
+  @Post(':id/public-key/roll')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  @CatchAsync
+  private async rollPublicKey(req: Request, res: Response, _next: NextFunction) {
+    const {userId} = res.locals.auth;
+    const {id} = UtilitySchemas.id.parse(req.params);
+
+    await MembershipService.requireAdminAccess(userId!, id);
+
+    const before = await prisma.project.findUnique({where: {id}, select: {public: true}});
+    if (!before) {
+      throw new HttpException(404, 'Project not found');
+    }
+
+    const project = await prisma.project.update({
+      where: {id},
+      data: {public: `pk_${randomBytes(32).toString('hex')}`},
+    });
+
+    await redis.del(Keys.Project.public(before.public), Keys.Project.id(id));
+
+    return res.json({success: true, data: project});
   }
 }

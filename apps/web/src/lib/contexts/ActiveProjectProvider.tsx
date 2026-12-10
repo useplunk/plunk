@@ -1,4 +1,4 @@
-import type {Project} from '@plunk/db';
+import type {ProjectRecord as Project} from '@plunk/types';
 import {createContext, type ReactNode, use, useEffect, useState} from 'react';
 import {useSWRConfig} from 'swr';
 

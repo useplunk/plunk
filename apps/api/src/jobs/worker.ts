@@ -9,6 +9,7 @@
 import {Worker} from 'bullmq';
 import signale from 'signale';
 
+import {createApiKeyExpiryWorker} from './api-key-expiry-processor.js';
 import {createApiRequestCleanupWorker} from './api-request-cleanup-processor.js';
 import {buildBackgroundIndexes} from './background-index-builder.js';
 import {createIdempotencyKeyCleanupWorker} from './idempotency-key-cleanup-processor.js';
@@ -29,6 +30,7 @@ import {createMeterWorker} from './meter-processor.js';
 import {createScheduledCampaignWorker} from './scheduled-processor.js';
 import {createSegmentCountWorker} from './segment-count-processor.js';
 import {createWorkflowWorker} from './workflow-processor-queue.js';
+import {ApiKeyService} from '../services/ApiKeyService.js';
 
 const workers: {name: string; worker: Worker}[] = [];
 
@@ -112,10 +114,24 @@ async function startWorkers() {
     workers.push({name: 'card-verification-sweep', worker: cardVerificationSweepWorker});
     signale.success('[WORKER] Card verification sweep worker started');
 
+    const apiKeyExpiryWorker = createApiKeyExpiryWorker();
+    workers.push({name: 'api-key-expiry', worker: apiKeyExpiryWorker});
+    signale.success('[WORKER] API key expiry worker started');
+
     signale.success('[WORKER] All workers started successfully');
 
     // Not awaited: index builds can take a long time and must not hold up job processing
     void buildBackgroundIndexes();
+
+    // Release A: catch secrets regenerated on an old container while this release rolled out.
+    // Idempotent, so running it on every worker boot is safe. Remove with projects.secret.
+    void ApiKeyService.reconcileLegacySecrets()
+      .then(({revoked, inserted}) => {
+        if (revoked || inserted) {
+          signale.info(`[API-KEYS] Legacy secret check: revoked ${revoked} stale key(s), added ${inserted}`);
+        }
+      })
+      .catch(error => signale.error('[API-KEYS] Legacy secret check failed, will retry on next boot:', error));
   } catch (error) {
     signale.error('[WORKER] Failed to start workers:', error);
     process.exit(1);

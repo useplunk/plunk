@@ -56,6 +56,10 @@ After your email and password, Plunk asks for the 6-digit code from your authent
 
 You have 5 minutes and 5 tries to enter the code. After that, start again from your password. Too many wrong codes pause further attempts for up to 15 minutes, which stops anyone from guessing their way in.
 
+## Codes for sensitive changes
+
+With two-factor authentication on, Plunk also asks for a code before you create, roll or revoke an [API key](/api-keys), give a key more access, add a team member or make someone an admin. A recovery code works too. After a correct code, you aren't asked again for 5 minutes in that browser session. This stops someone who got hold of a logged-in session from handing out access.
+
 ## Recovery codes
 
 Each recovery code works once. The **Security** section shows how many you have left, and reminds you when you're down to the last two.

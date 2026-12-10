@@ -23,10 +23,16 @@ export interface AccountUser {
 }
 
 /**
+ * A project as the API returns it. The legacy plaintext secret key never leaves the API: both
+ * Prisma clients omit it, and secret keys are listed through the API keys endpoints.
+ */
+export type ProjectRecord = Omit<Project, 'secret'>;
+
+/**
  * A project the current user belongs to, with their role in it.
  * Returned by GET /users/@me/projects.
  */
-export type ProjectWithRole = Project & {role: Role};
+export type ProjectWithRole = ProjectRecord & {role: Role};
 
 /**
  * The current user's two-factor setup, as returned by GET /users/@me/mfa.

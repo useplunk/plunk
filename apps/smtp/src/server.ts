@@ -13,7 +13,8 @@ import {
 import fs from 'fs';
 import path from 'path';
 
-import {prisma} from './database/prisma.js';
+import {authenticateSmtpKey, checkSmtpSender, SmtpAuthError} from './auth.js';
+import type {SmtpKey} from './auth.js';
 import {extractCustomHeaders, toApiAttachments} from './message.js';
 
 const API_URI = process.env.API_URI ?? 'http://localhost:3000';
@@ -32,7 +33,8 @@ const CERT_SETTLE_MS = 5 * 1000;
 
 // Extended session interface to store authenticated project
 interface ExtendedSession extends SMTPServerSession {
-  user?: string;
+  /** The key that authenticated this connection; `user` holds its id. */
+  apiKey?: SmtpKey;
   address?: string;
   envelope: {
     mailFrom: SMTPServerAddress | false;
@@ -266,7 +268,7 @@ function watchCertificates(
 
 /**
  * Authentication handler
- * Validates API key against the database
+ * Checks the password as a secret API key (see auth.ts) and keeps the key on the session
  */
 async function handleAuth(
   auth: SMTPServerAuthentication,
@@ -275,26 +277,17 @@ async function handleAuth(
 ): Promise<void> {
   try {
     if (auth.username?.toLowerCase() !== 'plunk') {
-      return callback(new Error('Invalid username'));
+      return callback(withResponseCode(new Error('Invalid username'), 535));
     }
 
-    const project = await prisma.project.findUnique({
-      where: {
-        secret: auth.password,
-      },
-      select: {
-        id: true,
-        secret: true,
-      },
-    });
+    const key = await authenticateSmtpKey(auth.password ?? '');
 
-    if (!project) {
-      return callback(new Error('Invalid API key'));
-    }
-
-    // Store the API key in the session for later use
-    callback(null, {user: project.secret});
+    session.apiKey = key;
+    callback(null, {user: key.apiKeyId});
   } catch (error) {
+    if (error instanceof SmtpAuthError) {
+      return callback(withResponseCode(new Error(error.message), error.responseCode));
+    }
     signale.error('Authentication error:', error);
     callback(new Error('Authentication failed'));
   }
@@ -302,7 +295,7 @@ async function handleAuth(
 
 /**
  * MAIL FROM handler
- * Validates that the sender domain belongs to the authenticated project and is verified
+ * Validates that the sender domain belongs to the key's project, is verified, and is allowed for the key
  */
 async function handleMailFrom(
   address: SMTPServerAddress,
@@ -310,39 +303,26 @@ async function handleMailFrom(
   callback: (err?: Error | null) => void,
 ): Promise<void> {
   try {
-    const senderDomain = address.address.split('@')[1];
-
-    const project = await prisma.project.findUnique({
-      where: {
-        secret: session.user,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    if (!project) {
-      return callback(new Error('Invalid session'));
+    if (!session.apiKey) {
+      return callback(withResponseCode(new Error('Invalid session'), 530));
     }
 
-    const domain = await prisma.domain.findFirst({
-      where: {
-        projectId: project.id,
-        domain: senderDomain,
-        verified: true,
-      },
-    });
-
-    if (!domain) {
-      return callback(new Error('Sender domain is not verified or not associated with your account'));
-    }
+    await checkSmtpSender(session.apiKey, address.address);
 
     session.address = address.address;
     callback();
   } catch (error) {
+    if (error instanceof SmtpAuthError) {
+      return callback(withResponseCode(new Error(error.message), error.responseCode));
+    }
     signale.error('MAIL FROM error:', error);
     callback(new Error('Failed to validate sender'));
   }
+}
+
+/** smtp-server sends `responseCode` from the error as the SMTP reply code. */
+function withResponseCode(error: Error, responseCode: number): Error {
+  return Object.assign(error, {responseCode});
 }
 
 /**
@@ -454,7 +434,7 @@ function handleData(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.user}`,
+          'Authorization': `Bearer ${session.apiKey!.key}`,
         },
         body: JSON.stringify({
           from: from,

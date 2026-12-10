@@ -5,7 +5,7 @@ description: Every route the Plunk API exposes, grouped by resource
 
 The pages in this section document the endpoints you call from your own code. This index lists every route, including the ones the dashboard uses, so you can find what exists before reaching for the request details.
 
-`POST /v1/track` is the only route that takes the public key. Every other route takes your secret key, except the account routes near the end, which the dashboard calls with a session cookie.
+`POST /v1/track` is the only route that takes the public key. Every other route takes a secret key with the right [permission](/api-keys#permissions), except the account routes near the end, which the dashboard calls with a session cookie. Team members and API keys can't be managed with any key.
 
 
 ### Public API
@@ -169,7 +169,6 @@ The dashboard authenticates with JWT cookies; these endpoints mostly aren't usef
 | GET    | `/users/@me/projects`                                      | List the user's projects.                                    |
 | POST   | `/users/@me/projects`                                      | Create a project.                                            |
 | PATCH  | `/users/@me/projects/:id`                                  | Update project settings.                                     |
-| POST   | `/users/@me/projects/:id/regenerate-keys`                  | Rotate both API keys.                                        |
 | POST   | `/users/@me/projects/:id/checkout`                         | Create a Stripe Checkout session.                            |
 | POST   | `/users/@me/projects/:id/billing-portal`                   | Open the Stripe billing portal.                              |
 | GET    | `/users/@me/projects/:id/billing-limits`                   | Read per-category billing caps.                              |
@@ -185,6 +184,13 @@ The dashboard authenticates with JWT cookies; these endpoints mostly aren't usef
 | POST   | `/projects/:id/members`                                    | Invite a team member.                                        |
 | PATCH  | `/projects/:id/members/:userId`                            | Change a member's role.                                      |
 | DELETE | `/projects/:id/members/:userId`                            | Remove a member.                                             |
+| GET    | `/projects/:id/api-keys`                                   | List secret keys. `status=active` (default) or `revoked`. Never returns a key. |
+| POST   | `/projects/:id/api-keys`                                   | Create a secret key. The response holds the key, once.       |
+| PATCH  | `/projects/:id/api-keys/:keyId`                            | Change a key's name, access or domains.                      |
+| POST   | `/projects/:id/api-keys/:keyId/roll`                       | Replace a key. Body: `{ oldKeyExpiresIn: "now" \| "1h" \| "24h" \| "7d" }`. |
+| POST   | `/projects/:id/api-keys/:keyId/revoke`                     | Revoke a key now. Body: `{ reason? }`.                       |
+| POST   | `/projects/:id/public-key/roll`                            | Replace the public key now.                                  |
+| POST   | `/users/@me/step-up`                                       | Answer a two-factor code before a key or team change. Valid for 5 minutes. |
 
 ### Configuration
 

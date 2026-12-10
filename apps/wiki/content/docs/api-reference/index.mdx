@@ -14,15 +14,15 @@ The Plunk API is JSON over HTTPS. Every request goes to one base URL and authent
 Send your key as a bearer token in the `Authorization` header:
 
 ```http
-Authorization: Bearer sk_your_secret_key
+Authorization: Bearer sk_plunk_your_secret_key
 ```
 
 | Key    | Prefix | Works with                    | Use it from         |
 | ------ | ------ | ----------------------------- | ------------------- |
-| Secret | `sk_`  | Every endpoint but `/v1/track` | Your server only    |
+| Secret | `sk_`  | Every endpoint but `/v1/track`, within the key's permissions | Your server only    |
 | Public | `pk_`  | `POST /v1/track` only         | Browsers and apps   |
 
-The project is derived from the key, so requests never carry a project ID. See [API keys](/api-keys) for rotation and revocation.
+The project is derived from the key, so requests never carry a project ID. A project can have many secret keys, each with its own permissions and sending domains. See [API keys](/api-keys) for creating, rolling and revoking them.
 
 ## Your first request
 

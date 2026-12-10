@@ -68,10 +68,16 @@ Handle errors by `code` rather than by status: several codes share a status.
 | `INVALID_CREDENTIALS` | 401 | Login credentials are incorrect |
 | `MISSING_AUTH` | 401 | Authorization header is missing or malformed |
 | `INVALID_API_KEY` | 401 | API key is invalid or not found |
+| `API_KEY_REVOKED` | 401 | The secret key was revoked |
+| `API_KEY_EXPIRED` | 401 | The secret key expired, or was rolled and its overlap window ended |
 | `FORBIDDEN` | 403 | Not allowed to perform this action |
 | `PROJECT_ACCESS_DENIED` | 403 | No access to this project |
 | `PROJECT_DISABLED` | 403 | Project has been disabled |
 | `EMAIL_VERIFICATION_REQUIRED` | 403 | The user's email address must be verified before this action |
+| `API_KEY_PERMISSION_DENIED` | 403 | The key lacks the permission this endpoint needs. The message names it, e.g. "This API key needs campaigns: write." |
+| `API_KEY_DOMAIN_NOT_ALLOWED` | 403 | The key is limited to other sending domains. The message lists the allowed ones |
+| `DASHBOARD_ONLY` | 403 | The endpoint only works from the dashboard (team members, API keys) |
+| `STEP_UP_REQUIRED` | 403 | Dashboard only: enter a two-factor code to continue |
 
 ### Validation
 
@@ -117,7 +123,7 @@ Handle errors by `code` rather than by status: several codes share a status.
 
 <Accordion title="Invalid API key">
 
-Check your API key is correct. Secret endpoints require keys starting with `sk_`, while tracking endpoints use `pk_` keys.
+Check your API key is correct. Secret endpoints take secret keys (`sk_plunk_…`, or `sk_…` for keys from before multiple keys), while tracking endpoints take the public key (`pk_…`).
 
 ```json
 {
@@ -399,7 +405,14 @@ When you contact support, include the request ID, what you were trying to do and
 - Verify your API key is copied correctly (no extra spaces).
 - Check you're using the right key type (`sk_` for secret, `pk_` for public).
 - Ensure the `Authorization` header uses Bearer token format.
-- Verify the key hasn't been revoked or regenerated.
+- If the code is `API_KEY_REVOKED` or `API_KEY_EXPIRED`, the key was revoked, expired or rolled. Create or roll a key in **Settings → General → API keys**.
+
+</Accordion>
+
+<Accordion title="403: API_KEY_PERMISSION_DENIED or API_KEY_DOMAIN_NOT_ALLOWED">
+
+- The message says which permission the key needs, or which domains it may send from.
+- An admin can edit the key's access and domains in **Settings → General → API keys**, or create a key for this integration.
 
 </Accordion>
 

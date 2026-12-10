@@ -3,6 +3,7 @@ import {EmailSchemas, UtilitySchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {requirePermission} from '../middleware/permissions.js';
 import {EmailService} from '../services/EmailService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
@@ -17,7 +18,7 @@ export class Emails {
    * One email of the project: its status, and when it is scheduled for or was sent
    */
   @Get(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
   @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -35,7 +36,7 @@ export class Emails {
    * Body: { delivery: { at: ISO 8601 date with timezone } }
    */
   @Patch(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('emails', 'write'), requireEmailVerified])
   @CatchAsync
   public async reschedule(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -53,7 +54,7 @@ export class Emails {
    * once it is sending, sent or cancelled.
    */
   @Post(':id/cancel')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('emails', 'write'), requireEmailVerified])
   @CatchAsync
   public async cancel(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);

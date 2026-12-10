@@ -1,31 +1,40 @@
 ---
 title: API keys
-description: How Plunk's two-key model works and how to use, rotate, and revoke keys safely
+description: Create a secret key for each app, limit what it can do and where it sends from, and roll or revoke it without downtime
 icon: Key
 ---
 
-Every project in Plunk has exactly two API keys: a **public** key and a **secret** key. Both authenticate requests to the same API but cover different surfaces.
+A project has one public key and any number of secret keys. Both go in the same `Authorization: Bearer` header, but they do different jobs.
 
-## Where to find your keys
+| Key    | Prefix      | What it can call                                     | Where it belongs              |
+| ------ | ----------- | ---------------------------------------------------- | ----------------------------- |
+| Public | `pk_`       | `POST /v1/track` only                                | Browser and mobile code       |
+| Secret | `sk_plunk_` | Every other public endpoint, within its permissions | Your server, never the client |
 
-In the dashboard, open your project and go to **Settings → API Keys**. Both keys are visible — copy them and store them in environment variables (never commit them to source control).
+The project comes from the key, so API requests don't take a project ID.
 
-## The two keys
+## Create a secret key
 
-| Key        | Prefix | Endpoints it can call                                                              | Where it's safe to use            |
-| ---------- | ------ | ---------------------------------------------------------------------------------- | --------------------------------- |
-| Public     | `pk_`  | `POST /v1/track` only                                                              | Client-side code (browser, mobile apps) |
-| Secret     | `sk_`  | Every other endpoint — sending email, contacts, segments, campaigns, templates, workflows, domains, billing | Server-side only                  |
+Owners and admins can create keys in **Settings → General → API keys**. Give each app, service or environment its own key, so you can tell them apart in the list and revoke one without touching the others.
 
-The public key is intentionally limited so you can call `/v1/track` from a browser or mobile app to record events without exposing your project's full API surface. Anything beyond event tracking — sending emails, reading contacts, creating campaigns — requires the secret key.
+When you create a key, you choose:
 
-The project a request belongs to is derived from the key automatically. There's no separate project ID parameter on API requests.
+- A name, such as "Production server" or "Zapier".
+- Access: one of the templates below, or custom permissions per resource.
+- Sending domains: any verified domain, or only the ones you pick. Keys that can't send, such as read-only keys, don't have this setting.
+- An expiry: never, 30 days, 90 days, 1 year, or a date.
 
-## Authenticating requests
+The key is shown once, right after you create it. Plunk stores only its hash and last four characters, so neither you nor Plunk support can see it again. Copy it into your server's environment variables or secret manager before you close the dialog.
 
-Both keys use the same `Authorization: Bearer` format. Pass the key in the `Authorization` header on every request.
+If your account has [two-factor authentication](/two-factor-authentication) on, creating, rolling and revoking a key asks for a code from your authenticator app. After a correct code you aren't asked again for 5 minutes in that browser session.
 
-import {Tab, Tabs} from 'fumadocs-ui/components/tabs';
+Members can see the list of keys (name, last four characters, access, domains, expiry and last use) but can't create, change or reveal them. A project can have up to 50 active keys.
+
+### Key format
+
+New secret keys look like `sk_plunk_` followed by 49 letters and digits. The last six characters are a checksum, so Plunk rejects a mistyped key before it looks anything up. Keys created before this format (`sk_` followed by hex) keep working.
+
+## Use a key
 
 <Tabs groupId="language" persist items={['cURL', 'Node.js', 'Python']}>
 
@@ -83,39 +92,101 @@ response = requests.post(
 
 </Tabs>
 
-If the key prefix doesn't match the endpoint (e.g. you use `pk_` on `/v1/send`), the API returns `401` with code `INVALID_API_KEY`.
+A public key on a secret endpoint, or a secret key on `/v1/track`, gets `401 INVALID_API_KEY`.
 
-## Rotating keys
+## Permissions
 
-Both keys live as a single pair. Rotating regenerates **both** keys simultaneously — there is no way to rotate one without invalidating the other.
+Most keys start from a template:
 
-When to rotate:
+| Template    | Grants                                     | Use it for                                        |
+| ----------- | ------------------------------------------ | ------------------------------------------------- |
+| Full access | Everything the API allows in the project   | Admin scripts, the MCP server                     |
+| App backend | `emails`, `contacts` and `events`: write   | Sending email, tracking events, syncing contacts  |
+| Send emails | `emails`: write                            | Transactional email from your code or over SMTP   |
+| Read only   | Read on every resource                     | Reporting and dashboards                          |
 
-- A key has been committed to a public repository or shared with someone who shouldn't have it.
-- You're offboarding a contractor or revoking a deployment's access.
-- You're following a periodic rotation policy (e.g. every 90 days).
+Choose **Custom** to set none, read or write per resource yourself; it starts from the template you had selected. Write includes read. The dashboard shows a key's template name when its access matches one exactly, and "Custom" otherwise.
 
-To rotate:
+| Resource    | Read                                                              | Write                                                                                                      |
+| ----------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `emails`    | `GET /emails/:id`, `/activity/*`                                  | `POST /v1/send`, SMTP, `PATCH /emails/:id`, `POST /emails/:id/cancel`                                       |
+| `contacts`  | `GET /contacts*`, `POST /contacts/lookup`, import and bulk status | Create, update, delete, import, bulk subscribe, unsubscribe and delete, delete a field                     |
+| `segments`  | `GET /segments*`                                                  | Create, update, delete, members, compute, refresh                                                          |
+| `campaigns` | `GET /campaigns*`, stats, recipients                              | Create, update, delete, duplicate, archive, send, cancel, bulk update, test (test also needs `emails: write`) |
+| `templates` | `GET /templates*`, usage                                          | Create, update, delete, duplicate, bulk update, `POST /uploads/image` (or `campaigns: write`)             |
+| `workflows` | `GET /workflows*`, executions                                     | Everything else under `/workflows`                                                                         |
+| `events`    | `GET /events*`                                                    | `POST /events/track`, `DELETE /events/:eventName`                                                          |
+| `domains`   | `GET /domains/project/:id`, `GET /domains/:id/verify`             | Add, delete                                                                                                |
+| `analytics` | `/analytics/*`, `GET /projects/:id/setup-state`, `/projects/:id/security` | None                                                                                               |
 
-1. Open **Settings → API Keys** in the dashboard, or call `POST /users/@me/projects/:id/regenerate-keys`.
-2. Confirm the rotation. The old keys stop working immediately.
-3. Update every consumer (your backend env vars, client-side bundles, third-party integrations).
+`/activity/*` counts as `emails: read` because it returns recipients and subjects.
 
-There's no grace period — plan a brief deployment window if you have multiple consumers.
+Some calls need more, or less, than their resource:
 
-## Storage best practices
+- `POST /v1/send` creates or updates the recipient's contact and stores `data` on it, because that's how template variables work. Setting `subscribed` changes marketing consent, so it also needs `contacts: write`.
+- `POST /v1/verify` reads no project data. Any secret key can call it.
+- `POST /uploads/image` takes `templates: write` or `campaigns: write`, since both editors upload images.
 
-- **Server keys (`sk_`)** belong in environment variables on the server (`.env.local` for development, your platform's secret store for production). Never bundle them into a frontend build.
-- **Client keys (`pk_`)** can be shipped in browser code, but treat them as semi-sensitive — rotate if a malicious actor abuses your tracking endpoint.
-- Use separate Plunk projects for staging and production so a leaked staging key can't touch production data.
+A key without the permission an endpoint needs gets `403 API_KEY_PERMISSION_DENIED`, and the message names what's missing: "This API key needs campaigns: write."
 
-## If a key is compromised
+Some things can't be done with any key: managing team members and managing API keys. Those endpoints answer `403 DASHBOARD_ONLY`.
 
-1. Rotate immediately (above).
-2. Audit the **Activity** tab for unexpected sends, contact mutations, or campaign changes during the window the key was leaked.
-3. Check **Billing → Consumption** for usage spikes that suggest the key was abused.
-4. If you find unauthorized activity, contact support with the request IDs from the suspicious entries.
+## Sending domains
 
-## API reference
+A key limited to some domains can only use senders on those domains. The limit applies everywhere a sender is set, copied or used:
 
-- `POST /users/@me/projects/:id/regenerate-keys` — regenerate both keys for a project. The response includes the new keys.
+- `POST /v1/send` and SMTP
+- Creating, updating, duplicating, testing and sending a campaign
+- Creating, updating and duplicating a template
+- Adding or changing a workflow's email step, duplicating a workflow, enabling it and starting it
+
+A sender outside the limit gets `403 API_KEY_DOMAIN_NOT_ALLOWED`, with the allowed domains in the message. Every key, limited or not, can only send from domains verified in its own project.
+
+<Callout type="warn">
+Tracking an event with `POST /events/track` can start a workflow that sends from any of the project's domains. The domain limit doesn't apply there: whoever built the workflow chose its sender.
+</Callout>
+
+If you remove a domain that a key was limited to, the key can't send from it anymore. If it was the key's only domain, the key can't send at all until you edit it.
+
+## Edit a key
+
+Admins can change a key's name, access and domains from the key's menu. Changes take effect within a few seconds. Giving a key more access or fewer domain limits asks for an authenticator code, like creating one. To change when a key expires, roll it.
+
+## Roll a key
+
+Rolling replaces a key with a new one that has the same name, access and domains. You choose when the old key stops working:
+
+- Immediately
+- In 1 hour
+- In 24 hours (default)
+- In 7 days
+
+Until then both keys work, so you can deploy the new one first. If the old key had an expiry, the new one gets the same duration counted from now. Each key can be rolled once; roll the new key next time.
+
+A request with the old key after its window gets `401 API_KEY_EXPIRED`, with a message that it was replaced and when it stopped working.
+
+The public key has its own **Roll** button. It changes immediately, with no overlap, because it can only track events.
+
+## Revoke a key
+
+Revoking stops a key at once and can't be undone. You can add a reason. Revoked keys stay in the list under **Show revoked and expired**, with who revoked them, when and why. Requests with a revoked key get `401 API_KEY_REVOKED`.
+
+Owners and admins get an email when a key is created, rolled or revoked, and when a team member is added. They also get one email about keys that expire within 7 days.
+
+## If a key leaks
+
+1. Revoke it, or roll it with **Immediately** if you need a replacement with the same access.
+2. Check **Activity** for sends, contact changes or campaign changes you don't recognise. Emails and API requests record which key made them.
+3. Check **Billing → Consumption** for unusual usage.
+4. Contact support with the request IDs of anything suspicious.
+
+## Keys from before multiple keys
+
+Projects that existed before multiple keys have their old secret key as a full-access key named **Default**. It keeps working as it is. The dashboard can't show it anymore, because only its hash is stored. If you've lost the value, roll it.
+
+## Storage tips
+
+- Keep secret keys in environment variables or your platform's secret store. Never put them in a frontend bundle, a mobile app or a public repository.
+- Give each environment its own key, or better, its own project, so a staging key can't touch production data.
+- Prefer custom keys with only the permissions an integration needs, and limit sending domains when an app only sends from one.
+- The public key is meant to be public, but roll it if someone abuses your tracking endpoint.

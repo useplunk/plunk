@@ -7,6 +7,7 @@ import type {NextFunction, Request, Response} from 'express';
 import signale from 'signale';
 import {z} from 'zod';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {requirePermission} from '../middleware/permissions.js';
 import {WorkflowService} from '../services/WorkflowService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseListSort} from '../utils/listSort.js';
@@ -26,7 +27,7 @@ export class Workflows {
    * - dir: asc | desc (default: desc)
    */
   @Get('')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'read'), requireEmailVerified])
   @CatchAsync
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -53,7 +54,7 @@ export class Workflows {
    * NOTE: This must be defined BEFORE the :id route to avoid conflicts
    */
   @Get('fields')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'read'), requireEmailVerified])
   @CatchAsync
   public async getAvailableFields(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -86,7 +87,7 @@ export class Workflows {
    * NOTE: This must be defined BEFORE the :id route to avoid conflicts.
    */
   @Post('bulk-update')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async bulkUpdate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -106,7 +107,7 @@ export class Workflows {
    * Get a specific workflow with all steps and transitions
    */
   @Get(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'read'), requireEmailVerified])
   @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -126,7 +127,7 @@ export class Workflows {
    * Create a new workflow
    */
   @Post('')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -158,7 +159,7 @@ export class Workflows {
    * Update a workflow
    */
   @Patch(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -170,15 +171,20 @@ export class Workflows {
       return res.status(400).json({error: 'Workflow ID is required'});
     }
 
-    const workflow = await WorkflowService.update(auth.projectId!, workflowId, {
-      name,
-      description,
-      triggerType,
-      triggerConfig,
-      enabled,
-      allowReentry,
-      throttle,
-    });
+    const workflow = await WorkflowService.update(
+      auth.projectId!,
+      workflowId,
+      {
+        name,
+        description,
+        triggerType,
+        triggerConfig,
+        enabled,
+        allowReentry,
+        throttle,
+      },
+      auth.domainRestriction,
+    );
 
     return res.status(200).json(presentWorkflow(workflow));
   }
@@ -188,7 +194,7 @@ export class Workflows {
    * Delete a workflow
    */
   @Delete(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -208,7 +214,7 @@ export class Workflows {
    * Duplicate a workflow (always disabled, no execution state)
    */
   @Post(':id/duplicate')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async duplicate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -218,7 +224,7 @@ export class Workflows {
       return res.status(400).json({error: 'Workflow ID is required'});
     }
 
-    const workflow = await WorkflowService.duplicate(auth.projectId!, workflowId);
+    const workflow = await WorkflowService.duplicate(auth.projectId!, workflowId, auth.domainRestriction);
 
     return res.status(201).json(presentWorkflow(workflow));
   }
@@ -228,7 +234,7 @@ export class Workflows {
    * Add a step to a workflow
    */
   @Post(':id/steps')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async addStep(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -243,14 +249,12 @@ export class Workflows {
       return res.status(400).json({error: 'Type, name, position, and config are required'});
     }
 
-    const step = await WorkflowService.addStep(auth.projectId!, workflowId, {
-      type,
-      name,
-      position,
-      config,
-      templateId,
-      autoConnect,
-    });
+    const step = await WorkflowService.addStep(
+      auth.projectId!,
+      workflowId,
+      {type, name, position, config, templateId, autoConnect},
+      auth.domainRestriction,
+    );
 
     return res.status(201).json(step);
   }
@@ -260,7 +264,7 @@ export class Workflows {
    * Update a workflow step
    */
   @Patch(':id/steps/:stepId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async updateStep(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -272,12 +276,13 @@ export class Workflows {
       return res.status(400).json({error: 'Workflow ID and Step ID are required'});
     }
 
-    const step = await WorkflowService.updateStep(auth.projectId!, workflowId, stepId, {
-      name,
-      position,
-      config,
-      templateId,
-    });
+    const step = await WorkflowService.updateStep(
+      auth.projectId!,
+      workflowId,
+      stepId,
+      {name, position, config, templateId},
+      auth.domainRestriction,
+    );
 
     return res.status(200).json(step);
   }
@@ -287,7 +292,7 @@ export class Workflows {
    * Delete a workflow step
    */
   @Delete(':id/steps/:stepId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async deleteStep(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -313,7 +318,7 @@ export class Workflows {
    * Create a transition between steps
    */
   @Post(':id/transitions')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async createTransition(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -343,7 +348,7 @@ export class Workflows {
    * Insert a new step in the middle of an existing transition (A -> B becomes A -> NEW -> B)
    */
   @Post(':id/transitions/:transitionId/insert-step')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async insertStepOnTransition(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -359,13 +364,13 @@ export class Workflows {
       return res.status(400).json({error: 'Type, name, and config are required'});
     }
 
-    const step = await WorkflowService.insertStepOnTransition(auth.projectId!, workflowId, transitionId, {
-      type,
-      name,
-      position,
-      config,
-      templateId,
-    });
+    const step = await WorkflowService.insertStepOnTransition(
+      auth.projectId!,
+      workflowId,
+      transitionId,
+      {type, name, position, config, templateId},
+      auth.domainRestriction,
+    );
 
     return res.status(201).json(step);
   }
@@ -375,7 +380,7 @@ export class Workflows {
    * Delete a transition
    */
   @Delete(':id/transitions/:transitionId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async deleteTransition(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -396,7 +401,7 @@ export class Workflows {
    * Start a workflow execution for a contact
    */
   @Post(':id/executions')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async startExecution(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -411,7 +416,13 @@ export class Workflows {
       return res.status(400).json({error: 'Contact ID is required'});
     }
 
-    const execution = await WorkflowService.startExecution(auth.projectId!, workflowId, contactId, context);
+    const execution = await WorkflowService.startExecution(
+      auth.projectId!,
+      workflowId,
+      contactId,
+      context,
+      auth.domainRestriction,
+    );
 
     return res.status(201).json(execution);
   }
@@ -421,7 +432,7 @@ export class Workflows {
    * List executions for a workflow
    */
   @Get(':id/executions')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'read'), requireEmailVerified])
   @CatchAsync
   public async listExecutions(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -444,7 +455,7 @@ export class Workflows {
    * Get a specific execution with details
    */
   @Get(':id/executions/:executionId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'read'), requireEmailVerified])
   @CatchAsync
   public async getExecution(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -465,7 +476,7 @@ export class Workflows {
    * Cancel a workflow execution
    */
   @Delete(':id/executions/:executionId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async cancelExecution(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -486,7 +497,7 @@ export class Workflows {
    * Cancel all active executions for a workflow
    */
   @Post(':id/executions/cancel-all')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('workflows', 'write'), requireEmailVerified])
   @CatchAsync
   public async cancelAllExecutions(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
