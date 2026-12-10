@@ -8,6 +8,7 @@ import {warnExpiringApiKeys} from '../../jobs/api-key-expiry-processor.js';
 import {jwt, requireSecretKey} from '../../middleware/auth.js';
 import {NtfyService} from '../../services/NtfyService.js';
 import {MfaService} from '../../services/MfaService.js';
+import {Actions} from '../Actions';
 import {Projects} from '../Projects';
 import {Users} from '../Users';
 
@@ -153,6 +154,20 @@ describe('API key management', () => {
       expect(other.error?.errorCode).toBe(ErrorCode.STEP_UP_REQUIRED);
     });
 
+    it('emails the user when a recovery code confirms a change, and not for an authenticator code', async () => {
+      await enableMfa(adminId);
+      sendPlatformEmail.mockClear();
+
+      vi.spyOn(MfaService, 'verifySecondFactor').mockResolvedValueOnce({ok: true, method: 'totp'});
+      await call(users.stepUp!, {userId: adminId, body: {code: '123456'}});
+      expect(sendPlatformEmail).not.toHaveBeenCalled();
+
+      vi.spyOn(MfaService, 'verifySecondFactor').mockResolvedValueOnce({ok: true, method: 'recovery'});
+      await call(users.stepUp!, {userId: adminId, body: {code: 'abcde-fghjk'}});
+      expect(sendPlatformEmail).toHaveBeenCalledTimes(1);
+      expect(sendPlatformEmail.mock.calls[0]![1]).toBe('A recovery code was used to confirm a change');
+    });
+
     it('rejects a wrong code', async () => {
       await enableMfa(adminId);
       vi.spyOn(MfaService, 'verifySecondFactor').mockResolvedValueOnce({ok: false});
@@ -288,5 +303,47 @@ describe('API key management', () => {
 
     expect((await prisma.apiKey.findUnique({where: {id: soon.id}}))?.expiryWarnedAt).not.toBeNull();
     expect(sendPlatformEmail).toHaveBeenCalledTimes(1); // one admin in this project
+  });
+});
+
+describe('/v1/send and marketing consent', () => {
+  /** Runs Actions.send as a key with these permissions; resolves with the error it passed on, if any. */
+  async function sendAs(permissions: Record<string, 'read' | 'write'>, body: object) {
+    const {project} = await factories.createUserWithProject();
+    const res = {
+      locals: {auth: {type: 'apiKey', projectId: project.id, apiKeyId: 'k', permissions: {fullAccess: false, permissions}}},
+      status() {
+        return this;
+      },
+      set() {
+        return this;
+      },
+      json() {
+        return this;
+      },
+    } as unknown as Response;
+    const req = {body, headers: {}, method: 'POST'} as unknown as Request;
+    return new Promise<HttpException | undefined>(resolve => {
+      void new Actions().send(req, res, error => resolve(error as HttpException | undefined));
+    });
+  }
+
+  const message = {to: 'ada@example.com', from: 'hi@example.com', subject: 'Hi', body: '<p>Hi</p>'};
+
+  it('needs contacts: write to set subscribed', async () => {
+    const error = await sendAs({emails: 'write'}, {...message, subscribed: true});
+    expect(error?.errorCode).toBe(ErrorCode.API_KEY_PERMISSION_DENIED);
+    expect(error?.message).toBe('This API key needs contacts: write.');
+  });
+
+  it('does not ask for it when subscribed is left out, or when the key has it', async () => {
+    // These fail later, on the unverified sender, which shows the consent check let them through.
+    for (const [permissions, body] of [
+      [{emails: 'write'}, message],
+      [{emails: 'write', contacts: 'write'}, {...message, subscribed: true}],
+    ] as const) {
+      const error = await sendAs(permissions, body);
+      expect(error?.errorCode).not.toBe(ErrorCode.API_KEY_PERMISSION_DENIED);
+    }
   });
 });

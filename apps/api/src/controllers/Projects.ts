@@ -39,7 +39,7 @@ export class Projects {
    * GET /projects/:id/setup-state
    */
   @Get(':id/setup-state')
-  @Middleware([requireAuth, requirePermission('project', 'read'), requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   private async getSetupState(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -100,7 +100,7 @@ export class Projects {
    * GET /projects/:id/security
    */
   @Get(':id/security')
-  @Middleware([requireAuth, requirePermission('project', 'read'), requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   private async getSecurityMetrics(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;

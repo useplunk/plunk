@@ -15,7 +15,6 @@ export const API_KEY_RESOURCES = [
   {id: 'events', label: 'Events', levels: ['read', 'write']},
   {id: 'domains', label: 'Domains', levels: ['read', 'write']},
   {id: 'analytics', label: 'Analytics', levels: ['read']},
-  {id: 'project', label: 'Project', levels: ['read']},
 ] as const satisfies ReadonlyArray<{id: string; label: string; levels: readonly ApiKeyLevel[]}>;
 
 export type ApiKeyResource = (typeof API_KEY_RESOURCES)[number]['id'];

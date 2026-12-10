@@ -212,7 +212,8 @@ includes read.
 | `plunk_list_contacts`, `plunk_get_contact`                                                                                               | `contacts: read`                                               |
 | `plunk_create_contact`, `plunk_update_contact`, `plunk_subscribe_contact`, `plunk_unsubscribe_contact`, `plunk_delete_contact`         | `contacts: write`                                              |
 | `plunk_get_email`                                                                                                                        | `emails: read`                                                 |
-| `plunk_send_email`, `plunk_reschedule_email`, `plunk_cancel_email`, `plunk_verify_email`                                                 | `emails: write`                                                |
+| `plunk_send_email`, `plunk_reschedule_email`, `plunk_cancel_email`                                                                       | `emails: write` (`plunk_send_email` with `subscribed` also needs `contacts: write`) |
+| `plunk_verify_email`                                                                                                                     | Any secret key                                                 |
 | `plunk_track_event`                                                                                                                      | `contacts: write` and `events: write` (none with `PLUNK_PUBLIC_KEY`) |
 | `plunk_list_templates`                                                                                                                   | `templates: read`                                              |
 | `plunk_create_template`                                                                                                                  | `templates: write`                                             |

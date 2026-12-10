@@ -3,14 +3,14 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 
 /**
- * Every route a secret key can reach must say what the key needs (requirePermission) or that no key
- * may call it (dashboardOnly). Reading the source rather than the router means a new route fails
+ * Every route a secret key can reach must say what the key needs (requirePermission,
+ * requireAnyPermission), that any key may call it (anySecretKey) or that no key may (dashboardOnly). Reading the source rather than the router means a new route fails
  * here before it ships without a decision.
  */
 
 const CONTROLLERS = path.resolve(__dirname, '..');
 const KEY_AUTH = /\b(requireAuth|requireSecretKey)\b/;
-const GUARD = /\b(requirePermission\(|dashboardOnly\b)/;
+const GUARD = /\b(requirePermission\(|requireAnyPermission\(|anySecretKey\b|dashboardOnly\b)/;
 const LATER = /\b(\w*RateLimit|idempotency)\b/;
 
 function controllerFiles(dir: string): string[] {

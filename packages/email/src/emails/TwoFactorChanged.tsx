@@ -4,11 +4,16 @@ import {EmailLayout} from '../common/EmailLayout';
 import {Footer} from '../common/Footer';
 import {Header} from '../common/Header';
 
-type TwoFactorEvent = 'enabled' | 'disabled' | 'recovery-codes-regenerated' | 'recovery-code-used';
+type TwoFactorEvent =
+  | 'enabled'
+  | 'disabled'
+  | 'recovery-codes-regenerated'
+  | 'recovery-code-used'
+  | 'recovery-code-used-to-confirm';
 
 interface TwoFactorChangedEmailProps {
   event: TwoFactorEvent;
-  /** Only shown for `recovery-code-used`. */
+  /** Only shown when a recovery code was used. */
   recoveryCodesRemaining?: number;
   accountUrl?: string;
   landingUrl?: string;
@@ -30,6 +35,10 @@ const COPY: Record<TwoFactorEvent, {heading: string; body: string}> = {
   'recovery-code-used': {
     heading: 'A recovery code was used to sign in',
     body: 'Someone signed in to your Plunk account with your password and one of your recovery codes.',
+  },
+  'recovery-code-used-to-confirm': {
+    heading: 'A recovery code was used to confirm a change',
+    body: 'One of your recovery codes was used to confirm a sensitive change in Plunk, such as creating an API key or adding a team member.',
   },
 };
 
@@ -54,7 +63,7 @@ export function TwoFactorChangedEmail({
 
         <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">{body}</Text>
 
-        {event === 'recovery-code-used' && (
+        {(event === 'recovery-code-used' || event === 'recovery-code-used-to-confirm') && (
           <Section className="mb-8 rounded-lg bg-gray-50 px-6 py-4" style={{border: '1px solid #e5e7eb'}}>
             <Text className="mb-0 mt-0 text-sm leading-relaxed text-gray-700">
               {recoveryCodesRemaining === 0

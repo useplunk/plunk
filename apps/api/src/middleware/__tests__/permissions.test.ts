@@ -3,7 +3,7 @@ import type {AuthResponse} from '@plunk/types';
 import {describe, expect, it, vi} from 'vitest';
 
 import {ErrorCode, HttpException} from '../../exceptions/index.js';
-import {dashboardOnly, requirePermission} from '../permissions.js';
+import {assertApiKeyPermission, dashboardOnly, requireAnyPermission, requirePermission} from '../permissions.js';
 
 function call(middleware: (req: Request, res: Response, next: NextFunction) => void, auth: AuthResponse) {
   const next = vi.fn() as unknown as NextFunction;
@@ -49,6 +49,36 @@ describe('requirePermission', () => {
 
   it('leaves dashboard sessions alone', () => {
     expect(call(requirePermission('campaigns', 'write'), {type: 'jwt', userId: 'u', projectId: 'p'})).toBeUndefined();
+  });
+});
+
+describe('requireAnyPermission', () => {
+  const upload = requireAnyPermission(['templates', 'write'], ['campaigns', 'write']);
+
+  it('accepts a key with any one of the grants', () => {
+    expect(call(upload, key(false, {templates: 'write'}))).toBeUndefined();
+    expect(call(upload, key(false, {campaigns: 'write'}))).toBeUndefined();
+  });
+
+  it('names every acceptable grant when it refuses', () => {
+    const error = call(upload, key(false, {templates: 'read'}));
+    expect(error?.errorCode).toBe(ErrorCode.API_KEY_PERMISSION_DENIED);
+    expect(error?.message).toBe('This API key needs templates: write or campaigns: write.');
+  });
+});
+
+describe('assertApiKeyPermission', () => {
+  const res = (auth: AuthResponse) => ({locals: {auth}}) as unknown as Response;
+
+  it('throws for a key without the grant and passes one with it', () => {
+    expect(() => assertApiKeyPermission(res(key(false, {emails: 'write'})), 'contacts', 'write')).toThrow(
+      'This API key needs contacts: write.',
+    );
+    expect(() => assertApiKeyPermission(res(key(false, {contacts: 'write'})), 'contacts', 'write')).not.toThrow();
+  });
+
+  it('leaves dashboard sessions alone', () => {
+    expect(() => assertApiKeyPermission(res({type: 'jwt', userId: 'u', projectId: 'p'}), 'contacts', 'write')).not.toThrow();
   });
 });
 

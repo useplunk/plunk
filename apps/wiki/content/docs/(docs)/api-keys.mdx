@@ -109,18 +109,23 @@ Choose **Custom** to set none, read or write per resource yourself; it starts fr
 
 | Resource    | Read                                                              | Write                                                                                                      |
 | ----------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `emails`    | `GET /emails/:id`, `/activity/*`                                  | `POST /v1/send`, SMTP, `POST /v1/verify`, `PATCH /emails/:id`, `POST /emails/:id/cancel`                    |
+| `emails`    | `GET /emails/:id`, `/activity/*`                                  | `POST /v1/send`, SMTP, `PATCH /emails/:id`, `POST /emails/:id/cancel`                                       |
 | `contacts`  | `GET /contacts*`, `POST /contacts/lookup`, import and bulk status | Create, update, delete, import, bulk subscribe, unsubscribe and delete, delete a field                     |
 | `segments`  | `GET /segments*`                                                  | Create, update, delete, members, compute, refresh                                                          |
 | `campaigns` | `GET /campaigns*`, stats, recipients                              | Create, update, delete, duplicate, archive, send, cancel, bulk update, test (test also needs `emails: write`) |
-| `templates` | `GET /templates*`, usage                                          | Create, update, delete, duplicate, bulk update, `POST /uploads/image`                                     |
+| `templates` | `GET /templates*`, usage                                          | Create, update, delete, duplicate, bulk update, `POST /uploads/image` (or `campaigns: write`)             |
 | `workflows` | `GET /workflows*`, executions                                     | Everything else under `/workflows`                                                                         |
 | `events`    | `GET /events*`                                                    | `POST /events/track`, `DELETE /events/:eventName`                                                          |
 | `domains`   | `GET /domains/project/:id`, `GET /domains/:id/verify`             | Add, delete                                                                                                |
-| `analytics` | `/analytics/*`                                                    | None                                                                                                       |
-| `project`   | `GET /projects/:id/setup-state`, `/projects/:id/security`          | None                                                                                                       |
+| `analytics` | `/analytics/*`, `GET /projects/:id/setup-state`, `/projects/:id/security` | None                                                                                               |
 
 `/activity/*` counts as `emails: read` because it returns recipients and subjects.
+
+Some calls need more, or less, than their resource:
+
+- `POST /v1/send` creates or updates the recipient's contact and stores `data` on it, because that's how template variables work. Setting `subscribed` changes marketing consent, so it also needs `contacts: write`.
+- `POST /v1/verify` reads no project data. Any secret key can call it.
+- `POST /uploads/image` takes `templates: write` or `campaigns: write`, since both editors upload images.
 
 A key without the permission an endpoint needs gets `403 API_KEY_PERMISSION_DENIED`, and the message names what's missing: "This API key needs campaigns: write."
 

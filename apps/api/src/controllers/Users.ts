@@ -1,12 +1,15 @@
 import {randomBytes} from 'node:crypto';
 
 import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '@overnightjs/core';
+import {sendPlatformEmail, TwoFactorChangedEmail} from '@plunk/email';
 import {ApiKeySchemas, BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
 import type {StepUpResult} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
+import * as React from 'react';
 
 import {
   DASHBOARD_URI,
+  LANDING_URI,
   PASSWORD_CHANGE_RATE_LIMIT,
   PASSWORD_CHANGE_RATE_WINDOW,
   PLUNK_ENABLED,
@@ -212,6 +215,26 @@ export class Users {
     const result = await MfaService.verifySecondFactor(userId, code);
     if (!result.ok) {
       throw new BadRequest('That code didn’t work. Try the newest one.');
+    }
+
+    // Same warning as a recovery-code sign-in: a burnt code the owner didn't use means a takeover.
+    if (result.method === 'recovery') {
+      const [user, {recoveryCodesRemaining}] = await Promise.all([
+        prisma.user.findUnique({where: {id: userId}, select: {email: true}}),
+        MfaService.status(userId),
+      ]);
+      if (user) {
+        void sendPlatformEmail(
+          user.email,
+          'A recovery code was used to confirm a change',
+          React.createElement(TwoFactorChangedEmail, {
+            event: 'recovery-code-used-to-confirm',
+            recoveryCodesRemaining,
+            accountUrl: `${DASHBOARD_URI}/account`,
+            landingUrl: LANDING_URI,
+          }),
+        );
+      }
     }
 
     const expiresAt = await recordStepUp(req);

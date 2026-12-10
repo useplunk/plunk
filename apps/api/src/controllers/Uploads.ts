@@ -3,7 +3,7 @@ import type {NextFunction, Request, Response} from 'express';
 import multer from 'multer';
 import signale from 'signale';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
-import {requirePermission} from '../middleware/permissions.js';
+import {requireAnyPermission} from '../middleware/permissions.js';
 import * as S3Service from '../services/S3Service.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
@@ -45,7 +45,7 @@ export class Uploads {
    * Upload an image file to S3/Minio
    */
   @Post('image')
-  @Middleware([requireAuth, requirePermission('templates', 'write'), requireEmailVerified, upload.single('image')])
+  @Middleware([requireAuth, requireAnyPermission(['templates', 'write'], ['campaigns', 'write']), requireEmailVerified, upload.single('image')])
   @CatchAsync
   public async uploadImage(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;

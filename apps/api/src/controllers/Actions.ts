@@ -3,7 +3,7 @@ import {ActionSchemas} from '@plunk/shared';
 import type {SendEmailResult} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
 import {requirePublicKey, requireSecretKey} from '../middleware/auth.js';
-import {requirePermission} from '../middleware/permissions.js';
+import {anySecretKey, assertApiKeyPermission, requirePermission} from '../middleware/permissions.js';
 import {idempotency} from '../middleware/idempotency.js';
 import {sendRateLimit, trackRateLimit} from '../middleware/rateLimit.js';
 import {prisma} from '../database/prisma.js';
@@ -190,6 +190,12 @@ export class Actions {
     // Zod validation - errors automatically handled by global error handler
     const {to, subject, body, subscribed, name, from, reply, headers, data, template, attachments, delivery} =
       ActionSchemas.send.parse(req.body);
+
+    // `subscribed` changes marketing consent, which is a contact change rather than a send.
+    if (subscribed !== undefined) {
+      assertApiKeyPermission(res, 'contacts', 'write');
+    }
+
     const scheduledFor = delivery?.at;
     const throttle = delivery?.throttle;
 
@@ -462,7 +468,8 @@ export class Actions {
    * }
    */
   @Post('verify')
-  @Middleware([requireSecretKey, requirePermission('emails', 'write')])
+  // Checks an address and touches no project data, so any secret key may call it.
+  @Middleware([requireSecretKey, anySecretKey])
   @CatchAsync
   public async verify(req: Request, res: Response, _next: NextFunction) {
     // Zod validation - errors automatically handled by global error handler
