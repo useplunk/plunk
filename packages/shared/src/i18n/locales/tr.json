@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Abonelikten çık",
+      "description": "{email} adresine gelen {projectName} e-postaları durdurulsun mu?",
+      "button": "Abonelikten çık",
+      "buttonLoading": "Abonelikten çıkılıyor...",
+      "managePreferences": "Bunun yerine tercihleri yönet",
+      "successTitle": "Abonelikten çıktınız",
+      "successDescription": "{email} adresine artık {projectName} e-postası gönderilmeyecek.",
+      "changedMind": "Fikrinizi mi değiştirdiniz?",
+      "subscribeAgain": "Yeniden abone ol"
+    },
+    "subscribe": {
+      "title": "Güncellemelere abone ol",
+      "description": "{projectName} e-postaları {email} adresine gönderilsin mi?",
+      "button": "Abone ol",
+      "buttonLoading": "Abone olunuyor...",
+      "successTitle": "Abone oldunuz!",
+      "successDescription": "Bundan sonra {projectName} e-postaları {email} adresine gönderilecek."
+    },
+    "manage": {
+      "title": "Tercihleri yönet",
+      "description": "{projectName} tarafından {email} adresine gönderilen e-postaları yönetin.",
+      "subscriptionLabel": "E-posta aboneliği",
+      "subscribedStatus": "Şu anda e-postalara abonesiniz",
+      "unsubscribedStatus": "Şu anda e-postalara abone değilsiniz",
+      "subscribedSuccess": "Aboneliğiniz başlatıldı!",
+      "unsubscribedSuccess": "Aboneliğiniz sonlandırıldı!",
+      "unsubscribeCompletely": "Abonelikten tamamen çık",
+      "subscribeToEmails": "E-postalara abone ol",
+      "disclaimer": "Bu sayfadan e-posta tercihlerinizi yönetebilirsiniz. Abonelik durumunuz anında güncellenir."
+    },
+    "snooze": {
+      "cta": "Bunun yerine e-postaları duraklat",
+      "prompt": "E-postalarınızı ne kadar süreyle duraklatalım?",
+      "duration_2_weeks": "2 hafta",
+      "duration_1_month": "1 ay",
+      "duration_6_months": "6 ay",
+      "duration_1_year": "1 yıl",
+      "buttonLoading": "Duraklatılıyor...",
+      "cancel": "Vazgeç",
+      "successTitle": "E-postalarınız duraklatıldı",
+      "successDescription": "{date} tarihine kadar {email} adresine {projectName} e-postası gönderilmeyecek. Gönderim daha sonra otomatik olarak devam eder.",
+      "status": "{date} tarihine kadar duraklatıldı",
+      "resume": "E-postaları şimdi yeniden başlat"
+    },
+    "common": {
+      "loading": "Yükleniyor...",
+      "error": "Hata",
+      "loadFailed": "E-posta tercihleriniz yüklenemedi. Bağlantıyı kontrol edip tekrar deneyin.",
+      "actionFailed": "Bir sorun oluştu. Lütfen tekrar deneyin.",
+      "sentWith": "{provider} ile gönderildi"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Bu e-posta size, {projectName} e-postalarını almayı kabul ettiğiniz için gönderildi. Bu tür e-postaları artık almak istemiyorsanız lütfen",
+      "updatePreferences": "tercihlerinizi güncelleyin"
+    }
+  }
+}
