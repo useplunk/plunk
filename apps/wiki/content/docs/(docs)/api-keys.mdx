@@ -20,8 +20,8 @@ Owners and admins can create keys in **Settings → General → API keys**. Give
 When you create a key, you choose:
 
 - A name, such as "Production server" or "Zapier".
-- Access: full access, or custom permissions per resource (see below).
-- Sending domains: any verified domain, or only the ones you pick.
+- Access: one of the templates below, or custom permissions per resource.
+- Sending domains: any verified domain, or only the ones you pick. Keys that can't send, such as read-only keys, don't have this setting.
 - An expiry: never, 30 days, 90 days, 1 year, or a date.
 
 The key is shown once, right after you create it. Plunk stores only its hash and last four characters, so neither you nor Plunk support can see it again. Copy it into your server's environment variables or secret manager before you close the dialog.
@@ -96,7 +96,16 @@ A public key on a secret endpoint, or a secret key on `/v1/track`, gets `401 INV
 
 ## Permissions
 
-A full-access key can do everything the API allows in the project. A custom key gets none, read or write per resource. Write includes read.
+Most keys start from a template:
+
+| Template    | Grants                                     | Use it for                                        |
+| ----------- | ------------------------------------------ | ------------------------------------------------- |
+| Full access | Everything the API allows in the project   | Admin scripts, the MCP server                     |
+| App backend | `emails`, `contacts` and `events`: write   | Sending email, tracking events, syncing contacts  |
+| Send emails | `emails`: write                            | Transactional email from your code or over SMTP   |
+| Read only   | Read on every resource                     | Reporting and dashboards                          |
+
+Choose **Custom** to set none, read or write per resource yourself; it starts from the template you had selected. Write includes read. The dashboard shows a key's template name when its access matches one exactly, and "Custom" otherwise.
 
 | Resource    | Read                                                              | Write                                                                                                      |
 | ----------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
