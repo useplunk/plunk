@@ -54,7 +54,7 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
 
   const {data, isLoading} = useSWR<PaginatedResponse<Template>>(
     open
-      ? `/templates?page=${page}&pageSize=10${search ? `&search=${search}` : ''}${typeFilter !== 'ALL' ? `&type=${typeFilter}` : ''}`
+      ? `/templates?page=${page}&pageSize=10${search ? `&search=${encodeURIComponent(search)}` : ''}${typeFilter !== 'ALL' ? `&type=${typeFilter}` : ''}`
       : null,
     {revalidateOnFocus: false},
   );
