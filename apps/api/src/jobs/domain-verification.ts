@@ -146,7 +146,7 @@ export async function checkDomainVerifications() {
           }
 
           await redis.del(Keys.Domain.id(dbDomain.id));
-          await redis.del(Keys.Domain.project(dbDomain.projectId));
+          await redis.del(Keys.Domain.project(dbDomain.projectId), Keys.Domain.authentication(dbDomain.projectId));
         }
 
         // If domain was unverified, invalidate cache
@@ -186,7 +186,7 @@ export async function checkDomainVerifications() {
           }
 
           await redis.del(Keys.Domain.id(dbDomain.id));
-          await redis.del(Keys.Domain.project(dbDomain.projectId));
+          await redis.del(Keys.Domain.project(dbDomain.projectId), Keys.Domain.authentication(dbDomain.projectId));
         }
       }
     }

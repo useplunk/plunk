@@ -43,6 +43,10 @@ export const Keys = {
     project(projectId: string): string {
       return `domain:project:${projectId}`;
     },
+    /** DKIM, MAIL FROM and DMARC status of every domain in a project. */
+    authentication(projectId: string): string {
+      return `domain:authentication:${projectId}`;
+    },
     verifiedEmail(domainId: string): string {
       return `domain:verified_email:${domainId}`;
     },

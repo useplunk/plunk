@@ -285,7 +285,7 @@ function Cause({
         aria-expanded={open}
         aria-controls={panelId}
         className={cn(
-          'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:outline-none',
+          'cursor-pointer flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:outline-none',
           !open && 'hover:bg-neutral-50',
         )}
       >

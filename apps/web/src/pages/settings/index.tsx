@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
   ConfirmDialog,
@@ -32,7 +31,6 @@ import {
 } from '@plunk/ui';
 import {NextSeo} from 'next-seo';
 import {
-  AlertTriangle,
   CreditCard,
   Database,
   Globe,
@@ -46,14 +44,11 @@ import type {z} from 'zod';
 import {useRouter} from 'next/router';
 import {DashboardLayout} from '../../components/DashboardLayout';
 import {DomainsSettings} from '../../components/DomainsSettings';
-import {BillingLimits} from '../../components/BillingLimits';
-import {BillingConsumption} from '../../components/BillingConsumption';
-import {BillingInvoices} from '../../components/BillingInvoices';
-import {UnpaidInvoiceBanner} from '../../components/UnpaidInvoiceBanner';
 import {ApiKeysSection} from '../../components/ApiKeysSection';
 import {SmtpSettings} from '../../components/SmtpSettings';
 import {DataManagementSettings} from '../../components/DataManagementSettings';
 import {TeamSettings} from '../../components/TeamSettings';
+import {BillingSettings} from '../../components/BillingSettings';
 import {SecuritySettings} from '../../components/SecuritySettings';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 import {network} from '../../lib/network';
@@ -354,23 +349,25 @@ export default function Settings() {
 
             <TabsContent value="general">
               <div className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Project settings</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <section className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
+                <header className="px-6 pt-5 pb-1">
+                  <h2 className="text-base font-semibold tracking-tight text-neutral-900">Project</h2>
+                </header>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)}>
+                    <div className="divide-y divide-neutral-100 px-6">
                       <FormField
                         control={form.control}
                         name="name"
                         render={({field}) => (
-                          <FormItem>
-                            <FormLabel>Project name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="e.g., Acme" {...field} />
-                            </FormControl>
-                            <FormMessage />
+                          <FormItem className="grid gap-x-8 gap-y-1.5 space-y-0 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:items-center">
+                            <FormLabel className="text-sm font-medium text-neutral-900">Name</FormLabel>
+                            <div className="space-y-1.5">
+                              <FormControl>
+                                <Input placeholder="e.g., Acme" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </div>
                           </FormItem>
                         )}
                       />
@@ -380,36 +377,38 @@ export default function Settings() {
                           control={form.control}
                           name="tracking"
                           render={({field}) => (
-                            <FormItem>
-                              <FormLabel>Email tracking</FormLabel>
-                              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                <FormControl>
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select tracking mode" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  <SelectItemWithDescription
-                                    value={TrackingMode.ENABLED}
-                                    title="Enabled"
-                                    description="Track opens and clicks for all emails"
-                                  />
-                                  <SelectItemWithDescription
-                                    value={TrackingMode.DISABLED}
-                                    title="Disabled"
-                                    description="No tracking for any emails"
-                                  />
-                                  <SelectItemWithDescription
-                                    value={TrackingMode.MARKETING_ONLY}
-                                    title="Marketing only"
-                                    description="Track only campaigns and workflow emails, not transactional"
-                                  />
-                                </SelectContent>
-                              </Select>
-                              <FormDescription>
-                                Control how email opens and clicks are tracked for this project.
-                              </FormDescription>
-                              <FormMessage />
+                            <FormItem className="grid gap-x-8 gap-y-1.5 space-y-0 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:items-center">
+                              <div>
+                                <FormLabel className="text-sm font-medium text-neutral-900">Email tracking</FormLabel>
+                                <FormDescription className="mt-0.5 text-xs">Opens and clicks.</FormDescription>
+                              </div>
+                              <div className="space-y-1.5">
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                  <FormControl>
+                                    <SelectTrigger className="h-9">
+                                      <SelectValue placeholder="Select tracking mode" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItemWithDescription
+                                      value={TrackingMode.ENABLED}
+                                      title="Enabled"
+                                      description="Track opens and clicks for all emails"
+                                    />
+                                    <SelectItemWithDescription
+                                      value={TrackingMode.DISABLED}
+                                      title="Disabled"
+                                      description="No tracking for any emails"
+                                    />
+                                    <SelectItemWithDescription
+                                      value={TrackingMode.MARKETING_ONLY}
+                                      title="Marketing only"
+                                      description="Track only campaigns and workflow emails, not transactional"
+                                    />
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </div>
                             </FormItem>
                           )}
                         />
@@ -419,45 +418,50 @@ export default function Settings() {
                         control={form.control}
                         name="language"
                         render={({field}) => (
-                          <FormItem>
-                            <FormLabel>Customer language</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value || 'en'}>
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select language" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {SUPPORTED_LANGUAGES.map(lang => (
-                                  <SelectItem key={lang.code} value={lang.code}>
-                                    <div className="flex items-center gap-2">
-                                      <span>{lang.flag}</span>
-                                      <span>{lang.nativeName}</span>
-                                      <span className="text-neutral-500 text-xs">({lang.name})</span>
-                                    </div>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormDescription>
-                              Language for customer-facing pages (unsubscribe, preferences) and email footers.
-                            </FormDescription>
-                            <FormMessage />
+                          <FormItem className="grid gap-x-8 gap-y-1.5 space-y-0 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:items-center">
+                            <div>
+                              <FormLabel className="text-sm font-medium text-neutral-900">Customer language</FormLabel>
+                              <FormDescription className="mt-0.5 text-xs">
+                                Unsubscribe and preference pages, and email footers.
+                              </FormDescription>
+                            </div>
+                            <div className="space-y-1.5">
+                              <Select onValueChange={field.onChange} defaultValue={field.value || 'en'}>
+                                <FormControl>
+                                  <SelectTrigger className="h-9">
+                                    <SelectValue placeholder="Select language" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {SUPPORTED_LANGUAGES.map(lang => (
+                                    <SelectItem key={lang.code} value={lang.code}>
+                                      <div className="flex items-center gap-2">
+                                        <span>{lang.flag}</span>
+                                        <span>{lang.nativeName}</span>
+                                        <span className="text-neutral-500 text-xs">({lang.name})</span>
+                                      </div>
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </div>
                           </FormItem>
                         )}
                       />
+                    </div>
 
-                      <StatusMessage success={successMessage} error={errorMessage} />
-
-                      <div className="flex justify-end">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                          {form.formState.isSubmitting ? 'Saving…' : 'Save Changes'}
-                        </Button>
+                    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-neutral-200 bg-neutral-50 px-6 py-3">
+                      <div className="mr-auto min-w-0 [&>*]:my-0">
+                        <StatusMessage success={successMessage} error={errorMessage} />
                       </div>
-                    </form>
-                  </Form>
-                </CardContent>
-              </Card>
+                      <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
+                        {form.formState.isSubmitting ? 'Saving…' : 'Save changes'}
+                      </Button>
+                    </div>
+                  </form>
+                </Form>
+              </section>
 
               <ApiKeysSection
                 project={activeProject}
@@ -468,182 +472,57 @@ export default function Settings() {
                 }}
               />
 
-              <Card className="border-red-200">
-                <CardHeader className="border-b border-red-100 bg-red-50">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-white rounded-lg shadow-sm border border-red-200">
-                      <AlertTriangle className="h-5 w-5 text-red-600" />
+              <section className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
+                <header className="px-6 pt-5 pb-1">
+                  <h2 className="text-base font-semibold tracking-tight text-red-700">Danger zone</h2>
+                </header>
+                <div className="divide-y divide-neutral-100 px-6">
+                  <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-medium text-neutral-900">Reset project data</h3>
+                      <p className="mt-0.5 text-sm text-pretty text-neutral-500">
+                        Deletes campaigns, contacts, workflows, templates and events. API keys, domains and billing
+                        stay.
+                      </p>
                     </div>
-                    <div>
-                      <CardTitle className="text-lg text-red-900">Danger zone</CardTitle>
-                      <CardDescription className="text-red-700">
-                        Irreversible actions that affect your project data
-                      </CardDescription>
-                    </div>
+                    <Button type="button" variant="outline" onClick={() => setDialog({type: 'reset'})} className="shrink-0">
+                      Reset data
+                    </Button>
                   </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="divide-y divide-neutral-100">
-                    <div className="flex items-start justify-between gap-4 px-6 py-5">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <Database className="h-4 w-4 text-amber-700" />
-                          <h4 className="font-semibold text-neutral-900">Reset project data</h4>
-                        </div>
-                        <p className="text-sm text-neutral-600 mb-3">
-                          Clear all campaigns, contacts, workflows, templates, and events.
-                        </p>
-                        <div className="flex items-start gap-2 text-xs text-neutral-500">
-                          <span className="font-medium">Preserved:</span>
-                          <span>API keys, domains, billing information</span>
-                        </div>
-                      </div>
-                      <Button type="button" variant="outline" onClick={() => setDialog({type: 'reset'})} className="shrink-0">
-                        Reset data
-                      </Button>
-                    </div>
 
-                    <div className="flex items-start justify-between gap-4 px-6 py-5 bg-red-50/40">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <AlertTriangle className="h-4 w-4 text-red-600" />
-                          <h4 className="font-semibold text-red-900">Delete project</h4>
-                        </div>
-                        <p className="text-sm text-red-800 mb-3">
-                          Permanently delete this project and all associated data. This action{' '}
-                          <strong>cannot be undone</strong>.
-                          {activeProject?.subscription && ' Your subscription will be canceled.'}
-                        </p>
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="px-2 py-1 bg-red-100 text-red-700 rounded font-medium">
-                            Permanent deletion
-                          </span>
-                          <span className="text-red-600">All data will be lost</span>
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        onClick={() => setDialog({type: 'delete'})}
-                        className="shrink-0"
-                      >
-                        Delete project
-                      </Button>
+                  <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-medium text-neutral-900">Delete project</h3>
+                      <p className="mt-0.5 text-sm text-pretty text-neutral-500">
+                        Permanently deletes this project and everything in it. This can&rsquo;t be undone.
+                        {activeProject?.subscription && ' Your subscription will be canceled.'}
+                      </p>
                     </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setDialog({type: 'delete'})}
+                      className="shrink-0 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                    >
+                      Delete project
+                    </Button>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </section>
               </div>
             </TabsContent>
 
             <TabsContent value="billing">
-              <div className="space-y-6">
-                <UnpaidInvoiceBanner projectId={activeProject.id} hasSubscription={!!activeProject.subscription} />
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Billing</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-6">
-                      <StatusMessage success={successMessage} error={errorMessage} />
-
-                      {activeProject.subscription ? (
-                        <div className="space-y-4">
-                          {billingPause ? (
-                            <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
-                              <div className="flex items-center gap-2 text-amber-900 mb-2">
-                                <CreditCard className="h-5 w-5" />
-                                <span className="font-medium">Sending paused: update your card</span>
-                              </div>
-                              <p className="text-sm text-amber-800">{billingPause}</p>
-                            </div>
-                          ) : billingUpdate?.required ? (
-                            <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
-                              <div className="flex items-center gap-2 text-neutral-800 mb-2">
-                                <CreditCard className="h-5 w-5" />
-                                <span className="font-medium">Update your billing</span>
-                              </div>
-                              <p className="text-sm text-neutral-600">
-                                Plunk now bills everyone in euros, at €0.001 per email. Your card can still pay in its
-                                own currency. Your usage so far is billed on your current subscription when you switch.
-                              </p>
-                            </div>
-                          ) : (
-                            <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-                              <div className="flex items-center gap-2 text-green-800 mb-2">
-                                <CreditCard className="h-5 w-5" />
-                                <span className="font-medium">Active subscription</span>
-                              </div>
-                              <p className="text-sm text-green-700">
-                                Your subscription is active. Manage your billing details, update payment methods, or
-                                cancel your subscription through the billing portal.
-                              </p>
-                            </div>
-                          )}
-
-                          <div className="flex justify-start gap-2">
-                            {!billingPause && billingUpdate?.required && (
-                              <Button onClick={handleStartSubscription} disabled={isLoadingBilling}>
-                                {isLoadingBilling ? 'Loading…' : 'Update billing'}
-                              </Button>
-                            )}
-                            <Button
-                              onClick={handleManageBilling}
-                              disabled={isLoadingBilling}
-                              variant={!billingPause && billingUpdate?.required ? 'outline' : 'default'}
-                            >
-                              {isLoadingBilling ? 'Loading…' : billingPause ? 'Update card' : 'Manage Billing'}
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="space-y-4">
-                          <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
-                            <div className="flex items-center gap-2 text-neutral-800 mb-2">
-                              <CreditCard className="h-5 w-5" />
-                              <span className="font-medium">No active subscription</span>
-                            </div>
-                            <p className="text-sm text-neutral-600">
-                              Activation places one charge of €2.00 on your card, credited back in full to your usage.
-                            </p>
-                            <details className="group mt-2">
-                              <summary className="cursor-pointer text-xs text-neutral-500 hover:text-neutral-700 transition-colors list-none">
-                                Why the charge?
-                              </summary>
-                              <p className="mt-2 text-xs text-neutral-500">
-                                It runs right after checkout to confirm your card accepts automatic monthly billing.
-                                Prepaid, virtual, and single-use cards often accept a payment you approve yourself but
-                                refuse recurring charges later, so we check now rather than a month in.
-                              </p>
-                            </details>
-                          </div>
-
-                          <div className="flex justify-start">
-                            <Button onClick={handleStartSubscription} disabled={isLoadingBilling}>
-                              {isLoadingBilling ? 'Loading…' : 'Start Subscription'}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <BillingLimits
-                  projectId={activeProject.id}
-                  tier={activeProject.subscription ? 'paid' : 'free'}
-                  billingEnabled={billingEnabled}
-                />
-
-                <BillingConsumption projectId={activeProject.id} hasSubscription={!!activeProject.subscription} />
-
-                <BillingInvoices
-                  projectId={activeProject.id}
-                  hasSubscription={!!activeProject.subscription}
-                  onManageBilling={handleManageBilling}
-                />
-              </div>
+              <BillingSettings
+                projectId={activeProject.id}
+                subscribed={!!activeProject.subscription}
+                pausedReason={billingPause}
+                updateRequired={!!billingUpdate?.required}
+                busy={isLoadingBilling}
+                onStartSubscription={handleStartSubscription}
+                onManageBilling={handleManageBilling}
+                notice={<StatusMessage success={successMessage} error={errorMessage} />}
+              />
             </TabsContent>
 
             <TabsContent value="team">

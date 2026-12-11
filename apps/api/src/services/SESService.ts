@@ -335,6 +335,33 @@ export const getDomainVerificationAttributes = async (domain: string) => {
 };
 
 /**
+ * DKIM and custom MAIL FROM status for up to 100 domains in two SES calls. A domain SES doesn't
+ * know is absent from the result.
+ */
+export const getDomainAuthentication = async (
+  domains: string[],
+): Promise<Map<string, {dkim: string; mailFrom: string | null}>> => {
+  const result = new Map<string, {dkim: string; mailFrom: string | null}>();
+  if (domains.length === 0) return result;
+
+  const [dkim, mailFrom] = await Promise.all([
+    ses.getIdentityDkimAttributes({Identities: domains}),
+    ses.getIdentityMailFromDomainAttributes({Identities: domains}),
+  ]);
+
+  for (const [domain, attributes] of Object.entries(dkim.DkimAttributes ?? {})) {
+    const mailFromAttributes = mailFrom.MailFromDomainAttributes?.[domain];
+    result.set(domain, {
+      dkim: attributes.DkimVerificationStatus ?? 'NotStarted',
+      // A MAIL FROM domain that was never set has no status at all.
+      mailFrom: mailFromAttributes?.MailFromDomain ? (mailFromAttributes.MailFromDomainStatus ?? 'Pending') : null,
+    });
+  }
+
+  return result;
+};
+
+/**
  * Disable bounce/complaint forwarding for a verified domain
  */
 export const disableFeedbackForwarding = async (domain: string): Promise<void> => {

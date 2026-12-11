@@ -10,10 +10,6 @@ import {
   ConfirmDialog,
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -28,7 +24,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectItemWithDescription,
   SelectTrigger,
   SelectValue,
   Table,
@@ -38,6 +33,7 @@ import {
   TableHeader,
   TableRow,
   IconSpinner,
+  cn,
 } from '@plunk/ui';
 import {MembershipSchemas} from '@plunk/shared';
 import {MoreVertical, Trash2, UserMinus, UserPlus} from 'lucide-react';
@@ -45,7 +41,9 @@ import {useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {z} from 'zod';
 import {network} from '../lib/network';
+import {AccountDialogShell, accountDialogClass} from './AccountSection';
 import {StatusMessage} from './StatusMessage';
+import {isStepUpCancelled, useStepUp} from './StepUpDialog';
 
 interface Member {
   userId: string;
@@ -61,11 +59,28 @@ interface TeamSettingsProps {
 
 type AddMemberForm = z.infer<typeof MembershipSchemas.addMember>;
 
+const ROLE_CHOICES = [
+  {
+    value: 'MEMBER',
+    title: 'Member',
+    description: 'Works with contacts, campaigns, workflows and templates.',
+  },
+  {
+    value: 'ADMIN',
+    title: 'Admin',
+    description: 'Also manages project settings, API keys, domains, billing and the team.',
+  },
+] as const;
+
 export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSettingsProps) {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState<Member | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from the page message so an add failure shows in the dialog, not behind it.
+  const [addError, setAddError] = useState<string | null>(null);
+  // Team changes need a fresh second factor when the user has one.
+  const {run, prompt, prompting} = useStepUp();
   const [success, setSuccess] = useState<string | null>(null);
 
   const {data, mutate, isLoading} = useSWR<{success: boolean; data: Member[]}>(
@@ -86,11 +101,13 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
 
   const handleAddMember = async (values: AddMemberForm) => {
     setIsSubmitting(true);
-    setError(null);
+    setAddError(null);
     setSuccess(null);
 
     try {
-      await network.fetch<void, typeof MembershipSchemas.addMember>('POST', `/projects/${projectId}/members`, values);
+      await run(() =>
+        network.fetch<void, typeof MembershipSchemas.addMember>('POST', `/projects/${projectId}/members`, values),
+      );
       setSuccess('Member added');
       await mutate();
       form.reset();
@@ -98,11 +115,10 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
 
       setTimeout(() => setSuccess(null), 3000);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Couldn’t add that member. Check the email address and try again.');
-      }
+      if (isStepUpCancelled(err)) return;
+      setAddError(
+        err instanceof Error ? err.message : 'Couldn’t add that member. Check the email address and try again.',
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -116,13 +132,14 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
     setSuccess(null);
 
     try {
-      await network.fetch('DELETE', `/projects/${projectId}/members/${memberToRemove.userId}`);
+      await run(() => network.fetch('DELETE', `/projects/${projectId}/members/${memberToRemove.userId}`));
       setSuccess('Member removed');
       await mutate();
       setMemberToRemove(null);
 
       setTimeout(() => setSuccess(null), 3000);
     } catch (err: unknown) {
+      if (isStepUpCancelled(err)) return;
       if (err instanceof Error) {
         setError(err.message);
       } else {
@@ -138,16 +155,17 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
     setSuccess(null);
 
     try {
-      await network.fetch<void, typeof MembershipSchemas.updateRole>(
-        'PATCH',
-        `/projects/${projectId}/members/${userId}`,
-        {role: newRole},
+      await run(() =>
+        network.fetch<void, typeof MembershipSchemas.updateRole>('PATCH', `/projects/${projectId}/members/${userId}`, {
+          role: newRole,
+        }),
       );
       setSuccess('Role updated');
       await mutate();
 
       setTimeout(() => setSuccess(null), 3000);
     } catch (err: unknown) {
+      if (isStepUpCancelled(err)) return;
       if (err instanceof Error) {
         setError(err.message);
       } else {
@@ -182,7 +200,8 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
             {canManageMembers && (
               <Button
                 onClick={() => {
-                  setError(null);
+                  setAddError(null);
+                  form.reset();
                   setShowAddDialog(true);
                 }}
               >
@@ -279,81 +298,118 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
         open={showAddDialog}
         onOpenChange={open => {
           if (!open) {
-            setError(null);
+            setAddError(null);
           }
           setShowAddDialog(open);
         }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Add team member</DialogTitle>
-            <DialogDescription>
-              Add a user to this project by their email address. They must have an existing account.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent showCloseButton={false} className={cn(accountDialogClass, prompting && 'invisible')}>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleAddMember)} className="space-y-4">
-              {error && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">{error}</div>
-              )}
-              <FormField
-                control={form.control}
-                name="email"
-                render={({field}) => (
-                  <FormItem>
-                    <FormLabel>Email address</FormLabel>
-                    <FormControl>
-                      <Input type="email" placeholder="user@example.com" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="role"
-                render={({field}) => (
-                  <FormItem>
-                    <FormLabel>Role</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+            <AccountDialogShell
+              icon={UserPlus}
+              title="Add a team member"
+              description="They need a Plunk account first. Once added, they see this project when they sign in."
+              onSubmit={() => void form.handleSubmit(handleAddMember)()}
+              footer={
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setAddError(null);
+                      setShowAddDialog(false);
+                    }}
+                    disabled={isSubmitting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+                    {isSubmitting ? 'Adding…' : 'Add member'}
+                  </Button>
+                </>
+              }
+            >
+              <div className="grid gap-6">
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({field}) => (
+                    <FormItem className="space-y-1.5">
+                      <FormLabel>Email</FormLabel>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
+                        <Input
+                          type="email"
+                          autoFocus
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="name@company.com"
+                          {...field}
+                        />
                       </FormControl>
-                      <SelectContent>
-                        <SelectItemWithDescription
-                          value="MEMBER"
-                          title="Member"
-                          description="Can view and use the project"
-                        />
-                        <SelectItemWithDescription
-                          value="ADMIN"
-                          title="Admin"
-                          description="Can manage settings and members"
-                        />
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="role"
+                  render={({field}) => (
+                    <FormItem className="space-y-1.5">
+                      <FormLabel asChild>
+                        <span>Role</span>
+                      </FormLabel>
+                      <div role="radiogroup" aria-label="Role" className="grid gap-2">
+                        {ROLE_CHOICES.map(choice => {
+                          const selected = field.value === choice.value;
+                          return (
+                            <label
+                              key={choice.value}
+                              className={cn(
+                                'flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-neutral-900',
+                                selected
+                                  ? 'border-neutral-900 bg-neutral-50'
+                                  : 'border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50',
+                              )}
+                            >
+                              <input
+                                type="radio"
+                                name={field.name}
+                                value={choice.value}
+                                checked={selected}
+                                onChange={() => field.onChange(choice.value)}
+                                className="sr-only"
+                              />
+                              <span
+                                aria-hidden
+                                className={cn(
+                                  'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors',
+                                  selected ? 'border-neutral-900 bg-neutral-900' : 'border-neutral-300 bg-white',
+                                )}
+                              >
+                                <span className={cn('h-1.5 w-1.5 rounded-full bg-white', !selected && 'hidden')} />
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-sm font-medium text-neutral-900">{choice.title}</span>
+                                <span className="mt-0.5 block text-[13px] text-pretty text-neutral-500">
+                                  {choice.description}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                {addError && (
+                  <p role="alert" className="text-sm text-red-600">
+                    {addError}
+                  </p>
                 )}
-              />
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setError(null);
-                    setShowAddDialog(false);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Adding…' : 'Add Member'}
-                </Button>
-              </DialogFooter>
-            </form>
+              </div>
+            </AccountDialogShell>
           </Form>
         </DialogContent>
       </Dialog>
@@ -369,6 +425,7 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
         loadingText="Removing…"
         variant="destructive"
       />
+      {prompt}
     </div>
   );
 }

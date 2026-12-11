@@ -1,12 +1,19 @@
+import {Resolver} from 'node:dns/promises';
 import React from 'react';
 import signale from 'signale';
 import {getDomain} from 'tldts';
 import {DomainUnverifiedEmail, DomainVerifiedEmail, sendPlatformEmail} from '@plunk/email';
 import {normalizeDomain} from '@plunk/shared';
-import type {ApiKeyDomainRestriction} from '@plunk/types';
+import type {
+  ApiKeyDomainRestriction,
+  DmarcPolicy,
+  DomainAuthenticationResponse,
+  DomainCheckStatus,
+  DomainDmarc,
+} from '@plunk/types';
 import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
-import {redis, wrapRedis} from '../database/redis.js';
+import {redis, TEN_MINUTES_IN_SECONDS, wrapRedis} from '../database/redis.js';
 import {ErrorCode, HttpException} from '../exceptions/index.js';
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
@@ -14,15 +21,103 @@ import {NtfyService} from './NtfyService.js';
 import {
   deleteIdentity,
   disableFeedbackForwarding,
+  getDomainAuthentication,
   getDomainVerificationAttributes,
   verifyDomain,
 } from './SESService.js';
+
+/** SES caps identity lookups at 100 per call. */
+const SES_IDENTITY_BATCH = 100;
+
+// A short timeout: a slow nameserver should cost one unknown DMARC, not a hanging settings page.
+const resolver = new Resolver({timeout: 2500, tries: 2});
+
+function sesStatus(status: string | null): DomainCheckStatus {
+  switch (status) {
+    case null:
+      return 'off';
+    case 'Success':
+      return 'pass';
+    case 'Failed':
+    case 'TemporaryFailure':
+      return 'fail';
+    default:
+      return 'pending';
+  }
+}
+
+/** The DMARC record at `_dmarc.<host>`: null when there is none, undefined when DNS didn't answer. */
+async function dmarcRecord(host: string): Promise<Record<string, string> | null | undefined> {
+  try {
+    const records = await resolver.resolveTxt(`_dmarc.${host}`);
+    const record = records.map(chunks => chunks.join('')).find(text => /^v=DMARC1\b/i.test(text.trim()));
+    if (!record) return null;
+    return Object.fromEntries(
+      record
+        .split(';')
+        .map(tag => tag.trim().split('='))
+        .filter(([key, value]) => key && value)
+        .map(([key, value]) => [key!.trim().toLowerCase(), value!.trim().toLowerCase()]),
+    );
+  } catch (error) {
+    const code = (error as {code?: string}).code;
+    return code === 'ENOTFOUND' || code === 'ENODATA' ? null : undefined;
+  }
+}
+
+function policy(value: string | undefined): DmarcPolicy | undefined {
+  return value === 'none' || value === 'quarantine' || value === 'reject' ? value : undefined;
+}
+
+/** A subdomain without its own record falls under the root domain's, with its `sp` policy when set (RFC 7489 §6.6.3). */
+async function lookupDmarc(domain: string, root: string): Promise<DomainDmarc> {
+  const own = await dmarcRecord(domain);
+  if (own === undefined) return {status: 'unknown'};
+  if (own) return {status: 'found', policy: policy(own.p)};
+  if (root === domain) return {status: 'missing'};
+
+  const inherited = await dmarcRecord(root);
+  if (inherited === undefined) return {status: 'unknown'};
+  if (!inherited) return {status: 'missing'};
+  return {status: 'found', policy: policy(inherited.sp) ?? policy(inherited.p), inheritedFrom: root};
+}
 
 export class DomainService {
   public static async id(id: string) {
     return wrapRedis(Keys.Domain.id(id), async () => {
       return prisma.domain.findUnique({where: {id}});
     });
+  }
+
+  /** How each of a project's domains authenticates. Cached briefly: DNS changes take minutes to land anyway. */
+  public static async getAuthentication(projectId: string): Promise<DomainAuthenticationResponse> {
+    return wrapRedis(
+      Keys.Domain.authentication(projectId),
+      async () => {
+        const domains = await this.getProjectDomains(projectId);
+        const ses = new Map<string, {dkim: string; mailFrom: string | null}>();
+        for (let i = 0; i < domains.length; i += SES_IDENTITY_BATCH) {
+          const batch = await getDomainAuthentication(domains.slice(i, i + SES_IDENTITY_BATCH).map(d => d.domain));
+          batch.forEach((value, key) => ses.set(key.toLowerCase(), value));
+        }
+
+        const entries = await Promise.all(
+          domains.map(async domain => {
+            const identity = ses.get(domain.domain.toLowerCase());
+            return [
+              domain.id,
+              {
+                dkim: identity ? sesStatus(identity.dkim) : 'off',
+                mailFrom: identity ? sesStatus(identity.mailFrom) : 'off',
+                dmarc: await lookupDmarc(domain.domain, this.rootDomain(domain.domain)),
+              },
+            ] as const;
+          }),
+        );
+        return Object.fromEntries(entries);
+      },
+      TEN_MINUTES_IN_SECONDS,
+    );
   }
 
   public static async getProjectDomains(projectId: string) {

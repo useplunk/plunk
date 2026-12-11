@@ -1,3 +1,4 @@
+import {Resolver} from 'node:dns/promises';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {DomainService} from '../DomainService.js';
@@ -588,6 +589,70 @@ describe('DomainService', () => {
       await expect(factories.createDomain({projectId: project.id, domain: 'Example.com'})).rejects.toThrow(
         /domains_domain_lowercase/,
       );
+    });
+  });
+
+  describe('getAuthentication', () => {
+    function dnsError(code: string) {
+      return Object.assign(new Error(code), {code});
+    }
+
+    /** Answers TXT lookups from a fixed zone; any other name doesn't exist. */
+    function zone(records: Record<string, string[][] | Error>) {
+      vi.spyOn(Resolver.prototype, 'resolveTxt').mockImplementation(async (host: string) => {
+        const answer = records[host];
+        if (answer instanceof Error) throw answer;
+        if (!answer) throw dnsError('ENOTFOUND');
+        return answer;
+      });
+    }
+
+    async function projectWith(...domains: string[]) {
+      const {project} = await factories.createUserWithProject();
+      const created = [];
+      for (const domain of domains) {
+        created.push(await prisma.domain.create({data: {projectId: project.id, domain, verified: true}}));
+      }
+      return {projectId: project.id, ids: created.map(d => d.id)};
+    }
+
+    it('maps SES statuses and reads the DMARC policy, joining split TXT strings', async () => {
+      vi.spyOn(SESService, 'getDomainAuthentication').mockResolvedValue(
+        new Map([
+          ['good.com', {dkim: 'Success', mailFrom: 'Success'}],
+          ['half.com', {dkim: 'Failed', mailFrom: null}],
+        ]),
+      );
+      zone({
+        '_dmarc.good.com': [['v=spf1 -all'], ['v=DMARC1; p=Quar', 'antine; rua=mailto:d@good.com']],
+      });
+      const {projectId, ids} = await projectWith('good.com', 'half.com');
+
+      const result = await DomainService.getAuthentication(projectId);
+
+      expect(result[ids[0]!]).toEqual({dkim: 'pass', mailFrom: 'pass', dmarc: {status: 'found', policy: 'quarantine'}});
+      expect(result[ids[1]!]).toEqual({dkim: 'fail', mailFrom: 'off', dmarc: {status: 'missing'}});
+    });
+
+    it("falls back to the root domain's record, preferring its subdomain policy", async () => {
+      vi.spyOn(SESService, 'getDomainAuthentication').mockResolvedValue(new Map());
+      zone({'_dmarc.acme.co.uk': [['v=DMARC1; p=reject; sp=none']]});
+      const {projectId, ids} = await projectWith('mail.acme.co.uk');
+
+      const result = await DomainService.getAuthentication(projectId);
+
+      expect(result[ids[0]!]?.dmarc).toEqual({status: 'found', policy: 'none', inheritedFrom: 'acme.co.uk'});
+      expect(result[ids[0]!]?.dkim).toBe('off');
+    });
+
+    it('reports an unanswered lookup as unknown rather than missing', async () => {
+      vi.spyOn(SESService, 'getDomainAuthentication').mockResolvedValue(new Map());
+      zone({'_dmarc.slow.com': dnsError('ETIMEOUT')});
+      const {projectId, ids} = await projectWith('slow.com');
+
+      const result = await DomainService.getAuthentication(projectId);
+
+      expect(result[ids[0]!]?.dmarc).toEqual({status: 'unknown'});
     });
   });
 });

@@ -1,5 +1,6 @@
 import type {Domain} from '@plunk/db';
 import {DomainSchemas} from '@plunk/shared';
+import type {DomainAuthenticationResponse} from '@plunk/types';
 import useSWR from 'swr';
 
 import {network} from '../network';
@@ -50,4 +51,13 @@ export function useRemoveDomain() {
   };
 
   return {removeDomain};
+}
+
+export function useDomainAuthentication(projectId: string | undefined, enabled: boolean) {
+  const {data, error} = useSWR<DomainAuthenticationResponse>(
+    projectId && enabled ? `/domains/project/${projectId}/authentication` : null,
+    {revalidateOnFocus: false},
+  );
+
+  return {authentication: data, error};
 }

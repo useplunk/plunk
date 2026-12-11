@@ -29,6 +29,20 @@ export class Domains {
   }
 
   /**
+   * DKIM, MAIL FROM and DMARC status of every domain in a project
+   */
+  @Get('project/:projectId/authentication')
+  @Middleware([requireAuth, requirePermission('domains', 'read'), requireEmailVerified])
+  @CatchAsync
+  public async getProjectAuthentication(_req: Request, res: Response, _next: NextFunction) {
+    const auth = res.locals.auth;
+
+    const authentication = await DomainService.getAuthentication(auth.projectId!);
+
+    return res.status(200).json(authentication);
+  }
+
+  /**
    * Add a new domain to a project
    */
   @Post('')
@@ -86,7 +100,7 @@ export class Domains {
     try {
       const newDomain = await DomainService.addDomain(projectId, domain);
 
-      await redis.del(Keys.Domain.project(projectId));
+      await redis.del(Keys.Domain.project(projectId), Keys.Domain.authentication(projectId));
 
       return res.status(201).json(newDomain);
     } catch (error) {
@@ -117,7 +131,7 @@ export class Domains {
 
     // The check may have changed the stored status
     await redis.del(Keys.Domain.id(id));
-    await redis.del(Keys.Domain.project(domain.projectId));
+    await redis.del(Keys.Domain.project(domain.projectId), Keys.Domain.authentication(domain.projectId));
 
     return res.status(200).json(verificationStatus);
   }
@@ -154,7 +168,7 @@ export class Domains {
     await DomainService.removeDomain(id);
 
     await redis.del(Keys.Domain.id(id));
-    await redis.del(Keys.Domain.project(domain.projectId));
+    await redis.del(Keys.Domain.project(domain.projectId), Keys.Domain.authentication(domain.projectId));
 
     return res.status(200).json({success: true});
   }
