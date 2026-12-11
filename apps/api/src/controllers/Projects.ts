@@ -12,6 +12,7 @@ import {dashboardOnly, requirePermission} from '../middleware/permissions.js';
 import {requireRecentStepUp} from '../middleware/stepUp.js';
 import type {Actor} from '../services/ApiKeyService.js';
 import {ApiKeyService} from '../services/ApiKeyService.js';
+import {DeliverabilityService} from '../services/DeliverabilityService.js';
 import {Keys} from '../services/keys.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {SecurityNoticeService} from '../services/SecurityNoticeService.js';
@@ -114,6 +115,38 @@ export class Projects {
       success: true,
       data: metrics,
     });
+  }
+
+  /**
+   * Why the project's email didn't arrive over the last 30 days, grouped by cause
+   * GET /projects/:id/security/deliverability
+   */
+  @Get(':id/security/deliverability')
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
+  @CatchAsync
+  private async getDeliverability(req: Request, res: Response, _next: NextFunction) {
+    const auth = res.locals.auth;
+    const {id} = UtilitySchemas.id.parse(req.params);
+
+    await MembershipService.requireAccess(auth.userId!, id);
+
+    return res.json({success: true, data: await DeliverabilityService.getInsights(id)});
+  }
+
+  /**
+   * Unsubscribe contacts that keep bouncing for a full mailbox or an unreachable domain
+   * POST /projects/:id/security/deliverability/unsubscribe-repeat-bounces
+   */
+  @Post(':id/security/deliverability/unsubscribe-repeat-bounces')
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
+  @CatchAsync
+  private async unsubscribeRepeatBounces(req: Request, res: Response, _next: NextFunction) {
+    const auth = res.locals.auth;
+    const {id} = UtilitySchemas.id.parse(req.params);
+
+    await MembershipService.requireAccess(auth.userId!, id);
+
+    return res.json({success: true, data: await DeliverabilityService.unsubscribeRepeatSoftBounces(id)});
   }
 
   /**

@@ -73,6 +73,9 @@ export const Keys = {
     rates(projectId: string): string {
       return `security:${projectId}:rates`;
     },
+    deliverability(projectId: string): string {
+      return `security:${projectId}:deliverability`;
+    },
     /**
      * Hash of `sent`, `bounces` and `complaints` for one project in one clock hour (`hour` is
      * epoch hours). Survives deletion of the Email rows the rates are otherwise counted from.

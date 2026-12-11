@@ -656,11 +656,11 @@ export default function Settings() {
 
             <TabsContent value="security">
               {securityMetrics ? (
-                <SecuritySettings metrics={securityMetrics} isLoading={isLoadingSecurityMetrics} />
+                <SecuritySettings projectId={activeProject.id} metrics={securityMetrics} />
               ) : (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Security overview</CardTitle>
+                    <CardTitle>Sending health</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <p className="text-sm text-neutral-500">
