@@ -29,19 +29,17 @@ export function CardVerificationFailedEmail({
           We couldn&apos;t verify your card
         </Heading>
 
-        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+        <Text className="mb-4 mt-0 text-base leading-relaxed text-gray-600">
           Sending is paused for <strong className="font-medium text-gray-900">{projectName}</strong>.{' '}
           {variant === 'declined'
             ? 'Your card declined the charge we use to confirm it can be billed automatically each month.'
             : 'Your bank didn’t approve the charge we use to confirm your card can be billed automatically each month. It may want you to confirm the payment, or the card may be temporarily unable to pay.'}
         </Text>
 
-        <Section className="mb-8 rounded-lg bg-red-50 px-6 py-4" style={{border: '1px solid #fca5a5'}}>
-          <Text className="mb-0 mt-0 text-sm leading-relaxed text-red-900">
-            Nothing was collected. Update your card and we&apos;ll verify it straight away — sending resumes as soon
-            as it passes.
-          </Text>
-        </Section>
+        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+          Nothing was collected. Update your card and we&apos;ll verify it straight away — sending resumes as soon as
+          it passes.
+        </Text>
 
         <Heading className="mb-4 mt-0 text-lg font-semibold text-gray-900">Why this happens</Heading>
 

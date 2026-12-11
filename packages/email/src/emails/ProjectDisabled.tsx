@@ -1,5 +1,7 @@
 import {Heading, Link, Section, Text} from '@react-email/components';
 import * as React from 'react';
+import type {DetailRow} from '../common/Details';
+import {Details} from '../common/Details';
 import {EmailLayout} from '../common/EmailLayout';
 import {Footer} from '../common/Footer';
 import {Header} from '../common/Header';
@@ -45,22 +47,12 @@ const METRIC_COPY = {
   },
 } as const;
 
-function RateRow({
-  period,
-  metric,
-  rates,
-}: {
-  period: string;
-  metric: 'bounce' | 'complaint';
-  rates: ProjectDisabledRates;
-}) {
+function rateRow(period: string, metric: 'bounce' | 'complaint', rates: ProjectDisabledRates): DetailRow {
   const copy = METRIC_COPY[metric];
-  return (
-    <Text className="mb-0 mt-0 text-sm leading-relaxed text-red-900">
-      {period}: <strong className="font-medium">{copy.rate(rates)}</strong> ({copy.count(rates).toLocaleString()}{' '}
-      {copy.noun} out of {rates.total.toLocaleString()} emails)
-    </Text>
-  );
+  return {
+    label: `${copy.label}, ${period}`,
+    value: `${copy.rate(rates)} (${copy.count(rates).toLocaleString()} of ${rates.total.toLocaleString()})`,
+  };
 }
 
 export function ProjectDisabledEmail({
@@ -89,15 +81,14 @@ export function ProjectDisabledEmail({
             cancelled.
           </Text>
 
-          {metrics.map(metric => (
-            <Section key={metric} className="mb-4 rounded-lg bg-red-50 px-6 py-4" style={{border: '1px solid #fca5a5'}}>
-              <Text className="mb-2 mt-0 text-sm font-medium text-red-900">{METRIC_COPY[metric].label}</Text>
-              <RateRow period="Last 7 days" metric={metric} rates={sevenDay} />
-              <RateRow period="All time" metric={metric} rates={allTime} />
-            </Section>
-          ))}
+          <Details
+            rows={metrics.flatMap(metric => [
+              rateRow('last 7 days', metric, sevenDay),
+              rateRow('all time', metric, allTime),
+            ])}
+          />
 
-          <Text className="mb-8 mt-4 text-sm leading-relaxed text-gray-600">
+          <Text className="mb-8 mt-0 text-sm leading-relaxed text-gray-600">
             High bounce and complaint rates harm deliverability for every sender on our platform, so we pause sending
             when they get too high. You can follow these numbers on the security tab of your project settings.
           </Text>
@@ -156,21 +147,19 @@ export function ProjectDisabledEmail({
       <Section className="px-8 pb-10 pt-10">
         <Heading className="mb-2 mt-0 text-2xl font-semibold tracking-tight text-gray-900">Project disabled</Heading>
 
-        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+        <Text className="mb-4 mt-0 text-base leading-relaxed text-gray-600">
           Your project <strong className="font-medium text-gray-900">{projectName}</strong> has been disabled. All
           scheduled campaigns and workflows have been cancelled.
         </Text>
 
-        <Section className="mb-8 rounded-lg bg-red-50 px-6 py-4" style={{border: '1px solid #fca5a5'}}>
-          <Text className="mb-0 mt-0 text-sm leading-relaxed text-red-900">
-            Our automated screening flagged email sent from this project as likely phishing or fraud, which our{' '}
-            <Link href={`${landingUrl}/terms#acceptable-use`} className="text-red-900 underline">
-              Terms of Service
-            </Link>{' '}
-            do not allow (section 4.3). The project was disabled automatically, without a manual check, to protect
-            recipients.
-          </Text>
-        </Section>
+        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+          Our automated screening flagged email sent from this project as likely phishing or fraud, which our{' '}
+          <Link href={`${landingUrl}/terms#acceptable-use`} className="text-gray-900 underline">
+            Terms of Service
+          </Link>{' '}
+          do not allow (section 4.3). The project was disabled automatically, without a manual check, to protect
+          recipients.
+        </Text>
 
         <Heading className="mb-4 mt-0 text-lg font-semibold text-gray-900">Next steps</Heading>
 

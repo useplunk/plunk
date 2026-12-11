@@ -1,8 +1,10 @@
 import {Heading, Link, Section, Text} from '@react-email/components';
 import * as React from 'react';
+import {Details} from '../common/Details';
 import {EmailLayout} from '../common/EmailLayout';
 import {Footer} from '../common/Footer';
 import {Header} from '../common/Header';
+import {Note} from '../common/Note';
 
 export type ProjectSecurityEvent =
   | 'api-key-created'
@@ -78,13 +80,7 @@ export function ProjectSecurityNoticeEmail(props: ProjectSecurityNoticeEmailProp
         <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">{body}</Text>
 
         {event === 'api-keys-expiring' && expiring.length > 0 && (
-          <Section className="mb-8 rounded-lg bg-gray-50 px-6 py-4" style={{border: '1px solid #e5e7eb'}}>
-            {expiring.map(key => (
-              <Text key={key.name + key.expiresOn} className="mb-1 mt-0 text-sm leading-relaxed text-gray-700">
-                {key.name}: expires {key.expiresOn}
-              </Text>
-            ))}
-          </Section>
+          <Details rows={expiring.map(key => ({label: key.name, value: `Expires ${key.expiresOn}`}))} />
         )}
 
         <Section className="mb-8">
@@ -97,12 +93,10 @@ export function ProjectSecurityNoticeEmail(props: ProjectSecurityNoticeEmailProp
         </Section>
 
         {event !== 'api-keys-expiring' && (
-          <Section className="mb-8 rounded-lg bg-amber-50 px-6 py-4" style={{border: '1px solid #fbbf24'}}>
-            <Text className="mb-0 mt-0 text-sm leading-relaxed text-amber-900">
-              If you don't recognise this change, revoke the key or remove the member, and ask everyone with access to
-              reset their password.
-            </Text>
-          </Section>
+          <Note>
+            If you don&apos;t recognise this change, revoke the key or remove the member, and ask everyone with access
+            to reset their password.
+          </Note>
         )}
       </Section>
 

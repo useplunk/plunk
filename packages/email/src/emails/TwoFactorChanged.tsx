@@ -3,6 +3,7 @@ import * as React from 'react';
 import {EmailLayout} from '../common/EmailLayout';
 import {Footer} from '../common/Footer';
 import {Header} from '../common/Header';
+import {Note} from '../common/Note';
 
 type TwoFactorEvent =
   | 'enabled'
@@ -53,6 +54,7 @@ export function TwoFactorChangedEmail({
   landingUrl = 'https://www.useplunk.com',
 }: TwoFactorChangedEmailProps) {
   const {heading, body} = COPY[event];
+  const showCodes = event === 'recovery-code-used' || event === 'recovery-code-used-to-confirm';
 
   return (
     <EmailLayout>
@@ -61,16 +63,14 @@ export function TwoFactorChangedEmail({
       <Section className="px-8 pb-10 pt-10">
         <Heading className="mb-2 mt-0 text-2xl font-semibold tracking-tight text-gray-900">{heading}</Heading>
 
-        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">{body}</Text>
+        <Text className={`${showCodes ? 'mb-4' : 'mb-8'} mt-0 text-base leading-relaxed text-gray-600`}>{body}</Text>
 
-        {(event === 'recovery-code-used' || event === 'recovery-code-used-to-confirm') && (
-          <Section className="mb-8 rounded-lg bg-gray-50 px-6 py-4" style={{border: '1px solid #e5e7eb'}}>
-            <Text className="mb-0 mt-0 text-sm leading-relaxed text-gray-700">
-              {recoveryCodesRemaining === 0
-                ? 'You have no recovery codes left. Create new ones from your account page.'
-                : `You have ${recoveryCodesRemaining} recovery ${recoveryCodesRemaining === 1 ? 'code' : 'codes'} left. If you lost your phone, set up your authenticator app again from your account page.`}
-            </Text>
-          </Section>
+        {showCodes && (
+          <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+            {recoveryCodesRemaining === 0
+              ? 'You have no recovery codes left. Create new ones from your account page.'
+              : `You have ${recoveryCodesRemaining} recovery ${recoveryCodesRemaining === 1 ? 'code' : 'codes'} left. If you lost your phone, set up your authenticator app again from your account page.`}
+          </Text>
         )}
 
         <Section className="mb-8">
@@ -82,11 +82,9 @@ export function TwoFactorChangedEmail({
           </Link>
         </Section>
 
-        <Section className="mb-8 rounded-lg bg-amber-50 px-6 py-4" style={{border: '1px solid #fbbf24'}}>
-          <Text className="mb-0 mt-0 text-sm leading-relaxed text-amber-900">
-            If this wasn't you, someone else may know your password. Reset it right away from the Plunk login page.
-          </Text>
-        </Section>
+        <Note>
+          If this wasn&apos;t you, someone else may know your password. Reset it right away from the Plunk login page.
+        </Note>
       </Section>
 
       <Footer landingUrl={landingUrl} />

@@ -3,6 +3,7 @@ import * as React from 'react';
 import {EmailLayout} from '../common/EmailLayout';
 import {Footer} from '../common/Footer';
 import {Header} from '../common/Header';
+import {Note} from '../common/Note';
 
 interface PasswordResetEmailProps {
   email: string;
@@ -35,18 +36,17 @@ export function PasswordResetEmail({
           </Link>
         </Section>
 
-        <Section className="mb-8 rounded-lg bg-amber-50 px-6 py-4" style={{border: '1px solid #fbbf24'}}>
-          <Text className="mb-0 mt-0 text-sm leading-relaxed text-amber-900">
-            This link will expire in 1 hour. If you didn't request a password reset, you can safely ignore this email.
-          </Text>
-        </Section>
-
-        <Section className="mb-8 rounded-lg bg-gray-50 px-6 py-4" style={{border: '1px solid #e5e7eb'}}>
-          <Text className="mb-2 mt-0 text-xs font-medium uppercase tracking-wider text-gray-500">
-            Or copy this link
-          </Text>
-          <Text className="mb-0 mt-0 break-all text-sm text-gray-600">{resetUrl}</Text>
-        </Section>
+        <Note>
+          <>
+            This link will expire in 1 hour. If you didn&apos;t request a password reset, you can safely ignore this
+            email.
+          </>
+          <>
+            Or copy this link into your browser:
+            <br />
+            <span className="break-all text-gray-700">{resetUrl}</span>
+          </>
+        </Note>
       </Section>
 
       <Footer landingUrl={landingUrl} />
