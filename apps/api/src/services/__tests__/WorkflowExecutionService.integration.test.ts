@@ -1133,7 +1133,7 @@ describe('WorkflowExecutionService - Integration Tests', () => {
           config: toPrismaJson({
             field: 'event.opens',
             operator: 'greaterThan',
-            value: '3',
+            value: 3,
           }),
         },
       });

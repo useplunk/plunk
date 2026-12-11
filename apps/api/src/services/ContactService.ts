@@ -1,10 +1,10 @@
 import {type Contact, Prisma} from '@plunk/db';
+import {conditionFilters} from '@plunk/shared';
 import type {
   BulkContactActionSelector,
   ContactSubscriptionStatus,
   CursorPaginatedResponse,
   FilterCondition,
-  FilterGroup,
   SnoozeDuration,
 } from '@plunk/types';
 import {toPrismaJson} from '@plunk/types';
@@ -840,7 +840,7 @@ export class ContactService {
 
     const usedInSegments = segments.filter(segment => {
       const condition = segment.condition as FilterCondition | null;
-      return this.fieldUsedInCondition(field, condition);
+      return conditionFilters(condition).some(filter => filter.field === field);
     });
 
     // Campaigns are not checked for field usage yet, so this is always empty
@@ -1011,42 +1011,6 @@ export class ContactService {
     });
 
     return {deleted: result.count};
-  }
-
-  private static fieldUsedInCondition(field: string, condition: FilterCondition | null): boolean {
-    if (!condition || typeof condition !== 'object') {
-      return false;
-    }
-
-    if (Array.isArray(condition.groups)) {
-      for (const group of condition.groups) {
-        if (this.fieldUsedInGroup(field, group)) {
-          return true;
-        }
-      }
-    }
-
-    return false;
-  }
-
-  private static fieldUsedInGroup(field: string, group: FilterGroup): boolean {
-    if (!group || typeof group !== 'object') {
-      return false;
-    }
-
-    if (Array.isArray(group.filters)) {
-      for (const filter of group.filters) {
-        if (filter.field === field) {
-          return true;
-        }
-      }
-    }
-
-    if (group.conditions) {
-      return this.fieldUsedInCondition(field, group.conditions);
-    }
-
-    return false;
   }
 
   /**

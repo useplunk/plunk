@@ -9,7 +9,13 @@ import type {
 } from '@plunk/db';
 import {StepExecutionStatus, WorkflowExecutionStatus} from '@plunk/db';
 import {toPrismaJson} from '@plunk/types';
-import {renderTemplate, WorkflowStepConfigSchemas} from '@plunk/shared';
+import {
+  type ComparisonOperator,
+  durationToMs,
+  matchesCondition,
+  renderTemplate,
+  WorkflowStepConfigSchemas,
+} from '@plunk/shared';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import signale from 'signale';
@@ -651,21 +657,7 @@ export class WorkflowExecutionService {
   ): Promise<StepResult> {
     const {amount, unit} = WorkflowStepConfigSchemas.delay.parse(config);
 
-    let delayMs = 0;
-
-    switch (unit) {
-      case 'minutes':
-        delayMs = amount * 60 * 1000;
-        break;
-      case 'hours':
-        delayMs = amount * 60 * 60 * 1000;
-        break;
-      case 'days':
-        delayMs = amount * 24 * 60 * 60 * 1000;
-        break;
-      default:
-        throw new Error(`Unknown delay unit: ${unit}`);
-    }
+    const delayMs = durationToMs(amount, unit);
 
     const resumeAt = new Date(Date.now() + delayMs);
 
@@ -766,7 +758,7 @@ export class WorkflowExecutionService {
       const actualValue = resolveField(parsed.field, fieldData);
 
       for (const branch of parsed.branches) {
-        if (this.evaluateCondition(actualValue, branch.operator, branch.value)) {
+        if (this.evaluateCondition(parsed.field, actualValue, branch.operator, branch.value)) {
           return {
             field: parsed.field,
             mode: 'multi',
@@ -792,7 +784,7 @@ export class WorkflowExecutionService {
     const operator = 'operator' in parsed ? parsed.operator : 'equals';
     const value = 'value' in parsed ? parsed.value : undefined;
     const actualValue = resolveField(field, fieldData);
-    const result = this.evaluateCondition(actualValue, operator, value);
+    const result = this.evaluateCondition(field, actualValue, operator, value);
 
     return {
       field,
@@ -1306,62 +1298,14 @@ export class WorkflowExecutionService {
     return renderTemplate(template, variables);
   }
 
-  private static evaluateCondition(actualValue: unknown, operator: string, expectedValue: unknown): boolean {
-    switch (operator) {
-      case 'equals':
-        // equals can match null/undefined if expectedValue is also null/undefined
-        return actualValue === expectedValue;
-      case 'notEquals':
-        // Match SegmentService behavior: only match when field exists and is not equal
-        // Missing fields (undefined/null) do NOT match
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return actualValue !== expectedValue;
-      case 'contains':
-        // Return false if the value doesn't exist (undefined/null)
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return String(actualValue).includes(String(expectedValue));
-      case 'notContains':
-        // Match SegmentService behavior: only match when field exists and doesn't contain substring
-        // Missing fields (undefined/null) do NOT match
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return !String(actualValue).includes(String(expectedValue));
-      case 'greaterThan':
-        // Numeric comparisons require field to exist
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return Number(actualValue) > Number(expectedValue);
-      case 'lessThan':
-        // Numeric comparisons require field to exist
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return Number(actualValue) < Number(expectedValue);
-      case 'greaterThanOrEqual':
-        // Numeric comparisons require field to exist
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return Number(actualValue) >= Number(expectedValue);
-      case 'lessThanOrEqual':
-        // Numeric comparisons require field to exist
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return Number(actualValue) <= Number(expectedValue);
-      case 'exists':
-        return actualValue !== undefined && actualValue !== null;
-      case 'notExists':
-        return actualValue === undefined || actualValue === null;
-      default:
-        throw new Error(`Unknown operator: ${operator}`);
-    }
+  /** Segment rules (see @plunk/shared operators.ts); the email column compares without case */
+  private static evaluateCondition(
+    field: string,
+    actualValue: unknown,
+    operator: ComparisonOperator,
+    expectedValue: unknown,
+  ): boolean {
+    return matchesCondition(actualValue, operator, expectedValue, {caseInsensitive: field === 'contact.email'});
   }
 
   private static evaluateTransitionCondition(

@@ -12,6 +12,7 @@ import {
   parseDuration,
 } from '../delivery.js';
 import {normalizeDomain} from '../domain.js';
+import {DURATION_UNITS, durationToMs, SEGMENT_OPERATORS, WORKFLOW_CONDITION_OPERATORS} from '../operators.js';
 
 const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null(), z.date()]);
 type Literal = z.infer<typeof literalSchema>;
@@ -174,29 +175,9 @@ export const ContactSchemas = {
 
 const segmentFilterSchema = z.object({
   field: z.string().min(1),
-  operator: z.enum([
-    'equals',
-    'notEquals',
-    'contains',
-    'notContains',
-    'greaterThan',
-    'lessThan',
-    'greaterThanOrEqual',
-    'lessThanOrEqual',
-    'exists',
-    'notExists',
-    'within',
-    'olderThan',
-    'triggered',
-    'triggeredWithin',
-    'triggeredOlderThan',
-    'notTriggered',
-    'notTriggeredWithin',
-    'memberOfSegment',
-    'notMemberOfSegment',
-  ]),
+  operator: z.enum(SEGMENT_OPERATORS),
   value: z.any().optional(),
-  unit: z.enum(['days', 'hours', 'minutes']).optional(),
+  unit: z.enum(DURATION_UNITS).optional(),
 });
 
 const filterGroupSchema: z.ZodType<FilterGroup> = z.lazy(() =>
@@ -363,20 +344,9 @@ export const WorkflowStepConfigSchemas = {
   delay: z
     .object({
       amount: z.number().positive(),
-      unit: z.enum(['minutes', 'hours', 'days']),
+      unit: z.enum(DURATION_UNITS),
     })
-    .refine(
-      data => {
-        const maxMinutes = 365 * 24 * 60;
-        const maxHours = 365 * 24;
-        const maxDays = 365;
-
-        if (data.unit === 'minutes') return data.amount <= maxMinutes;
-        if (data.unit === 'hours') return data.amount <= maxHours;
-        if (data.unit === 'days') return data.amount <= maxDays;
-        return true;
-      },
-      {
+    .refine(data => durationToMs(data.amount, data.unit) <= durationToMs(365, 'days'), {
         message: 'Delay cannot exceed 365 days',
       },
     ),
@@ -389,18 +359,7 @@ export const WorkflowStepConfigSchemas = {
     // Legacy binary condition (if/else)
     z.object({
       field: z.string().min(1),
-      operator: z.enum([
-        'equals',
-        'notEquals',
-        'contains',
-        'notContains',
-        'greaterThan',
-        'lessThan',
-        'greaterThanOrEqual',
-        'lessThanOrEqual',
-        'exists',
-        'notExists',
-      ]),
+      operator: z.enum(WORKFLOW_CONDITION_OPERATORS),
       value: z.any().optional(),
     }),
     // Multi-branch condition (switch/case)
@@ -412,18 +371,7 @@ export const WorkflowStepConfigSchemas = {
           z.object({
             id: z.string().min(1),
             name: z.string().min(1),
-            operator: z.enum([
-              'equals',
-              'notEquals',
-              'contains',
-              'notContains',
-              'greaterThan',
-              'lessThan',
-              'greaterThanOrEqual',
-              'lessThanOrEqual',
-              'exists',
-              'notExists',
-            ]),
+            operator: z.enum(WORKFLOW_CONDITION_OPERATORS),
             value: z.any().optional(),
           }),
         )

@@ -1,6 +1,7 @@
 import type {Event} from '@plunk/db';
 import {Prisma} from '@plunk/db';
-import type {FilterCondition, FilterGroup} from '@plunk/types';
+import {conditionFilters} from '@plunk/shared';
+import type {FilterCondition} from '@plunk/types';
 import {toPrismaJson} from '@plunk/types';
 
 import {prisma} from '../database/prisma.js';
@@ -164,7 +165,7 @@ export class EventService {
 
     const usedInSegments = segments.filter(segment => {
       const condition = segment.condition as FilterCondition | null;
-      return this.eventUsedInCondition(eventName, condition);
+      return conditionFilters(condition).some(filter => filter.field === `event.${eventName}`);
     });
 
     const workflows = await prisma.workflow.findMany({
@@ -279,43 +280,6 @@ export class EventService {
 
     if (eventName.startsWith('segment.') && (eventName.endsWith('.entry') || eventName.endsWith('.exit'))) {
       return true;
-    }
-
-    return false;
-  }
-
-  private static eventUsedInCondition(eventName: string, condition: FilterCondition | null): boolean {
-    if (!condition || typeof condition !== 'object') {
-      return false;
-    }
-
-    if (Array.isArray(condition.groups)) {
-      for (const group of condition.groups) {
-        if (this.eventUsedInGroup(eventName, group)) {
-          return true;
-        }
-      }
-    }
-
-    return false;
-  }
-
-  private static eventUsedInGroup(eventName: string, group: FilterGroup): boolean {
-    if (!group || typeof group !== 'object') {
-      return false;
-    }
-
-    if (Array.isArray(group.filters)) {
-      for (const filter of group.filters) {
-        // Event filters use field name like "event.eventName"
-        if (filter.field === `event.${eventName}`) {
-          return true;
-        }
-      }
-    }
-
-    if (group.conditions) {
-      return this.eventUsedInCondition(eventName, group.conditions);
     }
 
     return false;

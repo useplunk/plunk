@@ -1,6 +1,18 @@
 import {type Contact, Prisma, type Segment} from '@plunk/db';
 import type {FilterCondition, FilterGroup, PaginatedResponse, SegmentFilter, SegmentType} from '@plunk/types';
-import {fromPrismaJson, toPrismaJson} from '@plunk/types';
+import {fromPrismaJson, fromPrismaJsonOptional, toPrismaJson} from '@plunk/types';
+import {
+  conditionFilters,
+  dayRange,
+  DURATION_OPERATORS,
+  DURATION_UNITS,
+  type DurationUnit,
+  durationToMs,
+  MEMBERSHIP_OPERATORS,
+  ORDERING_OPERATORS,
+  SEGMENT_OPERATORS,
+  VALUELESS_OPERATORS,
+} from '@plunk/shared';
 import signale from 'signale';
 
 import {prisma} from '../database/prisma.js';
@@ -221,6 +233,22 @@ export class SegmentService {
       throw new HttpException(
         409,
         `Cannot delete segment: it is currently used in ${campaignsUsingSegment} active campaign(s). Remove it from campaigns first or wait for them to complete.`,
+      );
+    }
+
+    // A segment filtered on this one would fail every query once it is gone
+    const otherSegments = await prisma.segment.findMany({
+      where: {projectId, id: {not: segmentId}},
+      select: {name: true, condition: true},
+    });
+    const referencing = otherSegments.filter(other =>
+      this.getReferencedSegmentIds(fromPrismaJsonOptional<FilterCondition>(other.condition)).has(segmentId),
+    );
+
+    if (referencing.length > 0) {
+      throw new HttpException(
+        409,
+        `Cannot delete segment: it is used in the filters of ${referencing.map(other => `"${other.name}"`).join(', ')}. Remove it from those segments first.`,
       );
     }
 
@@ -670,24 +698,13 @@ export class SegmentService {
     }
   }
 
-  /**
-   * Collect all segment IDs directly referenced in a condition (non-recursive DB lookup)
-   */
-  private static getReferencedSegmentIds(condition: FilterCondition): Set<string> {
-    const ids = new Set<string>();
-    for (const group of condition.groups) {
-      for (const filter of group.filters) {
-        if (filter.field.startsWith('segment.')) {
-          ids.add(filter.field.substring(8));
-        }
-      }
-      if (group.conditions) {
-        for (const id of this.getReferencedSegmentIds(group.conditions)) {
-          ids.add(id);
-        }
-      }
-    }
-    return ids;
+  /** The segment ids a condition references directly (`segment.<id>` fields) */
+  private static getReferencedSegmentIds(condition: FilterCondition | null | undefined): Set<string> {
+    return new Set(
+      conditionFilters(condition)
+        .filter(filter => filter.field.startsWith('segment.'))
+        .map(filter => filter.field.substring('segment.'.length)),
+    );
   }
 
   public static validateCondition(condition: FilterCondition): void {
@@ -759,61 +776,24 @@ export class SegmentService {
       throw new HttpException(400, 'Filter operator is required');
     }
 
-    const validOperators = [
-      'equals',
-      'notEquals',
-      'contains',
-      'notContains',
-      'greaterThan',
-      'lessThan',
-      'greaterThanOrEqual',
-      'lessThanOrEqual',
-      'exists',
-      'notExists',
-      'within',
-      'olderThan',
-      'triggered',
-      'triggeredWithin',
-      'triggeredOlderThan',
-      'notTriggered',
-      'notTriggeredWithin',
-      'memberOfSegment',
-      'notMemberOfSegment',
-    ];
-
-    if (!validOperators.includes(filter.operator)) {
+    const operator = filter.operator as (typeof SEGMENT_OPERATORS)[number];
+    if (!SEGMENT_OPERATORS.includes(operator)) {
       throw new HttpException(400, `Invalid operator: ${filter.operator}`);
     }
 
     // Segment membership operators use the segmentId encoded in the field name, no separate value needed
-    if (filter.operator === 'memberOfSegment' || filter.operator === 'notMemberOfSegment') {
+    if ((MEMBERSHIP_OPERATORS as readonly string[]).includes(operator)) {
       if (!filter.field.startsWith('segment.')) {
         throw new HttpException(400, 'memberOfSegment/notMemberOfSegment operators require a segment field (segment.<id>)');
       }
       return;
     }
 
-    const operatorsNeedingValue = [
-      'equals',
-      'notEquals',
-      'contains',
-      'notContains',
-      'greaterThan',
-      'lessThan',
-      'greaterThanOrEqual',
-      'lessThanOrEqual',
-      'within',
-      'olderThan',
-      'triggeredWithin',
-      'triggeredOlderThan',
-      'notTriggeredWithin',
-    ];
-
-    if (operatorsNeedingValue.includes(filter.operator) && filter.value === undefined) {
+    if (!VALUELESS_OPERATORS.includes(operator) && filter.value === undefined) {
       throw new HttpException(400, `Operator "${filter.operator}" requires a value`);
     }
 
-    if (['within', 'triggeredWithin', 'olderThan', 'triggeredOlderThan', 'notTriggeredWithin'].includes(filter.operator) && !filter.unit) {
+    if (DURATION_OPERATORS.includes(operator) && !(filter.unit && DURATION_UNITS.includes(filter.unit))) {
       throw new HttpException(400, `"${filter.operator}" operator requires a unit (days, hours, or minutes)`);
     }
   }
@@ -859,41 +839,38 @@ export class SegmentService {
   }
 
   /**
-   * Build condition for JSON fields (stored in contact.data)
+   * Build condition for JSON fields (stored in contact.data). The rules are written out in
+   * @plunk/shared operators.ts; workflow conditions evaluate the same rules in JS.
    */
   private static buildJsonFieldCondition(
     jsonPath: string,
     operator: string,
     value: unknown,
-    unit?: 'days' | 'hours' | 'minutes',
+    unit?: DurationUnit,
   ): Prisma.ContactWhereInput {
     const path = jsonPath.split('.');
+    // Prisma's query engine panics on an ordering against anything else
+    if ((ORDERING_OPERATORS as readonly string[]).includes(operator) && typeof value !== 'number' && typeof value !== 'string') {
+      throw new HttpException(400, `"${operator}" compares numbers, text or dates only`);
+    }
+    // Present with a non-null JSON value (neither DbNull nor JsonNull)
+    const exists: Prisma.ContactWhereInput = {
+      NOT: {OR: [{data: {path, equals: Prisma.DbNull}}, {data: {path, equals: Prisma.JsonNull}}]},
+    };
+
+    const equalsClause = (): Prisma.ContactWhereInput => {
+      const day = dayRange(value);
+      if (day) {
+        return {AND: [{data: {path, gte: day.start}}, {data: {path, lt: day.end}}]};
+      }
+      return {data: {path, equals: value as Prisma.InputJsonValue}};
+    };
 
     switch (operator) {
       case 'equals':
-        // For date strings, compare only the date portion (ignore time)
-        if (this.isDateString(value)) {
-          const {startOfDay, startOfNextDay} = this.getDateRange(String(value));
-          return {
-            AND: [
-              {data: {path, gte: startOfDay as Prisma.InputJsonValue}},
-              {data: {path, lt: startOfNextDay as Prisma.InputJsonValue}},
-            ],
-          };
-        }
-        return {data: {path, equals: value as Prisma.InputJsonValue}};
+        return equalsClause();
       case 'notEquals':
-        // For date strings, exclude the entire day (not just exact timestamp)
-        if (this.isDateString(value)) {
-          const {startOfDay, startOfNextDay} = this.getDateRange(String(value));
-          return {
-            OR: [
-              {data: {path, lt: startOfDay as Prisma.InputJsonValue}},
-              {data: {path, gte: startOfNextDay as Prisma.InputJsonValue}},
-            ],
-          };
-        }
-        return {NOT: {data: {path, equals: value as Prisma.InputJsonValue}}};
+        return {AND: [exists, {NOT: equalsClause()}]};
       case 'contains':
         return {data: {path, string_contains: String(value)}};
       case 'notContains':
@@ -907,43 +884,14 @@ export class SegmentService {
       case 'lessThanOrEqual':
         return {data: {path, lte: value as Prisma.InputJsonValue}};
       case 'exists':
-        // Exists = key present with a non-null JSON value (neither DbNull nor JsonNull)
-        return {
-          NOT: {
-            OR: [{data: {path, equals: Prisma.DbNull}}, {data: {path, equals: Prisma.JsonNull}}],
-          },
-        };
+        return exists;
       case 'notExists':
-        // Not exists = key is null / missing, represented as either DbNull or JsonNull
-        return {
-          OR: [{data: {path, equals: Prisma.DbNull}}, {data: {path, equals: Prisma.JsonNull}}],
-        };
-      case 'within': {
-        // Note: Requires JSON date fields in ISO 8601 format for proper comparison
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "within" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const since = new Date(now.getTime() - milliseconds);
-
-        // Use ISO string for lexicographic comparison in JSON
-        return {data: {path, gte: since.toISOString() as Prisma.InputJsonValue}};
-      }
-      case 'olderThan': {
-        // Note: Requires JSON date fields in ISO 8601 format for proper comparison
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "olderThan" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const before = new Date(now.getTime() - milliseconds);
-
-        // Use ISO string for lexicographic comparison in JSON
-        return {data: {path, lt: before.toISOString() as Prisma.InputJsonValue}};
-      }
+        return {NOT: exists};
+      // Needs ISO 8601 strings: they compare by time as text
+      case 'within':
+        return {data: {path, gte: this.ago(value, unit).toISOString()}};
+      case 'olderThan':
+        return {data: {path, lt: this.ago(value, unit).toISOString()}};
       default:
         throw new HttpException(400, `Unsupported operator for JSON field: ${operator}`);
     }
@@ -983,29 +931,21 @@ export class SegmentService {
     field: 'createdAt' | 'updatedAt',
     operator: string,
     value: unknown,
-    unit?: 'days' | 'hours' | 'minutes',
+    unit?: DurationUnit,
   ): Prisma.ContactWhereInput {
+    const day = dayRange(value);
+
     switch (operator) {
-      case 'equals': {
-        // For date fields, compare only the date portion (ignore time)
-        if (this.isDateString(value)) {
-          const {startOfDay, startOfNextDay} = this.getDateRange(String(value));
-          return {
-            AND: [{[field]: {gte: new Date(startOfDay)}}, {[field]: {lt: new Date(startOfNextDay)}}],
-          };
+      case 'equals':
+        if (day) {
+          return {AND: [{[field]: {gte: new Date(day.start)}}, {[field]: {lt: new Date(day.end)}}]};
         }
         return {[field]: new Date(value as string | number | Date)};
-      }
-      case 'notEquals': {
-        // For date fields, exclude the entire day (not just exact timestamp)
-        if (this.isDateString(value)) {
-          const {startOfDay, startOfNextDay} = this.getDateRange(String(value));
-          return {
-            OR: [{[field]: {lt: new Date(startOfDay)}}, {[field]: {gte: new Date(startOfNextDay)}}],
-          };
+      case 'notEquals':
+        if (day) {
+          return {OR: [{[field]: {lt: new Date(day.start)}}, {[field]: {gte: new Date(day.end)}}]};
         }
         return {NOT: {[field]: new Date(value as string | number | Date)}};
-      }
       case 'greaterThan':
         return {[field]: {gt: new Date(value as string | number | Date)}};
       case 'lessThan':
@@ -1014,198 +954,45 @@ export class SegmentService {
         return {[field]: {gte: new Date(value as string | number | Date)}};
       case 'lessThanOrEqual':
         return {[field]: {lte: new Date(value as string | number | Date)}};
-      case 'within': {
-        // "within X days/hours/minutes" means in the past X time units
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "within" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const since = new Date(now.getTime() - milliseconds);
-
-        return {[field]: {gte: since}};
-      }
-      case 'olderThan': {
-        // "olderThan X days/hours/minutes" means more than X time units ago
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "olderThan" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const before = new Date(now.getTime() - milliseconds);
-
-        return {[field]: {lt: before}};
-      }
+      case 'within':
+        return {[field]: {gte: this.ago(value, unit)}};
+      case 'olderThan':
+        return {[field]: {lt: this.ago(value, unit)}};
       default:
         throw new HttpException(400, `Unsupported operator for date field: ${operator}`);
     }
   }
 
-  private static getMilliseconds(value: number, unit: 'days' | 'hours' | 'minutes'): number {
-    switch (unit) {
-      case 'days':
-        return value * 24 * 60 * 60 * 1000;
-      case 'hours':
-        return value * 60 * 60 * 1000;
-      case 'minutes':
-        return value * 60 * 1000;
-      default:
-        throw new HttpException(400, `Unsupported time unit: ${unit}`);
+  /** The moment `value` `unit`s before now */
+  private static ago(value: unknown, unit: DurationUnit | undefined): Date {
+    if (!unit || !DURATION_UNITS.includes(unit)) {
+      throw new HttpException(400, 'A time unit (days, hours, or minutes) is required');
     }
+    return new Date(Date.now() - durationToMs(Number(value), unit));
   }
 
-  /**
-   * Check if a value is a date string in YYYY-MM-DD format
-   */
-  private static isDateString(value: unknown): boolean {
-    if (typeof value !== 'string') return false;
-    // Match YYYY-MM-DD format (with optional time component)
-    const dateRegex = /^\d{4}-\d{2}-\d{2}(T|$)/;
-    if (!dateRegex.test(value)) return false;
-    const date = new Date(value);
-    return !isNaN(date.getTime());
-  }
-
-  /**
-   * Get date range for a date string (start of day to start of next day in UTC)
-   * @param value - Date string in YYYY-MM-DD format
-   * @returns Object with startOfDay and startOfNextDay as ISO strings
-   */
-  private static getDateRange(value: string): {startOfDay: string; startOfNextDay: string} {
-    // Extract just the date part (YYYY-MM-DD)
-    const dateStr = value.split('T')[0];
-    const startOfDay = `${dateStr}T00:00:00.000Z`;
-
-    if (!dateStr) {
-      throw new HttpException(400, `Invalid date string: ${value}`);
-    }
-
-    const nextDay = new Date(dateStr);
-    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-    const startOfNextDay = nextDay.toISOString().split('T')[0] + 'T00:00:00.000Z';
-
-    return {startOfDay, startOfNextDay};
-  }
-
+  /** `event.<name>`: whether and when the contact triggered the event */
   private static buildEventCondition(
     eventName: string,
     operator: string,
     value: unknown,
-    unit?: 'days' | 'hours' | 'minutes',
+    unit?: DurationUnit,
   ): Prisma.ContactWhereInput {
-    switch (operator) {
-      case 'triggered':
-        // Contact has triggered this event at any time
-        return {
-          events: {
-            some: {
-              name: eventName,
-            },
-          },
-        };
-
-      case 'triggeredWithin': {
-        // Contact has triggered this event within the specified timeframe
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "triggeredWithin" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const since = new Date(now.getTime() - milliseconds);
-
-        return {
-          events: {
-            some: {
-              name: eventName,
-              createdAt: {
-                gte: since,
-              },
-            },
-          },
-        };
-      }
-
-      case 'triggeredOlderThan': {
-        // Contact triggered this event, but only more than X time ago (not recently)
-        // This means: has event AND all occurrences are before the cutoff
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "triggeredOlderThan" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const before = new Date(now.getTime() - milliseconds);
-
-        return {
-          AND: [
-            // Must have triggered the event at some point
-            {
-              events: {
-                some: {
-                  name: eventName,
-                },
-              },
-            },
-            // But NOT within the recent timeframe
-            {
-              events: {
-                none: {
-                  name: eventName,
-                  createdAt: {
-                    gte: before,
-                  },
-                },
-              },
-            },
-          ],
-        };
-      }
-
-      case 'notTriggered':
-        // Contact has never triggered this event
-        return {
-          events: {
-            none: {
-              name: eventName,
-            },
-          },
-        };
-
-      case 'notTriggeredWithin': {
-        // Contact has not triggered this event within the timeframe (includes never-triggered contacts)
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "notTriggeredWithin" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const since = new Date(now.getTime() - milliseconds);
-
-        return {
-          events: {
-            none: {
-              name: eventName,
-              createdAt: {
-                gte: since,
-              },
-            },
-          },
-        };
-      }
-
-      default:
-        throw new HttpException(400, `Unsupported operator for event field: ${operator}`);
-    }
+    return this.buildOccurrenceCondition(
+      'events',
+      since => ({name: eventName, ...(since && {createdAt: {gte: since}})}),
+      operator,
+      value,
+      unit,
+    );
   }
 
+  /** `email.<activity>`: whether and when any email to the contact had the activity */
   private static buildEmailActivityCondition(
     activity: string,
     operator: string,
     value: unknown,
-    unit?: 'days' | 'hours' | 'minutes',
+    unit?: DurationUnit,
   ): Prisma.ContactWhereInput {
     // Map activity names to Email model fields (accept both verb and past-tense forms)
     const fieldMap: Record<string, string> = {
@@ -1227,111 +1014,47 @@ export class SegmentService {
       throw new HttpException(400, `Unsupported email activity: ${activity}`);
     }
 
+    return this.buildOccurrenceCondition(
+      'emails',
+      since => ({[field]: since ? {gte: since} : {not: null}}),
+      operator,
+      value,
+      unit,
+    );
+  }
+
+  /**
+   * The activity operators over a contact relation. `occurred(since)` filters the relation's
+   * rows to occurrences, at or after `since` when given.
+   */
+  private static buildOccurrenceCondition(
+    relation: 'events' | 'emails',
+    occurred: (since?: Date) => object,
+    operator: string,
+    value: unknown,
+    unit?: DurationUnit,
+  ): Prisma.ContactWhereInput {
+    const some = (since?: Date) => ({[relation]: {some: occurred(since)}}) as Prisma.ContactWhereInput;
+    const none = (since?: Date) => ({[relation]: {none: occurred(since)}}) as Prisma.ContactWhereInput;
+
     switch (operator) {
       case 'triggered':
-        // Contact has this email activity at any time
-        return {
-          emails: {
-            some: {
-              [field]: {
-                not: null,
-              },
-            },
-          },
-        };
-
-      case 'triggeredWithin': {
-        // Contact has this email activity within the specified timeframe
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "triggeredWithin" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const since = new Date(now.getTime() - milliseconds);
-
-        return {
-          emails: {
-            some: {
-              [field]: {
-                gte: since,
-              },
-            },
-          },
-        };
-      }
-
-      case 'triggeredOlderThan': {
-        // Contact had this email activity, but only more than X time ago (not recently)
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "triggeredOlderThan" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const before = new Date(now.getTime() - milliseconds);
-
-        return {
-          AND: [
-            // Must have the email activity at some point
-            {
-              emails: {
-                some: {
-                  [field]: {
-                    not: null,
-                  },
-                },
-              },
-            },
-            // But NOT within the recent timeframe
-            {
-              emails: {
-                none: {
-                  [field]: {
-                    gte: before,
-                  },
-                },
-              },
-            },
-          ],
-        };
-      }
-
+        return some();
+      case 'triggeredWithin':
+        return some(this.ago(value, unit));
+      case 'triggeredOlderThan':
+        // Happened, but not since the cutoff
+        return {AND: [some(), none(this.ago(value, unit))]};
       case 'notTriggered':
-        // Contact has never had this email activity
-        return {
-          emails: {
-            none: {
-              [field]: {
-                not: null,
-              },
-            },
-          },
-        };
-
-      case 'notTriggeredWithin': {
-        // Contact has not had this email activity within the timeframe (includes contacts with no activity)
-        if (!unit) {
-          throw new HttpException(400, 'Unit is required for "notTriggeredWithin" operator');
-        }
-
-        const now = new Date();
-        const milliseconds = this.getMilliseconds(value as number, unit);
-        const since = new Date(now.getTime() - milliseconds);
-
-        return {
-          emails: {
-            none: {
-              [field]: {
-                gte: since,
-              },
-            },
-          },
-        };
-      }
-
+        return none();
+      case 'notTriggeredWithin':
+        // Includes contacts that never triggered it
+        return none(this.ago(value, unit));
       default:
-        throw new HttpException(400, `Unsupported operator for email activity field: ${operator}`);
+        throw new HttpException(
+          400,
+          `Unsupported operator for ${relation === 'events' ? 'event' : 'email activity'} field: ${operator}`,
+        );
     }
   }
 }
