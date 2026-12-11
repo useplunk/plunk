@@ -1,4 +1,4 @@
-import {apiKeyState, hasApiKeyPermission} from '@plunk/shared';
+import {apiKeyState, hasApiKeyPermission, normalizeDomain} from '@plunk/shared';
 import type {ApiKeyPermissions} from '@plunk/shared';
 import {hashApiKey, parseApiKey} from '@plunk/shared/api-keys';
 
@@ -73,7 +73,8 @@ export async function authenticateSmtpKey(password: string): Promise<SmtpKey> {
  * with a domain limit, one of its domains. Failures are 550.
  */
 export async function checkSmtpSender(key: SmtpKey, address: string): Promise<void> {
-  const senderDomain = address.split('@')[1];
+  const rawDomain = address.split('@')[1];
+  const senderDomain = rawDomain ? normalizeDomain(rawDomain) : undefined;
 
   const domain = senderDomain
     ? await prisma.domain.findFirst({

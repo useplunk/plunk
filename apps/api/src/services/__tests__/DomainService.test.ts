@@ -530,4 +530,64 @@ describe('DomainService', () => {
       expect(results.every(r => r.isMember)).toBe(true);
     });
   });
+
+  // GHSA-5572-jgph-jm78: DNS and SES treat domains case-insensitively, so a mixed-case variant of
+  // another project's domain must be treated as that same domain everywhere.
+  describe('case-insensitive domains', () => {
+    it('stores a domain lowercased and starts SES verification with the lowercase name', async () => {
+      const {project} = await factories.createUserWithProject();
+
+      const result = await DomainService.addDomain(project.id, '  Example.COM ');
+
+      expect(result.domain).toBe('example.com');
+      expect(SESService.verifyDomain).toHaveBeenCalledWith('example.com');
+    });
+
+    it('finds another project\'s domain when it is submitted in a different case', async () => {
+      const {project: victim} = await factories.createUserWithProject();
+      const {user: attacker} = await factories.createUserWithProject();
+      await factories.createDomain({projectId: victim.id, domain: 'victim.com'});
+
+      const result = await DomainService.checkDomainOwnership('Victim.com', attacker.id);
+
+      expect(result).toMatchObject({exists: true, projectId: victim.id, isMember: false});
+    });
+
+    it('blocks a mixed-case subdomain of a disabled project\'s domain', async () => {
+      const project = await factories.createProject({disabled: true});
+      await factories.createDomain({projectId: project.id, domain: 'example.com'});
+
+      const result = await DomainService.checkSubdomainOfDisabledRoot('Mail.Example.com');
+
+      expect(result).toEqual({blocked: true, projectName: project.name, projectId: project.id});
+    });
+
+    it('matches a sender address whatever the case of its domain', async () => {
+      const {project} = await factories.createUserWithProject();
+      await factories.createDomain({projectId: project.id, domain: 'example.com', verified: true});
+
+      const result = await DomainService.verifyEmailDomain('hello@Example.COM', project.id);
+
+      expect(result.domain).toBe('example.com');
+    });
+
+    it('keeps the SES identity while another project still holds the domain', async () => {
+      const {project: owner} = await factories.createUserWithProject();
+      const {project: other} = await factories.createUserWithProject();
+      await factories.createDomain({projectId: owner.id, domain: 'shared.com'});
+      const second = await DomainService.addDomain(other.id, 'Shared.com');
+
+      await DomainService.removeDomain(second.id);
+
+      expect(SESService.deleteIdentity).not.toHaveBeenCalled();
+    });
+
+    it('rejects a mixed-case domain written to the database directly', async () => {
+      const {project} = await factories.createUserWithProject();
+
+      await expect(factories.createDomain({projectId: project.id, domain: 'Example.com'})).rejects.toThrow(
+        /domains_domain_lowercase/,
+      );
+    });
+  });
 });

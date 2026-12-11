@@ -11,6 +11,7 @@ import {
   MIN_THROTTLE_WINDOW_SECONDS,
   parseDuration,
 } from '../delivery.js';
+import {normalizeDomain} from '../domain.js';
 
 const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null(), z.date()]);
 type Literal = z.infer<typeof literalSchema>;
@@ -454,8 +455,8 @@ export const DomainSchemas = {
     projectId: uuid,
     domain: z
       .string()
-      .min(3)
-      .max(253)
+      .transform(normalizeDomain)
+      .pipe(z.string().min(3).max(253))
       .refine(
         value => {
           const domainRegex = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/i;

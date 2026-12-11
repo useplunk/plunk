@@ -2,6 +2,7 @@ import React from 'react';
 import signale from 'signale';
 import {getDomain} from 'tldts';
 import {DomainUnverifiedEmail, DomainVerifiedEmail, sendPlatformEmail} from '@plunk/email';
+import {normalizeDomain} from '@plunk/shared';
 import type {ApiKeyDomainRestriction} from '@plunk/types';
 import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
@@ -36,7 +37,8 @@ export class DomainService {
   /**
    * Add a new domain to a project and start verification
    */
-  public static async addDomain(projectId: string, domain: string) {
+  public static async addDomain(projectId: string, rawDomain: string) {
+    const domain = normalizeDomain(rawDomain);
     const dkimTokens = await verifyDomain(domain);
 
     const newDomain = await prisma.domain.create({
@@ -332,7 +334,7 @@ export class DomainService {
       throw new HttpException(400, 'Invalid email format');
     }
 
-    const domainName = emailParts[1]!;
+    const domainName = normalizeDomain(emailParts[1]!);
 
     // Scoped to the project: another project may have registered the same domain name.
     const domain = await prisma.domain.findUnique({
@@ -420,8 +422,9 @@ export class DomainService {
    * Prevents subdomains from being added when the parent domain is flagged.
    */
   public static async checkSubdomainOfDisabledRoot(
-    domain: string,
+    rawDomain: string,
   ): Promise<{blocked: boolean; projectName?: string; projectId?: string}> {
+    const domain = normalizeDomain(rawDomain);
     const root = this.rootDomain(domain);
 
     // Only relevant when the submitted domain is actually a subdomain
@@ -456,9 +459,9 @@ export class DomainService {
    * @param userId User ID to check membership
    * @returns Object with exists flag and membership info
    */
-  public static async checkDomainOwnership(domain: string, userId?: string) {
+  public static async checkDomainOwnership(rawDomain: string, userId?: string) {
     const existingDomain = await prisma.domain.findFirst({
-      where: {domain},
+      where: {domain: normalizeDomain(rawDomain)},
       include: {
         project: {
           select: {

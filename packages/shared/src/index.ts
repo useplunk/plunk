@@ -7,4 +7,5 @@ export * from './unsubscribe.js';
 export * from './delivery.js';
 export * from './legal.js';
 export * from './email-html.js';
+export * from './domain.js';
 export * from './api-key-permissions.js';
