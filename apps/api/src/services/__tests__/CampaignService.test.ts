@@ -678,7 +678,7 @@ describe('CampaignService', () => {
         audienceType: CampaignAudienceType.ALL,
       });
 
-      await CampaignService.processBatch(campaign.id, 1, 0, 500);
+      await CampaignService.processBatch({campaignId: campaign.id, batchNumber: 1, limit: 500});
 
       return prisma.email.findMany({
         where: {campaignId: campaign.id},

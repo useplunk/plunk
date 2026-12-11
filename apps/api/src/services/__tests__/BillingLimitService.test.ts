@@ -1,6 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {EmailSourceType, EmailStatus} from '@plunk/db';
+import {CampaignStatus, EmailSourceType, EmailStatus} from '@plunk/db';
 import {BillingLimitService} from '../BillingLimitService';
+import {CampaignService} from '../CampaignService';
 import {EmailService} from '../EmailService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {redis} from '../../database/redis';
@@ -86,19 +87,10 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       await BillingLimitService.invalidateCache(projectId);
 
-      // 4th should fail
-      const campaign = await factories.createCampaign({projectId});
-      await expect(
-        EmailService.enqueue({
-          kind: 'campaign',
-          projectId,
-          contactId,
-          campaignId: campaign.id,
-          subject: 'Test',
-          body: 'Test',
-          from: 'test@example.com',
-        }),
-      ).rejects.toThrow(/billing limit/i);
+      // A campaign checks the limit once per batch and queues nothing past it
+      const campaign = await factories.createCampaign({projectId, status: CampaignStatus.SENDING});
+      await CampaignService.processBatch({campaignId: campaign.id, batchNumber: 1, limit: 500});
+      expect(await prisma.email.count({where: {campaignId: campaign.id}})).toBe(0);
     });
 
     it('should BLOCK workflow emails when limit exceeded', async () => {
@@ -590,16 +582,9 @@ describe('BillingLimitService - Critical Enforcement', () => {
         }),
       ).rejects.toThrow(/free tier limit/i);
 
-      await expect(
-        EmailService.enqueue({
-          kind: 'campaign',
-          projectId,
-          contactId: contact.id,
-          subject: 'Test',
-          body: 'Test',
-          from: 'test@example.com',
-        }),
-      ).rejects.toThrow(/free tier limit/i);
+      const campaign = await factories.createCampaign({projectId, status: CampaignStatus.SENDING});
+      await CampaignService.processBatch({campaignId: campaign.id, batchNumber: 1, limit: 500});
+      expect(await prisma.email.count({where: {campaignId: campaign.id}})).toBe(0);
 
       await expect(
         EmailService.enqueue({

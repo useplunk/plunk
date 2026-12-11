@@ -3,6 +3,7 @@ import {CampaignAudienceType, CampaignStatus, EmailSourceType, EmailStatus, Pris
 import {compileTemplate} from '@plunk/shared';
 import type {
   ApiKeyDomainRestriction,
+  CampaignBatchJobData,
   CampaignListResponse,
   CampaignRecipient,
   CampaignRecipientType,
@@ -572,9 +573,9 @@ export class CampaignService {
   }
 
   /**
-   * Start sending campaign (called immediately or when scheduled time arrives)
-   */
-  /**
+   * Start sending: now, or when a scheduled campaign's time arrives. Only one caller can move
+   * the campaign to SENDING, so two starts cannot both queue its first batch.
+   *
    * @param sentByApiKeyId Omitted by the scheduled-campaign processor, which keeps what was recorded
    *   when the campaign was scheduled.
    */
@@ -586,65 +587,52 @@ export class CampaignService {
   ): Promise<void> {
     const campaign = await this.get(projectId, campaignId);
 
-    if (
-      campaign.status !== CampaignStatus.DRAFT &&
-      campaign.status !== CampaignStatus.SCHEDULED &&
-      campaign.status !== CampaignStatus.SENDING
-    ) {
-      throw new HttpException(400, 'Campaign cannot be sent in its current status');
-    }
-
     if (recipientCount === undefined) {
       recipientCount = await this.getRecipientCount(projectId, campaign);
     }
 
-    const updatedCampaign = await prisma.campaign.update({
-      where: {id: campaignId},
+    const sentAt = new Date();
+    const started = await prisma.campaign.updateMany({
+      where: {id: campaignId, projectId, status: {in: [CampaignStatus.DRAFT, CampaignStatus.SCHEDULED]}},
       data: {
         status: CampaignStatus.SENDING,
         totalRecipients: recipientCount,
-        sentAt: new Date(),
+        sentAt,
         ...(sentByApiKeyId !== undefined && {sentByApiKeyId}),
       },
-      include: {
-        project: {
-          select: {name: true},
-        },
-      },
     });
 
-    await NtfyService.notifyCampaignSendingStarted(
-      updatedCampaign.name,
-      updatedCampaign.project.name,
-      projectId,
-      recipientCount,
-    );
+    if (started.count === 0) {
+      throw new HttpException(400, 'Campaign cannot be sent in its current status');
+    }
 
-    // Queue first batch to start the cursor-based chain
-    await QueueService.queueCampaignBatch({
-      campaignId,
-      batchNumber: 1,
-      offset: 0,
-      limit: BATCH_SIZE,
-    });
+    const project = await prisma.project.findUnique({where: {id: projectId}, select: {name: true}});
+    await NtfyService.notifyCampaignSendingStarted(campaign.name, project?.name ?? '', projectId, recipientCount);
+
+    // The first batch starts the cursor chain
+    await QueueService.queueCampaignBatch({campaignId, batchNumber: 1, sendId: sentAt.getTime(), limit: BATCH_SIZE});
   }
 
-  public static async processBatch(
-    campaignId: string,
-    batchNumber: number,
-    offset: number,
-    limit: number,
-    cursor?: string,
-  ): Promise<void> {
-    const campaign = await prisma.campaign.findUnique({
-      where: {id: campaignId},
-      include: {
-        project: true,
-      },
-    });
+  /**
+   * Queue one batch of the audience and the batch after it. Safe to run again: contacts that
+   * already have this campaign's email are skipped (in production a unique index on
+   * emails(campaignId, contactId) backs this against two runs at once).
+   *
+   * The send ends early, closed out with what it sent, when the billing limit leaves no room
+   * or the audience can no longer be built (its segment was deleted, say).
+   */
+  public static async processBatch({
+    campaignId,
+    batchNumber,
+    sendId,
+    limit,
+    cursor,
+  }: CampaignBatchJobData): Promise<void> {
+    const campaign = await prisma.campaign.findUnique({where: {id: campaignId}});
 
     if (!campaign) {
-      throw new HttpException(404, 'Campaign not found');
+      signale.warn(`[CAMPAIGN] Campaign ${campaignId} no longer exists, skipping batch ${batchNumber}`);
+      return;
     }
 
     if (campaign.status !== CampaignStatus.SENDING) {
@@ -652,45 +640,85 @@ export class CampaignService {
       return;
     }
 
-    const {contacts, nextCursor, hasMore} = await this.getRecipientsCursor(campaign.projectId, campaign, limit, cursor);
+    let page: Awaited<ReturnType<typeof this.getRecipientsCursor>>;
+    try {
+      page = await this.getRecipientsCursor(campaign.projectId, campaign, limit, cursor);
+    } catch (error) {
+      // Retrying cannot fix an audience that no longer resolves; a database error can be retried
+      if (!(error instanceof HttpException)) {
+        throw error;
+      }
+      signale.error(`[CAMPAIGN] Audience of campaign ${campaignId} failed, ending the send: ${error.message}`);
+      await this.closeOutSend(campaignId);
+      return;
+    }
+
+    const transactional = campaign.type === TemplateType.TRANSACTIONAL;
+    const limitCheck = await BillingLimitService.checkLimit(
+      campaign.projectId,
+      transactional ? EmailSourceType.TRANSACTIONAL : EmailSourceType.CAMPAIGN,
+    );
+    const room = !limitCheck.allowed
+      ? 0
+      : limitCheck.limit === null
+        ? Infinity
+        : Math.max(0, limitCheck.limit - limitCheck.usage);
+
+    const alreadyQueued = new Set(
+      (
+        await prisma.email.findMany({
+          where: {campaignId, contactId: {in: page.contacts.map(contact => contact.id)}},
+          select: {contactId: true},
+        })
+      ).map(email => email.contactId),
+    );
+    const contacts = page.contacts.filter(contact => !alreadyQueued.has(contact.id));
+    const toSend = contacts.slice(0, room);
 
     // Parse the Liquid templates once per batch rather than once per recipient. The
     // subject and body are identical for every contact, only the variables differ.
     const subjectTemplate = compileTemplate(campaign.subject);
     const bodyTemplate = compileTemplate(campaign.body);
 
-    for (const contact of contacts) {
+    for (const contact of toSend) {
       try {
         const variables = templateVariables(contact);
-
-        const renderedSubject = subjectTemplate.render(variables);
-        const renderedBody = bodyTemplate.render(variables);
 
         await EmailService.enqueue({
           kind: 'campaign',
           projectId: campaign.projectId,
           contactId: contact.id,
           campaignId: campaign.id,
-          subject: renderedSubject,
-          body: renderedBody,
+          subject: subjectTemplate.render(variables),
+          body: bodyTemplate.render(variables),
           from: campaign.from,
           fromName: campaign.fromName || undefined,
           replyTo: campaign.replyTo || undefined,
-          transactional: campaign.type === TemplateType.TRANSACTIONAL,
+          transactional,
         });
       } catch (error) {
-        signale.error(`[CAMPAIGN] Failed to queue email for contact ${contact.id}:`, error);
-        // Continue with other contacts even if one fails
+        // A unique violation is another run of this batch that got there first
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) {
+          signale.error(`[CAMPAIGN] Failed to queue email for contact ${contact.id}:`, error);
+        }
       }
     }
 
-    if (hasMore && nextCursor) {
+    if (toSend.length < contacts.length) {
+      signale.warn(
+        `[CAMPAIGN] Billing limit reached for project ${campaign.projectId}, ending campaign ${campaignId} early`,
+      );
+      await this.closeOutSend(campaignId);
+      return;
+    }
+
+    if (page.hasMore && page.nextCursor) {
       await QueueService.queueCampaignBatch({
         campaignId,
         batchNumber: batchNumber + 1,
-        offset: 0, // Not used with cursor pagination
+        sendId,
         limit,
-        cursor: nextCursor,
+        cursor: page.nextCursor,
       });
     } else {
       await this.closeOutSend(campaignId);
@@ -1517,6 +1545,10 @@ export class CampaignService {
     };
   }
 
+  /**
+   * The campaign's audience. The audience filter is ANDed with the subscription rule rather
+   * than merged into it, so a filter on `subscribed` cannot widen a marketing send.
+   */
   private static async buildRecipientWhereAsync(
     projectId: string,
     campaign: Campaign,
@@ -1531,12 +1563,19 @@ export class CampaignService {
       case CampaignAudienceType.ALL:
         return baseWhere;
 
-      case CampaignAudienceType.SEGMENT:
+      case CampaignAudienceType.SEGMENT: {
         if (!campaign.segmentId) {
           throw new HttpException(400, 'Segment ID is required for SEGMENT audience type');
         }
 
-        return this.buildSegmentWhereAsync(projectId, campaign.segmentId, baseWhere);
+        // The same membership the segment itself shows: its member table when it has one
+        const segmentWhere = await SegmentService.buildFilterCondition(projectId, {
+          field: `segment.${campaign.segmentId}`,
+          operator: 'memberOfSegment',
+        });
+
+        return {AND: [baseWhere, segmentWhere]};
+      }
 
       case CampaignAudienceType.FILTERED: {
         const condition = fromPrismaJson<FilterCondition>(campaign.audienceCondition);
@@ -1544,50 +1583,11 @@ export class CampaignService {
           throw new HttpException(400, 'Audience condition is required for FILTERED audience type');
         }
 
-        const segmentWhere = await SegmentService.buildConditionClause(projectId, condition);
-
-        return {
-          ...baseWhere,
-          ...segmentWhere,
-        };
+        return {AND: [baseWhere, await SegmentService.buildConditionClause(projectId, condition)]};
       }
 
       default:
         throw new HttpException(400, 'Invalid audience type');
     }
-  }
-
-  private static async buildSegmentWhereAsync(
-    projectId: string,
-    segmentId: string,
-    baseWhere: Prisma.ContactWhereInput,
-  ): Promise<Prisma.ContactWhereInput> {
-    const segment = await prisma.segment.findUnique({
-      where: {id: segmentId},
-    });
-
-    if (!segment) {
-      throw new HttpException(404, 'Segment not found');
-    }
-
-    if (segment.type === 'STATIC') {
-      return {
-        ...baseWhere,
-        segmentMemberships: {
-          some: {
-            segmentId,
-            exitedAt: null,
-          },
-        },
-      };
-    }
-
-    const condition = fromPrismaJson<FilterCondition>(segment.condition);
-    const segmentWhere = await SegmentService.buildConditionClause(projectId, condition);
-
-    return {
-      ...baseWhere,
-      ...segmentWhere,
-    };
   }
 }

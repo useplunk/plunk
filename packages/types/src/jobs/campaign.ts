@@ -5,7 +5,11 @@
 export interface CampaignBatchJobData {
   campaignId: string;
   batchNumber: number;
-  offset: number;
+  /**
+   * The send this batch belongs to (the campaign's sentAt, in ms), so a campaign sent again
+   * after a cancel gets job ids of its own. Missing on jobs queued before it existed.
+   */
+  sendId?: number;
   limit: number;
   cursor?: string;
 }

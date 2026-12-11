@@ -143,8 +143,10 @@ export class QueueService {
   }
 
   public static async queueCampaignBatch(data: CampaignBatchJobData): Promise<Job<CampaignBatchJobData>> {
+    // A job id BullMQ still holds (kept completed or failed jobs) makes `add` a silent no-op,
+    // so the id names the send, not just the campaign
     return campaignQueue.add('process-batch', data, {
-      jobId: `campaign-${data.campaignId}-batch-${data.batchNumber}`,
+      jobId: `campaign-${data.campaignId}-${data.sendId ?? 0}-batch-${data.batchNumber}`,
     });
   }
 
@@ -214,6 +216,13 @@ export class QueueService {
 
   public static async scheduleCampaign(campaignId: string, scheduledFor: Date): Promise<Job<ScheduledCampaignJobData>> {
     const delay = scheduledFor.getTime() - Date.now();
+
+    // The id is fixed so `cancelScheduledCampaign` can find the job. A finished job kept under
+    // it (an earlier schedule of this campaign that ran) would make `add` a silent no-op.
+    const previous = await scheduledQueue.getJob(`scheduled-campaign-${campaignId}`);
+    if (previous && ((await previous.isCompleted()) || (await previous.isFailed()))) {
+      await previous.remove();
+    }
 
     return scheduledQueue.add(
       'send-scheduled-campaign',

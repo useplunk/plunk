@@ -81,7 +81,7 @@ export function resolveRecipient(
 export class EmailService {
   /**
    * Store an email and queue it for the send worker. Refuses (429) when the project's billing
-   * limit for its kind of email is reached.
+   * limit for its kind of email is reached; a campaign batch checks that itself, once.
    *
    * The source type decides the footer, tracking and which limit applies: a transactional
    * template or campaign sends as TRANSACTIONAL whatever started it. A marketing email to an
@@ -154,7 +154,11 @@ export class EmailService {
       }
     }
 
-    const limitCheck = await BillingLimitService.checkLimit(email.projectId, sourceType);
+    // A campaign checks the limit once per batch and sends only what fits (processBatch)
+    const limitCheck =
+      email.kind === 'campaign'
+        ? {allowed: true, warning: false, message: undefined}
+        : await BillingLimitService.checkLimit(email.projectId, sourceType);
 
     if (!limitCheck.allowed) {
       throw new HttpException(

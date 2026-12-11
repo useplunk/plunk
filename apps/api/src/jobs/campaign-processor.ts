@@ -13,10 +13,8 @@ import {campaignQueue} from './queues.js';
 export const campaignJob = defineJob<CampaignBatchJobData>({
   queue: campaignQueue,
   process: async job => {
-    const {campaignId, batchNumber, offset, limit, cursor} = job.data;
-
-    signale.info(`[CAMPAIGN] Processing batch ${batchNumber} for campaign ${campaignId}`);
-    await CampaignService.processBatch(campaignId, batchNumber, offset, limit, cursor);
+    signale.info(`[CAMPAIGN] Processing batch ${job.data.batchNumber} for campaign ${job.data.campaignId}`);
+    await CampaignService.processBatch(job.data);
   },
   settings: {concurrency: 5},
 });

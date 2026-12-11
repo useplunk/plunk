@@ -133,6 +133,13 @@ const INDEXES: BackgroundIndex[] = [
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "emails_projectId_createdAt_stats_idx" ON "emails"("projectId", "createdAt") INCLUDE ("sourceType", "simulated", "sentAt", "deliveredAt", "openedAt", "clickedAt", "bouncedAt", "complainedAt")`,
     replaces: 'emails_projectId_createdAt_idx',
   },
+  {
+    // One email per contact per campaign: CampaignService.processBatch skips contacts that
+    // already have one, and this stops two runs of the same batch both getting past that
+    // check. If old duplicates exist the build fails and is logged; the skip still holds.
+    name: 'emails_campaignId_contactId_key',
+    sql: `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "emails_campaignId_contactId_key" ON "emails"("campaignId", "contactId") WHERE "campaignId" IS NOT NULL`,
+  },
 ];
 
 const STATISTICS_TARGETS: StatisticsTarget[] = [
