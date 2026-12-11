@@ -1,3 +1,4 @@
+import type {ProjectDisabledReason} from '@plunk/db';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {CardVerificationService, VERIFICATION_AMOUNT} from '../CardVerificationService';
@@ -80,6 +81,14 @@ describe('CardVerificationService', () => {
     return prisma.project.findUniqueOrThrow({where: {id: projectId}});
   }
 
+  async function disabledProjectWithCard(disabledReason: ProjectDisabledReason, fingerprint: string) {
+    const other = await factories.createProject();
+    await prisma.project.update({
+      where: {id: other.id},
+      data: {disabled: true, disabledReason, cardVerification: 'VERIFIED', cardVerificationFingerprint: fingerprint},
+    });
+  }
+
   function job(overrides: Record<string, unknown> = {}) {
     return {
       projectId,
@@ -157,6 +166,24 @@ describe('CardVerificationService', () => {
       expect(outcome).toMatchObject({status: 'failed', declineCode: 'prepaid_card'});
       expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();
       expect((await getProject()).disabledReason).toBe('CARD_VERIFICATION_FAILED');
+    });
+
+    it('refuses a card already used by a project disabled for abuse, without charging it', async () => {
+      await disabledProjectWithCard('EMAIL_REPUTATION', 'fp_pm_good');
+
+      const outcome = await CardVerificationService.verify(job());
+
+      expect(outcome).toMatchObject({status: 'failed', declineCode: 'card_on_disabled_project'});
+      expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();
+      expect((await getProject()).disabledReason).toBe('CARD_VERIFICATION_FAILED');
+    });
+
+    it('accepts a card whose other project is only paused for payment', async () => {
+      await disabledProjectWithCard('PAYMENT_FAILED', 'fp_pm_good');
+
+      const outcome = await CardVerificationService.verify(job());
+
+      expect(outcome.status).toBe('verified');
     });
 
     it('treats a Radar block as final even without a hard decline code', async () => {
