@@ -1,7 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {WorkflowExecutionStatus, WorkflowTriggerType} from '@plunk/db';
 import {EventService} from '../EventService';
-import {Keys} from '../keys';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 // Mock Redis for caching tests - must be inline to avoid hoisting issues
@@ -505,24 +504,48 @@ describe('EventService', () => {
     });
   });
 
-  describe('invalidateWorkflowCache', () => {
-    it('should invalidate workflow cache for project', async () => {
-      const {redis} = await import('../../database/redis');
+  describe('workflow triggers', () => {
+    async function createEventWorkflow(eventName: string) {
+      return factories.createWorkflow({
+        projectId,
+        enabled: true,
+        triggerType: WorkflowTriggerType.EVENT,
+        triggerConfig: {eventName},
+      });
+    }
 
-      const cacheKey = Keys.Workflow.enabled(projectId);
-      await redis.set(cacheKey, JSON.stringify([{id: 'test'}]));
+    const runsOf = (workflowId: string, contactId: string) =>
+      prisma.workflowExecution.count({where: {workflowId, contactId}});
 
-      const cached = await redis.get(cacheKey);
-      expect(cached).toBeTruthy();
+    it('does not start a workflow disabled after its trigger was cached', async () => {
+      const [first, second] = [await factories.createContact({projectId}), await factories.createContact({projectId})];
+      const workflow = await createEventWorkflow('trial.ended');
 
-      await EventService.invalidateWorkflowCache(projectId);
+      await EventService.trackEvent(projectId, 'trial.ended', first.id);
+      expect(await runsOf(workflow.id, first.id)).toBe(1);
 
-      const afterInvalidation = await redis.get(cacheKey);
-      expect(afterInvalidation).toBeNull();
+      await prisma.workflow.update({where: {id: workflow.id}, data: {enabled: false}});
+      await EventService.trackEvent(projectId, 'trial.ended', second.id);
+
+      expect(await runsOf(workflow.id, second.id)).toBe(0);
     });
 
-    it('should not throw error if cache does not exist', async () => {
-      await expect(EventService.invalidateWorkflowCache(projectId)).resolves.not.toThrow();
+    it('does not resume the runs waiting for an event tracked without a contact', async () => {
+      const contact = await factories.createContact({projectId});
+      const workflow = await createEventWorkflow('order.placed');
+      const trigger = await prisma.workflowStep.findFirstOrThrow({where: {workflowId: workflow.id, type: 'TRIGGER'}});
+      const wait = await factories.createWorkflowStep({
+        workflowId: workflow.id,
+        type: 'WAIT_FOR_EVENT',
+        config: {eventName: 'order.shipped', timeout: 3600},
+      });
+      await prisma.workflowTransition.create({data: {fromStepId: trigger.id, toStepId: wait.id}});
+
+      await EventService.trackEvent(projectId, 'order.placed', contact.id);
+      await EventService.trackEvent(projectId, 'order.shipped');
+
+      const waiting = await prisma.workflowStepExecution.findFirstOrThrow({where: {stepId: wait.id}});
+      expect(waiting.status).toBe('WAITING');
     });
   });
 

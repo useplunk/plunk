@@ -21,7 +21,7 @@ import {DomainService} from './DomainService.js';
 import {EventService} from './EventService.js';
 import {NtfyService} from './NtfyService.js';
 import {WorkflowEntryService} from './WorkflowEntryService.js';
-import {WorkflowExecutionService} from './WorkflowExecutionService.js';
+import {WorkflowTriggerService} from './WorkflowTriggerService.js';
 
 export class WorkflowService {
   private static async validateStepTemplate(
@@ -245,7 +245,7 @@ export class WorkflowService {
     });
 
     if (workflow.enabled) {
-      await EventService.invalidateWorkflowCache(projectId);
+      await WorkflowTriggerService.invalidate(projectId);
     }
 
     const project = await prisma.project.findUnique({
@@ -353,11 +353,11 @@ export class WorkflowService {
     });
 
     if (data.enabled !== undefined || updated.enabled) {
-      await EventService.invalidateWorkflowCache(projectId);
+      await WorkflowTriggerService.invalidate(projectId);
     }
 
     if (data.triggerConfig !== undefined && updated.enabled) {
-      await EventService.invalidateWorkflowCache(projectId);
+      await WorkflowTriggerService.invalidate(projectId);
     }
 
     if (data.enabled !== undefined && data.enabled !== workflow.enabled) {
@@ -399,7 +399,7 @@ export class WorkflowService {
     });
 
     if (workflow.enabled) {
-      await EventService.invalidateWorkflowCache(projectId);
+      await WorkflowTriggerService.invalidate(projectId);
     }
 
     await NtfyService.notifyWorkflowDeleted(workflow.name, workflow.project.name, projectId);
@@ -481,7 +481,7 @@ export class WorkflowService {
       });
 
       if (hadEnabled) {
-        await EventService.invalidateWorkflowCache(projectId);
+        await WorkflowTriggerService.invalidate(projectId);
       }
 
       return {deleted};
@@ -1200,13 +1200,11 @@ export class WorkflowService {
       throw new HttpException(404, 'Contact not found');
     }
 
-    const triggerStep = workflow.steps.find(step => step.type === 'TRIGGER');
-
-    if (!triggerStep) {
+    if (!workflow.steps.some(step => step.type === 'TRIGGER')) {
       throw new HttpException(400, 'Workflow has no trigger step');
     }
 
-    const entry = await WorkflowEntryService.enter(workflow, contactId, triggerStep.id, context);
+    const {entry, run} = await WorkflowTriggerService.start(workflow, contactId, context);
 
     if (!entry.entered) {
       throw new ConflictError(
@@ -1217,15 +1215,12 @@ export class WorkflowService {
       );
     }
 
-    const {execution} = entry;
-
-    // Start executing the workflow asynchronously
-    // Don't await - let it run in background
-    WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id).catch(error => {
+    // The run goes on after the response
+    run.catch(error => {
       signale.error('Error executing workflow:', error);
     });
 
-    return execution;
+    return entry.execution;
   }
 
   public static async listExecutions(

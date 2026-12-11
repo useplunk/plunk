@@ -24,6 +24,7 @@ import {ContactFieldService} from './ContactFieldService.js';
 import {EmailService} from './EmailService.js';
 import {NtfyService} from './NtfyService.js';
 import {QueueService} from './QueueService.js';
+import {resolveField, workflowFieldData} from './workflowFields.js';
 
 // A step's error is rethrown through the catch of every step before it in the same run, which
 // had completed; the step it came from has handled it, so those pass it up untouched.
@@ -466,7 +467,7 @@ export class WorkflowExecutionService {
   public static async handleEvent(
     projectId: string,
     eventName: string,
-    contactId?: string,
+    contactId: string,
     data?: Record<string, unknown>,
   ): Promise<void> {
     // Find workflows waiting for this event (a cancelled execution keeps its wait step WAITING)
@@ -476,7 +477,7 @@ export class WorkflowExecutionService {
         execution: {
           workflow: {projectId},
           status: {not: WorkflowExecutionStatus.CANCELLED},
-          ...(contactId ? {contactId} : {}),
+          contactId,
         },
         step: {
           type: 'WAIT_FOR_EVENT',
@@ -780,32 +781,11 @@ export class WorkflowExecutionService {
   ): Promise<StepResult> {
     const parsed = WorkflowStepConfigSchemas.condition.parse(config);
 
-    const contact = execution.contact;
-    const contactData =
-      contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)
-        ? (contact.data as Record<string, unknown>)
-        : {};
-    const context = execution.context || {};
-
-    // Resolve the field value (support dot notation)
-    // Structure allows access to:
-    // - contact.email, contact.subscribed
-    // - data.firstName, data.lastName, etc.
-    // - workflow.* (execution context - alias for event data)
-    // - event.* (event data that triggered the workflow)
-    const fieldData = {
-      contact: {
-        email: contact.email,
-        subscribed: contact.subscribed,
-      },
-      data: contactData,
-      workflow: context,
-      event: context, // Alias for easier access to event data
-    };
+    const fieldData = workflowFieldData(execution.contact, execution.context);
 
     // Multi-branch mode (switch/case)
     if ('mode' in parsed && parsed.mode === 'multi') {
-      const actualValue = this.resolveField(parsed.field, fieldData);
+      const actualValue = resolveField(parsed.field, fieldData);
 
       for (const branch of parsed.branches) {
         if (this.evaluateCondition(actualValue, branch.operator, branch.value)) {
@@ -833,7 +813,7 @@ export class WorkflowExecutionService {
     const field = parsed.field;
     const operator = 'operator' in parsed ? parsed.operator : 'equals';
     const value = 'value' in parsed ? parsed.value : undefined;
-    const actualValue = this.resolveField(field, fieldData);
+    const actualValue = resolveField(field, fieldData);
     const result = this.evaluateCondition(actualValue, operator, value);
 
     return {
@@ -1272,6 +1252,8 @@ export class WorkflowExecutionService {
     }
 
     if (subscriptionChanging) {
+      // Loaded lazily: tracking an event can start workflows, so this import closes a loop back
+      // into this engine (a workflow may react to a contact another workflow unsubscribed)
       const {EventService} = await import('./EventService.js');
       await EventService.trackEvent(
         execution.workflow.projectId,
@@ -1390,31 +1372,6 @@ export class WorkflowExecutionService {
 
   private static renderTemplate(template: string, variables: Record<string, unknown>): string {
     return renderTemplate(template, variables);
-  }
-
-  /**
-   * Helper: Resolve field value from object using dot notation
-   */
-  public static resolveField(field: string, data: Record<string, unknown>): unknown {
-    // Accept the legacy "contact.data.X" format by converting to "data.X": "data" is a
-    // top-level key, not nested under "contact"
-    let normalizedField = field;
-    if (field.startsWith('contact.data.')) {
-      normalizedField = field.substring(8); // Remove "contact." prefix, leaving "data.X"
-    }
-
-    const parts = normalizedField.split('.');
-    let value: unknown = data;
-
-    for (const part of parts) {
-      if (value && typeof value === 'object' && part in value) {
-        value = (value as Record<string, unknown>)[part];
-      } else {
-        return undefined;
-      }
-    }
-
-    return value;
   }
 
   private static evaluateCondition(actualValue: unknown, operator: string, expectedValue: unknown): boolean {
