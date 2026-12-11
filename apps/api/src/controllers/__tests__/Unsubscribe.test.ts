@@ -105,6 +105,17 @@ describe('Unsubscribe controller', () => {
       expect(events).toHaveLength(1);
     });
 
+    it('makes a snooze permanent, so the snooze sweep never resubscribes the contact', async () => {
+      const contact = await factories.createContact({projectId, subscribed: false});
+      await prisma.contact.update({where: {id: contact.id}, data: {snoozedUntil: new Date(Date.now() + 86400000)}});
+
+      const captured = await postOneClick(contact.id);
+
+      expect(captured.status).toBe(200);
+      const updated = await prisma.contact.findUniqueOrThrow({where: {id: contact.id}});
+      expect(updated).toMatchObject({subscribed: false, snoozedUntil: null});
+    });
+
     it('reports success for an unknown contact id rather than 404 or 500', async () => {
       const captured = await postOneClick('11111111-1111-4111-8111-111111111111');
 

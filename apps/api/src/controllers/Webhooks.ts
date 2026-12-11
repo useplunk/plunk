@@ -517,11 +517,7 @@ export class Webhooks {
         signale.info(
           `[WEBHOOK] ${eventType} for ${email.contact.email} from ${email.project.name} is an SES account suppression (not counted)`,
         );
-        // Clears `snoozedUntil` with `subscribed`; see SNOOZE_CLEARED_ON_WRITE in ContactService.
-        await prisma.contact.update({
-          where: {id: email.contactId},
-          data: {subscribed: false, snoozedUntil: null},
-        });
+        await ContactService.suppress(email.contactId);
         await EventService.trackEvent(email.projectId, eventName, email.contactId, email.id, {
           ...baseEventData,
           ...(eventType === 'Bounce'
@@ -608,13 +604,7 @@ export class Webhooks {
             // must not move the timestamp forward into a window it does not belong to.
             updateData.bouncedAt = email.bouncedAt ?? now;
             countsTowardBounceRate = true;
-            // Unsubscribe contact on permanent bounce. Clearing `snoozedUntil` is what stops
-            // the snooze sweep from resubscribing a hard-bounced address later and mailing it
-            // again. See SNOOZE_CLEARED_ON_WRITE in ContactService.
-            await prisma.contact.update({
-              where: {id: email.contactId},
-              data: {subscribed: false, snoozedUntil: null},
-            });
+            await ContactService.suppress(email.contactId);
             eventData = {
               ...baseEventData,
               bounceType,
@@ -648,11 +638,7 @@ export class Webhooks {
             // Suppressed like a permanent bounce, but deliberately not counted toward the
             // bounce rate: an unclassifiable bounce is the one case where we are guessing,
             // and a guess should not be able to disable a project.
-            // Suppress and clear any snooze, exactly as the permanent-bounce branch does.
-            await prisma.contact.update({
-              where: {id: email.contactId},
-              data: {subscribed: false, snoozedUntil: null},
-            });
+            await ContactService.suppress(email.contactId);
             eventData = {
               ...baseEventData,
               bounceType,
@@ -672,12 +658,7 @@ export class Webhooks {
           updateData.status = EmailStatus.COMPLAINED;
           // As with bounces, keep the timestamp of the complaint that actually arrived.
           updateData.complainedAt = email.complainedAt ?? now;
-          // Unsubscribe contact on complaint. `snoozedUntil` is cleared so the snooze sweep
-          // can never resubscribe someone who reported this mail as spam.
-          await prisma.contact.update({
-            where: {id: email.contactId},
-            data: {subscribed: false, snoozedUntil: null},
-          });
+          await ContactService.suppress(email.contactId);
           countsTowardComplaintRate = true;
           // How the mailbox provider classified the report, and the client it came from.
           // Kept because nothing else stores the SES notification, and these are what tell a

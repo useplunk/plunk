@@ -20,7 +20,6 @@ import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 import {DASHBOARD_URI} from '../app/constants.js';
 
-import {ContactFieldService} from './ContactFieldService.js';
 import {EmailService} from './EmailService.js';
 import {NtfyService} from './NtfyService.js';
 import {QueueService} from './QueueService.js';
@@ -1214,53 +1213,21 @@ export class WorkflowExecutionService {
     const {updates, subscriptionAction} = WorkflowStepConfigSchemas.updateContact.parse(config);
 
     const contact = execution.contact;
-    const currentData =
-      contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)
-        ? (contact.data as Record<string, unknown>)
-        : {};
-
-    const hasDataUpdates = updates && Object.keys(updates).length > 0;
-    const newData = hasDataUpdates ? {...currentData, ...updates} : currentData;
-
+    const hasDataUpdates = updates !== undefined && Object.keys(updates).length > 0;
     const desiredSubscribed =
       subscriptionAction === 'subscribe' ? true : subscriptionAction === 'unsubscribe' ? false : undefined;
     const subscriptionChanging = desiredSubscribed !== undefined && desiredSubscribed !== contact.subscribed;
 
-    const updateData: Prisma.ContactUpdateInput = {};
-    if (hasDataUpdates) {
-      updateData.data = toPrismaJson(newData);
-    }
-    if (desiredSubscribed !== undefined) {
-      // Written whenever the step asks for a subscription state, not only when the boolean
-      // flips: a snoozed contact is already `subscribed = false`, so an `unsubscribe` action
-      // on one changes nothing except the snooze -- which must still be cleared, or the sweep
-      // would resubscribe someone the workflow just unsubscribed.
-      // See SNOOZE_CLEARED_ON_WRITE in ContactService.
-      updateData.subscribed = desiredSubscribed;
-      updateData.snoozedUntil = null;
-    }
-
-    if (Object.keys(updateData).length > 0) {
-      await prisma.contact.update({
-        where: {id: contact.id},
-        data: updateData,
-      });
-    }
-
-    if (hasDataUpdates) {
-      await ContactFieldService.recordKeys(execution.workflow.projectId, Object.keys(newData));
-    }
-
-    if (subscriptionChanging) {
-      // Loaded lazily: tracking an event can start workflows, so this import closes a loop back
-      // into this engine (a workflow may react to a contact another workflow unsubscribed)
-      const {EventService} = await import('./EventService.js');
-      await EventService.trackEvent(
-        execution.workflow.projectId,
-        desiredSubscribed ? 'contact.subscribed' : 'contact.unsubscribed',
-        contact.id,
-      );
-    }
+    // Loaded lazily: a subscription change tracks an event, which can start workflows, so this
+    // import closes a loop back into this engine (a workflow may react to a contact another
+    // workflow unsubscribed)
+    const {ContactService} = await import('./ContactService.js');
+    const updated = await ContactService.update(execution.workflow.projectId, contact.id, {
+      ...(hasDataUpdates ? {data: updates as Prisma.JsonValue} : {}),
+      subscribed: desiredSubscribed,
+    });
+    const newData =
+      updated.data && typeof updated.data === 'object' && !Array.isArray(updated.data) ? updated.data : {};
 
     return {
       updated: hasDataUpdates || subscriptionChanging,

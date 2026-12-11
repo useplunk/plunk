@@ -12,7 +12,6 @@ import {BillingLimitService} from '../../services/BillingLimitService.js';
 import {EmailService} from '../../services/EmailService.js';
 import {emailQueue} from '../../jobs/queues.js';
 import {ProjectStatusService} from '../../services/ProjectStatusService.js';
-import {QueueService} from '../../services/QueueService.js';
 import {SecurityService} from '../../services/SecurityService.js';
 
 vi.mock('../../services/SESService.js', () => ({

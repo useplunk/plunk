@@ -2,7 +2,7 @@ import {Controller, Get, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 
 import {DASHBOARD_URI} from '../app/constants.js';
-import {prisma} from '../database/prisma.js';
+import {HttpException} from '../exceptions/index.js';
 import {ContactService} from '../services/ContactService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
@@ -55,16 +55,12 @@ export class Unsubscribe {
       return res.status(400).type('text/plain').send('Contact ID is required');
     }
 
-    const contact = await prisma.contact.findUnique({
-      where: {id: contactId},
-      select: {subscribed: true},
-    });
-
-    // Only act on a contact that is still subscribed. Providers retry, and users
-    // can click unsubscribe more than once, so a repeat call must not fire a
-    // second `contact.unsubscribed` event.
-    if (contact?.subscribed) {
+    try {
       await ContactService.unsubscribe(contactId, {emailId: readSourceEmailId(req)});
+    } catch (error) {
+      if (!(error instanceof HttpException && error.code === 404)) {
+        throw error;
+      }
     }
 
     // An unknown id reports success too. There is nothing the caller can do with

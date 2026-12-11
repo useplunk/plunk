@@ -279,32 +279,20 @@ export class ContactService {
         throw new HttpException(400, 'data must be an object');
       }
     }
-    if (data.subscribed !== undefined) {
-      updateData.subscribed = data.subscribed;
-      // An explicit subscription decision outranks a snooze in both directions: resubscribing
-      // ends it early, and unsubscribing makes it permanent. See SNOOZE_CLEARED_ON_WRITE.
-      updateData.snoozedUntil = null;
-    }
-
-    const isSubscriptionChanging = data.subscribed !== undefined && existing.subscribed !== data.subscribed;
-    const wasSubscribed = existing.subscribed;
+    const subscription = this.subscriptionChange(existing, data.subscribed);
 
     try {
       const updated = await prisma.contact.update({
         where: {id: contactId},
-        data: updateData,
+        data: {...updateData, ...subscription.data},
       });
 
       if (data.data !== undefined) {
         await ContactFieldService.recordKeys(projectId, ContactFieldService.keysOf(updated.data));
       }
 
-      if (isSubscriptionChanging) {
-        if (data.subscribed && !wasSubscribed) {
-          await EventService.trackEvent(projectId, 'contact.subscribed', contactId);
-        } else if (!data.subscribed && wasSubscribed) {
-          await EventService.trackEvent(projectId, 'contact.unsubscribed', contactId);
-        }
+      if (subscription.event) {
+        await EventService.trackEvent(projectId, subscription.event, contactId);
       }
 
       return updated;
@@ -356,28 +344,21 @@ export class ContactService {
     const mergedData = ContactService.mergeContactData(existing?.data ?? null, data ?? {});
 
     if (existing) {
-      const isSubscriptionChanging = subscribed !== undefined && existing.subscribed !== subscribed;
-      const wasSubscribed = existing.subscribed;
+      const subscription = this.subscriptionChange(existing, subscribed);
 
       try {
         const updated = await prisma.contact.update({
           where: {id: existing.id},
           data: {
             data: Object.keys(mergedData).length > 0 ? toPrismaJson(mergedData) : Prisma.JsonNull,
-            // An explicit subscription decision ends any snooze, either way.
-            // See SNOOZE_CLEARED_ON_WRITE.
-            ...(subscribed !== undefined ? {subscribed, snoozedUntil: null} : {}),
+            ...subscription.data,
           },
         });
 
         await ContactFieldService.recordKeys(projectId, Object.keys(mergedData));
 
-        if (isSubscriptionChanging) {
-          if (subscribed && !wasSubscribed) {
-            await EventService.trackEvent(projectId, 'contact.subscribed', updated.id);
-          } else if (!subscribed && wasSubscribed) {
-            await EventService.trackEvent(projectId, 'contact.unsubscribed', updated.id);
-          }
+        if (subscription.event) {
+          await EventService.trackEvent(projectId, subscription.event, updated.id);
         }
 
         return updated;
@@ -561,52 +542,96 @@ export class ContactService {
   }
 
   /**
-   * PUBLIC: Subscribe a contact
+   * PUBLIC: Subscribe a contact, from the hosted subscribe page.
    *
    * @param source - Optional originating email, for attributing the change in
    *                 the activity feed. See {@link resolveSourceEmail}.
    */
   public static async subscribe(contactId: string, source?: {emailId?: string}): Promise<Contact> {
-    const sourceEmail = await this.resolveSourceEmail(contactId, source?.emailId);
-
-    const contact = await prisma.contact.update({
-      where: {id: contactId},
-      // Resubscribing ends a snooze early. See SNOOZE_CLEARED_ON_WRITE.
-      data: {subscribed: true, snoozedUntil: null},
-    });
-
-    await EventService.trackEvent(contact.projectId, 'contact.subscribed', contactId, sourceEmail?.id);
-
-    return contact;
+    return this.setSubscribed(contactId, true, source);
   }
 
   /**
-   * PUBLIC: Unsubscribe a contact
+   * PUBLIC: Unsubscribe a contact, from the hosted page or a one-click unsubscribe.
+   * Unsubscribing a snoozed contact makes the opt-out permanent.
    *
    * @param source - Optional originating email, for attributing the change in
    *                 the activity feed and counting it against the campaign that
    *                 prompted it. See {@link resolveSourceEmail}.
    */
   public static async unsubscribe(contactId: string, source?: {emailId?: string}): Promise<Contact> {
-    const sourceEmail = await this.resolveSourceEmail(contactId, source?.emailId);
+    return this.setSubscribed(contactId, false, source);
+  }
 
-    const contact = await prisma.contact.update({
-      where: {id: contactId},
-      // Unsubscribing on top of a snooze makes it permanent -- the recipient asked to stop,
-      // not to pause, and the sweep must never undo that. See SNOOZE_CLEARED_ON_WRITE.
-      data: {subscribed: false, snoozedUntil: null},
-    });
+  /**
+   * Stop mailing an address the provider refused (hard bounce, complaint, account
+   * suppression). No `contact.unsubscribed` event: the bounce or complaint event that
+   * caused it is the record.
+   */
+  public static async suppress(contactId: string): Promise<void> {
+    await prisma.contact.update({where: {id: contactId}, data: {subscribed: false, snoozedUntil: null}});
+  }
 
-    await EventService.trackEvent(contact.projectId, 'contact.unsubscribed', contactId, sourceEmail?.id);
+  /**
+   * Repeat requests change nothing: providers retry one-click unsubscribes and people click
+   * twice, and neither must emit a second event (which would run workflows again) or count
+   * against the campaign twice.
+   */
+  private static async setSubscribed(
+    contactId: string,
+    subscribed: boolean,
+    source?: {emailId?: string},
+  ): Promise<Contact> {
+    const existing = await prisma.contact.findUnique({where: {id: contactId}});
 
-    // Count it against the campaign the recipient opted out from. Suppressed
-    // emails are skipped: a bounce or complaint unsubscribes the contact too,
-    // and `bouncedCount` already reports those.
-    if (sourceEmail?.campaignId && !sourceEmail.suppressed) {
-      await this.recordCampaignUnsubscribe(sourceEmail.id, sourceEmail.campaignId);
+    if (!existing) {
+      throw new HttpException(404, 'Contact not found');
+    }
+
+    const subscription = this.subscriptionChange(existing, subscribed);
+
+    if (!('subscribed' in subscription.data)) {
+      return existing;
+    }
+
+    const contact = await prisma.contact.update({where: {id: contactId}, data: subscription.data});
+
+    if (subscription.event) {
+      const sourceEmail = await this.resolveSourceEmail(contactId, source?.emailId);
+      await EventService.trackEvent(contact.projectId, subscription.event, contactId, sourceEmail?.id);
+
+      // Count it against the campaign the recipient opted out from. Suppressed
+      // emails are skipped: a bounce or complaint unsubscribes the contact too,
+      // and `bouncedCount` already reports those.
+      if (!subscribed && sourceEmail?.campaignId && !sourceEmail.suppressed) {
+        await this.recordCampaignUnsubscribe(sourceEmail.id, sourceEmail.campaignId);
+      }
     }
 
     return contact;
+  }
+
+  /**
+   * What writing an explicit subscription decision changes, and the event it emits. Every
+   * write to `subscribed` goes through here, so none can forget the snooze: see
+   * SNOOZE_CLEARED_ON_WRITE. A decision that matches the current state and has no snooze to
+   * end writes nothing.
+   */
+  private static subscriptionChange(
+    existing: {subscribed: boolean; snoozedUntil: Date | null},
+    subscribed: boolean | undefined,
+  ): {
+    data: {subscribed: boolean; snoozedUntil: null} | Record<string, never>;
+    event: 'contact.subscribed' | 'contact.unsubscribed' | null;
+  } {
+    if (subscribed === undefined || (subscribed === existing.subscribed && existing.snoozedUntil === null)) {
+      return {data: {}, event: null};
+    }
+
+    return {
+      data: {subscribed, snoozedUntil: null},
+      event: subscribed === existing.subscribed ? null : subscribed ? 'contact.subscribed' : 'contact.unsubscribed',
+    };
   }
 
   /**
@@ -658,10 +683,10 @@ export class ContactService {
    * ones: resurrecting a suppressed address is exactly the reputation damage suppression
    * exists to prevent.
    *
-   * The call sites that uphold this, all marked with a reference to this comment:
-   * `update`, `upsert`, `subscribe`, `unsubscribe`, `bulkSubscribe`, `bulkUnsubscribe`,
-   * the SES suppression branches in `Webhooks` (bounce, complaint and account suppression), and the workflow `UPDATE_CONTACT` step.
-   * `create` needs nothing -- a new contact's `snoozedUntil` is already null.
+   * Single writes go through `subscriptionChange` (`update`, `upsert`, `subscribe`,
+   * `unsubscribe`, and the workflow `UPDATE_CONTACT` step via `update`); `suppress`,
+   * `bulkSubscribe` and `bulkUnsubscribe` write both fields themselves. `create` needs
+   * nothing -- a new contact's `snoozedUntil` is already null.
    *
    * Re-snoozing is allowed and simply moves the date; it does not re-count against the
    * campaign, matching the repeat-click guard on the one-click unsubscribe endpoint.
