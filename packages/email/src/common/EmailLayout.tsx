@@ -46,7 +46,7 @@ export function EmailLayout({children}: EmailLayoutProps) {
         </Head>
         <Body className="m-0 bg-gray-50 p-0 font-sans antialiased">
           <Container
-            className="mx-auto my-8 max-w-[600px] overflow-hidden rounded-lg bg-white shadow-sm"
+            className="mx-auto my-8 max-w-[600px] overflow-hidden rounded-lg bg-white"
             style={{border: '1px solid #e5e7eb'}}
           >
             {children}
