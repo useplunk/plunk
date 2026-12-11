@@ -1,6 +1,7 @@
-import {Keys} from './keys.js';
-import {wrapRedis} from '../database/redis.js';
 import {prisma} from '../database/prisma.js';
+import {redis, wrapRedis} from '../database/redis.js';
+
+import {Keys} from './keys.js';
 
 export class ProjectService {
   public static async id(id: string) {
@@ -19,5 +20,23 @@ export class ProjectService {
         select: {id: true, disabled: true},
       });
     });
+  }
+
+  /**
+   * Drop every cached copy of a project, so a change to it (disabled, deleted, keys) applies to
+   * the next request. The project row is cached by id and by public key, and each secret key's
+   * cached auth carries the project's disabled flag.
+   */
+  public static async invalidate(projectId: string): Promise<void> {
+    const project = await prisma.project.findUnique({
+      where: {id: projectId},
+      select: {public: true, apiKeys: {select: {hash: true}}},
+    });
+
+    await redis.del(
+      Keys.Project.id(projectId),
+      ...(project ? [Keys.Project.public(project.public)] : []),
+      ...(project?.apiKeys.map(key => Keys.ApiKey.hash(key.hash)) ?? []),
+    );
   }
 }

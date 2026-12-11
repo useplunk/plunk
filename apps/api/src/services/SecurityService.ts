@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 
 import {EmailSourceType, EmailStatus} from '@plunk/db';
-import {ProjectDisabledEmail, sendPlatformEmail} from '@plunk/email';
+import {ProjectDisabledEmail} from '@plunk/email';
 import React from 'react';
 import signale from 'signale';
 
@@ -11,7 +11,7 @@ import {extractVisibleEmailText, truncateForAnalysis} from '../utils/emailConten
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
-import {QueueService} from './QueueService.js';
+import {ProjectStatusService} from './ProjectStatusService.js';
 import {getAwsAccountId} from './SESService.js';
 import {
   AUTO_PROJECT_DISABLE,
@@ -388,26 +388,6 @@ export class SecurityService {
     } catch (error) {
       signale.error(`[SECURITY] Failed to invalidate cache for project ${projectId}:`, error);
     }
-  }
-
-  /**
-   * Check if a user is a member of any disabled project
-   * Users with disabled projects cannot create new projects
-   */
-  public static async userHasDisabledProject(userId: string): Promise<{
-    hasDisabledProject: boolean;
-    disabledProjectNames: string[];
-  }> {
-    return MembershipService.userHasDisabledProject(userId);
-  }
-
-  public static async isProjectDisabled(projectId: string): Promise<boolean> {
-    const project = await prisma.project.findUnique({
-      where: {id: projectId},
-      select: {disabled: true},
-    });
-
-    return project?.disabled ?? false;
   }
 
   /**
@@ -827,29 +807,11 @@ export class SecurityService {
 
   private static async disableProject(projectId: string, status: SecurityStatus): Promise<void> {
     try {
-      // Check if already disabled to avoid duplicate logs
-      const project = await prisma.project.findUnique({
-        where: {id: projectId},
-        select: {id: true, disabled: true, name: true},
-      });
-
-      if (!project) {
-        signale.error(`[SECURITY] Project ${projectId} not found`);
+      if ((await ProjectStatusService.pause(projectId, 'EMAIL_REPUTATION')) !== 'paused') {
         return;
       }
 
-      if (project.disabled) {
-        signale.warn(
-          `[SECURITY] Project ${projectId} (${project.name}) already disabled. Current violations:`,
-          status.violations,
-        );
-        return;
-      }
-
-      await prisma.project.update({
-        where: {id: projectId},
-        data: {disabled: true, disabledReason: 'EMAIL_REPUTATION'},
-      });
+      const project = await prisma.project.findUniqueOrThrow({where: {id: projectId}, select: {name: true}});
 
       signale.error(
         `[SECURITY] Project ${projectId} (${project.name}) has been automatically disabled due to security violations:`,
@@ -858,45 +820,28 @@ export class SecurityService {
       signale.info(
         `[SECURITY] 7-day stats: ${status.sevenDay.bounces} bounces, ${status.sevenDay.complaints} complaints out of ${status.sevenDay.total} emails`,
       );
-      signale.info(
-        `[SECURITY] All-time stats: ${status.allTime.bounces} bounces, ${status.allTime.complaints} complaints out of ${status.allTime.total} emails`,
-      );
-
-      try {
-        await QueueService.cancelAllProjectJobs(projectId);
-        signale.info(`[SECURITY] Cancelled all pending jobs for project ${projectId}`);
-      } catch (error) {
-        signale.error(`[SECURITY] Failed to cancel pending jobs for project ${projectId}:`, error);
-      }
 
       await NtfyService.notifyProjectDisabledForSecurity(project.name, projectId, status.violations);
 
-      try {
-        const members = await MembershipService.getMembers(projectId);
-        const emails = members.map(m => m.email);
-        if (emails.length > 0) {
-          const metrics = (Object.keys(status.criticalByMetric) as SecurityMetric[]).filter(
-            m => status.criticalByMetric[m],
-          );
-          // Bounce/complaint rates are visible in the dashboard, so the email names them.
-          // Thresholds and the new-project 24h window stay internal.
-          const template = React.createElement(ProjectDisabledEmail, {
-            projectName: project.name,
-            projectId,
-            reason: 'reputation',
-            metrics: metrics.length > 0 ? metrics : ['bounce', 'complaint'],
-            sevenDay: status.sevenDay,
-            allTime: status.allTime,
-            dashboardUrl: DASHBOARD_URI,
-            landingUrl: LANDING_URI,
-          });
-          await Promise.all(
-            emails.map(email => sendPlatformEmail(email, 'Project Disabled', template)),
-          );
-        }
-      } catch (emailError) {
-        signale.error(`[SECURITY] Failed to send project disabled email:`, emailError);
-      }
+      const metrics = (Object.keys(status.criticalByMetric) as SecurityMetric[]).filter(
+        m => status.criticalByMetric[m],
+      );
+      // Bounce/complaint rates are visible in the dashboard, so the email names them.
+      // Thresholds and the new-project 24h window stay internal.
+      await MembershipService.emailMembers(
+        projectId,
+        'Project Disabled',
+        React.createElement(ProjectDisabledEmail, {
+          projectName: project.name,
+          projectId,
+          reason: 'reputation',
+          metrics: metrics.length > 0 ? metrics : ['bounce', 'complaint'],
+          sevenDay: status.sevenDay,
+          allTime: status.allTime,
+          dashboardUrl: DASHBOARD_URI,
+          landingUrl: LANDING_URI,
+        }),
+      );
     } catch (error) {
       signale.error(`[SECURITY] Failed to disable project ${projectId}:`, error);
     }
@@ -1107,69 +1052,31 @@ ${analysedBody || '(no visible text)'}`,
     }
   }
 
-  public static async disableProjectForPhishing(
-    projectId: string,
-    subject: string,
-    confidence: number,
-    reason?: string,
-  ): Promise<void> {
+  public static async disableProjectForPhishing(projectId: string): Promise<void> {
     try {
-      // Check if already disabled to avoid duplicate logs
-      const project = await prisma.project.findUnique({
-        where: {id: projectId},
-        select: {id: true, disabled: true, name: true},
-      });
-
-      if (!project) {
-        signale.error(`[PHISHING] Project ${projectId} not found`);
+      if ((await ProjectStatusService.pause(projectId, 'PHISHING_DETECTED')) !== 'paused') {
         return;
       }
 
-      if (project.disabled) {
-        signale.warn(`[PHISHING] Project ${projectId} (${project.name}) already disabled`);
-        return;
-      }
-
-      await prisma.project.update({
-        where: {id: projectId},
-        data: {disabled: true, disabledReason: 'PHISHING_DETECTED'},
-      });
-
+      const project = await prisma.project.findUniqueOrThrow({where: {id: projectId}, select: {name: true}});
       const violation = `A policy violation was detected. Please contact support for more details.`;
 
-      signale.error(
-        `[PHISHING] Project ${projectId} (${project.name}) has been automatically disabled due to phishing detection:`,
-        violation,
-      );
-
-      try {
-        await QueueService.cancelAllProjectJobs(projectId);
-        signale.info(`[PHISHING] Cancelled all pending jobs for project ${projectId}`);
-      } catch (error) {
-        signale.error(`[PHISHING] Failed to cancel pending jobs for project ${projectId}:`, error);
-      }
+      signale.error(`[PHISHING] Project ${projectId} (${project.name}) has been automatically disabled due to phishing detection`);
 
       await NtfyService.notifyProjectDisabledForSecurity(project.name, projectId, [violation]);
 
-      try {
-        const members = await MembershipService.getMembers(projectId);
-        const emails = members.map(m => m.email);
-        if (emails.length > 0) {
-          // Names the rule and offers a human review (Terms 5.3, DSA Art. 17), without saying how detection works
-          const template = React.createElement(ProjectDisabledEmail, {
-            projectName: project.name,
-            projectId,
-            reason: 'policy',
-            dashboardUrl: DASHBOARD_URI,
-            landingUrl: LANDING_URI,
-          });
-          await Promise.all(
-            emails.map(email => sendPlatformEmail(email, 'Project Disabled', template)),
-          );
-        }
-      } catch (emailError) {
-        signale.error(`[PHISHING] Failed to send project disabled email:`, emailError);
-      }
+      // Names the rule and offers a human review (Terms 5.3, DSA Art. 17), without saying how detection works
+      await MembershipService.emailMembers(
+        projectId,
+        'Project Disabled',
+        React.createElement(ProjectDisabledEmail, {
+          projectName: project.name,
+          projectId,
+          reason: 'policy',
+          dashboardUrl: DASHBOARD_URI,
+          landingUrl: LANDING_URI,
+        }),
+      );
     } catch (error) {
       signale.error(`[PHISHING] Failed to disable project ${projectId}:`, error);
     }

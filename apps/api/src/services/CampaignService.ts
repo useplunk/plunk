@@ -702,19 +702,58 @@ export class CampaignService {
         cursor: nextCursor,
       });
     } else {
-      // Last batch: reconcile totalRecipients to the actual number of emails created.
-      // Dynamic segments re-evaluate on each batch query, so contacts that left the
-      // segment after totalRecipients was calculated are silently skipped. Without this
-      // reconciliation, sentCount can never reach the original totalRecipients and the
-      // campaign remains stuck in SENDING forever.
-      const actualEmailCount = await prisma.email.count({where: {campaignId}});
+      await this.closeOutSend(campaignId);
+    }
+  }
 
-      await prisma.campaign.update({
-        where: {id: campaignId},
-        data: {totalRecipients: actualEmailCount},
+  /**
+   * End a send whose batch chain is over, whether it ran to the last batch or was cut short.
+   * totalRecipients is reconciled to the emails actually created first: dynamic segments are
+   * re-evaluated on every batch, so contacts that left the segment mid-send were skipped, and
+   * without the reconcile sentCount could never reach the original total and the campaign
+   * would stay SENDING forever.
+   */
+  public static async closeOutSend(campaignId: string): Promise<void> {
+    const actualEmailCount = await prisma.email.count({where: {campaignId}});
+
+    await prisma.campaign.update({
+      where: {id: campaignId},
+      data: {totalRecipients: actualEmailCount},
+    });
+
+    await this.finalizeIfDone(campaignId);
+  }
+
+  /**
+   * Stop every campaign of a project that is being stopped for good. Scheduled campaigns are
+   * cancelled (re-enabling the project must not send them), and campaigns mid-send are closed
+   * out with what they sent so far. Their unsent emails must already have been failed, or the
+   * close-out leaves them SENDING.
+   */
+  public static async haltForProject(projectId: string): Promise<void> {
+    const scheduled = await prisma.campaign.findMany({
+      where: {projectId, status: CampaignStatus.SCHEDULED},
+      select: {id: true},
+    });
+
+    if (scheduled.length > 0) {
+      await prisma.campaign.updateMany({
+        where: {id: {in: scheduled.map(c => c.id)}, status: CampaignStatus.SCHEDULED},
+        data: {status: CampaignStatus.CANCELLED},
       });
 
-      await this.finalizeIfDone(campaignId);
+      for (const campaign of scheduled) {
+        await QueueService.cancelScheduledCampaign(campaign.id);
+      }
+    }
+
+    const sending = await prisma.campaign.findMany({
+      where: {projectId, status: CampaignStatus.SENDING},
+      select: {id: true},
+    });
+
+    for (const campaign of sending) {
+      await this.closeOutSend(campaign.id);
     }
   }
 

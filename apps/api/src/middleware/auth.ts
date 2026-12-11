@@ -4,7 +4,7 @@ import jsonwebtoken from 'jsonwebtoken';
 
 import {JWT_SECRET, PLUNK_ENABLED} from '../app/constants.js';
 import {isAllowedOrigin} from '../app/origins.js';
-import {ErrorCode, HttpException, NotAllowed, NotAuthenticated} from '../exceptions/index.js';
+import {ErrorCode, HttpException, NotAllowed, NotAuthenticated, ProjectDisabled} from '../exceptions/index.js';
 import {ApiKeyService} from '../services/ApiKeyService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {ProjectService} from '../services/ProjectService.js';
@@ -120,11 +120,7 @@ function rejectWritesToDisabledProject(req: Request, disabled: boolean | undefin
   const isWriteOperation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
 
   if (isWriteOperation) {
-    throw new HttpException(
-      403,
-      'This project has been disabled. Please contact support for assistance.',
-      ErrorCode.PROJECT_DISABLED,
-    );
+    throw new ProjectDisabled();
   }
 }
 

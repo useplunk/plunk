@@ -28,6 +28,7 @@ import {stripe} from '../app/stripe.js';
 import {prisma} from '../database/prisma.js';
 import {CardVerificationService} from '../services/CardVerificationService.js';
 import {NtfyService} from '../services/NtfyService.js';
+import {CARD_VERIFICATION_REASONS} from '../services/ProjectStatusService.js';
 import {QueueService} from '../services/QueueService.js';
 
 import {defineJob} from './job.js';
@@ -161,7 +162,7 @@ async function cancelAbandoned(now: number): Promise<number> {
       cardVerification: {in: ['FAILED', 'REQUIRES_ACTION']},
       cardVerificationAt: {lt: new Date(now - ABANDON_AFTER_MS)},
       disabled: true,
-      disabledReason: {in: ['CARD_VERIFICATION_FAILED', 'CARD_VERIFICATION_REQUIRED']},
+      disabledReason: {in: CARD_VERIFICATION_REASONS},
       subscription: {not: null},
     },
     select: {id: true, subscription: true},

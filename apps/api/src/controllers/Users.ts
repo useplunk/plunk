@@ -19,7 +19,15 @@ import {
 import {stripe} from '../app/stripe.js';
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
-import {BadRequest, ErrorCode, HttpException, NotAuthenticated, NotFound, RateLimitError} from '../exceptions/index.js';
+import {
+  BadRequest,
+  ErrorCode,
+  HttpException,
+  NotAuthenticated,
+  NotFound,
+  ProjectDisabled,
+  RateLimitError,
+} from '../exceptions/index.js';
 import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
 import {recordStepUp} from '../middleware/stepUp.js';
 import {AuthService} from '../services/AuthService.js';
@@ -267,7 +275,7 @@ export class Users {
       throw new NotAuthenticated();
     }
 
-    const {hasDisabledProject, disabledProjectNames} = await SecurityService.userHasDisabledProject(auth.userId);
+    const {hasDisabledProject} = await MembershipService.userHasDisabledProject(auth.userId);
     if (hasDisabledProject) {
       throw new HttpException(
         403,
@@ -795,14 +803,9 @@ export class Users {
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
 
-    // Check if project is disabled - block reset operation
-    const isDisabled = await SecurityService.isProjectDisabled(id);
-    if (isDisabled) {
-      throw new HttpException(
-        403,
-        'This project has been disabled. Please contact support for assistance.',
-        ErrorCode.PROJECT_DISABLED,
-      );
+    const project = await prisma.project.findUnique({where: {id}, select: {disabled: true}});
+    if (project?.disabled) {
+      throw new ProjectDisabled();
     }
 
     await prisma.$transaction(async tx => {
@@ -874,13 +877,8 @@ export class Users {
       throw new NotFound('Project not found');
     }
 
-    // Check if project is disabled - block delete operation
     if (project.disabled) {
-      throw new HttpException(
-        403,
-        'This project has been disabled. Please contact support for assistance.',
-        ErrorCode.PROJECT_DISABLED,
-      );
+      throw new ProjectDisabled();
     }
 
     // If project has an active subscription, cancel it first

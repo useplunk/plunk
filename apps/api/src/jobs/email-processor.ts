@@ -273,12 +273,7 @@ export async function processEmailJob(emailId: string): Promise<void> {
     );
 
     if (phishingCheck.shouldDisable) {
-      await SecurityService.disableProjectForPhishing(
-        email.projectId,
-        formattedEmail.subject,
-        phishingCheck.confidence,
-        'Phishing content detected',
-      );
+      await SecurityService.disableProjectForPhishing(email.projectId);
 
       await prisma.email.update({
         where: {id: emailId},

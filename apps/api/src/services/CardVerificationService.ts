@@ -19,13 +19,12 @@
  * authentication no one is present to complete.
  */
 
-import type {ProjectDisabledReason} from '@plunk/db';
 import type {CardVerificationJobData} from '@plunk/types';
 import React from 'react';
 import signale from 'signale';
 import type Stripe from 'stripe';
 
-import {CardVerificationFailedEmail, sendPlatformEmail} from '@plunk/email';
+import {CardVerificationFailedEmail} from '@plunk/email';
 
 import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED} from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
@@ -33,6 +32,7 @@ import {prisma} from '../database/prisma.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
 import {OutstandingInvoiceService} from './OutstandingInvoiceService.js';
+import {ABUSE_REASONS, CARD_VERIFICATION_REASONS, ProjectStatusService} from './ProjectStatusService.js';
 import {QueueService} from './QueueService.js';
 
 /**
@@ -65,11 +65,6 @@ const HARD_DECLINE_CODES = new Set([
   'service_not_allowed',
 ]);
 
-/** Disable reasons this service owns. It never overwrites, or lifts, a pause it did not set. */
-const VERIFICATION_REASONS: ProjectDisabledReason[] = ['CARD_VERIFICATION_FAILED', 'CARD_VERIFICATION_REQUIRED'];
-
-/** Disable reasons that mark a project's sender as abusive, so its card is refused elsewhere. */
-const ABUSE_REASONS: ProjectDisabledReason[] = ['EMAIL_REPUTATION', 'PHISHING_DETECTED', 'MANUAL'];
 
 export type CardVerificationOutcome =
   /** Card accepted a merchant-initiated charge. */
@@ -368,10 +363,6 @@ export class CardVerificationService {
       return outcome;
     }
 
-    const ownsPause = project.disabled && VERIFICATION_REASONS.includes(project.disabledReason as ProjectDisabledReason);
-    // Pausing is only ours to do if nothing else has already paused the project.
-    const mayPause = !project.disabled || ownsPause;
-
     switch (outcome.status) {
       case 'verified': {
         await prisma.project.update({
@@ -381,16 +372,16 @@ export class CardVerificationService {
             cardVerificationIntent: outcome.paymentIntentId,
             cardVerificationAt: new Date(),
             cardVerificationFingerprint: paymentMethod?.card?.fingerprint ?? null,
-            ...(ownsPause && {disabled: false, disabledReason: null}),
           },
         });
+        const resumed = await ProjectStatusService.resume(projectId, CARD_VERIFICATION_REASONS);
 
         // Invoice before crediting: the credit would otherwise sit on the balance at the moment
         // the invoice finalises and be applied to it.
         await this.issueInvoice(project.customer, data, outcome.paymentIntentId);
         await this.applyCredit(project.customer, data.currency, attemptKey, VERIFICATION_AMOUNT, promoCode);
 
-        if (ownsPause) {
+        if (resumed) {
           signale.success(`[CARD-VERIFICATION] Project ${project.name} (${projectId}) verified, sending resumed`);
           await NtfyService.notifyCardVerificationRecovered(project.name, projectId);
         } else {
@@ -411,9 +402,9 @@ export class CardVerificationService {
             cardVerification: 'REQUIRES_ACTION',
             cardVerificationIntent: outcome.status === 'requires_action' ? outcome.paymentIntentId : null,
             cardVerificationAt: new Date(),
-            ...(mayPause && {disabled: true, disabledReason: 'CARD_VERIFICATION_REQUIRED'}),
           },
         });
+        const paused = await ProjectStatusService.pause(projectId, 'CARD_VERIFICATION_REQUIRED');
 
         // Nothing was collected, so only the promo credit (if any) applies.
         await this.applyCredit(project.customer, data.currency, attemptKey, 0, promoCode);
@@ -421,7 +412,7 @@ export class CardVerificationService {
         signale.warn(`[CARD-VERIFICATION] Project ${project.name} (${projectId}) paused, needs attention: ${reason}`);
         await NtfyService.notifyCardVerificationRequiresAction(project.name, projectId, reason);
 
-        if (mayPause) {
+        if (paused !== 'outranked') {
           await this.notifyMembers(projectId, project.name, 'action_required');
         }
         break;
@@ -434,16 +425,16 @@ export class CardVerificationService {
             cardVerification: 'FAILED',
             cardVerificationIntent: outcome.paymentIntentId,
             cardVerificationAt: new Date(),
-            ...(mayPause && {disabled: true, disabledReason: 'CARD_VERIFICATION_FAILED'}),
           },
         });
+        const paused = await ProjectStatusService.pause(projectId, 'CARD_VERIFICATION_FAILED');
 
         // Nothing was collected and nothing is refunded. The subscription is kept so the
         // customer can fix the card in the portal; the sweep cancels it if they never do.
         signale.warn(`[CARD-VERIFICATION] Project ${project.name} (${projectId}) paused: ${outcome.declineCode}`);
         await NtfyService.notifyCardVerificationFailed(project.name, projectId, outcome.declineCode);
 
-        if (mayPause) {
+        if (paused !== 'outranked') {
           await this.notifyMembers(projectId, project.name, 'declined');
         }
         break;
@@ -594,31 +585,17 @@ export class CardVerificationService {
     projectName: string,
     variant: 'declined' | 'action_required',
   ): Promise<void> {
-    try {
-      const members = await MembershipService.getMembers(projectId);
-      const emails = members.map(m => m.email);
-
-      if (emails.length === 0) {
-        return;
-      }
-
-      const template = React.createElement(CardVerificationFailedEmail, {
+    await MembershipService.emailMembers(
+      projectId,
+      variant === 'declined' ? 'Sending Paused - Card Verification Failed' : 'Sending Paused - Your Card Needs Attention',
+      React.createElement(CardVerificationFailedEmail, {
         projectName,
         projectId,
         variant,
         dashboardUrl: DASHBOARD_URI,
         landingUrl: LANDING_URI,
-      });
-
-      const subject =
-        variant === 'declined'
-          ? 'Sending Paused - Card Verification Failed'
-          : 'Sending Paused - Your Card Needs Attention';
-
-      await Promise.all(emails.map(email => sendPlatformEmail(email, subject, template)));
-    } catch (error) {
-      signale.error('[CARD-VERIFICATION] Failed to send verification email:', error);
-    }
+      }),
+    );
   }
 
   /**

@@ -113,6 +113,15 @@ export class NotAllowed extends HttpException {
 }
 
 /**
+ * The project is disabled, so it may not be changed (403)
+ */
+export class ProjectDisabled extends HttpException {
+  public constructor() {
+    super(403, 'This project has been disabled. Please contact support for assistance.', ErrorCode.PROJECT_DISABLED);
+  }
+}
+
+/**
  * Unauthorized - user needs to authenticate (401)
  */
 export class NotAuthenticated extends HttpException {

@@ -1,4 +1,4 @@
-import {CampaignStatus, EmailSourceType, EmailStatus, WorkflowExecutionStatus} from '@plunk/db';
+import {EmailSourceType} from '@plunk/db';
 import type {Job, Queue} from 'bullmq';
 import signale from 'signale';
 import type {
@@ -13,7 +13,6 @@ import type {
   WorkflowStepJobData,
 } from '@plunk/types';
 
-import {prisma} from '../database/prisma.js';
 import {
   bulkContactQueue,
   campaignCancelCleanupQueue,
@@ -26,7 +25,6 @@ import {
   workflowQueue,
 } from '../jobs/queues.js';
 
-import {ThrottleService} from './ThrottleService.js';
 
 function emailPriorityFor(sourceType: EmailSourceType): number {
   switch (sourceType) {
@@ -320,132 +318,5 @@ export class QueueService {
   /** Null when the job does not exist or belongs to another project */
   public static getBulkActionJobStatus(jobId: string, projectId: string) {
     return ownedJobStatus(bulkContactQueue, jobId, projectId);
-  }
-
-  /**
-   * Cancel all pending jobs for a specific project
-   * This should be called when a project is disabled
-   */
-  public static async cancelAllProjectJobs(projectId: string): Promise<void> {
-    signale.info(`[QUEUE] Cancelling all pending jobs for project ${projectId}`);
-
-    // Cancel all scheduled campaigns for this project. A disable is final for what was planned:
-    // re-enabling the project must not send them, so the campaign itself is cancelled, not only its job
-    const scheduledCampaigns = await prisma.campaign.findMany({
-      where: {projectId, status: CampaignStatus.SCHEDULED},
-      select: {id: true},
-    });
-
-    if (scheduledCampaigns.length > 0) {
-      await prisma.campaign.updateMany({
-        where: {id: {in: scheduledCampaigns.map(c => c.id)}, status: CampaignStatus.SCHEDULED},
-        data: {status: CampaignStatus.CANCELLED},
-      });
-
-      for (const campaign of scheduledCampaigns) {
-        await this.cancelScheduledCampaign(campaign.id);
-      }
-
-      signale.info(`[QUEUE] Cancelled ${scheduledCampaigns.length} scheduled campaigns for project ${projectId}`);
-    }
-
-    // Cancel scheduled transactional emails (`delivery.at`) for the same reason, and release
-    // the throttle claims they held. Their queued jobs find them CANCELLED and do nothing.
-    const scheduledEmails = await prisma.email.findMany({
-      where: {projectId, status: EmailStatus.SCHEDULED},
-      select: {id: true},
-    });
-
-    if (scheduledEmails.length > 0) {
-      const ids = scheduledEmails.map(e => e.id);
-
-      await prisma.email.updateMany({
-        where: {id: {in: ids}, status: EmailStatus.SCHEDULED},
-        data: {status: EmailStatus.CANCELLED, error: 'Project is disabled'},
-      });
-      await ThrottleService.releaseForEmails(ids);
-
-      signale.info(`[QUEUE] Cancelled ${ids.length} scheduled emails for project ${projectId}`);
-    }
-
-    const pendingEmails = await emailQueue.getJobs(['waiting', 'delayed']);
-    for (const job of pendingEmails) {
-      const email = await prisma.email.findUnique({
-        where: {id: job.data.emailId},
-        select: {projectId: true},
-      });
-
-      if (email?.projectId === projectId) {
-        await job.remove();
-        signale.info(`[QUEUE] Removed email job ${job.id}`);
-      }
-    }
-
-    const campaignBatches = await campaignQueue.getJobs(['waiting', 'delayed']);
-    for (const job of campaignBatches) {
-      const campaign = await prisma.campaign.findUnique({
-        where: {id: job.data.campaignId},
-        select: {projectId: true},
-      });
-
-      if (campaign?.projectId === projectId) {
-        await job.remove();
-        signale.info(`[QUEUE] Removed campaign batch job ${job.id}`);
-      }
-    }
-
-    // Cancel every workflow execution still in progress: removing their queued jobs alone would leave
-    // them WAITING forever, and re-enabling the project must not resume them either. Jobs still queued for
-    // them stay in Redis and do nothing when they fire, since the engine never moves a cancelled execution on.
-    const cancelledExecutions = await prisma.workflowExecution.updateMany({
-      where: {
-        workflow: {projectId},
-        status: {in: [WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.WAITING]},
-      },
-      data: {
-        status: WorkflowExecutionStatus.CANCELLED,
-        completedAt: new Date(),
-        exitReason: 'Project disabled',
-      },
-    });
-
-    if (cancelledExecutions.count > 0) {
-      signale.info(`[QUEUE] Cancelled ${cancelledExecutions.count} workflow executions for project ${projectId}`);
-    }
-
-    // Mark every still-PENDING email for this project as FAILED. We just stripped
-    // their queue jobs, so without this they'd sit as PENDING forever and any
-    // campaign waiting on them would stay stuck in SENDING.
-    const failed = await prisma.email.updateMany({
-      where: {projectId, status: EmailStatus.PENDING},
-      data: {status: EmailStatus.FAILED, error: 'Project is disabled'},
-    });
-
-    if (failed.count > 0) {
-      signale.info(`[QUEUE] Marked ${failed.count} pending emails as failed for project ${projectId}`);
-    }
-
-    // Finalize any in-flight campaigns. With the orphaned PENDING emails now FAILED
-    // (terminal), the campaign can move to SENT with a partial sentCount instead of
-    // staying stuck in SENDING. Reconcile totalRecipients first since the batch
-    // chain may have been cut short.
-    const sendingCampaigns = await prisma.campaign.findMany({
-      where: {projectId, status: CampaignStatus.SENDING},
-      select: {id: true},
-    });
-
-    if (sendingCampaigns.length > 0) {
-      const {CampaignService} = await import('./CampaignService.js');
-      for (const campaign of sendingCampaigns) {
-        const actualEmailCount = await prisma.email.count({where: {campaignId: campaign.id}});
-        await prisma.campaign.update({
-          where: {id: campaign.id},
-          data: {totalRecipients: actualEmailCount},
-        });
-        await CampaignService.finalizeIfDone(campaign.id);
-      }
-    }
-
-    signale.info(`[QUEUE] Finished cancelling jobs for project ${projectId}`);
   }
 }

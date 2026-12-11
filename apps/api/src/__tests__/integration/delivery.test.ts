@@ -11,6 +11,7 @@ import {requeueOverdueScheduledEmails} from '../../jobs/scheduled-email-sweep-pr
 import {BillingLimitService} from '../../services/BillingLimitService.js';
 import {EmailService} from '../../services/EmailService.js';
 import {emailQueue} from '../../jobs/queues.js';
+import {ProjectStatusService} from '../../services/ProjectStatusService.js';
 import {QueueService} from '../../services/QueueService.js';
 import {SecurityService} from '../../services/SecurityService.js';
 
@@ -255,7 +256,7 @@ describe('Transactional delivery', () => {
     it('is cancelled, with its claim released, when the project is disabled', async () => {
       const {emails} = await sendTemplate('ana@acme.test', {at: inHours(2), throttle: '24h'});
 
-      await QueueService.cancelAllProjectJobs(projectId);
+      await ProjectStatusService.pause(projectId, 'MANUAL');
 
       const email = await prisma.email.findUniqueOrThrow({where: {id: emails[0]!.email!}});
       expect(email.status).toBe(EmailStatus.CANCELLED);

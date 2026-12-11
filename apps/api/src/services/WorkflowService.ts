@@ -1343,21 +1343,20 @@ export class WorkflowService {
     // Verify workflow exists and belongs to project
     await this.get(projectId, workflowId);
 
-    const result = await prisma.workflowExecution.updateMany({
-      where: {
-        workflowId,
-        status: {
-          in: [WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.WAITING],
-        },
-      },
-      data: {
-        status: WorkflowExecutionStatus.CANCELLED,
-        completedAt: new Date(),
-        exitReason: 'Cancelled by user (bulk cancel)',
-      },
+    return {cancelled: await this.cancelExecutions({workflowId}, 'Cancelled by user (bulk cancel)')};
+  }
+
+  /**
+   * Cancel the executions still in progress among those matched. Jobs still queued for them do
+   * nothing when they fire, since the engine never moves a cancelled execution on.
+   */
+  public static async cancelExecutions(where: Prisma.WorkflowExecutionWhereInput, exitReason: string): Promise<number> {
+    const {count} = await prisma.workflowExecution.updateMany({
+      where: {...where, status: {in: [WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.WAITING]}},
+      data: {status: WorkflowExecutionStatus.CANCELLED, completedAt: new Date(), exitReason},
     });
 
-    return {cancelled: result.count};
+    return count;
   }
 
   /**

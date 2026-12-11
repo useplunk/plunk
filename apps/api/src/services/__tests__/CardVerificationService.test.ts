@@ -41,10 +41,6 @@ vi.mock('../NtfyService.js', () => ({
   },
 }));
 
-vi.mock('../MembershipService.js', () => ({
-  MembershipService: {getMembers: vi.fn().mockResolvedValue([{email: 'owner@example.com'}])},
-}));
-
 vi.mock('@plunk/email', () => emailMock);
 
 const CUSTOMER = 'cus_test';

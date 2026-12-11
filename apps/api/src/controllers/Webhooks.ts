@@ -8,7 +8,7 @@ import sanitizeHtml from 'sanitize-html';
 import signale from 'signale';
 import type Stripe from 'stripe';
 
-import {ProjectDisabledPaymentEmail, sendPlatformEmail} from '@plunk/email';
+import {ProjectDisabledPaymentEmail} from '@plunk/email';
 import React from 'react';
 
 import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED, STRIPE_WEBHOOK_SECRET} from '../app/constants.js';
@@ -23,6 +23,7 @@ import {MembershipService} from '../services/MembershipService.js';
 import {MeterService} from '../services/MeterService.js';
 import {NtfyService} from '../services/NtfyService.js';
 import {OutstandingInvoiceService} from '../services/OutstandingInvoiceService.js';
+import {ProjectStatusService} from '../services/ProjectStatusService.js';
 import {QueueService} from '../services/QueueService.js';
 import {SecurityService} from '../services/SecurityService.js';
 import {SES_PROJECT_TAG} from '../services/SESService.js';
@@ -917,11 +918,9 @@ export class Webhooks {
             const outstanding = await OutstandingInvoiceService.list(customerId);
 
             if (outstanding.length === 0) {
-              await prisma.project.update({
-                where: {id: project.id},
-                data: {disabled: false, disabledReason: null},
-              });
-              signale.success(`[WEBHOOK] Project ${project.name} (${project.id}) re-enabled after payment`);
+              if (await ProjectStatusService.resume(project.id, ['PAYMENT_FAILED'])) {
+                signale.success(`[WEBHOOK] Project ${project.name} (${project.id}) re-enabled after payment`);
+              }
             } else {
               signale.info(
                 `[WEBHOOK] Project ${project.name} (${project.id}) still has ${outstanding.length} outstanding invoice(s), staying paused`,
@@ -956,33 +955,24 @@ export class Webhooks {
             break;
           }
 
-          signale.warn(`[WEBHOOK] Payment failed for project ${project.name} (${project.id}), disabling project`);
+          // Stripe retries a failed renewal several times; only the first failure pauses and notifies
+          if ((await ProjectStatusService.pause(project.id, 'PAYMENT_FAILED')) !== 'paused') {
+            break;
+          }
 
-          await prisma.project.update({
-            where: {id: project.id},
-            data: {disabled: true, disabledReason: 'PAYMENT_FAILED'},
-          });
+          signale.warn(`[WEBHOOK] Payment failed for project ${project.name} (${project.id}), project paused`);
 
           await NtfyService.notifyProjectDisabledForPayment(project.name, project.id);
-
-          // Send email notification to project members
-          try {
-            const members = await MembershipService.getMembers(project.id);
-            const emails = members.map(m => m.email);
-            if (emails.length > 0) {
-              const template = React.createElement(ProjectDisabledPaymentEmail, {
-                projectName: project.name,
-                projectId: project.id,
-                dashboardUrl: DASHBOARD_URI,
-                landingUrl: LANDING_URI,
-              });
-              await Promise.all(
-                emails.map(email => sendPlatformEmail(email, 'Project Disabled - Payment Failed', template)),
-              );
-            }
-          } catch (emailError) {
-            signale.error(`[WEBHOOK] Failed to send project disabled email:`, emailError);
-          }
+          await MembershipService.emailMembers(
+            project.id,
+            'Project Disabled - Payment Failed',
+            React.createElement(ProjectDisabledPaymentEmail, {
+              projectName: project.name,
+              projectId: project.id,
+              dashboardUrl: DASHBOARD_URI,
+              landingUrl: LANDING_URI,
+            }),
+          );
           break;
         }
 

@@ -9,7 +9,6 @@ import {requirePermission} from '../middleware/permissions.js';
 import {DomainService} from '../services/DomainService.js';
 import {Keys} from '../services/keys.js';
 import {MembershipService} from '../services/MembershipService.js';
-import {SecurityService} from '../services/SecurityService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
 @Controller('domains')
@@ -56,14 +55,6 @@ export class Domains {
     // Require admin role for JWT users (API keys bypass — project-scoped by design)
     if (auth.type === 'jwt') {
       await MembershipService.requireAdminAccess(auth.userId!, projectId);
-    }
-
-    // Block domain changes on disabled projects
-    const isDisabled = await SecurityService.isProjectDisabled(projectId);
-    if (isDisabled) {
-      throw new NotAllowed(
-        'This project has been disabled. Please contact support for assistance.',
-      );
     }
 
     // Block subdomains whose root domain belongs to a disabled project
@@ -155,14 +146,6 @@ export class Domains {
     // Require admin role for JWT users (API keys bypass — project-scoped by design)
     if (auth.type === 'jwt') {
       await MembershipService.requireAdminAccess(auth.userId!, domain.projectId);
-    }
-
-    // Block domain changes on disabled projects
-    const isDisabled = await SecurityService.isProjectDisabled(domain.projectId);
-    if (isDisabled) {
-      throw new NotAllowed(
-        'This project has been disabled. Please contact support for assistance.',
-      );
     }
 
     await DomainService.removeDomain(id);
