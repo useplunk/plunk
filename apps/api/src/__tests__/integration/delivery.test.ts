@@ -15,7 +15,7 @@ import {ProjectStatusService} from '../../services/ProjectStatusService.js';
 import {SecurityService} from '../../services/SecurityService.js';
 
 vi.mock('../../services/SESService.js', () => ({
-  sendRawEmail: vi.fn(async () => ({messageId: `ses-${Math.random()}`})),
+  sendRaw: vi.fn(async () => ({messageId: `ses-${Math.random()}`})),
   getSendingQuota: vi.fn(async () => null),
 }));
 

@@ -7,6 +7,9 @@
  * ever send the email. This sweep finds rows still SCHEDULED past their time and queues them
  * again, so a lost job costs minutes instead of a silently unsent email.
  *
+ * It also fails emails a crash left SENDING (see `failInterruptedSends`), which would
+ * otherwise stay there for good and keep their campaign from finishing.
+ *
  * Runs every five minutes. A run with nothing overdue is one query on the partial index
  * `emails_scheduledFor_scheduled_idx`, which only ever holds emails still waiting.
  */
@@ -17,6 +20,7 @@ import signale from 'signale';
 import {prisma} from '../database/prisma.js';
 import {QueueService} from '../services/QueueService.js';
 
+import {failInterruptedSends} from './email-processor.js';
 import {defineJob} from './job.js';
 import {scheduledEmailSweepQueue} from './queues.js';
 
@@ -63,14 +67,20 @@ export async function requeueOverdueScheduledEmails(): Promise<number> {
   return requeued;
 }
 
-async function processSweep(): Promise<{requeued: number}> {
+async function processSweep(): Promise<{requeued: number; interrupted: number}> {
   const requeued = await requeueOverdueScheduledEmails();
 
   if (requeued > 0) {
     signale.warn(`[SCHEDULED-EMAIL-SWEEP] Re-queued ${requeued} overdue scheduled email(s) whose job was missing`);
   }
 
-  return {requeued};
+  const interrupted = await failInterruptedSends();
+
+  if (interrupted > 0) {
+    signale.warn(`[SCHEDULED-EMAIL-SWEEP] Failed ${interrupted} email(s) left sending by an interrupted worker`);
+  }
+
+  return {requeued, interrupted};
 }
 
 export const scheduledEmailSweepJob = defineJob({

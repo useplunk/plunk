@@ -350,7 +350,8 @@ describe('Actions API Integration Tests', () => {
       });
 
       await expect(
-        EmailService.sendTransactionalEmail({
+        EmailService.enqueue({
+          kind: 'transactional',
           projectId,
           contactId: contact.id,
           templateId: marketingTemplate.id,
@@ -723,7 +724,8 @@ describe('Actions API Integration Tests', () => {
         expect(contact.subscribed).toBe(true);
 
         // Send transactional email without specifying subscribed field
-        await EmailService.sendTransactionalEmail({
+        await EmailService.enqueue({
+          kind: 'transactional',
           projectId,
           contactId: contact.id,
           subject: 'Test',
@@ -748,7 +750,8 @@ describe('Actions API Integration Tests', () => {
         expect(contact.subscribed).toBe(false);
 
         // Send transactional email without specifying subscribed field
-        await EmailService.sendTransactionalEmail({
+        await EmailService.enqueue({
+          kind: 'transactional',
           projectId,
           contactId: contact.id,
           subject: 'Test',

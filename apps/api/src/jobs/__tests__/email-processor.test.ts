@@ -5,7 +5,7 @@ import {createServiceMocks, factories, getPrismaClient} from '../../../../../tes
 
 vi.mock('../../services/MeterService.js', () => ({
   MeterService: {
-    recordEmailSent: vi.fn().mockResolvedValue(undefined),
+    recordDelivered: vi.fn().mockResolvedValue(undefined),
   },
 }));
 

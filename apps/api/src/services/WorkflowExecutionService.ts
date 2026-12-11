@@ -624,7 +624,8 @@ export class WorkflowExecutionService {
     // Schema validation ensures customEmail exists when type is CUSTOM
     const recipientEmail = recipientConfig.type === 'CUSTOM' ? recipientConfig.customEmail! : contact.email;
 
-    const email = await EmailService.sendWorkflowEmail({
+    const email = await EmailService.enqueue({
+      kind: 'workflow',
       projectId: execution.workflow.projectId,
       contactId: contact.id, // Keep original contact for tracking
       workflowExecutionId: execution.id,

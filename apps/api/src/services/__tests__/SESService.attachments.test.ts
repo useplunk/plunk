@@ -12,8 +12,9 @@ const {sendRawEmail: send} = await import('../SESService');
 
 const base = {
   from: {name: 'Acme', email: 'hello@acme.com'},
-  to: ['ana@acme.com'],
-  content: {subject: 'Hi', html: '<p>Hi</p>'},
+  to: {email: 'ana@acme.com'},
+  subject: 'Hi',
+  html: '<p>Hi</p>',
 };
 
 const attachment = {filename: 'a.txt', content: 'aGVsbG8=', contentType: 'text/plain'};
@@ -39,6 +40,19 @@ describe('SESService - sendRawEmail attachment headers', () => {
     {contentId: 'logo\nX-Injected: 1', disposition: 'inline' as const},
   ])('refuses %j without sending', async override => {
     await expect(send({...base, attachments: [{...attachment, ...override}]})).rejects.toThrow('line breaks');
+    expect(sendRawEmail).not.toHaveBeenCalled();
+  });
+
+  it.each([{'X-Custom': 'a\r\nBcc: victim@example.com'}, {'X-Custom': 'a\nBcc: victim@example.com'}])(
+    'refuses a header value with a line break: %j',
+    async headers => {
+      await expect(send({...base, headers})).rejects.toThrow('line breaks');
+      expect(sendRawEmail).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a header name that is not a field name', async () => {
+    await expect(send({...base, headers: {'X-Bad: injected\nX-Other': 'v'}})).rejects.toThrow('invalid characters');
     expect(sendRawEmail).not.toHaveBeenCalled();
   });
 });

@@ -374,17 +374,15 @@ export class Webhooks {
                 },
               });
 
-              // Increment usage counter in cache
-              await BillingLimitService.incrementUsage(domainRecord.projectId, EmailSourceType.INBOUND);
-              await BillingLimitService.recordSent(domainRecord.projectId, EmailSourceType.INBOUND);
-
-              if (domainRecord.project.customer) {
-                await MeterService.recordEmailSent(
-                  domainRecord.project.customer,
-                  1, // Inbound emails count as 1 credit
-                  `email_${inboundEmail.id}`,
-                );
-              }
+              await BillingLimitService.incrementUsage(domainRecord.projectId, EmailSourceType.INBOUND, 1);
+              await MeterService.recordDelivered({
+                projectId: domainRecord.projectId,
+                customer: domainRecord.project.customer,
+                sourceType: EmailSourceType.INBOUND,
+                units: 1,
+                idempotencyKey: `email_${inboundEmail.id}`,
+                countsForReputation: false,
+              });
 
               // Prepare event data with all inbound email details including body content
               const eventData = {

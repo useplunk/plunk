@@ -666,17 +666,17 @@ export class CampaignService {
         const renderedSubject = subjectTemplate.render(variables);
         const renderedBody = bodyTemplate.render(variables);
 
-        await EmailService.sendCampaignEmail({
+        await EmailService.enqueue({
+          kind: 'campaign',
           projectId: campaign.projectId,
           contactId: contact.id,
           campaignId: campaign.id,
-          templateId: undefined,
           subject: renderedSubject,
           body: renderedBody,
           from: campaign.from,
           fromName: campaign.fromName || undefined,
           replyTo: campaign.replyTo || undefined,
-          isTransactional: campaign.type === TemplateType.TRANSACTIONAL,
+          transactional: campaign.type === TemplateType.TRANSACTIONAL,
         });
       } catch (error) {
         signale.error(`[CAMPAIGN] Failed to queue email for contact ${contact.id}:`, error);
@@ -1471,11 +1471,9 @@ export class CampaignService {
         name: campaign.fromName || project.name || 'Plunk',
         email: campaign.from,
       },
-      to: [testEmail],
-      content: {
-        subject: `[TEST] ${campaign.subject}`,
-        html: campaign.body,
-      },
+      to: {email: testEmail},
+      subject: `[TEST] ${campaign.subject}`,
+      html: campaign.body,
       reply: campaign.replyTo || undefined,
       headers: buildEmailHeaders({
         emailClass,

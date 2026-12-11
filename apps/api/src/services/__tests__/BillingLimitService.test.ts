@@ -59,7 +59,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       // Attempt to send 6th email should fail
       await expect(
-        EmailService.sendTransactionalEmail({
+        EmailService.enqueue({
+          kind: 'transactional',
           projectId,
           contactId,
           subject: 'Test',
@@ -88,7 +89,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
       // 4th should fail
       const campaign = await factories.createCampaign({projectId});
       await expect(
-        EmailService.sendCampaignEmail({
+        EmailService.enqueue({
+          kind: 'campaign',
           projectId,
           contactId,
           campaignId: campaign.id,
@@ -117,7 +119,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       // 3rd should fail
       await expect(
-        EmailService.sendWorkflowEmail({
+        EmailService.enqueue({
+          kind: 'workflow',
           projectId,
           contactId,
           subject: 'Test',
@@ -272,7 +275,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
       const initialUsage = await BillingLimitService.getUsage(projectId, EmailSourceType.CAMPAIGN);
 
       // Send email (should increment cache)
-      await EmailService.sendCampaignEmail({
+      await EmailService.enqueue({
+        kind: 'campaign',
         projectId,
         contactId,
         subject: 'Test',
@@ -506,7 +510,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       // Try to send 5 emails simultaneously
       const promises = Array.from({length: 5}, () =>
-        EmailService.sendCampaignEmail({
+        EmailService.enqueue({
+          kind: 'campaign',
           projectId,
           contactId,
           subject: 'Test',
@@ -575,7 +580,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       // All three types should now be blocked since total is 1000
       await expect(
-        EmailService.sendWorkflowEmail({
+        EmailService.enqueue({
+          kind: 'workflow',
           projectId,
           contactId: contact.id,
           subject: 'Test',
@@ -585,7 +591,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
       ).rejects.toThrow(/free tier limit/i);
 
       await expect(
-        EmailService.sendCampaignEmail({
+        EmailService.enqueue({
+          kind: 'campaign',
           projectId,
           contactId: contact.id,
           subject: 'Test',
@@ -595,7 +602,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
       ).rejects.toThrow(/free tier limit/i);
 
       await expect(
-        EmailService.sendTransactionalEmail({
+        EmailService.enqueue({
+          kind: 'transactional',
           projectId,
           contactId: contact.id,
           subject: 'Test',
@@ -754,7 +762,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
       expect(workflowCheck.usage).toBe(999);
 
       // Send the 1000th email (should succeed)
-      await EmailService.sendWorkflowEmail({
+      await EmailService.enqueue({
+        kind: 'workflow',
         projectId,
         contactId: contact.id,
         subject: 'Test',
@@ -871,7 +880,7 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       for (let i = 0; i < 3; i++) {
         await factories.createEmail({projectId, contactId: contact.id, sourceType: EmailSourceType.CAMPAIGN});
-        await BillingLimitService.recordSent(projectId, EmailSourceType.CAMPAIGN);
+        await BillingLimitService.recordSent(projectId, EmailSourceType.CAMPAIGN, 1);
       }
 
       await prisma.contact.delete({where: {id: contact.id}});
@@ -893,7 +902,7 @@ describe('BillingLimitService - Critical Enforcement', () => {
       });
 
       for (let i = 0; i < 1000; i++) {
-        await BillingLimitService.recordSent(projectId, EmailSourceType.CAMPAIGN);
+        await BillingLimitService.recordSent(projectId, EmailSourceType.CAMPAIGN, 1);
       }
 
       const result = await BillingLimitService.checkLimit(projectId, EmailSourceType.TRANSACTIONAL);

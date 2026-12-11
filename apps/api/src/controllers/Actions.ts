@@ -370,7 +370,8 @@ export class Actions {
       let email;
 
       try {
-        email = await EmailService.sendTransactionalEmail({
+        email = await EmailService.enqueue({
+          kind: 'transactional',
           projectId: auth.projectId,
           contactId: contact.id,
           subject: renderedSubject,

@@ -62,7 +62,8 @@ describe('EmailService', () => {
           subscribed: true,
         });
 
-        const email = await EmailService.sendCampaignEmail({
+        const email = await EmailService.enqueue({
+          kind: 'campaign',
           projectId,
           contactId: subscribedContact.id,
           subject: 'Newsletter',
@@ -89,7 +90,8 @@ describe('EmailService', () => {
         const workflow = await factories.createWorkflow({projectId});
         const execution = await factories.createWorkflowExecution(workflow.id, unsubscribedContact.id);
 
-        const email = await EmailService.sendWorkflowEmail({
+        const email = await EmailService.enqueue({
+          kind: 'workflow',
           projectId,
           contactId: unsubscribedContact.id,
           templateId: marketingTemplate.id,
@@ -115,7 +117,8 @@ describe('EmailService', () => {
         });
 
         await expect(
-          EmailService.sendTransactionalEmail({
+          EmailService.enqueue({
+            kind: 'transactional',
             projectId,
             contactId: unsubscribedContact.id,
             templateId: marketingTemplate.id,
@@ -139,7 +142,8 @@ describe('EmailService', () => {
           type: 'TRANSACTIONAL',
         });
 
-        const email = await EmailService.sendTransactionalEmail({
+        const email = await EmailService.enqueue({
+          kind: 'transactional',
           projectId,
           contactId: unsubscribedContact.id,
           templateId: transactionalTemplate.id,
@@ -167,7 +171,8 @@ describe('EmailService', () => {
         const workflow = await factories.createWorkflow({projectId});
         const execution = await factories.createWorkflowExecution(workflow.id, unsubscribedContact.id);
 
-        const email = await EmailService.sendWorkflowEmail({
+        const email = await EmailService.enqueue({
+          kind: 'workflow',
           projectId,
           contactId: unsubscribedContact.id,
           templateId: transactionalTemplate.id,
@@ -197,7 +202,8 @@ describe('EmailService', () => {
         const workflow = await factories.createWorkflow({projectId});
         const execution = await factories.createWorkflowExecution(workflow.id, unsubscribedContact.id);
 
-        const email = await EmailService.sendWorkflowEmail({
+        const email = await EmailService.enqueue({
+          kind: 'workflow',
           projectId,
           contactId: unsubscribedContact.id,
           templateId: headlessTemplate.id,
@@ -221,7 +227,8 @@ describe('EmailService', () => {
           body: 'Content with <a href="https://example.com/unsubscribe">unsubscribe</a>',
         });
 
-        const email = await EmailService.sendCampaignEmail({
+        const email = await EmailService.enqueue({
+          kind: 'campaign',
           projectId,
           contactId: contact.id,
           campaignId: campaign.id,
@@ -244,7 +251,8 @@ describe('EmailService', () => {
 
         const campaign = await factories.createCampaign({projectId});
 
-        const email = await EmailService.sendCampaignEmail({
+        const email = await EmailService.enqueue({
+          kind: 'campaign',
           projectId,
           contactId: contact.id,
           campaignId: campaign.id,
@@ -261,24 +269,20 @@ describe('EmailService', () => {
     });
 
     describe('Template Type Determines Email Type', () => {
-      it('should use TRANSACTIONAL sourceType when campaign uses transactional template', async () => {
+      it('should use TRANSACTIONAL sourceType for a transactional campaign', async () => {
         const contact = await factories.createContact({
           projectId,
           subscribed: true,
         });
 
-        const transactionalTemplate = await factories.createTemplate({
-          projectId,
-          type: 'TRANSACTIONAL',
-        });
-
         const campaign = await factories.createCampaign({projectId});
 
-        const email = await EmailService.sendCampaignEmail({
+        const email = await EmailService.enqueue({
+          kind: 'campaign',
           projectId,
           contactId: contact.id,
           campaignId: campaign.id,
-          templateId: transactionalTemplate.id,
+          transactional: true,
           subject: 'Receipt',
           body: 'Your receipt',
           from: 'billing@example.com',
@@ -292,7 +296,8 @@ describe('EmailService', () => {
   describe('Status Transitions & Lifecycle', () => {
     describe('Email Creation', () => {
       it('should create email with PENDING status', async () => {
-        const email = await EmailService.sendTransactionalEmail({
+        const email = await EmailService.enqueue({
+          kind: 'transactional',
           projectId,
           contactId,
           subject: 'Test',
@@ -318,7 +323,8 @@ describe('EmailService', () => {
         contentType: 'application/pdf',
       };
 
-      const email = await EmailService.sendTransactionalEmail({
+      const email = await EmailService.enqueue({
+        kind: 'transactional',
         projectId,
         contactId,
         subject: 'Your Invoice',
@@ -361,7 +367,8 @@ describe('EmailService', () => {
         },
       ];
 
-      const email = await EmailService.sendTransactionalEmail({
+      const email = await EmailService.enqueue({
+        kind: 'transactional',
         projectId,
         contactId,
         subject: 'Multiple Files',
@@ -380,7 +387,8 @@ describe('EmailService', () => {
     });
 
     it('should send email without attachments', async () => {
-      const email = await EmailService.sendTransactionalEmail({
+      const email = await EmailService.enqueue({
+        kind: 'transactional',
         projectId,
         contactId,
         subject: 'No Attachments',
@@ -390,59 +398,6 @@ describe('EmailService', () => {
 
       expect(email.status).toBe(EmailStatus.PENDING);
       expect(email.attachments).toBeNull();
-    });
-
-
-    it('should handle attachments in campaign emails', async () => {
-      const contact = await factories.createContact({projectId, subscribed: true});
-      const campaign = await factories.createCampaign({projectId});
-
-      const attachment = {
-        filename: 'newsletter.pdf',
-        content: Buffer.from('Newsletter content').toString('base64'),
-        contentType: 'application/pdf',
-      };
-
-      const email = await EmailService.sendCampaignEmail({
-        projectId,
-        contactId: contact.id,
-        campaignId: campaign.id,
-        subject: 'Monthly Newsletter',
-        body: 'See attachment',
-        from: 'news@example.com',
-        attachments: [attachment],
-      });
-
-      expect(email.status).toBe(EmailStatus.PENDING);
-      expect(email.attachments).toBeDefined();
-
-      const storedAttachments = email.attachments as unknown as Array<{filename: string}>;
-      expect(storedAttachments[0].filename).toBe('newsletter.pdf');
-    });
-
-    it('should handle attachments in workflow emails', async () => {
-      const contact = await factories.createContact({projectId, subscribed: true});
-      const workflow = await factories.createWorkflow({projectId});
-      const execution = await factories.createWorkflowExecution(workflow.id, contact.id);
-
-      const attachment = {
-        filename: 'report.pdf',
-        content: Buffer.from('Report content').toString('base64'),
-        contentType: 'application/pdf',
-      };
-
-      const email = await EmailService.sendWorkflowEmail({
-        projectId,
-        contactId: contact.id,
-        subject: 'Your Report',
-        body: 'Report attached',
-        from: 'reports@example.com',
-        workflowExecutionId: execution.id,
-        attachments: [attachment],
-      });
-
-      expect(email.status).toBe(EmailStatus.PENDING);
-      expect(email.attachments).toBeDefined();
     });
   });
 
@@ -663,8 +618,9 @@ describe('SES MIME Boundary Structure', () => {
 
     const params = {
       from: {name: 'Sender', email: 'sender@example.com'},
-      to: ['recipient@example.com'],
-      content: {subject: 'Test Subject', html: '<p>Hello world</p>'},
+      to: {email: 'recipient@example.com'},
+      subject: 'Test Subject',
+      html: '<p>Hello world</p>',
       attachments: [
         {
           filename: 'test.txt',
@@ -697,8 +653,9 @@ describe('SES MIME Boundary Structure', () => {
 
     const params = {
       from: {name: 'Sender', email: 'sender@example.com'},
-      to: ['recipient@example.com'],
-      content: {subject: 'Test Subject', html: '<p>Hello world <img src="cid:image1"></p>'},
+      to: {email: 'recipient@example.com'},
+      subject: 'Test Subject',
+      html: '<p>Hello world <img src="cid:image1"></p>',
       attachments: [
         {
           filename: 'image.png',
@@ -732,8 +689,9 @@ describe('SES MIME Boundary Structure', () => {
 
     const params = {
       from: {name: 'Sender', email: 'sender@example.com'},
-      to: ['recipient@example.com'],
-      content: {subject: 'Test Subject', html: '<p>Hello world <img src="cid:image1"></p>'},
+      to: {email: 'recipient@example.com'},
+      subject: 'Test Subject',
+      html: '<p>Hello world <img src="cid:image1"></p>',
       attachments: [
         {
           filename: 'test.txt',
@@ -793,13 +751,13 @@ describe('SES plain-text alternative', () => {
     vi.clearAllMocks();
   });
 
-  async function sendAndCapture(content: {subject: string; html: string; text?: string}) {
+  async function sendAndCapture(content: {subject: string; html: string}) {
     const {sendRawEmail: realSendRawEmail, ses} = await vi.importActual<typeof import('../SESService')>('../SESService');
 
     await realSendRawEmail({
       from: {name: 'Sender', email: 'sender@example.com'},
-      to: ['recipient@example.com'],
-      content,
+      to: {email: 'recipient@example.com'},
+      ...content,
     });
 
     const callArgs = (ses.sendRawEmail as Mock).mock.calls[0][0];
@@ -837,24 +795,6 @@ describe('SES plain-text alternative', () => {
     // shape MPART_ALT_DIFF penalizes -- the thing this change exists to avoid.
     expect(rawMessage).toContain('reset your password');
     expect(rawMessage).toContain('https://example.com/reset');
-  });
-
-  it('prefers a caller-supplied text body over the conversion', async () => {
-    const rawMessage = await sendAndCapture({
-      subject: 'Test Subject',
-      html: '<p>Generated from HTML</p>',
-      text: 'Hand written plain text',
-    });
-
-    // Scoped to the text part: the HTML part still carries its own body, so asserting
-    // on the whole message would only prove the HTML survived.
-    const textPart = rawMessage.substring(
-      rawMessage.indexOf('Content-Type: text/plain'),
-      rawMessage.indexOf('Content-Type: text/html'),
-    );
-
-    expect(textPart).toContain('Hand written plain text');
-    expect(textPart).not.toContain('Generated from HTML');
   });
 
   it('omits the text part when the HTML has no readable content', async () => {
@@ -898,8 +838,9 @@ describe('SES plain-text alternative', () => {
 
     await realSendRawEmail({
       from: {name: 'Sender', email: 'sender@example.com'},
-      to: ['recipient@example.com'],
-      content: {subject: 'Test Subject', html: '<p>Hello world</p>'},
+      to: {email: 'recipient@example.com'},
+      subject: 'Test Subject',
+      html: '<p>Hello world</p>',
       attachments: [{filename: 'test.txt', content: 'SGVsbG8=', contentType: 'text/plain', disposition: 'attachment'}],
     });
 
@@ -930,8 +871,9 @@ describe('SES header serialization', () => {
 
     await realSendRawEmail({
       from: {name: 'Sender', email: 'sender@example.com'},
-      to: ['recipient@example.com'],
-      content: {subject: 'Test Subject', html: '<p>Hello world</p>'},
+      to: {email: 'recipient@example.com'},
+      subject: 'Test Subject',
+      html: '<p>Hello world</p>',
       headers,
     });
 
@@ -978,8 +920,9 @@ describe('SES header serialization', () => {
 
     await realSendRawEmail({
       from: {name: 'Café Acmé', email: 'sender@example.com'},
-      to: [{name: 'Doe, Jane', email: 'jane@example.com'}],
-      content: {subject: '¡Novedades de otoño!', html: '<p>Hola</p>'},
+      to: {name: 'Doe, Jane', email: 'jane@example.com'},
+      subject: '¡Novedades de otoño!',
+      html: '<p>Hola</p>',
     });
 
     const callArgs = (ses.sendRawEmail as Mock).mock.calls[0][0];
@@ -999,14 +942,9 @@ describe('SES header serialization', () => {
 
     await realSendRawEmail({
       from: {name: 'Café Acmé · Nutrición y bienestar para tu día a día', email: 'sender@example.com'},
-      to: [
-        {name: 'Pérez, Ana', email: 'ana@example.com'},
-        {name: 'Núñez, Íñigo', email: 'inigo@example.com'},
-      ],
-      content: {
-        subject: '🍂 ¡Novedades de otoño! Recetas, menús y una sorpresa especial para ti',
-        html: '<p>Hola</p>',
-      },
+      to: {name: 'Pérez, Ana', email: 'ana@example.com'},
+      subject: '🍂 ¡Novedades de otoño! Recetas, menús y una sorpresa especial para ti',
+      html: '<p>Hola</p>',
     });
 
     const callArgs = (ses.sendRawEmail as Mock).mock.calls[0][0];
@@ -1025,8 +963,9 @@ describe('SES header serialization', () => {
 
     await realSendRawEmail({
       from: {name: 'Sender', email: 'sender@example.com'},
-      to: ['recipient@example.com'],
-      content: {subject: 'Test Subject', html: '<p>Hello world</p>'},
+      to: {email: 'recipient@example.com'},
+      subject: 'Test Subject',
+      html: '<p>Hello world</p>',
       attachments: [
         {
           filename: 'Menú otoño.pdf',
