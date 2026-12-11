@@ -20,7 +20,7 @@ export function validateEnv<T extends string = string>(key: keyof NodeJS.Process
 }
 
 // Environment
-export const NODE_ENV = validateEnv('NODE_ENV', 'development');
+export const NODE_ENV = validateEnv<'development' | 'production' | 'test'>('NODE_ENV', 'development');
 export const JWT_SECRET = validateEnv('JWT_SECRET');
 export const PORT = Number(validateEnv('PORT', '8080'));
 

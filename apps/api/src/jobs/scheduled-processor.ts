@@ -1,21 +1,21 @@
 /**
- * Background Job: Scheduled Campaign Processor
- * Processes scheduled campaigns when their time arrives
+ * Starts a scheduled campaign when its time arrives.
  */
 
 import {CampaignStatus} from '@plunk/db';
 import type {ScheduledCampaignJobData} from '@plunk/types';
-import {type Job, Worker} from 'bullmq';
+import type {Job} from 'bullmq';
 import signale from 'signale';
 
 import {prisma} from '../database/prisma.js';
 import {CampaignService} from '../services/CampaignService.js';
-import {scheduledQueue} from '../services/QueueService.js';
 
-export function createScheduledCampaignWorker() {
-  const worker = new Worker<ScheduledCampaignJobData>(
-    scheduledQueue.name,
-    async (job: Job<ScheduledCampaignJobData>) => {
+import {defineJob} from './job.js';
+import {scheduledQueue} from './queues.js';
+
+export const scheduledCampaignJob = defineJob<ScheduledCampaignJobData>({
+  queue: scheduledQueue,
+  process: async (job: Job<ScheduledCampaignJobData>) => {
       const {campaignId} = job.data;
 
       signale.info(`[SCHEDULED-PROCESSOR] Processing scheduled campaign ${campaignId}`);
@@ -57,23 +57,5 @@ export function createScheduledCampaignWorker() {
 
       signale.info(`[SCHEDULED-PROCESSOR] Started sending campaign ${campaignId}`);
     },
-    {
-      connection: scheduledQueue.opts.connection,
-      concurrency: 2, // Process up to 2 scheduled campaigns concurrently
-    },
-  );
-
-  worker.on('completed', job => {
-    signale.info(`[SCHEDULED-PROCESSOR] Job ${job.id} completed`);
-  });
-
-  worker.on('failed', (job, err) => {
-    signale.error(`[SCHEDULED-PROCESSOR] Job ${job?.id} failed:`, err.message);
-  });
-
-  worker.on('error', err => {
-    signale.error('[SCHEDULED-PROCESSOR] Worker error:', err);
-  });
-
-  return worker;
-}
+  settings: {concurrency: 2},
+});

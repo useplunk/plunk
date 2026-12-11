@@ -6,9 +6,11 @@ import {WorkflowService} from '../WorkflowService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 // Mock Redis for caching tests - must be inline to avoid hoisting issues
-vi.mock('../../database/redis', () => {
+vi.mock('../../database/redis', async importOriginal => {
+  const {redisOptions} = await importOriginal<typeof import('../../database/redis')>();
   const store = new Map<string, {value: string; expiry?: number}>();
   return {
+    redisOptions,
     redis: {
       // ContactFieldService registers its Lua scripts at import
       defineCommand: vi.fn(),

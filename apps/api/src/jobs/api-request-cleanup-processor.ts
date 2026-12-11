@@ -1,91 +1,42 @@
-import type {ApiRequestCleanupJobData} from '@plunk/types';
-import type {Job} from 'bullmq';
-import {Worker} from 'bullmq';
-import type {RedisOptions} from 'ioredis';
-import signale from 'signale';
-
-import {REDIS_URL} from '../app/constants.js';
-import {prisma} from '../database/prisma.js';
-import {parseRedisUrl} from '../utils/redis.js';
-
 /**
- * API Request Cleanup Worker
- * Deletes old API request logs to prevent unbounded table growth
- * Runs daily to clean up logs older than RETENTION_DAYS
+ * Deletes API request logs past their retention, so the table does not grow without bound.
  */
 
+import signale from 'signale';
+
+import {prisma} from '../database/prisma.js';
+
+import {inBatches} from './batches.js';
+import {defineJob} from './job.js';
+import {apiRequestCleanupQueue} from './queues.js';
+
 const RETENTION_DAYS = 30;
-const BATCH_SIZE = 10000; // Delete in batches for performance
+const BATCH_SIZE = 10000;
 
-async function processCleanup(job: Job<ApiRequestCleanupJobData>): Promise<{deleted: number}> {
-  signale.info('[API-REQUEST-CLEANUP] Starting cleanup of old API request logs...');
+export async function deleteOldApiRequests(): Promise<{deleted: number}> {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - RETENTION_DAYS);
 
-  const cutoffDate = new Date();
-  cutoffDate.setDate(cutoffDate.getDate() - RETENTION_DAYS);
+  // deleteMany has no LIMIT, so bound each statement with a subselect
+  const deleted = await inBatches(
+    BATCH_SIZE,
+    () => prisma.$executeRaw`
+      DELETE FROM "api_requests"
+      WHERE "id" IN (
+        SELECT "id" FROM "api_requests"
+        WHERE "createdAt" < ${cutoff}
+        LIMIT ${BATCH_SIZE}
+      )
+    `,
+    {onBatch: total => signale.info(`[API-REQUEST-CLEANUP] Deleted ${total} records so far, continuing...`)},
+  );
 
-  let totalDeleted = 0;
-  let hasMore = true;
-
-  try {
-    // Delete in batches to avoid locking the table for too long
-    while (hasMore) {
-      const result = await prisma.apiRequest.deleteMany({
-        where: {
-          createdAt: {
-            lt: cutoffDate,
-          },
-        },
-        // Note: Prisma doesn't support LIMIT in deleteMany, so we use a different approach
-      });
-
-      totalDeleted += result.count;
-
-      // If we deleted fewer than batch size, we're done
-      hasMore = result.count >= BATCH_SIZE;
-
-      if (hasMore) {
-        signale.info(`[API-REQUEST-CLEANUP] Deleted ${totalDeleted} records so far, continuing...`);
-        // Small delay between batches to reduce database load
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-    }
-
-    signale.success(
-      `[API-REQUEST-CLEANUP] Cleanup complete. Deleted ${totalDeleted} records older than ${RETENTION_DAYS} days (before ${cutoffDate.toISOString()})`,
-    );
-
-    await job.updateProgress(100);
-
-    return {deleted: totalDeleted};
-  } catch (error) {
-    signale.error('[API-REQUEST-CLEANUP] Error during cleanup:', error);
-    throw error;
-  }
+  return {deleted};
 }
 
-export function createApiRequestCleanupWorker(): Worker<ApiRequestCleanupJobData> {
-  const redisConnection: RedisOptions = {
-    maxRetriesPerRequest: null,
-    enableReadyCheck: false,
-    ...parseRedisUrl(REDIS_URL),
-  };
-
-  const worker = new Worker<ApiRequestCleanupJobData>('api-request-cleanup', processCleanup, {
-    connection: redisConnection,
-    concurrency: 1, // Only run one cleanup job at a time
-  });
-
-  worker.on('completed', job => {
-    signale.success(`[API-REQUEST-CLEANUP] Job ${job.id} completed:`, job.returnvalue);
-  });
-
-  worker.on('failed', (job, err) => {
-    signale.error(`[API-REQUEST-CLEANUP] Job ${job?.id} failed:`, err);
-  });
-
-  worker.on('error', err => {
-    signale.error('[API-REQUEST-CLEANUP] Worker error:', err);
-  });
-
-  return worker;
-}
+export const apiRequestCleanupJob = defineJob({
+  queue: apiRequestCleanupQueue,
+  process: () => deleteOldApiRequests(),
+  settings: {concurrency: 1},
+  schedule: '0 3 * * *', // Daily at 3 AM
+});

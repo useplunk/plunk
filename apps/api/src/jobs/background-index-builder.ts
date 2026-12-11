@@ -1,7 +1,7 @@
 import {PrismaClient} from '@prisma/client';
 import signale from 'signale';
 
-import {DIRECT_DATABASE_URL} from '../app/constants.js';
+import {DIRECT_DATABASE_URL, NODE_ENV} from '../app/constants.js';
 
 /**
  * Background Index Builder
@@ -238,7 +238,7 @@ async function ensureStatisticsTarget(client: PrismaClient, stats: StatisticsTar
 }
 
 export async function buildBackgroundIndexes(): Promise<void> {
-  if (process.env.NODE_ENV !== 'production') {
+  if (NODE_ENV !== 'production') {
     return;
   }
 

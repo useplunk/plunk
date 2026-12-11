@@ -10,7 +10,8 @@ import {processEmailJob} from '../../jobs/email-processor.js';
 import {requeueOverdueScheduledEmails} from '../../jobs/scheduled-email-sweep-processor.js';
 import {BillingLimitService} from '../../services/BillingLimitService.js';
 import {EmailService} from '../../services/EmailService.js';
-import {QueueService, emailQueue} from '../../services/QueueService.js';
+import {emailQueue} from '../../jobs/queues.js';
+import {QueueService} from '../../services/QueueService.js';
 import {SecurityService} from '../../services/SecurityService.js';
 
 vi.mock('../../services/SESService.js', () => ({

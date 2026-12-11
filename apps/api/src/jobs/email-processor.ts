@@ -12,7 +12,7 @@
 import {CampaignStatus, EmailStatus, TemplateType} from '@plunk/db';
 import {isMailboxSimulatorAddress} from '@plunk/shared';
 import type {SendEmailJobData} from '@plunk/types';
-import {type Job, Worker} from 'bullmq';
+
 import signale from 'signale';
 
 import {
@@ -34,10 +34,12 @@ import {
 import {EmailService} from '../services/EmailService.js';
 import {EventService} from '../services/EventService.js';
 import {MeterService} from '../services/MeterService.js';
-import {emailQueue} from '../services/QueueService.js';
 import {SecurityService} from '../services/SecurityService.js';
 import {getSendingQuota, sendRawEmail} from '../services/SESService.js';
 import {ThrottleService} from '../services/ThrottleService.js';
+
+import {defineJob} from './job.js';
+import {emailQueue} from './queues.js';
 
 /** A delayed job may fire a little before its time; within this, a scheduled email is due */
 const SCHEDULE_TOLERANCE_MS = 5000;
@@ -403,39 +405,13 @@ export async function processEmailJob(emailId: string): Promise<void> {
   }
 }
 
-export async function createEmailWorker() {
-  // Fetch the rate limit (from env, AWS, or default)
-  const rateLimit = await getEmailRateLimit();
-  const concurrency = deriveWorkerConcurrency(rateLimit);
-  signale.info(
-    `[EMAIL-PROCESSOR] Worker concurrency: ${concurrency} (rate limit: ${rateLimit}/s)`,
-  );
-  const worker = new Worker<SendEmailJobData>(
-    emailQueue.name,
-    async (job: Job<SendEmailJobData>) => {
-      await processEmailJob(job.data.emailId);
-    },
-    {
-      connection: emailQueue.opts.connection,
-      concurrency,
-      limiter: {
-        max: rateLimit, // Max emails per second (from env, AWS SES quota, or default)
-        duration: 1000,
-      },
-    },
-  );
-
-  worker.on('completed', job => {
-    signale.info(`[EMAIL-PROCESSOR] Job ${job.id} completed`);
-  });
-
-  worker.on('failed', (job, err) => {
-    signale.error(`[EMAIL-PROCESSOR] Job ${job?.id} failed:`, err.message);
-  });
-
-  worker.on('error', err => {
-    signale.error('[EMAIL-PROCESSOR] Worker error:', err);
-  });
-
-  return worker;
-}
+export const emailJob = defineJob<SendEmailJobData>({
+  queue: emailQueue,
+  process: job => processEmailJob(job.data.emailId),
+  settings: async () => {
+    const rateLimit = await getEmailRateLimit();
+    const concurrency = deriveWorkerConcurrency(rateLimit);
+    signale.info(`[EMAIL] Worker concurrency: ${concurrency} (rate limit: ${rateLimit}/s)`);
+    return {concurrency, limiter: {max: rateLimit, duration: 1000}};
+  },
+});

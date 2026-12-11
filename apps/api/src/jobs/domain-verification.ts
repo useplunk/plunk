@@ -1,9 +1,5 @@
 /**
- * Background Job: Domain Verification Checker
- * Checks domain verification status with AWS SES
- *
- * This is processed by BullMQ workers (see domain-verification-processor.ts)
- * Scheduled to run every 5 minutes via repeatable jobs
+ * Checks every domain's verification status with AWS SES and tells the project when it changes.
  */
 
 import React from 'react';
@@ -17,10 +13,13 @@ import {MembershipService} from '../services/MembershipService.js';
 import {disableFeedbackForwarding, getIdentities, verifyDomain} from '../services/SESService.js';
 import {Keys} from '../services/keys.js';
 
+import {defineJob} from './job.js';
+import {domainVerificationQueue} from './queues.js';
+
 /**
  * Check verification status for all domains in the database
  */
-export async function checkDomainVerifications() {
+async function checkDomainVerifications() {
   signale.info('[DOMAIN-VERIFICATION] Starting domain verification check...');
 
   try {
@@ -198,24 +197,10 @@ export async function checkDomainVerifications() {
   }
 }
 
-/**
- * Main processor function
- * Call this from your scheduler/cron
- */
-export async function runDomainVerificationJob() {
-  await checkDomainVerifications();
-}
-
-// If running this file directly (for testing or manual execution)
-if (import.meta.url === `file://${process.argv[1]}`) {
-  signale.info('[DOMAIN-VERIFICATION] Running domain verification job manually...');
-  runDomainVerificationJob()
-    .then(() => {
-      signale.success('[DOMAIN-VERIFICATION] Completed successfully');
-      process.exit(0);
-    })
-    .catch(error => {
-      signale.error('[DOMAIN-VERIFICATION] Fatal error:', error);
-      process.exit(1);
-    });
-}
+export const domainVerificationJob = defineJob({
+  queue: domainVerificationQueue,
+  process: checkDomainVerifications,
+  // One run at a time, at most one a minute
+  settings: {concurrency: 1, limiter: {max: 1, duration: 60000}},
+  schedule: '*/5 * * * *',
+});

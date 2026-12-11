@@ -21,8 +21,6 @@
  * the grace period the subscription is cancelled rather than left open indefinitely.
  */
 
-import type {CardVerificationSweepJobData} from '@plunk/types';
-import {type Job, Worker} from 'bullmq';
 import signale from 'signale';
 
 import {STRIPE_ENABLED} from '../app/constants.js';
@@ -30,7 +28,10 @@ import {stripe} from '../app/stripe.js';
 import {prisma} from '../database/prisma.js';
 import {CardVerificationService} from '../services/CardVerificationService.js';
 import {NtfyService} from '../services/NtfyService.js';
-import {cardVerificationSweepQueue, QueueService} from '../services/QueueService.js';
+import {QueueService} from '../services/QueueService.js';
+
+import {defineJob} from './job.js';
+import {cardVerificationSweepQueue} from './queues.js';
 
 /**
  * How long a project may sit without a verdict before the sweep intervenes. Comfortably past
@@ -52,9 +53,7 @@ const BATCH_SIZE = 100;
 /** How long a project may stay paused for its card before its subscription is cancelled. */
 const ABANDON_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
-async function processSweep(
-  _job: Job<CardVerificationSweepJobData>,
-): Promise<{retried: number; escalated: number; cancelled: number}> {
+async function processSweep(): Promise<{retried: number; escalated: number; cancelled: number}> {
   if (!STRIPE_ENABLED || !stripe) {
     return {retried: 0, escalated: 0, cancelled: 0};
   }
@@ -246,23 +245,11 @@ async function requeueVerification(
   }
 }
 
-export function createCardVerificationSweepWorker(): Worker<CardVerificationSweepJobData> {
-  const worker = new Worker<CardVerificationSweepJobData>(cardVerificationSweepQueue.name, processSweep, {
-    connection: cardVerificationSweepQueue.opts.connection,
-    concurrency: 1, // One sweep at a time, so two runs cannot re-queue the same project
-  });
-
-  worker.on('completed', job => {
-    signale.success(`[CARD-VERIFICATION-SWEEP] Job ${job.id} completed:`, job.returnvalue);
-  });
-
-  worker.on('failed', (job, error) => {
-    signale.error(`[CARD-VERIFICATION-SWEEP] Job ${job?.id} failed:`, error);
-  });
-
-  worker.on('error', error => {
-    signale.error('[CARD-VERIFICATION-SWEEP] Worker error:', error);
-  });
-
-  return worker;
-}
+export const cardVerificationSweepJob = defineJob({
+  queue: cardVerificationSweepQueue,
+  process: processSweep,
+  settings: {concurrency: 1}, // One sweep at a time, so two runs cannot re-queue the same project
+  // Every 15 minutes: a project stuck without a verification verdict is still able to send,
+  // so the window between the stall and someone noticing is the exposure being closed.
+  schedule: '*/15 * * * *',
+});

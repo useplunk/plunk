@@ -1,7 +1,8 @@
 import {CampaignStatus, WorkflowExecutionStatus} from '@plunk/db';
 import {beforeEach, describe, expect, it} from 'vitest';
 
-import {QueueService, scheduledQueue} from '../QueueService';
+import {scheduledQueue} from '../../jobs/queues';
+import {QueueService} from '../QueueService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 /**
