@@ -805,7 +805,7 @@ describe('EventService', () => {
   });
 
   describe('Event Data - Persistent vs Non-Persistent', () => {
-    it('should store all event data (persistent + non-persistent) in event record', async () => {
+    it('stores all event data, with non-persistent fields unwrapped to their value', async () => {
       const contact = await factories.createContact({projectId});
 
       const eventData = {
@@ -816,15 +816,14 @@ describe('EventService', () => {
 
       const event = await EventService.trackEvent(projectId, 'purchase', contact.id, undefined, eventData);
 
-      // Event should store ALL data for workflow access
-      expect(event.data).toMatchObject({
+      expect(event.data).toEqual({
         totalSpent: 599.99,
-        orderId: {value: 'ORD-123', persistent: false},
-        items: {value: [{name: 'Widget', qty: 2}], persistent: false},
+        orderId: 'ORD-123',
+        items: [{name: 'Widget', qty: 2}],
       });
     });
 
-    it('should pass all event data to workflow execution context', async () => {
+    it('passes all event data to the workflow, so {{confirmationCode}} renders its value', async () => {
       const contact = await factories.createContact({projectId});
 
       const workflow = await factories.createWorkflow({
@@ -849,9 +848,6 @@ describe('EventService', () => {
 
       await EventService.trackEvent(projectId, 'order_placed', contact.id, undefined, eventData);
 
-      // Wait for async workflow creation
-      await new Promise(resolve => setTimeout(resolve, 50));
-
       const execution = await prisma.workflowExecution.findFirst({
         where: {
           workflowId: workflow.id,
@@ -859,12 +855,7 @@ describe('EventService', () => {
         },
       });
 
-      // Execution context should have ALL event data
-      expect(execution).toBeDefined();
-      expect(execution?.context).toMatchObject({
-        amount: 99.99,
-        confirmationCode: {value: 'CONF-456', persistent: false},
-      });
+      expect(execution?.context).toEqual({amount: 99.99, confirmationCode: 'CONF-456'});
     });
   });
 

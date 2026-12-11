@@ -14,6 +14,7 @@ import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 import {ContactFieldService} from './ContactFieldService.js';
 import {EventService} from './EventService.js';
+import {isTransientValue, RESERVED_DATA_KEYS} from './templateVariables.js';
 
 export class ContactService {
   /**
@@ -229,10 +230,8 @@ export class ContactService {
     const merged: Record<string, unknown> =
       existing && typeof existing === 'object' && !Array.isArray(existing) ? {...(existing as Record<string, unknown>)} : {};
 
-    const reservedFields = ['plunk_id', 'plunk_email', 'id', 'email', 'unsubscribeUrl', 'subscribeUrl', 'manageUrl'];
-
     for (const [key, value] of Object.entries(incoming)) {
-      if (reservedFields.includes(key)) continue;
+      if (RESERVED_DATA_KEYS.includes(key)) continue;
       if (value === '') continue;
       if (value === null) {
         delete merged[key];
@@ -241,15 +240,7 @@ export class ContactService {
       if (key === 'locale' && typeof value !== 'string') {
         throw new HttpException(400, 'Locale must be a string');
       }
-      if (
-        typeof value === 'object' &&
-        value !== null &&
-        'value' in value &&
-        'persistent' in value &&
-        (value as {persistent: unknown}).persistent === false
-      ) {
-        continue;
-      }
+      if (isTransientValue(value)) continue;
       merged[key] = value;
     }
 
@@ -389,52 +380,6 @@ export class ContactService {
         );
       }
     }
-  }
-
-  /**
-   * Get the full merged data for a contact including non-persistent fields
-   * This is useful for template rendering
-   */
-  public static getMergedData(contact: Contact, temporaryData?: Record<string, unknown>): Record<string, unknown> {
-    const mergedData: Record<string, unknown> = {
-      plunk_id: contact.id,
-      plunk_email: contact.email,
-    };
-
-    if (contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)) {
-      Object.assign(mergedData, contact.data);
-    }
-
-    // Explicitly expose locale as a predefined field (available in templates)
-    // This ensures locale is always accessible even if not in contact.data
-    if (mergedData.locale === undefined) {
-      mergedData.locale = null;
-    }
-
-    // Add temporary (non-persistent) data
-    if (temporaryData) {
-      for (const [key, value] of Object.entries(temporaryData)) {
-        const reservedFields = ['plunk_id', 'plunk_email', 'email', 'unsubscribeUrl', 'subscribeUrl', 'manageUrl'];
-        if (reservedFields.includes(key)) {
-          continue;
-        }
-
-        // Handle non-persistent data format: { value: "...", persistent: false }
-        if (
-          typeof value === 'object' &&
-          value !== null &&
-          'value' in value &&
-          'persistent' in value &&
-          value.persistent === false
-        ) {
-          mergedData[key] = value.value;
-        } else {
-          mergedData[key] = value;
-        }
-      }
-    }
-
-    return mergedData;
   }
 
   /**

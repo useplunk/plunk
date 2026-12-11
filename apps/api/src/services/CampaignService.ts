@@ -26,9 +26,10 @@ import {buildEmailHeaders, classifyEmail} from './EmailHeaderService.js';
 import {EmailService} from './EmailService.js';
 import {NtfyService} from './NtfyService.js';
 import {QueueService} from './QueueService.js';
+import {templateVariables} from './templateVariables.js';
 import {SegmentService} from './SegmentService.js';
 import {Keys} from './keys.js';
-import {DASHBOARD_URI, STRIPE_ENABLED} from '../app/constants.js';
+import {STRIPE_ENABLED} from '../app/constants.js';
 import {sendRawEmail} from './SESService.js';
 
 const BATCH_SIZE = 500; // Number of emails to process per batch
@@ -660,17 +661,7 @@ export class CampaignService {
 
     for (const contact of contacts) {
       try {
-        const contactData =
-          contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data) ? contact.data : {};
-        const variables = {
-          id: contact.id,
-          email: contact.email,
-          ...contactData,
-          data: contactData,
-          unsubscribeUrl: `${DASHBOARD_URI}/unsubscribe/${contact.id}`,
-          subscribeUrl: `${DASHBOARD_URI}/subscribe/${contact.id}`,
-          manageUrl: `${DASHBOARD_URI}/manage/${contact.id}`,
-        };
+        const variables = templateVariables(contact);
 
         const renderedSubject = subjectTemplate.render(variables);
         const renderedBody = bodyTemplate.render(variables);

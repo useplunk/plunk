@@ -145,12 +145,7 @@ export class WorkflowEntryService {
       ? null
       : await prisma.contact.findUnique({where: {id: contactId}, select: {email: true, subscribed: true, data: true}});
 
-    const resolved = resolveField(field, workflowFieldData(contact, context));
-    // A non-persistent /v1/track field arrives as {value, persistent: false}; count by its value
-    const value =
-      resolved && typeof resolved === 'object' && 'value' in resolved && 'persistent' in resolved
-        ? (resolved as {value: unknown}).value
-        : resolved;
+    const value = resolveField(field, workflowFieldData(contact, context));
 
     if (value === undefined || value === null || value === '') {
       return '';

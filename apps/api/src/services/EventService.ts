@@ -5,6 +5,7 @@ import {toPrismaJson} from '@plunk/types';
 
 import {prisma} from '../database/prisma.js';
 
+import {decodePayload} from './templateVariables.js';
 import {WorkflowTriggerService} from './WorkflowTriggerService.js';
 
 export class EventService {
@@ -15,6 +16,9 @@ export class EventService {
     emailId?: string,
     data?: Record<string, unknown>,
   ): Promise<Event> {
+    // Stored and passed on decoded: a workflow reads `{{orderId}}`, not its wrapper
+    data = data && decodePayload(data);
+
     const event = await prisma.event.create({
       data: {
         projectId,

@@ -16,7 +16,6 @@ import type {SendEmailJobData} from '@plunk/types';
 import signale from 'signale';
 
 import {
-  DASHBOARD_URI,
   EMAIL_RATE_LIMIT_PER_SECOND,
   EMAIL_WORKER_CONCURRENCY,
   EMAIL_WORKER_MAX_CONCURRENCY,
@@ -29,12 +28,12 @@ import {
   buildEmailHeaders,
   classifyEmail,
   senderOneClickUrl,
-  withSourceEmail,
 } from '../services/EmailHeaderService.js';
 import {EmailService} from '../services/EmailService.js';
 import {EventService} from '../services/EventService.js';
 import {MeterService} from '../services/MeterService.js';
 import {SecurityService} from '../services/SecurityService.js';
+import {templateVariables} from '../services/templateVariables.js';
 import {getSendingQuota, sendRawEmail} from '../services/SESService.js';
 import {ThrottleService} from '../services/ThrottleService.js';
 
@@ -194,18 +193,10 @@ export async function processEmailJob(emailId: string): Promise<void> {
     });
 
     // Format template variables in subject and body
-    const contactData = (email.contact.data as Record<string, unknown>) || {};
     const formattedEmail = EmailService.format({
       subject: email.subject,
       body: email.body,
-      data: {
-        email: email.contact.email,
-        ...contactData,
-        data: contactData,
-        unsubscribeUrl: withSourceEmail(`${DASHBOARD_URI}/unsubscribe/${email.contact.id}`, emailId),
-        subscribeUrl: withSourceEmail(`${DASHBOARD_URI}/subscribe/${email.contact.id}`, emailId),
-        manageUrl: withSourceEmail(`${DASHBOARD_URI}/manage/${email.contact.id}`, emailId),
-      },
+      data: templateVariables(email.contact, {sourceEmailId: emailId}),
     });
 
     // Classify the email once: it decides both the unsubscribe footer and the

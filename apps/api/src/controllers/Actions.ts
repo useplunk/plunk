@@ -13,9 +13,9 @@ import {EmailService} from '../services/EmailService.js';
 import {EmailVerificationService} from '../services/EmailVerificationService.js';
 import {EventService} from '../services/EventService.js';
 import {ThrottleService} from '../services/ThrottleService.js';
+import {templateVariables} from '../services/templateVariables.js';
 import {NotFound, ValidationError} from '../exceptions/index.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
-import {DASHBOARD_URI} from '../app/constants.js';
 
 /**
  * Public API Actions Controller
@@ -324,20 +324,10 @@ export class Actions {
       // Existing contacts preserve their subscription state unless explicitly changed
       const contact = await ContactService.upsert(auth.projectId, recipient.email, recipientData, subscribed, false);
 
-      // Get merged data including non-persistent fields for template rendering
-      const mergedData = ContactService.getMergedData(contact, data as Record<string, unknown> | undefined);
-
-      // Add system variables (email, unsubscribe URLs, etc.) to merged data
-      // These are always available for template rendering
-      const dataWithSystemVars = {
-        ...mergedData,
-        id: contact.id,
-        email: contact.email,
-        data: mergedData, // Also available as nested data for {{data.fieldName}} syntax
-        unsubscribeUrl: `${DASHBOARD_URI}/unsubscribe/${contact.id}`,
-        subscribeUrl: `${DASHBOARD_URI}/subscribe/${contact.id}`,
-        manageUrl: `${DASHBOARD_URI}/manage/${contact.id}`,
-      };
+      // Includes this request's non-persistent fields, which are never saved on the contact
+      const dataWithSystemVars = templateVariables(contact, {
+        transient: data as Record<string, unknown> | undefined,
+      });
 
       // Render template placeholders against the contact/request data.
       //

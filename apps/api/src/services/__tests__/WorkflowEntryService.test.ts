@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {WorkflowExecutionStatus} from '@plunk/db';
 import {WorkflowThrottleSchemas} from '@plunk/shared';
+import {EventService} from '../EventService';
 import {WorkflowEntryService} from '../WorkflowEntryService';
 import {WorkflowService} from '../WorkflowService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -168,10 +169,16 @@ describe('Workflow entry throttle', () => {
     });
 
     it('counts a non-persistent tracked field by its value', async () => {
-      const {workflow, triggerId} = await throttledWorkflow({windowSeconds: 86400, key: 'event.orgId'});
+      const {workflow} = await throttledWorkflow({windowSeconds: 86400, key: 'event.orgId'});
+      await prisma.workflow.update({
+        where: {id: workflow.id},
+        data: {triggerType: 'EVENT', triggerConfig: {eventName: 'org.invited'}},
+      });
       const contact = await factories.createContact({projectId});
 
-      await WorkflowEntryService.enter(workflow, contact.id, triggerId, {orgId: {value: 'acme', persistent: false}});
+      await EventService.trackEvent(projectId, 'org.invited', contact.id, undefined, {
+        orgId: {value: 'acme', persistent: false},
+      });
 
       const claim = await prisma.throttleClaim.findFirstOrThrow({where: {projectId}});
       expect(claim.key).toBe(`wf:${workflow.id}:acme`);
