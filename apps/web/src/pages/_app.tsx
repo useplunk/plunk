@@ -8,8 +8,8 @@ import {Toaster} from 'sonner';
 import {SWRConfig} from 'swr';
 import {DefaultSeo} from 'next-seo';
 import {NuqsAdapter} from 'nuqs/adapters/next/pages';
-import {Loader} from '@plunk/ui';
 import {ActiveProjectProvider} from '../lib/contexts/ActiveProjectProvider';
+import {AppLoader} from '../components/AppLoader';
 import {CommandPalette} from '../components/CommandPalette';
 import {useProjects} from '../lib/hooks/useProject';
 import {useUser} from '../lib/hooks/useUser';
@@ -73,7 +73,7 @@ function AuthGuard({children}: {children: React.ReactNode}) {
   }, [user, isLoading, router, isPublicRoute]);
 
   if (isLoading && !isPublicRoute) {
-    return <Loader message="Authenticating…" />;
+    return <AppLoader message="Authenticating…" />;
   }
 
   // Don't render protected content if redirecting
@@ -96,7 +96,7 @@ function ProjectGuard({children}: {children: React.ReactNode}) {
   }, [projects, isLoading, router, isNoProjectRoute]);
 
   if (isLoading && !isNoProjectRoute) {
-    return <Loader message="Loading project…" />;
+    return <AppLoader message="Loading project…" />;
   }
 
   // Don't render protected content if redirecting

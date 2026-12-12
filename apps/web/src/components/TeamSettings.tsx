@@ -324,7 +324,7 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
                     Cancel
                   </Button>
                   <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+                    {isSubmitting && <IconSpinner size="sm" />}
                     {isSubmitting ? 'Adding…' : 'Add member'}
                   </Button>
                 </>

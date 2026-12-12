@@ -6,7 +6,7 @@ import {Button, IconSpinner, Input, Label} from '../atoms';
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '../atoms/Dialog';
 import {cn} from '../../lib';
 
-export interface ConfirmDialogProps {
+interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void | Promise<void>;
@@ -160,8 +160,7 @@ export function ConfirmDialog({
             {cancelText}
           </Button>
           <Button type="button" variant={variant} onClick={handleConfirm} disabled={!canConfirm}>
-            {/* Both confirm variants are filled, so the spinner is light on either. */}
-            {isLoading && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+            {isLoading && <IconSpinner size="sm" />}
             {isLoading ? loadingText : confirmText}
           </Button>
         </DialogFooter>

@@ -218,7 +218,7 @@ function SetupDialog({
         Cancel
       </Button>
       <Button type="submit" disabled={!canSubmit || submitting}>
-        {submitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+        {submitting && <IconSpinner size="sm" />}
         {submitting ? 'Checking…' : 'Continue'}
       </Button>
     </>
@@ -465,7 +465,7 @@ function ConfirmIdentityDialog({
                   variant={shown === 'disable' ? 'destructive' : 'default'}
                   disabled={!password || !codeComplete || submitting}
                 >
-                  {submitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+                  {submitting && <IconSpinner size="sm" />}
                   {submitting ? copy.pending : copy.submit}
                 </Button>
               </>

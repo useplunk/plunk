@@ -801,7 +801,7 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
                   </Button>
                   <Button type="submit" disabled={form.formState.isSubmitting}>
                     {form.formState.isSubmitting && (
-                      <IconSpinner size="sm" className="border-white/30 border-t-white" />
+                      <IconSpinner size="sm" />
                     )}
                     {form.formState.isSubmitting ? 'Adding…' : 'Add domain'}
                   </Button>

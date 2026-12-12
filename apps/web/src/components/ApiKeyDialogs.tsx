@@ -467,7 +467,7 @@ export function ApiKeyFormDialog({
                   Cancel
                 </Button>
                 <Button type="submit" disabled={submitting}>
-                  {submitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+                  {submitting && <IconSpinner size="sm" />}
                   {editing ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Creating…' : 'Create key'}
                 </Button>
               </>
@@ -700,7 +700,7 @@ export function RollApiKeyDialog({
                   Cancel
                 </Button>
                 <Button type="submit" disabled={submitting}>
-                  {submitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+                  {submitting && <IconSpinner size="sm" />}
                   {submitting ? 'Rolling…' : 'Roll key'}
                 </Button>
               </>
@@ -804,7 +804,7 @@ export function RevokeApiKeyDialog({
                 Cancel
               </Button>
               <Button type="submit" variant="destructive" disabled={submitting}>
-                {submitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+                {submitting && <IconSpinner size="sm" />}
                 {submitting ? 'Revoking…' : 'Revoke key'}
               </Button>
             </>

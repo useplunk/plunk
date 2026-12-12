@@ -23,7 +23,7 @@ import {
   CommandGroup,
   CommandItem,
   CommandList,
-  IconSpinner,
+  LoadingState,
 } from '@plunk/ui';
 import type {Workflow, WorkflowExecution, WorkflowStep, WorkflowTransition} from '@plunk/db';
 import {DashboardLayout} from '../../components/DashboardLayout';
@@ -364,9 +364,7 @@ export default function WorkflowEditorPage() {
   if (!workflow) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <IconSpinner />
-        </div>
+        <LoadingState className="min-h-[400px]" />
       </DashboardLayout>
     );
   }

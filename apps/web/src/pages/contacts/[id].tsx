@@ -5,9 +5,9 @@ import {
   CardHeader,
   CardTitle,
   ConfirmDialog,
-  IconSpinner,
   Input,
   Label,
+  LoadingState,
   Switch,
 } from '@plunk/ui';
 import type {Contact} from '@plunk/db';
@@ -91,9 +91,7 @@ export default function ContactDetailPage() {
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center py-12">
-          <IconSpinner />
-        </div>
+        <LoadingState />
       </DashboardLayout>
     );
   }

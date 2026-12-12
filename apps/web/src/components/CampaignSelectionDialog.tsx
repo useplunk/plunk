@@ -14,11 +14,11 @@ import {
   DialogTitle,
   EmptyState,
   Label,
+  LoadingState,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  IconSpinner,
   SelectValue,
 } from '@plunk/ui';
 import type {Campaign} from '@plunk/db';
@@ -157,9 +157,7 @@ export function CampaignSelectionDialog({open, onOpenChange, onSelectCampaign}: 
 
             <div className="flex-1 overflow-y-auto space-y-3">
               {isLoading && (
-                <div className="flex items-center justify-center py-12">
-                  <IconSpinner />
-                </div>
+                <LoadingState />
               )}
 
               {!isLoading && data?.data.length === 0 && (

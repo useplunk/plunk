@@ -58,7 +58,7 @@ const useFormField = () => {
     formDescriptionId: `${id}-form-item-description`,
     formMessageId: `${id}-form-item-message`,
     ...fieldState,
-  };
+};
 };
 
 interface FormItemContextValue {
@@ -123,4 +123,4 @@ function FormMessage({className, children, ref, ...props}: React.ComponentProps<
 }
 FormMessage.displayName = 'FormMessage';
 
-export {Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage, useFormField};
+export {Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage};

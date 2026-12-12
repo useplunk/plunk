@@ -385,7 +385,7 @@ export default function Settings() {
                               <div className="space-y-1.5">
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                   <FormControl>
-                                    <SelectTrigger className="h-9">
+                                    <SelectTrigger>
                                       <SelectValue placeholder="Select tracking mode" />
                                     </SelectTrigger>
                                   </FormControl>
@@ -428,7 +428,7 @@ export default function Settings() {
                             <div className="space-y-1.5">
                               <Select onValueChange={field.onChange} defaultValue={field.value || 'en'}>
                                 <FormControl>
-                                  <SelectTrigger className="h-9">
+                                  <SelectTrigger>
                                     <SelectValue placeholder="Select language" />
                                   </SelectTrigger>
                                 </FormControl>

@@ -19,9 +19,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  IconSpinner,
   Input,
   Label,
+  LoadingState,
 } from '@plunk/ui';
 import type {Workflow} from '@plunk/db';
 import type {PaginatedResponse} from '@plunk/types';
@@ -528,9 +528,7 @@ export default function WorkflowsPage() {
             {isLoading ? (
               <Card>
                 <CardContent className="pt-6">
-                  <div className="flex items-center justify-center py-12">
-                    <IconSpinner />
-                  </div>
+                  <LoadingState />
                 </CardContent>
               </Card>
             ) : !hasData ? (

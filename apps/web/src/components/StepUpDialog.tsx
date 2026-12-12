@@ -131,7 +131,7 @@ function StepUpDialog({open, onVerified, onCancel}: {open: boolean; onVerified: 
                 Cancel
               </Button>
               <Button type="submit" disabled={code.length !== oneTimeCodeLength(mode) || submitting}>
-                {submitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+                {submitting && <IconSpinner size="sm" />}
                 {submitting ? 'Checking…' : 'Continue'}
               </Button>
             </>

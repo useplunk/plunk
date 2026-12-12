@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
-  IconSpinner,
+  LoadingState,
 } from '@plunk/ui';
 import type {Campaign, Template} from '@plunk/db';
 import {CampaignStatus} from '@plunk/db';
@@ -971,9 +971,7 @@ export default function CampaignsPage() {
             {isLoading ? (
               <Card>
                 <CardContent className="pt-6">
-                  <div className="flex items-center justify-center py-12">
-                    <IconSpinner />
-                  </div>
+                  <LoadingState />
                 </CardContent>
               </Card>
             ) : !hasData ? (

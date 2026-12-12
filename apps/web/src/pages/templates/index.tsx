@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
-  IconSpinner,
+  LoadingState,
 } from '@plunk/ui';
 import type {Template} from '@plunk/db';
 import {TemplateSchemas} from '@plunk/shared';
@@ -447,9 +447,7 @@ export default function TemplatesPage() {
             {isLoading ? (
               <Card>
                 <CardContent className="pt-6">
-                  <div className="flex items-center justify-center py-12">
-                    <IconSpinner />
-                  </div>
+                  <LoadingState />
                 </CardContent>
               </Card>
             ) : !hasData ? (

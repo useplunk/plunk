@@ -1,14 +1,9 @@
+import {IconSpinner} from '@plunk/ui';
 import Image from 'next/image';
-import {useEffect, useState} from 'react';
 import {useRouter} from 'next/router';
-import {IconSpinner} from './IconSpinner';
+import {useEffect, useState} from 'react';
 
-export interface LoaderProps {
-  message?: string;
-  showLogo?: boolean;
-}
-
-export function Loader({message, showLogo = true}: LoaderProps) {
+export function AppLoader({message}: {message: string}) {
   const [showClearCache, setShowClearCache] = useState(false);
   const router = useRouter();
 
@@ -30,13 +25,11 @@ export function Loader({message, showLogo = true}: LoaderProps) {
     <div className="h-screen flex items-center justify-center bg-white">
       {/* Held back 150ms so a fast load never flashes a half-faded logo. */}
       <div className="flex flex-col items-center gap-6 animate-in fade-in duration-200 delay-150 fill-mode-[both]">
-        {showLogo && (
-          <Image src="/assets/logo.png" alt="Plunk" width={40} height={40} className="rounded-lg" priority />
-        )}
+        <Image src="/assets/logo.png" alt="Plunk" width={40} height={40} className="rounded-lg" priority />
 
         <IconSpinner />
 
-        {message && <p className="text-xs text-neutral-400">{message}</p>}
+        <p className="text-xs text-neutral-400">{message}</p>
 
         {showClearCache && (
           <div className="animate-in fade-in slide-in-from-bottom-1 duration-500 text-center">

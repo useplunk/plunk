@@ -8,9 +8,9 @@ import {
   CardTitle,
   ConfirmDialog,
   EmptyState,
-  IconSpinner,
   Input,
   Label,
+  LoadingState,
 } from '@plunk/ui';
 import type {Contact, Segment} from '@plunk/db';
 import type {PaginatedResponse} from '@plunk/types';
@@ -178,9 +178,7 @@ export default function SegmentDetailPage() {
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center py-12">
-          <IconSpinner />
-        </div>
+        <LoadingState />
       </DashboardLayout>
     );
   }

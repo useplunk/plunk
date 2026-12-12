@@ -6,9 +6,9 @@ import {
   CardHeader,
   CardTitle,
   ConfirmDialog,
-  IconSpinner,
   Input,
   Label,
+  LoadingState,
   StickySaveBar,
 } from '@plunk/ui';
 import type {Template} from '@plunk/db';
@@ -109,9 +109,7 @@ export default function TemplateEditorPage() {
   if (!template || Object.keys(editedTemplate).length === 0) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <IconSpinner />
-        </div>
+        <LoadingState className="min-h-[400px]" />
       </DashboardLayout>
     );
   }

@@ -13,9 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
-  IconSpinner,
   Input,
   Label,
+  LoadingState,
 } from '@plunk/ui';
 import type {Template} from '@plunk/db';
 import type {PaginatedResponse} from '@plunk/types';
@@ -201,9 +201,7 @@ export function TemplateSelectionDialog({open, onOpenChange, onSelectTemplate}: 
 
             <div className="flex-1 overflow-y-auto space-y-3">
               {isLoading && (
-                <div className="flex items-center justify-center py-12">
-                  <IconSpinner />
-                </div>
+                <LoadingState />
               )}
               {!isLoading && data?.data.length === 0 && (
                 <EmptyState

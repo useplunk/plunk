@@ -2,10 +2,10 @@ import {useEffect} from 'react';
 
 /**
  * Shows the browser's leave-page warning (tab close, reload, external navigation) while
- * `enabled`. Next.js client-side route changes are not intercepted. `message` is unused:
- * browsers show their own text.
+ * `enabled`. Next.js client-side route changes are not intercepted. Browsers
+ * show their own text.
  */
-export function useBeforeUnload(enabled: boolean, message?: string): void {
+export function useBeforeUnload(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
 

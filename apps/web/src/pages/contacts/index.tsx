@@ -10,9 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
-  IconSpinner,
   Input,
   Label,
+  LoadingState,
   Switch,
 } from '@plunk/ui';
 import type {Contact} from '@plunk/db';
@@ -567,9 +567,7 @@ export default function ContactsPage() {
             {isLoading && contacts.length === 0 ? (
               <Card>
                 <CardContent className="pt-6">
-                  <div className="flex items-center justify-center py-12">
-                    <IconSpinner />
-                  </div>
+                  <LoadingState />
                 </CardContent>
               </Card>
             ) : !hasData ? (

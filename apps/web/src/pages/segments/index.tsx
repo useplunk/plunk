@@ -1,4 +1,12 @@
-import {Badge, Button, Card, CardContent, ConfirmDialog, EmptyState, IconSpinner} from '@plunk/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  ConfirmDialog,
+  EmptyState,
+  LoadingState,
+} from '@plunk/ui';
 import type {Segment} from '@plunk/db';
 import {
   getCoreRowModel,
@@ -276,9 +284,7 @@ export default function SegmentsPage() {
           {isLoading ? (
             <Card>
               <CardContent className="pt-6">
-                <div className="flex items-center justify-center py-12">
-                  <IconSpinner />
-                </div>
+                <LoadingState />
               </CardContent>
             </Card>
           ) : filteredSegments.length === 0 ? (

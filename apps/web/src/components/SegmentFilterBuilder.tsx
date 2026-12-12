@@ -463,7 +463,7 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
               onChange(updatedFilter);
             }}
           >
-            <SelectTrigger className="text-sm h-9">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -498,7 +498,7 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
                 value={filter.unit || 'days'}
                 onValueChange={(v: 'days' | 'hours' | 'minutes') => onChange({...filter, unit: v})}
               >
-                <SelectTrigger className="text-sm h-9 w-[110px] bg-white">
+                <SelectTrigger className="w-[110px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -515,7 +515,7 @@ const FilterRow = memo(function FilterRow({filter, onChange, onRemove, available
               value={String(filter.value ?? 'true')}
               onValueChange={v => onChange({...filter, value: v === 'true'})}
             >
-              <SelectTrigger className="text-sm h-9 bg-white">
+              <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -20,13 +20,13 @@ import {
   DropdownMenuTrigger,
   Input,
   Label,
+  LoadingState,
   Select,
   SelectContent,
   SelectItem,
   SelectItemWithDescription,
   SelectTrigger,
   SelectValue,
-  IconSpinner,
   Skeleton,
   StickySaveBar,
 } from '@plunk/ui';
@@ -454,9 +454,7 @@ export default function CampaignDetailsPage() {
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center py-12">
-          <IconSpinner />
-        </div>
+        <LoadingState />
       </DashboardLayout>
     );
   }

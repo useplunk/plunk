@@ -168,7 +168,7 @@ function ChangePasswordDialog({open, onOpenChange}: {open: boolean; onOpenChange
                   Cancel
                 </Button>
                 <Button type="submit" disabled={submitting}>
-                  {submitting && <IconSpinner size="sm" className="border-white/30 border-t-white" />}
+                  {submitting && <IconSpinner size="sm" />}
                   {submitting ? 'Saving…' : 'Change password'}
                 </Button>
               </>
