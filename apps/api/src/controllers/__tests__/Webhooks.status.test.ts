@@ -1,6 +1,6 @@
 import {EmailStatus} from '@plunk/db';
 import {describe, expect, it} from 'vitest';
-import {nextStatus} from '../Webhooks';
+import {nextStatus} from '../../services/SesEventService';
 
 /**
  * SES publishes its events through SNS, which does not order them, so this handler sees an

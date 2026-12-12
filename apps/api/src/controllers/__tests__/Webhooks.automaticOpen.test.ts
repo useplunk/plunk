@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {isAutomaticOpen} from '../Webhooks';
+import {isAutomaticOpen} from '../../services/SesEventService';
 
 /**
  * SES marks each Open with `isBotEvent`. Only an exact "Likely" leaves an open out: anything SES

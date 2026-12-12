@@ -8,6 +8,7 @@
  * Scheduled transactional emails (`delivery.at`) arrive here as SCHEDULED when their delayed
  * job fires, or from the scheduled-email sweep when that job was lost.
  */
+import {EMAIL_EVENTS} from '@plunk/types';
 
 import {CampaignStatus, EmailStatus, type Prisma, TemplateType} from '@plunk/db';
 import {isMailboxSimulatorAddress} from '@plunk/shared';
@@ -362,7 +363,7 @@ async function afterSent(email: LoadedEmail, message: PreparedMessage, messageId
 
   // Starts workflows listening for it
   await settle('Tracking email.sent', () =>
-    EventService.trackEvent(email.projectId, 'email.sent', email.contactId, email.id, {
+    EventService.trackEvent(email.projectId, EMAIL_EVENTS.sent, email.contactId, email.id, {
       subject: message.subject,
       from: email.from,
       fromName: email.fromName,

@@ -5,6 +5,7 @@ import type {
   DeliverabilityIssue,
   DeliverabilitySource,
 } from '@plunk/types';
+import {EMAIL_EVENTS, SES_ACCOUNT_SUPPRESSION} from '@plunk/types';
 
 import {prisma} from '../database/prisma.js';
 import {redis, TEN_MINUTES_IN_SECONDS, wrapRedis} from '../database/redis.js';
@@ -32,7 +33,7 @@ const BULK_UNSUBSCRIBE_BATCH = 1000;
  */
 interface CauseRule {
   cause: DeliverabilityCause;
-  event?: 'email.bounce' | 'email.complaint';
+  event?: typeof EMAIL_EVENTS.bounce | typeof EMAIL_EVENTS.complaint;
   bounceTypes?: string[];
   subTypes?: string[];
   phrases?: string[];
@@ -45,8 +46,8 @@ interface CauseRule {
  * rate limits and recipient policies are matched before the generic expiry.
  */
 const CAUSE_RULES: CauseRule[] = [
-  {cause: 'suppressed', subTypes: ['OnAccountSuppressionList']},
-  {cause: 'complaint', event: 'email.complaint'},
+  {cause: 'suppressed', subTypes: [SES_ACCOUNT_SUPPRESSION]},
+  {cause: 'complaint', event: EMAIL_EVENTS.complaint},
   {
     cause: 'authentication',
     phrases: ['5.7.23', '5.7.25', '5.7.26', '5.7.27', '5.7.40', 'dmarc', 'spf', 'dkim', 'not aligned', 'unauthenticated'],

@@ -6,9 +6,11 @@ import {EmailStatus} from '@plunk/db';
 import {redis} from '../../database/redis';
 import {CampaignService} from '../../services/CampaignService';
 import {ContactService} from '../../services/ContactService';
+import {EventService} from '../../services/EventService';
 import {Keys} from '../../services/keys';
 import {NtfyService} from '../../services/NtfyService';
 import {SecurityService} from '../../services/SecurityService';
+import {SnsService} from '../../services/SnsService';
 import {getAwsAccountId} from '../../services/SESService';
 import {Webhooks} from '../Webhooks';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -39,7 +41,7 @@ describe('Webhooks - SES event notifications', () => {
 
     // The signature is AWS's to produce; every test here is about what happens after it checks
     // out. The rejection path is covered separately below.
-    vi.spyOn(SecurityService, 'verifySnsSignature').mockResolvedValue(true);
+    vi.spyOn(SnsService, 'verifySignature').mockResolvedValue(true);
     vi.mocked(getAwsAccountId).mockResolvedValue('111111111111');
 
     // One Redis key holds the dirty set for the whole worker, so an id left behind by an
@@ -117,6 +119,30 @@ describe('Webhooks - SES event notifications', () => {
   }
 
   describe('email row transitions', () => {
+    it('fails the request when an event cannot be recorded, so SNS delivers it again', async () => {
+      await sentEmail('ses-retry-1');
+      const track = vi.spyOn(EventService, 'trackEvent').mockRejectedValueOnce(new Error('database unavailable'));
+
+      await expect(
+        new Webhooks().receiveSNSWebhook(
+          {
+            body: {
+              Type: 'Notification',
+              TopicArn: OWN_TOPIC,
+              Message: JSON.stringify(notification('Delivery', 'ses-retry-1')),
+            },
+            get: () => undefined,
+            headers: {},
+          } as unknown as Request,
+          mockResponse().res,
+        ),
+      ).rejects.toThrow('database unavailable');
+
+      track.mockRestore();
+      expect((await post(notification('Delivery', 'ses-retry-1'))).status).toBe(200);
+      expect(await prisma.event.count({where: {name: 'email.delivery', email: {messageId: 'ses-retry-1'}}})).toBe(1);
+    });
+
     it('stamps a delivery', async () => {
       const email = await sentEmail('ses-delivery-1');
 
@@ -346,6 +372,15 @@ describe('Webhooks - SES event notifications', () => {
       expect(await prisma.email.count({where: {projectId, sourceType: 'INBOUND'}})).toBe(0);
     });
 
+    it('acknowledges an inbound email without a sender instead of failing on it', async () => {
+      await factories.createDomain({projectId, domain: 'acme-inbound.test'});
+
+      const captured = await post({...inbound('', 'hello@acme-inbound.test'), mail: {messageId: 'inbound-2'}});
+
+      expect(captured.status).toBe(200);
+      expect(await prisma.email.count({where: {projectId, sourceType: 'INBOUND'}})).toBe(0);
+    });
+
     it('still processes an inbound email from its own account', async () => {
       await factories.createDomain({projectId, domain: 'acme-inbound.test'});
 
@@ -415,7 +450,7 @@ describe('Webhooks - SES event notifications', () => {
 
   describe('rejected and unmatched events', () => {
     it('rejects a notification whose signature does not verify', async () => {
-      vi.spyOn(SecurityService, 'verifySnsSignature').mockResolvedValue(false);
+      vi.spyOn(SnsService, 'verifySignature').mockResolvedValue(false);
       const email = await sentEmail('ses-unsigned-1');
 
       const captured = await post(notification('Delivery', 'ses-unsigned-1'));
