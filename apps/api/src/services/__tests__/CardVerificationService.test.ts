@@ -348,8 +348,13 @@ describe('CardVerificationService', () => {
         data:
           status === 'open'
             ? [
-                {id: 'in_1', amount_remaining: 1234, metadata: {}},
-                {id: 'in_leftover', amount_remaining: 200, metadata: {plunk_purpose: 'card_verification'}},
+                {id: 'in_1', status: 'open', amount_remaining: 1234, metadata: {}},
+                {
+                  id: 'in_leftover',
+                  status: 'open',
+                  amount_remaining: 200,
+                  metadata: {plunk_purpose: 'card_verification'},
+                },
               ]
             : [],
       }));

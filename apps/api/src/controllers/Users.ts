@@ -10,7 +10,6 @@ import {
   PASSWORD_CHANGE_RATE_LIMIT,
   PASSWORD_CHANGE_RATE_WINDOW,
   PLUNK_ENABLED,
-  STRIPE_ENABLED,
   STRIPE_PRICE_EMAIL_USAGE,
 } from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
@@ -27,6 +26,7 @@ import {
 } from '../exceptions/index.js';
 import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
 import {BillingLimitService} from '../services/BillingLimitService.js';
+import {BillingService, CHECKOUT} from '../services/BillingService.js';
 import {MfaService} from '../services/MfaService.js';
 import {VERIFICATION_AMOUNT} from '../services/CardVerificationService.js';
 import {MembershipService} from '../services/MembershipService.js';
@@ -38,21 +38,6 @@ import {UserService} from '../services/UserService.js';
 import {Keys} from '../services/keys.js';
 import {countAttempt} from '../utils/attempts.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
-import signale from 'signale';
-
-/**
- * A live subscription on a price other than the current one, with no schedule already moving it
- * across. Stripe fixes a subscription's currency and won't mix currencies on one customer, so the
- * only way onto the current EUR price is a fresh Checkout: such a project may subscribe again, and
- * the checkout webhook retires the old subscription.
- */
-async function needsBillingUpdate(subscriptionId: string): Promise<boolean> {
-  const subscription = await stripe!.subscriptions.retrieve(subscriptionId);
-  if (subscription.status === 'canceled' || subscription.status === 'incomplete_expired' || subscription.schedule) {
-    return false;
-  }
-  return subscription.items.data.some(item => item.price.id !== STRIPE_PRICE_EMAIL_USAGE);
-}
 
 @Controller('users')
 export class Users {
@@ -296,7 +281,7 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
+    if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
@@ -312,7 +297,7 @@ export class Users {
 
     // A subscription on the current price has nothing to change; one on an outdated price is replaced.
     const replacesSubscription = project.subscription ?? undefined;
-    if (replacesSubscription && !(await needsBillingUpdate(replacesSubscription))) {
+    if (replacesSubscription && !(await BillingService.needsUpdate(replacesSubscription))) {
       throw new HttpException(400, 'Project already has a subscription');
     }
 
@@ -351,8 +336,8 @@ export class Users {
       mode: 'subscription',
       customer,
       ...(customerEmail && {customer_email: customerEmail}),
-      client_reference_id: project.id, // Store project ID for webhook
-      ...(replacesSubscription && {metadata: {replacesSubscription}}),
+      client_reference_id: project.id,
+      ...(replacesSubscription && {metadata: {[CHECKOUT.replacesSubscription]: replacesSubscription}}),
       line_items: lineItems,
       // Nothing is due today, but the off-session verification charge needs a saved card.
       payment_method_collection: 'always',
@@ -368,7 +353,7 @@ export class Users {
       ...(customer && {customer_update: {address: 'auto', name: 'auto'}}),
       custom_fields: [
         {
-          key: 'promo_code',
+          key: CHECKOUT.promoField,
           label: {type: 'custom', custom: 'Promo code'},
           type: 'text',
           optional: true,
@@ -400,7 +385,7 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
+    if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
@@ -419,12 +404,7 @@ export class Users {
       throw new HttpException(400, 'No customer found for this project');
     }
 
-    const session = await stripe.billingPortal.sessions.create({
-      customer: project.customer,
-      return_url: `${DASHBOARD_URI}/settings?tab=billing`,
-    });
-
-    return res.status(200).json({url: session.url});
+    return res.status(200).json({url: await BillingService.portalUrl(project.customer)});
   }
 
   @Get('@me/projects/:id/billing-update')
@@ -434,7 +414,7 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
+    if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
@@ -446,7 +426,7 @@ export class Users {
       throw new NotFound('project');
     }
 
-    const required = project.subscription ? await needsBillingUpdate(project.subscription) : false;
+    const required = project.subscription ? await BillingService.needsUpdate(project.subscription) : false;
     return res.status(200).json({required});
   }
 
@@ -546,7 +526,7 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
+    if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
@@ -576,82 +556,7 @@ export class Users {
       throw new HttpException(400, 'No active subscription found');
     }
 
-    // Get the current billing period (start of current month to now)
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    // Get upcoming invoice to see costs and usage
-    let upcomingInvoice = null;
-    let totalUsage = 0;
-
-    try {
-      upcomingInvoice = (await stripe.invoices.createPreview({
-        customer: project.customer,
-        subscription: project.subscription,
-      })) as any;
-
-      // Extract metered usage from invoice line items
-      if (upcomingInvoice && upcomingInvoice.lines && upcomingInvoice.lines.data) {
-        // Since we only have one meter (email usage), we can safely use the first line item
-        // The invoice preview doesn't expand the price object, so we can't match by price ID
-        const meteredLine = upcomingInvoice.lines.data[0];
-
-        if (meteredLine && meteredLine.quantity) {
-          totalUsage = meteredLine.quantity;
-        }
-      }
-    } catch (error) {
-      // No upcoming invoice yet or error retrieving it
-      // This is normal for new subscriptions or if there's no usage yet
-      signale.error('[BILLING] Error retrieving upcoming invoice:', error);
-    }
-
-    // Get customer to retrieve balance (credits)
-    const customer = await stripe.customers.retrieve(project.customer);
-    let credits = null;
-
-    if (!customer.deleted) {
-      // Stripe stores balance in cents as a negative number (credit) or positive (debit)
-      // A negative balance means the customer has credits
-      const balance = customer.balance || 0;
-      const hasCredits = balance < 0;
-      const creditAmount = hasCredits ? Math.abs(balance) : 0;
-
-      credits = {
-        balance,
-        hasCredits,
-        creditAmount,
-        currency: customer.currency || 'usd',
-      };
-    }
-
-    const responseData = {
-      period: {
-        start: startOfMonth.toISOString(),
-        end: now.toISOString(),
-      },
-      usage: {
-        total: totalUsage,
-        records: [], // Deprecated in favor of invoice line items
-      },
-      credits,
-      upcomingInvoice: upcomingInvoice
-        ? {
-            amountDue: upcomingInvoice.amount_due,
-            currency: upcomingInvoice.currency,
-            periodStart: upcomingInvoice.period_start
-              ? new Date(upcomingInvoice.period_start * 1000).toISOString()
-              : startOfMonth.toISOString(),
-            periodEnd: upcomingInvoice.period_end
-              ? new Date(upcomingInvoice.period_end * 1000).toISOString()
-              : now.toISOString(),
-            subtotal: upcomingInvoice.subtotal ?? 0,
-            total: upcomingInvoice.total ?? 0,
-          }
-        : null,
-    };
-
-    return res.status(200).json(responseData);
+    return res.status(200).json(await BillingService.consumption(project.customer, project.subscription));
   }
 
   @Get('@me/projects/:id/billing-invoices')
@@ -661,7 +566,7 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
+    if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
@@ -690,42 +595,7 @@ export class Users {
       throw new HttpException(400, 'No customer found');
     }
 
-    const invoices = await stripe.invoices.list({
-      customer: project.customer,
-      limit: 100,
-    });
-
-    const unpaidInvoices = invoices.data.filter(
-      invoice => invoice.status === 'open' || invoice.status === 'uncollectible',
-    );
-
-    return res.status(200).json({
-      invoices: invoices.data.map(invoice => ({
-        id: invoice.id,
-        number: invoice.number,
-        status: invoice.status,
-        amountDue: invoice.amount_due,
-        amountPaid: invoice.amount_paid,
-        currency: invoice.currency,
-        created: new Date(invoice.created * 1000).toISOString(),
-        periodStart: invoice.period_start ? new Date(invoice.period_start * 1000).toISOString() : null,
-        periodEnd: invoice.period_end ? new Date(invoice.period_end * 1000).toISOString() : null,
-        hostedInvoiceUrl: invoice.hosted_invoice_url,
-        invoicePdf: invoice.invoice_pdf,
-        subtotal: invoice.subtotal,
-        total: invoice.total,
-        paid: invoice.status === 'paid',
-      })),
-      hasUnpaidInvoices: unpaidInvoices.length > 0,
-      unpaidInvoices: unpaidInvoices.map(invoice => ({
-        id: invoice.id,
-        number: invoice.number,
-        amountDue: invoice.amount_due,
-        currency: invoice.currency,
-        dueDate: invoice.due_date ? new Date(invoice.due_date * 1000).toISOString() : null,
-        hostedInvoiceUrl: invoice.hosted_invoice_url,
-      })),
-    });
+    return res.status(200).json(await BillingService.invoices(project.customer));
   }
 
   @Get('@me/projects/:id/security')
@@ -846,13 +716,10 @@ export class Users {
     }
 
     // If project has an active subscription, cancel it first
-    if (STRIPE_ENABLED && stripe && project.subscription) {
-      try {
-        await stripe.subscriptions.cancel(project.subscription);
-      } catch (error) {
-        // Log but don't fail if subscription cancellation fails
-        signale.error('Failed to cancel subscription:', error);
-      }
+    // Not caught: deleting the project would leave the subscription running with nothing to
+    // stop it, billing a customer who can no longer see it. The delete is retried instead.
+    if (stripe && project.subscription) {
+      await BillingService.cancelSubscription(project.subscription, {billUsage: false});
     }
 
     // Delete the project (cascading deletes will handle related data)

@@ -12,6 +12,8 @@ import type Stripe from 'stripe';
 
 import {stripe} from '../app/stripe.js';
 
+import {isOutstandingInvoice} from './BillingService.js';
+
 /** A customer with more unpaid invoices than this has bigger problems than this page size. */
 const PAGE_SIZE = 20;
 
@@ -26,11 +28,7 @@ export class OutstandingInvoiceService {
       stripe.invoices.list({customer: customerId, status: 'uncollectible', limit: PAGE_SIZE}),
     ]);
 
-    return [...open.data, ...uncollectible.data].filter(
-      // A verification invoice is already paid by the time it is open for more than an
-      // instant; one left behind by a failed attach is our bookkeeping, not the customer's debt.
-      invoice => invoice.amount_remaining > 0 && invoice.metadata?.plunk_purpose !== 'card_verification',
-    );
+    return [...open.data, ...uncollectible.data].filter(isOutstandingInvoice);
   }
 
   /**

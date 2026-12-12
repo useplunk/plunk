@@ -23,9 +23,9 @@
 
 import signale from 'signale';
 
-import {STRIPE_ENABLED} from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
 import {prisma} from '../database/prisma.js';
+import {BillingService, promoCodeOf} from '../services/BillingService.js';
 import {CardVerificationService} from '../services/CardVerificationService.js';
 import {NtfyService} from '../services/NtfyService.js';
 import {CARD_VERIFICATION_REASONS} from '../services/ProjectStatusService.js';
@@ -55,7 +55,7 @@ const BATCH_SIZE = 100;
 const ABANDON_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 async function processSweep(): Promise<{retried: number; escalated: number; cancelled: number}> {
-  if (!STRIPE_ENABLED || !stripe) {
+  if (!stripe) {
     return {retried: 0, escalated: 0, cancelled: 0};
   }
 
@@ -202,11 +202,10 @@ async function requeueVerification(
     let currency: string;
     let promoCode: string | undefined;
 
-    if (attemptKey.startsWith('cs_')) {
+    if (BillingService.isCheckoutAttempt(attemptKey)) {
       const session = await stripe.checkout.sessions.retrieve(attemptKey);
-      const promoField = session.custom_fields?.find(field => field.key === 'promo_code');
       currency = session.currency ?? 'eur';
-      promoCode = promoField?.text?.value?.trim().toUpperCase();
+      promoCode = promoCodeOf(session);
     } else if (subscriptionId) {
       currency = (await stripe.subscriptions.retrieve(subscriptionId)).currency;
     } else {

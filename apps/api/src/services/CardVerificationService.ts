@@ -26,14 +26,15 @@ import type Stripe from 'stripe';
 
 import {CardVerificationFailedEmail} from '@plunk/email';
 
-import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED} from '../app/constants.js';
+import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
 import {prisma} from '../database/prisma.js';
+
+import {BillingService, stripeId, VERIFICATION_METADATA} from './BillingService.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
 import {OutstandingInvoiceService} from './OutstandingInvoiceService.js';
 import {ABUSE_REASONS, CARD_VERIFICATION_REASONS, ProjectStatusService} from './ProjectStatusService.js';
-import {QueueService} from './QueueService.js';
 
 /**
  * One charge rather than two: Stripe's fee is mostly fixed per charge, so a single 2.00 costs
@@ -94,7 +95,7 @@ export class CardVerificationService {
   public static async verify(data: CardVerificationJobData): Promise<CardVerificationOutcome> {
     const {projectId, customerId, currency, attemptKey} = data;
 
-    if (!STRIPE_ENABLED || !stripe) {
+    if (!stripe) {
       return {status: 'skipped', reason: 'billing disabled'};
     }
 
@@ -160,10 +161,7 @@ export class CardVerificationService {
           off_session: true,
           confirm: true,
           description: 'Card verification',
-          metadata: {
-            plunk_project_id: projectId,
-            plunk_purpose: 'card_verification',
-          },
+          metadata: {plunk_project_id: projectId, ...VERIFICATION_METADATA},
         },
         // Derived from the attempt, so a redelivered webhook or a sweep retry returns the
         // original charge instead of creating a second one.
@@ -190,7 +188,7 @@ export class CardVerificationService {
    * swapped for a bad one after activation.
    */
   public static async handlePaymentMethodChange(customerId: string, paymentMethodId: string): Promise<void> {
-    if (!STRIPE_ENABLED || !stripe) {
+    if (!stripe) {
       return;
     }
 
@@ -240,18 +238,7 @@ export class CardVerificationService {
       return;
     }
 
-    await prisma.project.update({
-      where: {id: project.id},
-      data: {
-        cardVerification: 'PENDING',
-        cardVerificationAt: new Date(),
-        cardVerificationSession: paymentMethodId,
-        cardVerificationAttempts: 0,
-      },
-    });
-
-    await QueueService.queueCardVerification({
-      projectId: project.id,
+    await BillingService.startCardVerification(project.id, {
       customerId,
       currency: subscription.currency,
       attemptKey: paymentMethodId,
@@ -489,7 +476,7 @@ export class CardVerificationService {
           auto_advance: false,
           pending_invoice_items_behavior: 'exclude',
           description: 'Card verification. Credited in full to your account balance and applied to your usage.',
-          metadata: {plunk_project_id: projectId, plunk_purpose: 'card_verification'},
+          metadata: {plunk_project_id: projectId, ...VERIFICATION_METADATA},
         },
         {idempotencyKey: `card-verification-invoice-${attemptKey}`},
       );
@@ -572,7 +559,7 @@ export class CardVerificationService {
     }
 
     try {
-      await stripe.subscriptions.cancel(subscriptionId);
+      await BillingService.cancelSubscription(subscriptionId, {billUsage: false});
       await prisma.project.update({where: {id: projectId}, data: {subscription: null}});
       signale.info(`[CARD-VERIFICATION] Cancelled abandoned subscription ${subscriptionId} (project ${projectId})`);
     } catch (error) {
@@ -612,7 +599,7 @@ export class CardVerificationService {
 
     if (data.paymentMethodId) {
       const method = await stripe.paymentMethods.retrieve(data.paymentMethodId);
-      const owner = typeof method.customer === 'string' ? method.customer : method.customer?.id;
+      const owner = stripeId(method.customer);
       // A detached card cannot be charged; treat it as no card rather than letting it error.
       return owner === data.customerId ? method : null;
     }
