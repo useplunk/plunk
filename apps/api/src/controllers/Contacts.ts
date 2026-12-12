@@ -4,7 +4,6 @@ import multer from 'multer';
 import {ContactSchemas} from '@plunk/shared';
 import type {BulkContactActionSelector, ContactSubscriptionStatus} from '@plunk/types';
 import {CONTACT_SUBSCRIPTION_STATUSES} from '@plunk/types';
-import signale from 'signale';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {contactWriteRateLimit} from '../middleware/rateLimit.js';
@@ -93,14 +92,7 @@ export class Contacts {
   public async getAvailableFields(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    try {
-      return res.status(200).json(await ContactFieldService.list(auth.projectId!));
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get available fields:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get available fields',
-      });
-    }
+    return res.status(200).json(await ContactFieldService.list(auth.projectId!));
   }
 
   /**
@@ -120,21 +112,14 @@ export class Contacts {
       throw new HttpException(400, 'Field is required');
     }
 
-    try {
-      const values = await ContactService.getUniqueFieldValues(auth.projectId!, field, limit);
+    const values = await ContactService.getUniqueFieldValues(auth.projectId!, field, limit);
 
-      return res.status(200).json({
-        field,
-        values,
-        count: values.length,
-        limit,
-      });
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get field values:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get field values',
-      });
-    }
+    return res.status(200).json({
+      field,
+      values,
+      count: values.length,
+      limit,
+    });
   }
 
   /**
@@ -399,23 +384,16 @@ export class Contacts {
       throw new HttpException(400, 'CSV file is required');
     }
 
-    try {
-      // Convert file buffer to base64 for storage in queue
-      const csvData = req.file.buffer.toString('base64');
-      const filename = req.file.originalname;
+    // Convert file buffer to base64 for storage in queue
+    const csvData = req.file.buffer.toString('base64');
+    const filename = req.file.originalname;
 
-      const job = await QueueService.queueImport(auth.projectId!, csvData, filename);
+    const job = await QueueService.queueImport(auth.projectId!, csvData, filename);
 
-      return res.status(202).json({
-        message: 'Import queued successfully',
-        jobId: job.id,
-      });
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to queue import:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to queue import',
-      });
-    }
+    return res.status(202).json({
+      message: 'Import queued successfully',
+      jobId: job.id,
+    });
   }
 
   /**
@@ -433,20 +411,13 @@ export class Contacts {
       throw new HttpException(400, 'Job ID is required');
     }
 
-    try {
-      const status = await QueueService.getImportJobStatus(jobId, auth.projectId!);
+    const status = await QueueService.getImportJobStatus(jobId, auth.projectId!);
 
-      if (!status) {
-        throw new HttpException(404, 'Import job not found');
-      }
-
-      return res.status(200).json(status);
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get import status:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get import status',
-      });
+    if (!status) {
+      throw new HttpException(404, 'Import job not found');
     }
+
+    return res.status(200).json(status);
   }
 
   /**
@@ -465,15 +436,8 @@ export class Contacts {
       throw new HttpException(400, 'Field is required');
     }
 
-    try {
-      const usage = await ContactService.getFieldUsage(auth.projectId!, field);
-      return res.status(200).json(usage);
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get field usage:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get field usage',
-      });
-    }
+    const usage = await ContactService.getFieldUsage(auth.projectId!, field);
+    return res.status(200).json(usage);
   }
 
   /**
@@ -492,15 +456,8 @@ export class Contacts {
       throw new HttpException(400, 'Field is required');
     }
 
-    try {
-      const result = await ContactService.deleteField(auth.projectId!, field);
-      return res.status(200).json(result);
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to delete field:', error);
-      return res.status(error instanceof Error && error.message.includes('Cannot delete') ? 400 : 500).json({
-        error: error instanceof Error ? error.message : 'Failed to delete field',
-      });
-    }
+    const result = await ContactService.deleteField(auth.projectId!, field);
+    return res.status(200).json(result);
   }
 
   /**
@@ -551,20 +508,13 @@ export class Contacts {
       throw new HttpException(400, 'Job ID is required');
     }
 
-    try {
-      const status = await QueueService.getBulkActionJobStatus(jobId, auth.projectId!);
+    const status = await QueueService.getBulkActionJobStatus(jobId, auth.projectId!);
 
-      if (!status) {
-        throw new HttpException(404, 'Bulk action job not found');
-      }
-
-      return res.status(200).json(status);
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get bulk action status:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get bulk action status',
-      });
+    if (!status) {
+      throw new HttpException(404, 'Bulk action job not found');
     }
+
+    return res.status(200).json(status);
   }
 }
 
@@ -587,16 +537,9 @@ async function queueBulkAction(
       ? {mode: 'ids', contactIds: parsed.data.contactIds}
       : {mode: 'query', filter: parsed.data.filter, excludeIds: parsed.data.excludeIds};
 
-  try {
-    const job = await QueueService.queueBulkContactAction(auth.projectId!, selector, operation);
-    return res.status(202).json({
-      message: `Bulk ${operation} queued successfully`,
-      jobId: job.id,
-    });
-  } catch (error) {
-    signale.error(`[CONTACTS] Failed to queue bulk ${operation}:`, error);
-    return res.status(500).json({
-      error: error instanceof Error ? error.message : `Failed to queue bulk ${operation}`,
-    });
-  }
+  const job = await QueueService.queueBulkContactAction(auth.projectId!, selector, operation);
+  return res.status(202).json({
+    message: `Bulk ${operation} queued successfully`,
+    jobId: job.id,
+  });
 }

@@ -9,9 +9,9 @@ import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {CampaignService} from '../services/CampaignService.js';
 import {DomainService} from '../services/DomainService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseListSort} from '../utils/listSort.js';
 import {assertValidTemplateSyntax} from '../utils/templateValidation.js';
+import {CatchAsync} from '../utils/asyncHandler.js';
 
 @Controller('campaigns')
 export class Campaigns {

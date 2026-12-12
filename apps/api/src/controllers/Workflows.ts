@@ -4,14 +4,13 @@ import {WorkflowExecutionStatus} from '@plunk/db';
 import {WorkflowSchemas, WorkflowThrottleSchemas} from '@plunk/shared';
 import type {WorkflowThrottle, WorkflowThrottleOptions} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
-import signale from 'signale';
 import {z} from 'zod';
 import {HttpException} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {WorkflowService} from '../services/WorkflowService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseListSort} from '../utils/listSort.js';
+import {CatchAsync} from '../utils/asyncHandler.js';
 
 @Controller('workflows')
 export class Workflows {
@@ -61,16 +60,9 @@ export class Workflows {
     const auth = res.locals.auth;
     const eventName = req.query.eventName as string | undefined;
 
-    try {
-      const result = await WorkflowService.getAvailableFields(auth.projectId!, eventName);
+    const result = await WorkflowService.getAvailableFields(auth.projectId!, eventName);
 
-      return res.status(200).json(result);
-    } catch (error) {
-      signale.error('[WORKFLOWS] Failed to get available fields:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get available fields',
-      });
-    }
+    return res.status(200).json(result);
   }
 
   /**

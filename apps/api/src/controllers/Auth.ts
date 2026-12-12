@@ -163,6 +163,7 @@ export class Auth {
   }
 
   @Get('oauth-config')
+  @CatchAsync
   public oauthConfig(req: Request, res: Response) {
     return res.json({
       success: true,

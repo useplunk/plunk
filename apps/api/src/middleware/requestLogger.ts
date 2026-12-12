@@ -123,7 +123,7 @@ async function logRequestToDatabase(
   responseBody: unknown,
 ): Promise<void> {
   try {
-    const requestId = res.locals.requestId as string | undefined;
+    const requestId = res.locals.requestId;
     const auth = res.locals.auth as {type?: string; userId?: string; projectId?: string; apiKeyId?: string} | undefined;
 
     const duration = Date.now() - startTime;

@@ -47,10 +47,6 @@ export class Users {
   public async me(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
     const me = await UserService.id(auth.userId);
 
     if (!me) {
@@ -76,10 +72,6 @@ export class Users {
   @CatchAsync
   public async changePassword(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
 
     const {currentPassword, newPassword} = UserSchemas.changePassword.parse(req.body);
 
@@ -123,10 +115,6 @@ export class Users {
   @CatchAsync
   public async deleteAccount(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
 
     const user = await prisma.user.findUnique({
       where: {id: auth.userId},
@@ -205,10 +193,6 @@ export class Users {
   public async meProjects(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
     const projects = await UserService.projects(auth.userId);
 
     return res.status(200).json(projects);
@@ -219,10 +203,6 @@ export class Users {
   @CatchAsync
   public async createProject(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
 
     const {hasDisabledProject} = await MembershipService.userHasDisabledProject(auth.userId);
     if (hasDisabledProject) {
@@ -437,14 +417,6 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new BadRequest('Project ID is required');
-    }
-
     await MembershipService.requireAccess(auth.userId!, id);
 
     const limitsAndUsage = await BillingLimitService.getLimitsAndUsage(id);
@@ -458,14 +430,6 @@ export class Users {
   public async updateBillingLimits(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new BadRequest('Project ID is required');
-    }
 
     const data = BillingLimitSchemas.update.parse(req.body);
 
@@ -530,14 +494,6 @@ export class Users {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new BadRequest('Project ID is required');
-    }
-
     await MembershipService.requireAccess(auth.userId!, id);
 
     const project = await prisma.project.findUnique({
@@ -570,14 +526,6 @@ export class Users {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new BadRequest('Project ID is required');
-    }
-
     await MembershipService.requireAccess(auth.userId!, id);
 
     const project = await prisma.project.findUnique({
@@ -605,14 +553,6 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new BadRequest('Project ID is required');
-    }
-
     await MembershipService.requireAccess(auth.userId!, id);
 
     const metrics = await SecurityService.getProjectSecurityMetrics(id);
@@ -626,14 +566,6 @@ export class Users {
   public async resetProject(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new BadRequest('Project ID is required');
-    }
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
 
@@ -685,14 +617,6 @@ export class Users {
   public async deleteProject(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new BadRequest('Project ID is required');
-    }
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
 

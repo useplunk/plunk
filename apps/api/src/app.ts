@@ -176,7 +176,7 @@ const server = new (class extends Server {
 })();
 
 server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) => {
-  const requestId = res.locals.requestId as string | undefined;
+  const requestId = res.locals.requestId;
   const endpoint = `${req.method} ${req.path}`;
 
   // JSON parsing errors (from express.json() middleware)

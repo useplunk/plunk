@@ -74,6 +74,7 @@ export class Unsubscribe {
    * PUBLIC: a human followed the header link — hand them to the dashboard page.
    */
   @Get(':id')
+  @CatchAsync
   public redirect(req: Request, res: Response, _next: NextFunction) {
     const contactId = req.params.id;
 

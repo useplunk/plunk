@@ -5,6 +5,7 @@ import type {FilterCondition} from '@plunk/types';
 import {toPrismaJson} from '@plunk/types';
 
 import {prisma} from '../database/prisma.js';
+import {HttpException} from '../exceptions/index.js';
 
 import {decodePayload} from './templateVariables.js';
 import {WorkflowTriggerService} from './WorkflowTriggerService.js';
@@ -242,12 +243,13 @@ export class EventService {
    */
   public static async deleteEvent(projectId: string, eventName: string): Promise<{deletedCount: number}> {
     if (this.isReservedEvent(eventName)) {
-      throw new Error(`Cannot delete reserved system event: ${eventName}`);
+      throw new HttpException(400, `Cannot delete reserved system event: ${eventName}`);
     }
 
     const usage = await this.getEventUsage(projectId, eventName);
     if (!usage.canDelete) {
-      throw new Error(
+      throw new HttpException(
+        400,
         `Cannot delete event: used in ${usage.usedInSegments.length} segment(s) and ${usage.usedInWorkflows.length} workflow(s)`,
       );
     }

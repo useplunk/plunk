@@ -1,4 +1,4 @@
-import type {Request, Response} from 'express';
+import type {NextFunction, Request, Response} from 'express';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {EmailStatus} from '@plunk/db';
@@ -84,8 +84,11 @@ describe('Webhooks - SES event notifications', () => {
     const {res, captured, sent} = mockResponse();
     const req = {body, get: () => undefined, headers: {}} as unknown as Request;
 
-    await new Webhooks().receiveSNSWebhook(req, res);
-    await sent;
+    // An error handed to `next` fails the test instead of leaving it waiting for a response
+    await new Promise<void>((resolve, reject) => {
+      void new Webhooks().receiveSNSWebhook(req, res, reject as NextFunction);
+      void sent.then(resolve);
+    });
 
     return captured;
   }
@@ -123,20 +126,20 @@ describe('Webhooks - SES event notifications', () => {
       await sentEmail('ses-retry-1');
       const track = vi.spyOn(EventService, 'trackEvent').mockRejectedValueOnce(new Error('database unavailable'));
 
-      await expect(
-        new Webhooks().receiveSNSWebhook(
-          {
-            body: {
-              Type: 'Notification',
-              TopicArn: OWN_TOPIC,
-              Message: JSON.stringify(notification('Delivery', 'ses-retry-1')),
-            },
-            get: () => undefined,
-            headers: {},
-          } as unknown as Request,
-          mockResponse().res,
-        ),
-      ).rejects.toThrow('database unavailable');
+      // Handed to the error handler, which answers 5xx: SNS retries anything that is not a 2xx
+      const failure = await new Promise<unknown>(resolve => {
+        const req = {
+          body: {
+            Type: 'Notification',
+            TopicArn: OWN_TOPIC,
+            Message: JSON.stringify(notification('Delivery', 'ses-retry-1')),
+          },
+          get: () => undefined,
+          headers: {},
+        } as unknown as Request;
+        void new Webhooks().receiveSNSWebhook(req, mockResponse().res, resolve as NextFunction);
+      });
+      expect(failure).toEqual(new Error('database unavailable'));
 
       track.mockRestore();
       expect((await post(notification('Delivery', 'ses-retry-1'))).status).toBe(200);
