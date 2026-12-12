@@ -1,12 +1,7 @@
 import type {NextFunction, Request, Response} from 'express';
+import {REQUEST_LOGGING_ENABLED} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {logger} from '../utils/logger.js';
-
-/**
- * Check if request logging is enabled via environment variable
- * Set REQUEST_LOGGING=false to disable database logging entirely
- */
-const REQUEST_LOGGING_ENABLED = process.env.REQUEST_LOGGING !== 'false';
 
 /**
  * Endpoints to exclude from database logging
@@ -172,10 +167,7 @@ async function logRequestToDatabase(
       },
     });
 
-    // Log success for debugging (only in development)
-    if (process.env.NODE_ENV === 'development') {
-      logger.debug('Request logged to database', {requestId}, res);
-    }
+    logger.debug('Request logged to database', {requestId}, res);
   } catch (error) {
     // Log the error but don't throw - we don't want logging failures to affect the API
     logger.error('Failed to log request to database', error, {

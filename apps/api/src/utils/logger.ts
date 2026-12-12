@@ -1,6 +1,8 @@
 import type {NextFunction, Request, Response} from 'express';
 import signale from 'signale';
 
+import {NODE_ENV} from '../app/constants.js';
+
 /**
  * Extract request ID from Express response locals
  */
@@ -87,7 +89,7 @@ export const logger = {
    * Log debug information (only in development)
    */
   debug(message: string, meta?: Record<string, unknown>, res?: Response) {
-    if (process.env.NODE_ENV === 'development') {
+    if (NODE_ENV === 'development') {
       const requestId = getRequestId(res);
       const context = getRequestContext(res);
 

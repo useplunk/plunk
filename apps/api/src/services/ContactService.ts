@@ -944,9 +944,7 @@ export class ContactService {
     });
 
     this.trackEventsSequentially(projectId, 'contact.subscribed', unsubscribedIds).catch(error => {
-      if (process.env.NODE_ENV !== 'test') {
-        console.error('[ContactService] Failed to track bulk subscribe events:', error);
-      }
+      signale.error('[ContactService] Failed to track bulk subscribe events:', error);
     });
 
     return {updated: result.count, unchanged};
@@ -994,9 +992,7 @@ export class ContactService {
     }
 
     this.trackEventsSequentially(projectId, 'contact.unsubscribed', subscribedIds).catch(error => {
-      if (process.env.NODE_ENV !== 'test') {
-        console.error('[ContactService] Failed to track bulk unsubscribe events:', error);
-      }
+      signale.error('[ContactService] Failed to track bulk unsubscribe events:', error);
     });
 
     return {updated: subscribedIds.length, unchanged};
@@ -1029,9 +1025,7 @@ export class ContactService {
       } catch (error) {
         // Log error but continue processing remaining events
         // Suppress logging in test environments to reduce noise from cleanup race conditions
-        if (process.env.NODE_ENV !== 'test') {
-          console.error(`[ContactService] Failed to track event ${eventName} for contact ${contactId}:`, error);
-        }
+        signale.error(`[ContactService] Failed to track event ${eventName} for contact ${contactId}:`, error);
       }
     }
   }

@@ -28,7 +28,8 @@ export const PORT = Number(validateEnv('PORT', '8080'));
 export const API_URI = validateEnv('API_URI');
 export const DASHBOARD_URI = validateEnv('DASHBOARD_URI');
 export const LANDING_URI = validateEnv('LANDING_URI');
-export const WIKI_URI = validateEnv('WIKI_URI');
+// Optional: an install without the documentation site leaves it unset
+export const WIKI_URI = validateEnv('WIKI_URI', '');
 
 // S3-compatible storage (Minio)
 export const S3_ENDPOINT = validateEnv('S3_ENDPOINT', 'http://minio:9000');
@@ -138,6 +139,12 @@ export const PLUNK_ENABLED = PLUNK_API_KEY !== '' && PLUNK_FROM_ADDRESS !== '';
 // Controls whether projects are automatically disabled when bounce/complaint rate thresholds are exceeded
 // Useful for self-hosters who want to manage project status manually
 export const AUTO_PROJECT_DISABLE = validateEnv('AUTO_PROJECT_DISABLE', 'true') === 'true';
+
+// Notifications (optional): ntfy topic for operator alerts; unset skips them
+export const NTFY_URL = validateEnv('NTFY_URL', '');
+
+// Logging: set REQUEST_LOGGING=false to stop writing every API request to the database
+export const REQUEST_LOGGING_ENABLED = validateEnv<string>('REQUEST_LOGGING', 'true') !== 'false';
 
 // Self-hosting Configuration (optional)
 // When true, new user signups are refused (default: false)
