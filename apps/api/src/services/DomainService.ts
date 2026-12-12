@@ -2,7 +2,7 @@ import {Resolver} from 'node:dns/promises';
 import React from 'react';
 import signale from 'signale';
 import {getDomain} from 'tldts';
-import {DomainUnverifiedEmail, DomainVerifiedEmail, sendPlatformEmail} from '@plunk/email';
+import {DomainUnverifiedEmail, DomainVerifiedEmail} from '@plunk/email';
 import {normalizeDomain} from '@plunk/shared';
 import type {
   ApiKeyDomainRestriction,
@@ -14,7 +14,7 @@ import type {
 import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {redis, TEN_MINUTES_IN_SECONDS, wrapRedis} from '../database/redis.js';
-import {ErrorCode, HttpException} from '../exceptions/index.js';
+import {ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
@@ -23,6 +23,7 @@ import {
   disableFeedbackForwarding,
   getDomainAuthentication,
   getDomainVerificationAttributes,
+  getIdentities,
   verifyDomain,
 } from './SESService.js';
 
@@ -150,153 +151,120 @@ export class DomainService {
       },
     });
 
+    await this.invalidate(newDomain);
     await NtfyService.notifyDomainAdded(domain, newDomain.project.name, projectId);
 
     return newDomain;
   }
 
+  /** Drop every cached read of a domain: by id, the project's list, and its authentication summary. */
+  public static async invalidate(domain: {id: string; projectId: string}) {
+    await redis.del(
+      Keys.Domain.id(domain.id),
+      Keys.Domain.project(domain.projectId),
+      Keys.Domain.authentication(domain.projectId),
+    );
+  }
+
+  /** Check one domain with SES now (the dashboard's "check" button) and store the result. */
   public static async checkVerification(domainId: string) {
     const domain = await prisma.domain.findUnique({where: {id: domainId}});
 
     if (!domain) {
-      throw new Error('Domain not found');
+      throw new NotFound('domain');
     }
 
-    const attributes = await getDomainVerificationAttributes(domain.domain);
+    // Verified-ness comes from the identity status, the same source the five-minute sweep reads,
+    // so the button and the sweep cannot disagree. The DKIM lookup only supplies the tokens.
+    const [identities, attributes] = await Promise.all([
+      getIdentities([domain.domain]),
+      getDomainVerificationAttributes(domain.domain),
+    ]);
+    const status = identities[0]?.status ?? 'NotStarted';
 
-    // If domain failed verification, retry
-    if (attributes.status === 'Failed') {
-      signale.warn(`[DOMAIN-SERVICE] Restarting verification for ${domain.domain}`);
-
-      let attempt = 0;
-      const maxAttempts = 5;
-      let success = false;
-      let delay = 5000;
-
-      while (attempt < maxAttempts && !success) {
-        try {
-          await verifyDomain(domain.domain);
-          success = true;
-          signale.success(`[DOMAIN-SERVICE] Restarted verification for ${domain.domain}`);
-        } catch (e: unknown) {
-          const error = e as {Code?: string; name?: string; message?: string};
-          if (error?.Code === 'Throttling' || error?.name === 'Throttling' || error?.message?.includes('Throttling')) {
-            signale.warn(
-              `[DOMAIN-SERVICE] Throttling detected, waiting ${delay / 1000} seconds (attempt ${attempt + 1})`,
-            );
-            await new Promise(r => setTimeout(r, delay));
-            delay *= 2; // Exponential backoff
-            attempt++;
-          } else {
-            signale.error(`[DOMAIN-SERVICE] Error restarting verification: ${error?.message || 'Unknown error'}`);
-            throw e;
-          }
-        }
-      }
-
-      if (!success) {
-        signale.error(
-          `[DOMAIN-SERVICE] Failed to verify ${domain.domain} after ${maxAttempts} attempts due to throttling`,
-        );
-      }
-    }
-
-    // Update domain if verification status changed
-    if (attributes.status === 'Success' && !domain.verified) {
-      const updatedDomain = await prisma.domain.update({
-        where: {id: domainId},
-        data: {verified: true},
-        include: {
-          project: {
-            select: {name: true, id: true},
-          },
-        },
-      });
-
-      try {
-        await disableFeedbackForwarding(domain.domain);
-        signale.info(`[DOMAIN-SERVICE] Disabled feedback forwarding for ${domain.domain}`);
-      } catch (error) {
-        signale.error(`[DOMAIN-SERVICE] Error disabling feedback forwarding for ${domain.domain}:`, error);
-      }
-
-      await NtfyService.notifyDomainVerified(domain.domain, updatedDomain.project.name, updatedDomain.project.id);
-
-      try {
-        // Use SETNX to atomically check and set the flag (prevents race conditions)
-        const cacheKey = Keys.Domain.verifiedEmail(domainId);
-        const ttl = 604800; // 7 days
-
-        const wasSet = await redis.set(cacheKey, '1', 'EX', ttl, 'NX');
-        if (wasSet) {
-          const members = await MembershipService.getMembers(updatedDomain.project.id);
-          const emails = members.map(m => m.email);
-          if (emails.length > 0) {
-            const template = React.createElement(DomainVerifiedEmail, {
-              projectName: updatedDomain.project.name,
-              projectId: updatedDomain.project.id,
-              domain: domain.domain,
-              dashboardUrl: DASHBOARD_URI,
-              landingUrl: LANDING_URI,
-            });
-            await Promise.all(emails.map(email => sendPlatformEmail(email, 'Domain Verified Successfully', template)));
-          }
-        }
-      } catch (emailError) {
-        signale.error('[DOMAIN-EMAIL] Failed to send domain verified email:', emailError);
-      }
-    } else if (attributes.status !== 'Success' && domain.verified) {
-      const updatedDomain = await prisma.domain.update({
-        where: {id: domainId},
-        data: {verified: false},
-        include: {
-          project: {
-            select: {name: true, id: true},
-          },
-        },
-      });
-
-      await NtfyService.notifyDomainVerificationFailed(
-        domain.domain,
-        updatedDomain.project.name,
-        updatedDomain.project.id,
-      );
-
-      try {
-        // Use SETNX to atomically check and set the flag (prevents race conditions)
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        const cacheKey = Keys.Domain.unverifiedEmail(domainId, year, month);
-        const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-        const ttl = Math.floor((endOfMonth.getTime() - now.getTime()) / 1000);
-
-        const wasSet = await redis.set(cacheKey, '1', 'EX', ttl, 'NX');
-        if (wasSet) {
-          const members = await MembershipService.getMembers(updatedDomain.project.id);
-          const emails = members.map(m => m.email);
-          if (emails.length > 0) {
-            const template = React.createElement(DomainUnverifiedEmail, {
-              projectName: updatedDomain.project.name,
-              projectId: updatedDomain.project.id,
-              domain: domain.domain,
-              dashboardUrl: DASHBOARD_URI,
-              landingUrl: LANDING_URI,
-            });
-            await Promise.all(emails.map(email => sendPlatformEmail(email, 'Domain Verification Failed', template)));
-          }
-        }
-      } catch (emailError) {
-        signale.error('[DOMAIN-EMAIL] Failed to send domain unverified email:', emailError);
-      }
-    }
+    await this.applyStatus(domain, status);
 
     return {
       domain: domain.domain,
       tokens: attributes.tokens,
-      status: attributes.status,
-      verified: attributes.status === 'Success',
+      status,
+      verified: status === 'Success',
     };
+  }
+
+  /**
+   * Store what SES says about a domain, and act on a change: a newly verified domain gets feedback
+   * forwarding switched off and its members told; a domain that lost verification has its members
+   * told (at most once a month). A failed verification is restarted. Shared by the dashboard check
+   * and the sweep. Writes nothing when the status is unchanged.
+   */
+  public static async applyStatus(
+    domain: {id: string; domain: string; projectId: string; verified: boolean},
+    sesStatus: string,
+  ): Promise<void> {
+    if (sesStatus === 'Failed') {
+      // One attempt: on failure the next sweep, five minutes on, tries again
+      try {
+        await verifyDomain(domain.domain);
+        signale.warn(`[DOMAIN] Restarted verification for ${domain.domain}`);
+      } catch (error) {
+        signale.error(`[DOMAIN] Could not restart verification for ${domain.domain}:`, error);
+      }
+    }
+
+    const verified = sesStatus === 'Success';
+    if (verified === domain.verified) {
+      return;
+    }
+
+    // Conditional, so of two checks racing on the same change only one notifies
+    const changed = await prisma.domain.updateMany({
+      where: {id: domain.id, verified: domain.verified},
+      data: {verified},
+    });
+    await this.invalidate(domain);
+    if (changed.count === 0) {
+      return;
+    }
+
+    const project = await prisma.project.findUniqueOrThrow({where: {id: domain.projectId}, select: {name: true}});
+
+    if (verified) {
+      signale.success(`[DOMAIN] ${domain.domain} is now verified`);
+      try {
+        await disableFeedbackForwarding(domain.domain);
+      } catch (error) {
+        signale.error(`[DOMAIN] Could not disable feedback forwarding for ${domain.domain}:`, error);
+      }
+      await NtfyService.notifyDomainVerified(domain.domain, project.name, domain.projectId);
+    } else {
+      signale.warn(`[DOMAIN] ${domain.domain} is no longer verified`);
+      await NtfyService.notifyDomainVerificationFailed(domain.domain, project.name, domain.projectId);
+    }
+
+    // Once a week for a verification, once a month for a loss, however often the domain flaps
+    const now = new Date();
+    const notice = verified
+      ? {key: Keys.Domain.verifiedEmail(domain.id), ttl: 7 * 24 * 60 * 60}
+      : {
+          key: Keys.Domain.unverifiedEmail(domain.id, now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0')),
+          ttl: Math.floor((new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime() - now.getTime()) / 1000),
+        };
+
+    if (await redis.set(notice.key, '1', 'EX', notice.ttl, 'NX')) {
+      const Template = verified ? DomainVerifiedEmail : DomainUnverifiedEmail;
+      await MembershipService.emailMembers(
+        domain.projectId,
+        verified ? 'Domain Verified Successfully' : 'Domain Verification Failed',
+        React.createElement(Template, {
+          projectName: project.name,
+          projectId: domain.projectId,
+          domain: domain.domain,
+          dashboardUrl: DASHBOARD_URI,
+          landingUrl: LANDING_URI,
+        }),
+      );
+    }
   }
 
   public static async removeDomain(domainId: string) {
@@ -310,7 +278,7 @@ export class DomainService {
     });
 
     if (!domain) {
-      throw new Error('Domain not found');
+      throw new NotFound('domain');
     }
 
     const domainName = domain.domain;
@@ -372,6 +340,7 @@ export class DomainService {
     }
 
     await prisma.domain.delete({where: {id: domainId}});
+    await this.invalidate(domain);
 
     // Check if this domain is still attached to another project
     const domainExistsElsewhere = await prisma.domain.findFirst({

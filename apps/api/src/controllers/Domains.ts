@@ -2,12 +2,10 @@ import {Controller, Delete, Get, Middleware, Post} from '@overnightjs/core';
 import {DomainSchemas, UtilitySchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 
-import {redis} from '../database/redis.js';
 import {HttpException, NotAllowed, NotFound} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {DomainService} from '../services/DomainService.js';
-import {Keys} from '../services/keys.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
@@ -91,8 +89,6 @@ export class Domains {
     try {
       const newDomain = await DomainService.addDomain(projectId, domain);
 
-      await redis.del(Keys.Domain.project(projectId), Keys.Domain.authentication(projectId));
-
       return res.status(201).json(newDomain);
     } catch (error) {
       if (error instanceof Error) {
@@ -120,10 +116,6 @@ export class Domains {
 
     const verificationStatus = await DomainService.checkVerification(id);
 
-    // The check may have changed the stored status
-    await redis.del(Keys.Domain.id(id));
-    await redis.del(Keys.Domain.project(domain.projectId), Keys.Domain.authentication(domain.projectId));
-
     return res.status(200).json(verificationStatus);
   }
 
@@ -149,9 +141,6 @@ export class Domains {
     }
 
     await DomainService.removeDomain(id);
-
-    await redis.del(Keys.Domain.id(id));
-    await redis.del(Keys.Domain.project(domain.projectId), Keys.Domain.authentication(domain.projectId));
 
     return res.status(200).json({success: true});
   }
