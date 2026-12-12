@@ -42,9 +42,12 @@ export function templateVariables(
   contact: {id: string; email: string; data: unknown},
   options: {event?: unknown; transient?: Record<string, unknown>; sourceEmailId?: string} = {},
 ): Record<string, unknown> {
-  // Per-email fields may not stand in for a system key, under `data.` either
+  // Per-email fields may not stand in for a system key, under `data.` either. `id` is left
+  // out: top-level `{{id}}` is always the contact, but `{{data.id}}` has always been the request's.
   const transient = Object.fromEntries(
-    Object.entries(decodePayload(options.transient ?? {})).filter(([key]) => !RESERVED_DATA_KEYS.includes(key)),
+    Object.entries(decodePayload(options.transient ?? {})).filter(
+      ([key]) => key === 'id' || !RESERVED_DATA_KEYS.includes(key),
+    ),
   );
   const contactData = asRecord(contact.data);
   const data = {

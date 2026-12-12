@@ -271,13 +271,18 @@ export class SesEventService {
                 suppressedByProvider: true,
               }
             : {...base, complaintSubType: outcome.subType, suppressedByProvider: true};
-        await EventService.trackEvent(
-          email.projectId,
-          outcome.event === 'Bounce' ? EMAIL_EVENTS.bounce : EMAIL_EVENTS.complaint,
-          email.contactId,
-          email.id,
-          data,
-        );
+        // Acknowledged like every follow-up: a retry would record the event and start its workflows again
+        try {
+          await EventService.trackEvent(
+            email.projectId,
+            outcome.event === 'Bounce' ? EMAIL_EVENTS.bounce : EMAIL_EVENTS.complaint,
+            email.contactId,
+            email.id,
+            data,
+          );
+        } catch (error) {
+          signale.error(`[WEBHOOK] ${outcome.event} for ${who} recorded, but a follow-up failed:`, error);
+        }
         return;
       }
 

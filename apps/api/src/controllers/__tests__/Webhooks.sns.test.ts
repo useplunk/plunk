@@ -740,6 +740,20 @@ describe('Webhooks - SES event notifications', () => {
       expect(notify).not.toHaveBeenCalled();
     });
 
+    it('acknowledges a suppression whose event fails, once the contact is unsubscribed', async () => {
+      vi.spyOn(EventService, 'trackEvent').mockRejectedValueOnce(new Error('workflow start failed'));
+      await sentEmail('ses-suppressed-retry');
+
+      const captured = await post(
+        notification('Complaint', 'ses-suppressed-retry', {
+          complaint: {complaintSubType: 'OnAccountSuppressionList', complainedRecipients: []},
+        }),
+      );
+
+      expect(captured.status).toBe(200);
+      expect((await prisma.contact.findUniqueOrThrow({where: {id: contactId}})).subscribed).toBe(false);
+    });
+
     it('does not count a suppression-list bounce toward the bounce rate', async () => {
       const enforce = vi.spyOn(SecurityService, 'checkAndEnforceSecurityLimits').mockResolvedValue();
       const notify = vi.spyOn(NtfyService, 'notifyEmailBounce').mockResolvedValue(undefined);

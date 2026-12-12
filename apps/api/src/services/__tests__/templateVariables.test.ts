@@ -26,6 +26,13 @@ describe('templateVariables', () => {
     expect((variables.data as Record<string, unknown>).email).toBeUndefined();
   });
 
+  it("keeps a request's id under data., while id stays the contact's", () => {
+    const variables = templateVariables(contact, {transient: {id: 'order-123'}});
+
+    expect((variables.data as Record<string, unknown>).id).toBe('order-123');
+    expect(variables.id).toBe('c1');
+  });
+
   it("unwraps a request's non-persistent fields, which override stored data", () => {
     const variables = templateVariables(contact, {
       transient: {resetToken: {value: 'temp123', persistent: false}, name: 'Override Name'},
