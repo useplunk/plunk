@@ -1180,10 +1180,12 @@ export class WorkflowExecutionService {
     // import closes a loop back into this engine (a workflow may react to a contact another
     // workflow unsubscribed)
     const {ContactService} = await import('./ContactService.js');
-    const updated = await ContactService.update(execution.workflow.projectId, contact.id, {
-      ...(hasDataUpdates ? {data: updates as Prisma.JsonValue} : {}),
-      subscribed: desiredSubscribed,
-    });
+    const updated = await ContactService.update(
+      execution.workflow.projectId,
+      contact.id,
+      {...(hasDataUpdates ? {data: updates as Prisma.JsonValue} : {}), subscribed: desiredSubscribed},
+      {dataAsGiven: true},
+    );
     const newData =
       updated.data && typeof updated.data === 'object' && !Array.isArray(updated.data) ? updated.data : {};
 

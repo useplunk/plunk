@@ -26,6 +26,7 @@ import {DomainService} from './DomainService.js';
 import {buildEmailHeaders, classifyEmail} from './EmailHeaderService.js';
 import {EmailService} from './EmailService.js';
 import {NtfyService} from './NtfyService.js';
+import {ProjectService} from './ProjectService.js';
 import {QueueService} from './QueueService.js';
 import {templateVariables} from './templateVariables.js';
 import {SegmentService} from './SegmentService.js';
@@ -638,6 +639,15 @@ export class CampaignService {
 
     if (campaign.status !== CampaignStatus.SENDING) {
       signale.warn(`[CAMPAIGN] Campaign ${campaignId} is not in SENDING status, skipping batch ${batchNumber}`);
+      return;
+    }
+
+    // A send still waiting on an email when its project was halted stays SENDING, so its next
+    // batch must notice the halt itself, or it would keep queuing emails that can only fail
+    const project = await ProjectService.id(campaign.projectId);
+    if (project?.disabled && ProjectService.haltsPlannedWork(project.disabledReason)) {
+      signale.warn(`[CAMPAIGN] Project of campaign ${campaignId} is halted, ending the send at batch ${batchNumber}`);
+      await this.closeOutSend(campaignId);
       return;
     }
 
@@ -1569,11 +1579,18 @@ export class CampaignService {
           throw new HttpException(400, 'Segment ID is required for SEGMENT audience type');
         }
 
-        // The same membership the segment itself shows: its member table when it has one
-        const segmentWhere = await SegmentService.buildFilterCondition(projectId, {
-          field: `segment.${campaign.segmentId}`,
-          operator: 'memberOfSegment',
-        });
+        const segment = await prisma.segment.findFirst({where: {id: campaign.segmentId, projectId}});
+        if (!segment) {
+          throw new HttpException(404, 'Segment not found');
+        }
+
+        // A static segment is its member list. A dynamic one is its condition, evaluated now: a
+        // tracked segment's member table is only refreshed every few minutes, so a send right
+        // after the segment was created or edited would go to a stale audience.
+        const segmentWhere: Prisma.ContactWhereInput =
+          segment.type === 'STATIC'
+            ? {segmentMemberships: {some: {segmentId: segment.id, exitedAt: null}}}
+            : await SegmentService.buildConditionClause(projectId, fromPrismaJson<FilterCondition>(segment.condition));
 
         return {AND: [baseWhere, segmentWhere]};
       }

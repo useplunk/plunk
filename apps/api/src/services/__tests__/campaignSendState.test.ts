@@ -93,4 +93,40 @@ describe('campaign send state', () => {
     expect(after.status).not.toBe(CampaignStatus.SENDING);
     expect(QueueService.queueCampaignBatch).not.toHaveBeenCalled();
   });
+
+  it('ends the send at the next batch once its project is halted for abuse', async () => {
+    await factories.createContacts(projectId, 3, {subscribed: true});
+    const campaign = await sendingCampaign();
+    await prisma.project.update({where: {id: projectId}, data: {disabled: true, disabledReason: 'EMAIL_REPUTATION'}});
+
+    await batch(campaign.id);
+
+    expect(await prisma.email.count({where: {campaignId: campaign.id}})).toBe(0);
+    expect(QueueService.queueCampaignBatch).not.toHaveBeenCalled();
+  });
+
+  it('keeps queuing through a billing pause, which holds sending but halts nothing', async () => {
+    await factories.createContacts(projectId, 3, {subscribed: true});
+    const campaign = await sendingCampaign();
+    await prisma.project.update({where: {id: projectId}, data: {disabled: true, disabledReason: 'PAYMENT_FAILED'}});
+
+    await batch(campaign.id);
+
+    expect(await prisma.email.count({where: {campaignId: campaign.id}})).toBe(3);
+  });
+
+  it('sends a tracked dynamic segment to who matches now, not to its last stored membership', async () => {
+    await factories.createContact({projectId, subscribed: true, data: {plan: 'pro'}});
+    await factories.createContact({projectId, subscribed: true, data: {plan: 'free'}});
+    // Never computed, so its member table is empty, as right after the segment was created
+    const segment = await factories.createSegment(projectId, {
+      filters: [{field: 'data.plan', operator: 'equals', value: 'pro'}],
+      trackMembership: true,
+    });
+    const campaign = await sendingCampaign({audienceType: CampaignAudienceType.SEGMENT, segmentId: segment.id});
+
+    await batch(campaign.id);
+
+    expect(await prisma.email.count({where: {campaignId: campaign.id}})).toBe(1);
+  });
 });

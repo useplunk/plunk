@@ -247,10 +247,16 @@ export class ContactService {
     return merged;
   }
 
+  /**
+   * `dataAsGiven` writes each data key exactly as given, over the existing data, instead of under
+   * the API's merge rules: a workflow step's configured values (an empty string that clears a
+   * field, a null) are stored as configured.
+   */
   public static async update(
     projectId: string,
     contactId: string,
     data: {email?: string; data?: Prisma.JsonValue; subscribed?: boolean},
+    {dataAsGiven = false}: {dataAsGiven?: boolean} = {},
   ): Promise<Contact> {
     // First verify contact exists and belongs to project
     const existing = await this.get(projectId, contactId);
@@ -264,7 +270,10 @@ export class ContactService {
       if (data.data === null) {
         updateData.data = Prisma.JsonNull;
       } else if (typeof data.data === 'object' && !Array.isArray(data.data)) {
-        const merged = ContactService.mergeContactData(existing.data, data.data as Record<string, unknown>);
+        const incoming = data.data as Record<string, unknown>;
+        const merged = dataAsGiven
+          ? {...(existing.data && typeof existing.data === 'object' && !Array.isArray(existing.data) ? existing.data : {}), ...incoming}
+          : ContactService.mergeContactData(existing.data, incoming);
         updateData.data = Object.keys(merged).length > 0 ? toPrismaJson(merged) : Prisma.JsonNull;
       } else {
         throw new HttpException(400, 'data must be an object');

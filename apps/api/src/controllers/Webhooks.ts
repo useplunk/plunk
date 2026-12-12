@@ -63,7 +63,14 @@ export class Webhooks {
       return res.status(200).json({success: false, message: 'Unknown message type'});
     }
 
-    const message = JSON.parse(req.body.Message);
+    let message;
+    try {
+      message = JSON.parse(req.body.Message);
+    } catch {
+      // Acknowledged: SNS would deliver the same unreadable payload again on every retry
+      signale.warn('[WEBHOOK] SNS notification with an unreadable Message');
+      return res.status(200).json({success: false, message: 'Unreadable message'});
+    }
 
     if (message.notificationType === 'Received') {
       try {
@@ -75,8 +82,8 @@ export class Webhooks {
       return res.status(200).json({success: true});
     }
 
-    // An error here is answered with a 5xx (the central handler), so SNS delivers the event
-    // again: everything that must not happen twice is gated on the row's earlier state.
+    // An error here is answered with a 5xx (the central handler), so SNS delivers the event again;
+    // applyEvent only lets an error through while repeating the event is still safe.
     const result = await SesEventService.applyEvent(message);
 
     if (result === 'missing-id') {

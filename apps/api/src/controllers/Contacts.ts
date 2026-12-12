@@ -23,7 +23,7 @@ const upload = multer({
     if (file.mimetype === 'text/csv' || file.originalname.endsWith('.csv')) {
       cb(null, true);
     } else {
-      cb(new Error('Only CSV files are allowed'));
+      cb(new HttpException(400, 'Only CSV files are allowed'));
     }
   },
 });
@@ -527,9 +527,7 @@ async function queueBulkAction(
 
   const parsed = ContactSchemas.bulkAction.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({
-      error: parsed.error.errors[0]?.message ?? 'Invalid bulk action payload',
-    });
+    throw new HttpException(400, parsed.error.errors[0]?.message ?? 'Invalid bulk action payload');
   }
 
   const selector: BulkContactActionSelector =

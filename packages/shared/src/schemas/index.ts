@@ -636,7 +636,8 @@ export const ActionSchemas = {
       reply: email.optional(),
       headers: z
         .record(
-          z.string().regex(/^[^\r\n]+$/, 'Header key contains invalid characters'),
+          // The field-name rule of RFC 5322 §3.6.8 (printable ASCII but the colon), which the send also enforces
+          z.string().regex(/^[\x21-\x39\x3B-\x7E]+$/, 'Header key contains invalid characters'),
           z.string().max(998).regex(/^[^\r\n]*$/, 'Header value contains invalid characters'),
         )
         .optional(),

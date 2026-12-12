@@ -68,22 +68,22 @@ export class Domains {
 
     if (ownershipCheck.exists) {
       if (ownershipCheck.projectId === projectId) {
-        return res.status(400).json({
-          error: 'This domain is already linked to this project.',
-        });
+        throw new HttpException(400, 'This domain is already linked to this project.');
       }
 
       // If domain exists and user is a member of that project, allow it
       if (ownershipCheck.isMember) {
-        return res.status(400).json({
-          error: `This domain is already linked to project "${ownershipCheck.projectName}". You are a member of that project, so you can use the domain from there.`,
-        });
+        throw new HttpException(
+          400,
+          `This domain is already linked to project "${ownershipCheck.projectName}". You are a member of that project, so you can use the domain from there.`,
+        );
       }
 
       // Domain exists but user is not a member - deny access
-      return res.status(403).json({
-        error: 'This domain is already linked to another project. Only members of that project can use this domain.',
-      });
+      throw new HttpException(
+        403,
+        'This domain is already linked to another project. Only members of that project can use this domain.',
+      );
     }
 
     try {

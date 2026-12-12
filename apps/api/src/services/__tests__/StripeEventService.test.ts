@@ -189,4 +189,19 @@ describe('BillingService.cancelSubscription', () => {
 
     expect(stripeMock.subscriptions.cancel).not.toHaveBeenCalled();
   });
+
+  it('treats a subscription Stripe no longer has as cancelled, so deleting its project can finish', async () => {
+    stripeMock.subscriptions.retrieve.mockRejectedValue(
+      Object.assign(new Error('No such subscription'), {code: 'resource_missing'}),
+    );
+
+    await expect(BillingService.cancelSubscription('sub_gone', {billUsage: true})).resolves.toBeUndefined();
+    expect(stripeMock.subscriptions.cancel).not.toHaveBeenCalled();
+  });
+
+  it('still fails on any other Stripe error', async () => {
+    stripeMock.subscriptions.retrieve.mockRejectedValue(Object.assign(new Error('Rate limited'), {code: 'rate_limit'}));
+
+    await expect(BillingService.cancelSubscription('sub_busy', {billUsage: true})).rejects.toThrow('Rate limited');
+  });
 });

@@ -395,28 +395,39 @@ export class SesEventService {
       data: {...update, status: nextStatus(email.status, update.status as EmailStatus | undefined)},
     });
 
-    // The campaign counters are recounted by the stats sweep rather than incremented here: this
-    // runs once per recipient per event, and a write per event would serialize on one row.
-    if (email.campaignId) {
-      await CampaignService.markStatsDirty(email.campaignId);
-    }
+    // Everything up to here is safe to repeat, so a failure above is answered with a 5xx and SNS
+    // delivers the event again. What follows is not (opens and clicks are counted, events recorded
+    // and workflows started), so a failure below is logged and the event acknowledged instead.
+    try {
+      // The campaign counters are recounted by the stats sweep rather than incremented here: this
+      // runs once per recipient per event, and a write per event would serialize on one row.
+      if (email.campaignId) {
+        await CampaignService.markStatsDirty(email.campaignId);
+      }
 
-    // After the state is written, so a redelivery after a failure further down cannot alert twice
-    if (alert) {
-      await alert();
-    }
+      // After the state is written, so a redelivery after a failure further down cannot alert twice
+      if (alert) {
+        await alert();
+      }
 
-    await EventService.trackEvent(email.projectId, eventName, email.contactId, email.id, eventData);
+      await EventService.trackEvent(email.projectId, eventName, email.contactId, email.id, eventData);
 
-    // Enforce only on a suppression the project has not been charged for yet. A redelivered
-    // notification leaves every rate where it was (they count bouncedAt/complainedAt rows), and
-    // re-running enforcement on one could re-disable a project an operator re-enabled.
-    const metric = reputationMetric(outcome);
-    const isNewSuppression = (metric === 'bounce' && !alreadyBounced) || (metric === 'complaint' && !alreadyComplained);
-    if (metric && isNewSuppression && !isSimulated) {
-      // Also counted outside the row, so the rate survives the row being deleted later
-      await SecurityService.recordSuppression(email.projectId, metric, messageId);
-      await SecurityService.checkAndEnforceSecurityLimits(email.projectId, metric);
+      // Enforce only on a suppression the project has not been charged for yet. A redelivered
+      // notification leaves every rate where it was (they count bouncedAt/complainedAt rows), and
+      // re-running enforcement on one could re-disable a project an operator re-enabled.
+      const metric = reputationMetric(outcome);
+      const isNewSuppression =
+        (metric === 'bounce' && !alreadyBounced) || (metric === 'complaint' && !alreadyComplained);
+      if (metric && isNewSuppression && !isSimulated) {
+        // Also counted outside the row, so the rate survives the row being deleted later
+        await SecurityService.recordSuppression(email.projectId, metric, messageId);
+        await SecurityService.checkAndEnforceSecurityLimits(email.projectId, metric);
+      }
+    } catch (error) {
+      signale.error(
+        `[WEBHOOK] ${String(event.eventType)} for email ${email.id} recorded, but a follow-up failed:`,
+        error,
+      );
     }
 
     signale.success(`[WEBHOOK] Processed ${String(event.eventType)} event for email ${email.id}`);

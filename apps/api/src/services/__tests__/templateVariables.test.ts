@@ -10,8 +10,20 @@ describe('templateVariables', () => {
     const variables = templateVariables(contact);
 
     expect(variables.firstName).toBe('John');
-    expect(variables.data).toEqual(contact.data);
+    expect(variables.data).toEqual({...contact.data, plunk_id: 'c1', plunk_email: 'real@example.com', locale: null});
     expect(variables.locale).toBeNull();
+  });
+
+  it('keeps a contact field named event outside workflows, where there is no event', () => {
+    const variables = templateVariables({...contact, data: {event: 'Launch party'}});
+
+    expect(variables.event).toBe('Launch party');
+  });
+
+  it("keeps a request's fields from standing in for a system key under data. too", () => {
+    const variables = templateVariables(contact, {transient: {email: 'fake@example.com'}});
+
+    expect((variables.data as Record<string, unknown>).email).toBeUndefined();
   });
 
   it("unwraps a request's non-persistent fields, which override stored data", () => {

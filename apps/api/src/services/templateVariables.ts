@@ -42,11 +42,21 @@ export function templateVariables(
   contact: {id: string; email: string; data: unknown},
   options: {event?: unknown; transient?: Record<string, unknown>; sourceEmailId?: string} = {},
 ): Record<string, unknown> {
-  const data = {...asRecord(contact.data), ...decodePayload(options.transient ?? {})};
+  // Per-email fields may not stand in for a system key, under `data.` either
+  const transient = Object.fromEntries(
+    Object.entries(decodePayload(options.transient ?? {})).filter(([key]) => !RESERVED_DATA_KEYS.includes(key)),
+  );
+  const contactData = asRecord(contact.data);
+  const data = {
+    plunk_id: contact.id,
+    plunk_email: contact.email,
+    ...contactData,
+    locale: contactData.locale ?? null,
+    ...transient,
+  };
   const event = asRecord(options.event);
 
   return {
-    locale: null,
     ...data,
     ...event,
     plunk_id: contact.id,
@@ -54,7 +64,8 @@ export function templateVariables(
     id: contact.id,
     email: contact.email,
     data,
-    event,
+    // Only where there is an event (workflows); elsewhere a contact field named `event` keeps its name
+    ...(options.event !== undefined && {event}),
     ...listManagementUrls(contact.id, options.sourceEmailId),
   };
 }

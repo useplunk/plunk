@@ -3,6 +3,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {EmailStatus} from '@plunk/db';
 
+import {prisma as appPrisma} from '../../database/prisma';
 import {redis} from '../../database/redis';
 import {CampaignService} from '../../services/CampaignService';
 import {ContactService} from '../../services/ContactService';
@@ -122,28 +123,45 @@ describe('Webhooks - SES event notifications', () => {
   }
 
   describe('email row transitions', () => {
-    it('fails the request when an event cannot be recorded, so SNS delivers it again', async () => {
-      await sentEmail('ses-retry-1');
-      const track = vi.spyOn(EventService, 'trackEvent').mockRejectedValueOnce(new Error('database unavailable'));
-
-      // Handed to the error handler, which answers 5xx: SNS retries anything that is not a 2xx
-      const failure = await new Promise<unknown>(resolve => {
+    /** Runs the SNS route; resolves with the error it handed to the error handler (a 5xx), if any. */
+    function deliverExpectingError(event: object) {
+      return new Promise<unknown>(resolve => {
         const req = {
-          body: {
-            Type: 'Notification',
-            TopicArn: OWN_TOPIC,
-            Message: JSON.stringify(notification('Delivery', 'ses-retry-1')),
-          },
+          body: {Type: 'Notification', TopicArn: OWN_TOPIC, Message: JSON.stringify(event)},
           get: () => undefined,
           headers: {},
         } as unknown as Request;
         void new Webhooks().receiveSNSWebhook(req, mockResponse().res, resolve as NextFunction);
       });
-      expect(failure).toEqual(new Error('database unavailable'));
+    }
 
-      track.mockRestore();
+    it('fails the request when the email row cannot be written, so SNS delivers it again', async () => {
+      await sentEmail('ses-retry-1');
+      const write = vi.spyOn(appPrisma.email, 'update').mockRejectedValueOnce(new Error('database unavailable'));
+
+      expect(await deliverExpectingError(notification('Delivery', 'ses-retry-1'))).toEqual(
+        new Error('database unavailable'),
+      );
+
+      write.mockRestore();
       expect((await post(notification('Delivery', 'ses-retry-1'))).status).toBe(200);
       expect(await prisma.event.count({where: {name: 'email.delivery', email: {messageId: 'ses-retry-1'}}})).toBe(1);
+    });
+
+    it('acknowledges an event whose follow-up fails after the row is written, so a retry cannot count it twice', async () => {
+      const email = await sentEmail('ses-retry-2');
+      const track = vi.spyOn(EventService, 'trackEvent').mockRejectedValueOnce(new Error('workflow start failed'));
+
+      expect((await post(notification('Open', 'ses-retry-2', {open: {}}))).status).toBe(200);
+
+      track.mockRestore();
+      expect((await prisma.email.findUniqueOrThrow({where: {id: email.id}})).opens).toBe(1);
+    });
+
+    it('acknowledges a notification whose message cannot be read, since a retry would not read it either', async () => {
+      const captured = await postSns({Type: 'Notification', TopicArn: OWN_TOPIC, Message: '{not json'});
+
+      expect(captured.status).toBe(200);
     });
 
     it('stamps a delivery', async () => {

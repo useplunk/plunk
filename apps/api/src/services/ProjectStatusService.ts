@@ -31,20 +31,6 @@ const STRENGTH: Record<ProjectDisabledReason, number> = {
   MANUAL: 3,
 };
 
-/**
- * Abuse is a hard stop: everything the project had planned is cancelled, and re-enabling it
- * never resumes any of it. A billing pause only holds sending; scheduled work that comes due
- * while paused is stopped when it fires, and anything due after the customer pays still runs.
- */
-const HALTS_PLANNED_WORK: Record<ProjectDisabledReason, boolean> = {
-  CARD_VERIFICATION_REQUIRED: false,
-  CARD_VERIFICATION_FAILED: false,
-  PAYMENT_FAILED: false,
-  EMAIL_REPUTATION: true,
-  PHISHING_DETECTED: true,
-  MANUAL: true,
-};
-
 const ALL_REASONS = Object.keys(STRENGTH) as ProjectDisabledReason[];
 
 function replaceableBy(reason: ProjectDisabledReason): ProjectDisabledReason[] {
@@ -82,7 +68,7 @@ export class ProjectStatusService {
 
     await ProjectService.invalidate(projectId);
 
-    if (HALTS_PLANNED_WORK[reason]) {
+    if (ProjectService.haltsPlannedWork(reason)) {
       try {
         await this.haltPlannedWork(projectId);
       } catch (error) {

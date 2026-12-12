@@ -80,11 +80,22 @@ export class BillingService {
 
   /**
    * End a subscription. With `billUsage`, the usage metered so far is invoiced today instead of
-   * being dropped with the subscription. Safe to call again: an already-cancelled one is left alone.
+   * being dropped with the subscription. Safe to call again: an already-cancelled or missing one
+   * is left alone.
    */
   public static async cancelSubscription(subscriptionId: string, {billUsage}: {billUsage: boolean}): Promise<void> {
     const client = billing();
-    const subscription = await client.subscriptions.retrieve(subscriptionId);
+    let subscription: Stripe.Subscription;
+    try {
+      subscription = await client.subscriptions.retrieve(subscriptionId);
+    } catch (error) {
+      // Gone from Stripe (deleted there, or from another Stripe account): nothing left to end
+      if ((error as Stripe.errors.StripeError).code === 'resource_missing') {
+        signale.warn(`[BILLING] Subscription ${subscriptionId} no longer exists in Stripe, treating it as cancelled`);
+        return;
+      }
+      throw error;
+    }
 
     if (subscription.status === 'canceled' || subscription.status === 'incomplete_expired') {
       return;
