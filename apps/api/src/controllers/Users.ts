@@ -1,8 +1,8 @@
-import {randomBytes} from 'node:crypto';
 
 import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '@overnightjs/core';
 import {ApiKeySchemas, BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
 import type {StepUpResult} from '@plunk/types';
+import {generatePublicKey} from '@plunk/shared/api-keys';
 import type {NextFunction, Request, Response} from 'express';
 
 import {
@@ -215,7 +215,7 @@ export class Users {
 
     const {name} = ProjectSchemas.create.parse(req.body);
 
-    const publicKey = `pk_${randomBytes(32).toString('hex')}`;
+    const publicKey = generatePublicKey();
 
     // No secret key yet: the owner creates one, and sees it once, from the dashboard.
     const project = await prisma.project.create({

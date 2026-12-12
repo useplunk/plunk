@@ -1,8 +1,8 @@
-import {randomBytes} from 'node:crypto';
 
 import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import {ApiKeySchemas, isApiKeyWidening, MembershipSchemas, UtilitySchemas} from '@plunk/shared';
+import {generatePublicKey} from '@plunk/shared/api-keys';
 
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
@@ -441,7 +441,7 @@ export class Projects {
 
     const project = await prisma.project.update({
       where: {id},
-      data: {public: `pk_${randomBytes(32).toString('hex')}`},
+      data: {public: generatePublicKey()},
     });
 
     await redis.del(Keys.Project.public(before.public), Keys.Project.id(id));

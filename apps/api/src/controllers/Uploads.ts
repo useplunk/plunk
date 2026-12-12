@@ -1,6 +1,7 @@
 import {Controller, Middleware, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import multer from 'multer';
+import {BadRequest} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requireAnyPermission} from '../middleware/permissions.js';
 import * as S3Service from '../services/S3Service.js';
@@ -27,12 +28,10 @@ const upload = multer({
     fileSize: 10 * 1024 * 1024, // 10MB max file size
   },
   fileFilter: (_req, file, cb) => {
-    const allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-
-    if (allowedMimeTypes.includes(file.mimetype)) {
+    if (file.mimetype in MAGIC_BYTES) {
       cb(null, true);
     } else {
-      cb(new Error('Only image files are allowed (JPEG, PNG, GIF, WebP)'));
+      cb(new BadRequest('Only image files are allowed (JPEG, PNG, GIF, WebP)'));
     }
   },
 });
