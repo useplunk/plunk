@@ -1,74 +1,86 @@
-/**
- * Machine-readable error codes for programmatic error handling
- * These codes allow API consumers to handle specific error types reliably
- */
-export enum ErrorCode {
-  // Authentication & Authorization (401-403)
-  UNAUTHORIZED = 'UNAUTHORIZED',
-  INVALID_CREDENTIALS = 'INVALID_CREDENTIALS',
-  MISSING_AUTH = 'MISSING_AUTH',
-  INVALID_API_KEY = 'INVALID_API_KEY',
-  FORBIDDEN = 'FORBIDDEN',
-  PROJECT_ACCESS_DENIED = 'PROJECT_ACCESS_DENIED',
-  PROJECT_DISABLED = 'PROJECT_DISABLED',
-  EMAIL_VERIFICATION_REQUIRED = 'EMAIL_VERIFICATION_REQUIRED',
-  API_KEY_REVOKED = 'API_KEY_REVOKED',
-  API_KEY_EXPIRED = 'API_KEY_EXPIRED',
-  API_KEY_PERMISSION_DENIED = 'API_KEY_PERMISSION_DENIED',
-  API_KEY_DOMAIN_NOT_ALLOWED = 'API_KEY_DOMAIN_NOT_ALLOWED',
-  DASHBOARD_ONLY = 'DASHBOARD_ONLY',
-  STEP_UP_REQUIRED = 'STEP_UP_REQUIRED',
+import {ErrorCode, type ErrorResponse, type FieldError} from '@plunk/types';
 
-  // Resource Errors (404-409)
-  RESOURCE_NOT_FOUND = 'RESOURCE_NOT_FOUND',
-  CONTACT_NOT_FOUND = 'CONTACT_NOT_FOUND',
-  TEMPLATE_NOT_FOUND = 'TEMPLATE_NOT_FOUND',
-  CAMPAIGN_NOT_FOUND = 'CAMPAIGN_NOT_FOUND',
-  WORKFLOW_NOT_FOUND = 'WORKFLOW_NOT_FOUND',
-  CONFLICT = 'CONFLICT',
-  IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED',
-  EMAIL_NOT_SCHEDULED = 'EMAIL_NOT_SCHEDULED',
+export {ErrorCode, type ErrorResponse, type FieldError};
 
-  // Validation & Input Errors (400, 422)
-  BAD_REQUEST = 'BAD_REQUEST',
-  VALIDATION_ERROR = 'VALIDATION_ERROR',
-  INVALID_EMAIL = 'INVALID_EMAIL',
-  INVALID_REQUEST_BODY = 'INVALID_REQUEST_BODY',
-  MISSING_REQUIRED_FIELD = 'MISSING_REQUIRED_FIELD',
-
-  // Rate Limiting & Billing (429, 402)
-  RATE_LIMIT_EXCEEDED = 'RATE_LIMIT_EXCEEDED',
-  BILLING_LIMIT_EXCEEDED = 'BILLING_LIMIT_EXCEEDED',
-  UPGRADE_REQUIRED = 'UPGRADE_REQUIRED',
-
-  // Server Errors (500+)
-  INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR',
-  DATABASE_ERROR = 'DATABASE_ERROR',
-  EXTERNAL_SERVICE_ERROR = 'EXTERNAL_SERVICE_ERROR',
+/** The code an error gets when it was thrown without one. */
+function codeForStatus(status: number): ErrorCode {
+  switch (status) {
+    case 401:
+      return ErrorCode.UNAUTHORIZED;
+    case 403:
+      return ErrorCode.FORBIDDEN;
+    case 404:
+      return ErrorCode.RESOURCE_NOT_FOUND;
+    case 409:
+      return ErrorCode.CONFLICT;
+    case 422:
+      return ErrorCode.VALIDATION_ERROR;
+    case 429:
+      return ErrorCode.RATE_LIMIT_EXCEEDED;
+    default:
+      return status >= 500 ? ErrorCode.INTERNAL_SERVER_ERROR : ErrorCode.BAD_REQUEST;
+  }
 }
 
-/**
- * Structured field-level validation error
- */
-export interface FieldError {
-  field: string; // Dot-notation path (e.g., "email", "data.firstName")
-  message: string; // Human-readable error message
-  code: string; // Validation error code (e.g., "invalid_email", "too_short")
-  received?: unknown; // The invalid value that was provided
+/** A hint for fixing the request, for codes where there is a useful one. */
+const SUGGESTIONS: Partial<Record<ErrorCode, string>> = {
+  [ErrorCode.INVALID_API_KEY]:
+    'Verify your API key is correct and starts with "sk_" for secret keys or "pk_" for public keys.',
+  [ErrorCode.MISSING_AUTH]: 'Include an Authorization header with format: "Authorization: Bearer YOUR_API_KEY"',
+  [ErrorCode.FORBIDDEN]:
+    'This action requires additional permissions. Check that you have access to this resource or contact support.',
+  [ErrorCode.TEMPLATE_NOT_FOUND]:
+    'Ensure the template ID is correct and belongs to your project. You can list available templates via the API.',
+  [ErrorCode.VALIDATION_ERROR]: 'Check the "errors" array for specific field-level validation issues.',
+  [ErrorCode.RATE_LIMIT_EXCEEDED]:
+    'You have exceeded the rate limit. Wait a moment before retrying, or upgrade your plan.',
+  [ErrorCode.BILLING_LIMIT_EXCEEDED]:
+    'The project has reached its billing limit for this kind of email. Raise the limit or upgrade in the dashboard.',
+  [ErrorCode.PROJECT_DISABLED]: 'Your project has been disabled. Contact support for assistance.',
+  [ErrorCode.IDEMPOTENCY_KEY_REUSED]:
+    'This Idempotency-Key was already used, so the request was refused rather than performed twice. Generate a new key for a genuinely new request.',
+  [ErrorCode.INTERNAL_SERVER_ERROR]:
+    'This is an internal server error. Please contact support with the request ID if the issue persists.',
+};
+
+/** The response body for an error: every API error has this shape. */
+export function toErrorResponse(
+  status: number,
+  code: ErrorCode,
+  message: string,
+  extra: {requestId?: string; errors?: FieldError[]; details?: Record<string, unknown>; suggestion?: string} = {},
+): ErrorResponse {
+  return {
+    success: false,
+    error: {
+      code,
+      message,
+      statusCode: status,
+      requestId: extra.requestId,
+      errors: extra.errors,
+      details: extra.details,
+      suggestion: extra.suggestion ?? SUGGESTIONS[code],
+    },
+    timestamp: new Date().toISOString(),
+  };
 }
 
 /**
  * Base HTTP exception with support for error codes and structured data
  */
 export class HttpException extends Error {
+  public readonly errorCode: ErrorCode;
+
+  /** @param errorCode Defaults to the generic code for the status, e.g. 404 RESOURCE_NOT_FOUND */
   public constructor(
     public readonly code: number,
     message: string,
-    public readonly errorCode?: ErrorCode,
+    errorCode?: ErrorCode,
     public readonly details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = this.constructor.name;
+    this.errorCode = errorCode ?? codeForStatus(code);
   }
 }
 
@@ -113,20 +125,20 @@ export class NotAllowed extends HttpException {
 }
 
 /**
- * Unauthorized - user needs to authenticate (401)
+ * The project is disabled, so it may not be changed (403)
  */
-export class NotAuthenticated extends HttpException {
-  public constructor(message = 'You need to be authenticated to do this', errorCode = ErrorCode.UNAUTHORIZED) {
-    super(401, message, errorCode);
+export class ProjectDisabled extends HttpException {
+  public constructor() {
+    super(403, 'This project has been disabled. Please contact support for assistance.', ErrorCode.PROJECT_DISABLED);
   }
 }
 
 /**
- * Payment required - user needs to upgrade plan (402)
+ * Unauthorized - user needs to authenticate (401)
  */
-export class NeedToUpgrade extends HttpException {
-  public constructor(msg = 'You need to upgrade your plan to do this') {
-    super(402, msg, ErrorCode.UPGRADE_REQUIRED);
+export class NotAuthenticated extends HttpException {
+  public constructor(message = 'You need to be authenticated to do this') {
+    super(401, message, ErrorCode.UNAUTHORIZED);
   }
 }
 
@@ -143,7 +155,7 @@ export class ValidationError extends HttpException {
     public readonly errors: FieldError[],
     message = 'Validation failed',
   ) {
-    super(422, message, ErrorCode.VALIDATION_ERROR, {errors});
+    super(422, message, ErrorCode.VALIDATION_ERROR);
   }
 }
 

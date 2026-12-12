@@ -4,7 +4,7 @@ import signale from 'signale';
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
 import {Keys} from './keys.js';
-import {contactFieldsQueue} from './QueueService.js';
+import {contactFieldsQueue} from '../jobs/queues.js';
 
 /**
  * Add keys to a project's field registry, scored by when Redis first saw them.

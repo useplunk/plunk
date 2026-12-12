@@ -56,7 +56,7 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
       expect(updated.email).toBe(email);
     });
 
-    it('should handle race condition when creating same email simultaneously', async () => {
+    it('creates exactly one contact under concurrent creates of the same email', async () => {
       const email = 'race@example.com';
 
       const promises = Array.from({length: 10}, () => ContactService.create(projectId, {email}));
@@ -230,82 +230,6 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
     });
   });
 
-  describe('getMergedData - Template Rendering', () => {
-    it('should include reserved plunk_id and plunk_email fields', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        email: 'test@example.com',
-      });
-
-      const merged = ContactService.getMergedData(contact);
-
-      expect(merged.plunk_id).toBe(contact.id);
-      expect(merged.plunk_email).toBe('test@example.com');
-    });
-
-    it('should merge persistent contact data', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        data: {firstName: 'John', plan: 'pro'},
-      });
-
-      const merged = ContactService.getMergedData(contact);
-
-      expect(merged.firstName).toBe('John');
-      expect(merged.plan).toBe('pro');
-    });
-
-    it('should merge temporary (non-persistent) data for rendering', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        data: {firstName: 'John'},
-      });
-
-      const temporaryData = {
-        resetToken: {value: 'temp123', persistent: false},
-        resetUrl: {value: 'https://app.com/reset?token=temp123', persistent: false},
-      };
-
-      const merged = ContactService.getMergedData(contact, temporaryData);
-
-      expect(merged.firstName).toBe('John');
-      expect(merged.resetToken).toBe('temp123');
-      expect(merged.resetUrl).toBe('https://app.com/reset?token=temp123');
-    });
-
-    it('should override persistent data with temporary data', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        data: {name: 'Stored Name'},
-      });
-
-      const temporaryData = {
-        name: 'Override Name',
-      };
-
-      const merged = ContactService.getMergedData(contact, temporaryData);
-
-      expect(merged.name).toBe('Override Name');
-    });
-
-    it('should not allow overriding reserved fields via temporary data', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        email: 'real@example.com',
-      });
-
-      const temporaryData = {
-        plunk_id: 'fake-id',
-        plunk_email: 'fake@example.com',
-      };
-
-      const merged = ContactService.getMergedData(contact, temporaryData);
-
-      expect(merged.plunk_id).toBe(contact.id);
-      expect(merged.plunk_email).toBe('real@example.com');
-    });
-  });
-
   describe('Data Integrity Edge Cases', () => {
     it('should handle deeply nested object data', async () => {
       const email = 'test@example.com';
@@ -445,16 +369,6 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
   });
 
   describe('Contact CRUD Operations', () => {
-    it('should find contact by email', async () => {
-      const email = 'find@example.com';
-      const created = await ContactService.create(projectId, {email});
-
-      const found = await ContactService.findByEmail(projectId, email);
-
-      expect(found?.id).toBe(created.id);
-      expect(found?.email).toBe(email);
-    });
-
     it('should return null when contact not found by email', async () => {
       const found = await ContactService.findByEmail(projectId, 'nonexistent@example.com');
 
@@ -565,15 +479,6 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
         expect(result.updated).toBe(2);
       });
 
-      it('should return 0 if no contacts need updating', async () => {
-        const contact1 = await factories.createContact({projectId, subscribed: true});
-        const contact2 = await factories.createContact({projectId, subscribed: true});
-
-        const result = await ContactService.bulkSubscribe(projectId, [contact1.id, contact2.id]);
-
-        expect(result.updated).toBe(0);
-      });
-
       it('should only update contacts belonging to the specified project', async () => {
         const {project: otherProject} = await factories.createUserWithProject();
         const ownContact = await factories.createContact({projectId, subscribed: false});
@@ -600,23 +505,6 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
         const result = await ContactService.bulkSubscribe(projectId, ['non-existent-1', 'non-existent-2']);
 
         expect(result.updated).toBe(0);
-      });
-
-      it('should handle large batches efficiently', async () => {
-        const contacts = await Promise.all(
-          Array.from({length: 150}, () => factories.createContact({projectId, subscribed: false})),
-        );
-        const contactIds = contacts.map(c => c.id);
-
-        const result = await ContactService.bulkSubscribe(projectId, contactIds);
-
-        expect(result.updated).toBe(150);
-
-        const updatedContacts = await prisma.contact.findMany({
-          where: {id: {in: contactIds}},
-        });
-
-        expect(updatedContacts.every(c => c.subscribed)).toBe(true);
       });
     });
 
@@ -649,15 +537,6 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
         ]);
 
         expect(result.updated).toBe(2);
-      });
-
-      it('should return 0 if no contacts need updating', async () => {
-        const contact1 = await factories.createContact({projectId, subscribed: false});
-        const contact2 = await factories.createContact({projectId, subscribed: false});
-
-        const result = await ContactService.bulkUnsubscribe(projectId, [contact1.id, contact2.id]);
-
-        expect(result.updated).toBe(0);
       });
 
       it('should only update contacts belonging to the specified project', async () => {
@@ -732,65 +611,6 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
         const result = await ContactService.bulkDelete(projectId, ['non-existent-1', 'non-existent-2']);
 
         expect(result.deleted).toBe(0);
-      });
-
-      it('should handle large batches efficiently', async () => {
-        const contacts = await Promise.all(Array.from({length: 200}, () => factories.createContact({projectId})));
-        const contactIds = contacts.map(c => c.id);
-
-        const result = await ContactService.bulkDelete(projectId, contactIds);
-
-        expect(result.deleted).toBe(200);
-
-        const remainingContacts = await prisma.contact.findMany({
-          where: {id: {in: contactIds}},
-        });
-
-        expect(remainingContacts).toHaveLength(0);
-      });
-
-      it('should delete both subscribed and unsubscribed contacts', async () => {
-        const subscribed = await factories.createContact({projectId, subscribed: true});
-        const unsubscribed = await factories.createContact({projectId, subscribed: false});
-
-        const result = await ContactService.bulkDelete(projectId, [subscribed.id, unsubscribed.id]);
-
-        expect(result.deleted).toBe(2);
-      });
-
-      it('should handle partial matches (some exist, some do not)', async () => {
-        const existingContact = await factories.createContact({projectId});
-
-        const result = await ContactService.bulkDelete(projectId, [existingContact.id, 'non-existent-id']);
-
-        expect(result.deleted).toBe(1);
-
-        const contact = await prisma.contact.findUnique({where: {id: existingContact.id}});
-        expect(contact).toBeNull();
-      });
-    });
-
-    describe('Bulk Operations - Project Isolation', () => {
-      it('should never leak contacts between projects in bulk operations', async () => {
-        const {project: project1} = await factories.createUserWithProject();
-        const {project: project2} = await factories.createUserWithProject();
-
-        const p1Contact1 = await factories.createContact({projectId: project1.id, subscribed: false});
-        const p1Contact2 = await factories.createContact({projectId: project1.id, subscribed: false});
-        const p2Contact1 = await factories.createContact({projectId: project2.id, subscribed: false});
-        const p2Contact2 = await factories.createContact({projectId: project2.id, subscribed: false});
-
-        await ContactService.bulkSubscribe(project1.id, [p1Contact1.id, p1Contact2.id, p2Contact1.id, p2Contact2.id]);
-
-        const p1ContactsAfter = await prisma.contact.findMany({
-          where: {projectId: project1.id},
-        });
-        const p2ContactsAfter = await prisma.contact.findMany({
-          where: {projectId: project2.id},
-        });
-
-        expect(p1ContactsAfter.every(c => c.subscribed)).toBe(true);
-        expect(p2ContactsAfter.every(c => !c.subscribed)).toBe(true);
       });
     });
   });

@@ -68,25 +68,6 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
         expect(result.data).toHaveLength(1);
         expect(result.data[0].id).toBe(match.id);
       });
-
-      it('should match numeric values as strings in JSON fields', async () => {
-        const match = await factories.createContact({
-          projectId,
-          data: {userId: '12345'},
-        });
-        await factories.createContact({
-          projectId,
-          data: {userId: '67890'},
-        });
-
-        const segment = await factories.createSegment(projectId, {
-          filters: [{field: 'data.userId', operator: 'equals', value: '12345'}],
-        });
-
-        const result = await SegmentService.getContacts(projectId, segment.id);
-        expect(result.data).toHaveLength(1);
-        expect(result.data[0].id).toBe(match.id);
-      });
     });
 
     describe('notEquals operator', () => {
@@ -346,7 +327,7 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
         expect(result.data).toHaveLength(0);
       });
 
-      it('should work with negative numbers', async () => {
+      it('excludes a negative value below a zero threshold', async () => {
         const match = await factories.createContact({
           projectId,
           data: {temperature: 5},
@@ -365,7 +346,7 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
         expect(result.data[0].id).toBe(match.id);
       });
 
-      it('should work with decimal values', async () => {
+      it('compares decimal values numerically', async () => {
         const match = await factories.createContact({
           projectId,
           data: {rating: 4.5},
@@ -895,7 +876,7 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
         expect(result.data).toHaveLength(0);
       });
 
-      it('should work correctly with combined filters (AND logic)', async () => {
+      it('requires every filter when a date-window filter is combined with others', async () => {
         const recentDate = new Date();
         const match = await factories.createContact({
           projectId,

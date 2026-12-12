@@ -1,3 +1,4 @@
+import {ErrorCode} from '@plunk/types';
 import type {infer as ZodInfer, ZodSchema} from 'zod';
 
 import {API_URI} from './constants';
@@ -67,7 +68,7 @@ export class network {
     const res = (await response.json()) as ApiResponse;
 
     if (response.status >= 400) {
-      if (res.error?.code === 'EMAIL_VERIFICATION_REQUIRED') {
+      if (res.error?.code === ErrorCode.EMAIL_VERIFICATION_REQUIRED) {
         if (typeof window !== 'undefined' && !window.location.href.includes('/auth/verify-email')) {
           window.location.href = '/auth/verify-email';
         }
@@ -106,7 +107,7 @@ export class network {
     const res = (await response.json()) as ApiResponse;
 
     if (response.status >= 400) {
-      if (res.error?.code === 'EMAIL_VERIFICATION_REQUIRED') {
+      if (res.error?.code === ErrorCode.EMAIL_VERIFICATION_REQUIRED) {
         if (typeof window !== 'undefined') {
           window.location.href = '/auth/verify-email';
         }

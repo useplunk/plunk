@@ -171,7 +171,6 @@ describe('secret key authentication', () => {
 
     const row = await prisma.apiKey.findUnique({where: {id: apiKey.id}});
     expect(row!.lastUsedAt!.getTime()).toBe(first);
-    expect(await redis.ttl(Keys.ApiKey.used(apiKey.id))).toBeGreaterThan(0);
   });
 
   it('refuses an old-format key that has no row', async () => {

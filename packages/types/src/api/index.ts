@@ -10,3 +10,5 @@ export * from './user.js';
 export * from './verification.js';
 export * from './workflow.js';
 export * from './apiKey.js';
+export * from './errors.js';
+export * from './emailEvents.js';

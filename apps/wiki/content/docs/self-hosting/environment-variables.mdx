@@ -24,7 +24,7 @@ Set your subdomains here. The application automatically derives all internal and
 | `API_DOMAIN`       | Yes      | Subdomain for the API server.                                                                                        | `api.yourdomain.com`  |
 | `DASHBOARD_DOMAIN` | Yes      | Subdomain for the dashboard app.                                                                                     | `app.yourdomain.com`  |
 | `LANDING_DOMAIN`   | Yes      | Subdomain for the landing page.                                                                                      | `www.yourdomain.com`  |
-| `WIKI_DOMAIN`      | Yes      | Subdomain for the documentation site.                                                                                | `docs.yourdomain.com` |
+| `WIKI_DOMAIN`      | No       | Subdomain for the documentation site. Leave unset if you don't run it.                                               | `docs.yourdomain.com` |
 | `USE_HTTPS`        | No       | Set to `true` when running behind a TLS-terminating reverse proxy. Used to construct URLs with the correct protocol. | `false` (default)     |
 
 ## AWS SES
@@ -231,6 +231,7 @@ Variables for unusual deployments. The defaults work for the standard Docker Com
 | Variable     | Required | Description                                                                                                              | Default |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
 | `NGINX_PORT` | No       | Host port the bundled Nginx reverse proxy binds to. Override when port 80/443 is already in use on the host (e.g. running behind another reverse proxy that forwards to a different port). | `80`    |
+| `REQUEST_LOGGING` | No | Set to `false` to stop writing every API request to the database request log. | `true` |
 
 ## Phishing Detection
 

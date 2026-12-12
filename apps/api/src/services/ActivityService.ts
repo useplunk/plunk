@@ -2,6 +2,7 @@ import {EmailSourceType, EmailStatus, Prisma} from '@plunk/db';
 import type {Activity, ActivityStats, CursorPaginatedResponse} from '@plunk/types';
 import {ActivityType} from '@plunk/types';
 import signale from 'signale';
+import {EMAIL_EVENTS} from '@plunk/types';
 
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
@@ -828,7 +829,7 @@ export class ActivityService {
     }
 
     const events = await prisma.event.findMany({
-      where: {emailId: {in: ids}, name: {in: ['email.click', 'email.bounce']}},
+      where: {emailId: {in: ids}, name: {in: [EMAIL_EVENTS.click, EMAIL_EVENTS.bounce]}},
       select: {emailId: true, name: true, data: true},
       // Oldest first, so the first click and the bounce that suppressed the contact win
       orderBy: {createdAt: 'asc'},
@@ -839,12 +840,12 @@ export class ActivityService {
       const data = event.data && typeof event.data === 'object' && !Array.isArray(event.data) ? event.data : {};
       const outcome = outcomes.get(event.emailId) ?? {};
 
-      if (event.name === 'email.click' && !outcome.link && typeof data.link === 'string') {
+      if (event.name === EMAIL_EVENTS.click && !outcome.link && typeof data.link === 'string') {
         outcome.link = data.link;
       }
       // Transient bounces never set bouncedAt, so they are not the bounce this row shows
       if (
-        event.name === 'email.bounce' &&
+        event.name === EMAIL_EVENTS.bounce &&
         !outcome.bounceType &&
         typeof data.bounceType === 'string' &&
         data.bounceType !== 'Transient'

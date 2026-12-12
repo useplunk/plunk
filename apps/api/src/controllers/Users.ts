@@ -1,53 +1,43 @@
-import {randomBytes} from 'node:crypto';
 
 import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '@overnightjs/core';
-import {sendPlatformEmail, TwoFactorChangedEmail} from '@plunk/email';
 import {ApiKeySchemas, BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
 import type {StepUpResult} from '@plunk/types';
+import {generatePublicKey} from '@plunk/shared/api-keys';
 import type {NextFunction, Request, Response} from 'express';
-import * as React from 'react';
 
 import {
   DASHBOARD_URI,
-  LANDING_URI,
   PASSWORD_CHANGE_RATE_LIMIT,
   PASSWORD_CHANGE_RATE_WINDOW,
   PLUNK_ENABLED,
-  STRIPE_ENABLED,
   STRIPE_PRICE_EMAIL_USAGE,
 } from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
-import {BadRequest, ErrorCode, HttpException, NotAuthenticated, NotFound, RateLimitError} from '../exceptions/index.js';
+import {
+  BadRequest,
+  ErrorCode,
+  HttpException,
+  NotAuthenticated,
+  NotFound,
+  ProjectDisabled,
+  RateLimitError,
+} from '../exceptions/index.js';
 import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
-import {recordStepUp} from '../middleware/stepUp.js';
-import {AuthService} from '../services/AuthService.js';
 import {BillingLimitService} from '../services/BillingLimitService.js';
+import {BillingService, CHECKOUT} from '../services/BillingService.js';
 import {MfaService} from '../services/MfaService.js';
 import {VERIFICATION_AMOUNT} from '../services/CardVerificationService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {NtfyService} from '../services/NtfyService.js';
 import {OutstandingInvoiceService} from '../services/OutstandingInvoiceService.js';
 import {SecurityService} from '../services/SecurityService.js';
+import {SessionService} from '../services/SessionService.js';
 import {UserService} from '../services/UserService.js';
 import {Keys} from '../services/keys.js';
+import {countAttempt} from '../utils/attempts.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
-import signale from 'signale';
-
-/**
- * A live subscription on a price other than the current one, with no schedule already moving it
- * across. Stripe fixes a subscription's currency and won't mix currencies on one customer, so the
- * only way onto the current EUR price is a fresh Checkout: such a project may subscribe again, and
- * the checkout webhook retires the old subscription.
- */
-async function needsBillingUpdate(subscriptionId: string): Promise<boolean> {
-  const subscription = await stripe!.subscriptions.retrieve(subscriptionId);
-  if (subscription.status === 'canceled' || subscription.status === 'incomplete_expired' || subscription.schedule) {
-    return false;
-  }
-  return subscription.items.data.some(item => item.price.id !== STRIPE_PRICE_EMAIL_USAGE);
-}
 
 @Controller('users')
 export class Users {
@@ -56,10 +46,6 @@ export class Users {
   @CatchAsync
   public async me(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
 
     const me = await UserService.id(auth.userId);
 
@@ -87,52 +73,31 @@ export class Users {
   public async changePassword(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
     const {currentPassword, newPassword} = UserSchemas.changePassword.parse(req.body);
 
-    const rateLimitKey = Keys.User.passwordChangeRateLimit(auth.userId);
-    const attempts = await redis.get(rateLimitKey);
+    const user = await UserService.withPassword({id: auth.userId});
 
-    if (attempts && parseInt(attempts) >= PASSWORD_CHANGE_RATE_LIMIT) {
-      throw new RateLimitError('Too many password change attempts. Please try again later.');
-    }
-
-    // Read straight from the database: UserService.id is Redis-cached for an hour, and a
-    // stale entry here would mean checking the old hash.
-    const user = await prisma.user.findUnique({where: {id: auth.userId}});
-
-    if (!user) {
+    if (user === undefined) {
       throw new NotAuthenticated();
     }
 
-    if (user.type !== 'PASSWORD' || !user.password) {
+    if (user === null) {
       throw new BadRequest('Your password is managed by your identity provider, so it cannot be changed here');
     }
 
-    // Count the attempt before verifying, so a wrong guess is what the limit actually bounds.
-    if (attempts) {
-      await redis.incr(rateLimitKey);
-    } else {
-      await redis.setex(rateLimitKey, PASSWORD_CHANGE_RATE_WINDOW, '1');
+    // Counted before verifying, so a wrong guess is what the limit actually bounds
+    const rateLimitKey = Keys.User.passwordChangeRateLimit(user.id);
+    const attempt = await countAttempt(rateLimitKey, PASSWORD_CHANGE_RATE_LIMIT, PASSWORD_CHANGE_RATE_WINDOW);
+
+    if (!attempt.allowed) {
+      throw new RateLimitError('Too many password change attempts. Please try again later.', attempt.retryAfter);
     }
 
-    const verified = await AuthService.verifyHash(currentPassword, user.password);
-
-    if (!verified) {
+    if (!(await UserService.verifyPassword(user, currentPassword))) {
       throw new BadRequest('Current password is incorrect');
     }
 
-    await prisma.user.update({
-      where: {id: user.id},
-      data: {password: await AuthService.generateHash(newPassword)},
-    });
-
-    // UserService caches the user under both keys; a stale copy would keep the old hash alive.
-    await redis.del(Keys.User.id(user.id));
-    await redis.del(Keys.User.email(user.email));
+    await UserService.setPassword(user, newPassword);
     await redis.del(rateLimitKey);
 
     return res.status(200).json({success: true, message: 'Password changed successfully'});
@@ -150,10 +115,6 @@ export class Users {
   @CatchAsync
   public async deleteAccount(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
 
     const user = await prisma.user.findUnique({
       where: {id: auth.userId},
@@ -185,15 +146,11 @@ export class Users {
       await tx.user.delete({where: {id: user.id}});
     });
 
-    await redis.del(Keys.User.id(user.id));
-    await redis.del(Keys.User.email(user.email));
+    await UserService.invalidate(user);
 
     await NtfyService.notifyUserDeleted(user.email, user.id);
 
-    return res
-      .status(200)
-      .cookie(UserService.COOKIE_NAME, '', UserService.cookieOptions(new Date()))
-      .json({success: true, message: 'Account deleted successfully'});
+    return SessionService.end(res.status(200)).json({success: true, message: 'Account deleted successfully'});
   }
 
   /**
@@ -219,25 +176,13 @@ export class Users {
 
     // Same warning as a recovery-code sign-in: a burnt code the owner didn't use means a takeover.
     if (result.method === 'recovery') {
-      const [user, {recoveryCodesRemaining}] = await Promise.all([
-        prisma.user.findUnique({where: {id: userId}, select: {email: true}}),
-        MfaService.status(userId),
-      ]);
+      const user = await UserService.id(userId);
       if (user) {
-        void sendPlatformEmail(
-          user.email,
-          'A recovery code was used to confirm a change',
-          React.createElement(TwoFactorChangedEmail, {
-            event: 'recovery-code-used-to-confirm',
-            recoveryCodesRemaining,
-            accountUrl: `${DASHBOARD_URI}/account`,
-            landingUrl: LANDING_URI,
-          }),
-        );
+        MfaService.notify(user, 'recovery-code-used-to-confirm');
       }
     }
 
-    const expiresAt = await recordStepUp(req);
+    const expiresAt = await MfaService.recordStepUp(req);
     const response: StepUpResult = {expiresAt: expiresAt.toISOString()};
     return res.json(response);
   }
@@ -247,10 +192,6 @@ export class Users {
   @CatchAsync
   public async meProjects(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
 
     const projects = await UserService.projects(auth.userId);
 
@@ -263,11 +204,7 @@ export class Users {
   public async createProject(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    const {hasDisabledProject, disabledProjectNames} = await SecurityService.userHasDisabledProject(auth.userId);
+    const {hasDisabledProject} = await MembershipService.userHasDisabledProject(auth.userId);
     if (hasDisabledProject) {
       throw new HttpException(
         403,
@@ -278,7 +215,7 @@ export class Users {
 
     const {name} = ProjectSchemas.create.parse(req.body);
 
-    const publicKey = `pk_${randomBytes(32).toString('hex')}`;
+    const publicKey = generatePublicKey();
 
     // No secret key yet: the owner creates one, and sees it once, from the dashboard.
     const project = await prisma.project.create({
@@ -324,8 +261,8 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
+    if (!stripe) {
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
@@ -335,13 +272,13 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     // A subscription on the current price has nothing to change; one on an outdated price is replaced.
     const replacesSubscription = project.subscription ?? undefined;
-    if (replacesSubscription && !(await needsBillingUpdate(replacesSubscription))) {
-      return res.status(400).json({error: 'Project already has a subscription'});
+    if (replacesSubscription && !(await BillingService.needsUpdate(replacesSubscription))) {
+      throw new HttpException(400, 'Project already has a subscription');
     }
 
     // A fresh subscription must not be a way around old debt. Send the customer to pay it
@@ -356,7 +293,7 @@ export class Users {
     // Metered pay-per-email is the only line item. Nothing is due at Checkout; the single
     // activation charge runs off-session afterwards (see CardVerificationService).
     if (!STRIPE_PRICE_EMAIL_USAGE) {
-      return res.status(500).json({error: 'Usage-based pricing not configured. Set STRIPE_PRICE_EMAIL_USAGE.'});
+      throw new HttpException(500, 'Usage-based pricing not configured. Set STRIPE_PRICE_EMAIL_USAGE.');
     }
     const lineItems = [{price: STRIPE_PRICE_EMAIL_USAGE}]; // No quantity for metered items
 
@@ -379,8 +316,8 @@ export class Users {
       mode: 'subscription',
       customer,
       ...(customerEmail && {customer_email: customerEmail}),
-      client_reference_id: project.id, // Store project ID for webhook
-      ...(replacesSubscription && {metadata: {replacesSubscription}}),
+      client_reference_id: project.id,
+      ...(replacesSubscription && {metadata: {[CHECKOUT.replacesSubscription]: replacesSubscription}}),
       line_items: lineItems,
       // Nothing is due today, but the off-session verification charge needs a saved card.
       payment_method_collection: 'always',
@@ -396,7 +333,7 @@ export class Users {
       ...(customer && {customer_update: {address: 'auto', name: 'auto'}}),
       custom_fields: [
         {
-          key: 'promo_code',
+          key: CHECKOUT.promoField,
           label: {type: 'custom', custom: 'Promo code'},
           type: 'text',
           optional: true,
@@ -428,8 +365,8 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
+    if (!stripe) {
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
@@ -439,20 +376,15 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     // Project must have a customer ID to access billing portal
     if (!project.customer) {
-      return res.status(400).json({error: 'No customer found for this project'});
+      throw new HttpException(400, 'No customer found for this project');
     }
 
-    const session = await stripe.billingPortal.sessions.create({
-      customer: project.customer,
-      return_url: `${DASHBOARD_URI}/settings?tab=billing`,
-    });
-
-    return res.status(200).json({url: session.url});
+    return res.status(200).json({url: await BillingService.portalUrl(project.customer)});
   }
 
   @Get('@me/projects/:id/billing-update')
@@ -462,8 +394,8 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
+    if (!stripe) {
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     await MembershipService.requireAccess(auth.userId!, id);
@@ -471,10 +403,10 @@ export class Users {
     const project = await prisma.project.findUnique({where: {id}, select: {subscription: true}});
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
-    const required = project.subscription ? await needsBillingUpdate(project.subscription) : false;
+    const required = project.subscription ? await BillingService.needsUpdate(project.subscription) : false;
     return res.status(200).json({required});
   }
 
@@ -484,14 +416,6 @@ export class Users {
   public async getBillingLimits(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new NotFound('Project ID is required');
-    }
 
     await MembershipService.requireAccess(auth.userId!, id);
 
@@ -506,14 +430,6 @@ export class Users {
   public async updateBillingLimits(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new NotFound('Project ID is required');
-    }
 
     const data = BillingLimitSchemas.update.parse(req.body);
 
@@ -531,12 +447,12 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     // Require active subscription to set billing limits
     if (!project.subscription) {
-      return res.status(400).json({error: 'An active subscription is required to set billing limits'});
+      throw new HttpException(400, 'An active subscription is required to set billing limits');
     }
 
     await prisma.project.update({
@@ -574,16 +490,8 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
-    }
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new NotFound('Project ID is required');
+    if (!stripe) {
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     await MembershipService.requireAccess(auth.userId!, id);
@@ -597,89 +505,14 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     if (!project.customer || !project.subscription) {
-      return res.status(400).json({error: 'No active subscription found'});
+      throw new HttpException(400, 'No active subscription found');
     }
 
-    // Get the current billing period (start of current month to now)
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    // Get upcoming invoice to see costs and usage
-    let upcomingInvoice = null;
-    let totalUsage = 0;
-
-    try {
-      upcomingInvoice = (await stripe.invoices.createPreview({
-        customer: project.customer,
-        subscription: project.subscription,
-      })) as any;
-
-      // Extract metered usage from invoice line items
-      if (upcomingInvoice && upcomingInvoice.lines && upcomingInvoice.lines.data) {
-        // Since we only have one meter (email usage), we can safely use the first line item
-        // The invoice preview doesn't expand the price object, so we can't match by price ID
-        const meteredLine = upcomingInvoice.lines.data[0];
-
-        if (meteredLine && meteredLine.quantity) {
-          totalUsage = meteredLine.quantity;
-        }
-      }
-    } catch (error) {
-      // No upcoming invoice yet or error retrieving it
-      // This is normal for new subscriptions or if there's no usage yet
-      signale.error('[BILLING] Error retrieving upcoming invoice:', error);
-    }
-
-    // Get customer to retrieve balance (credits)
-    const customer = await stripe.customers.retrieve(project.customer);
-    let credits = null;
-
-    if (!customer.deleted) {
-      // Stripe stores balance in cents as a negative number (credit) or positive (debit)
-      // A negative balance means the customer has credits
-      const balance = customer.balance || 0;
-      const hasCredits = balance < 0;
-      const creditAmount = hasCredits ? Math.abs(balance) : 0;
-
-      credits = {
-        balance,
-        hasCredits,
-        creditAmount,
-        currency: customer.currency || 'usd',
-      };
-    }
-
-    const responseData = {
-      period: {
-        start: startOfMonth.toISOString(),
-        end: now.toISOString(),
-      },
-      usage: {
-        total: totalUsage,
-        records: [], // Deprecated in favor of invoice line items
-      },
-      credits,
-      upcomingInvoice: upcomingInvoice
-        ? {
-            amountDue: upcomingInvoice.amount_due,
-            currency: upcomingInvoice.currency,
-            periodStart: upcomingInvoice.period_start
-              ? new Date(upcomingInvoice.period_start * 1000).toISOString()
-              : startOfMonth.toISOString(),
-            periodEnd: upcomingInvoice.period_end
-              ? new Date(upcomingInvoice.period_end * 1000).toISOString()
-              : now.toISOString(),
-            subtotal: upcomingInvoice.subtotal ?? 0,
-            total: upcomingInvoice.total ?? 0,
-          }
-        : null,
-    };
-
-    return res.status(200).json(responseData);
+    return res.status(200).json(await BillingService.consumption(project.customer, project.subscription));
   }
 
   @Get('@me/projects/:id/billing-invoices')
@@ -689,16 +522,8 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
-    }
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new NotFound('Project ID is required');
+    if (!stripe) {
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     await MembershipService.requireAccess(auth.userId!, id);
@@ -711,49 +536,14 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     if (!project.customer) {
-      return res.status(400).json({error: 'No customer found'});
+      throw new HttpException(400, 'No customer found');
     }
 
-    const invoices = await stripe.invoices.list({
-      customer: project.customer,
-      limit: 100,
-    });
-
-    const unpaidInvoices = invoices.data.filter(
-      invoice => invoice.status === 'open' || invoice.status === 'uncollectible',
-    );
-
-    return res.status(200).json({
-      invoices: invoices.data.map(invoice => ({
-        id: invoice.id,
-        number: invoice.number,
-        status: invoice.status,
-        amountDue: invoice.amount_due,
-        amountPaid: invoice.amount_paid,
-        currency: invoice.currency,
-        created: new Date(invoice.created * 1000).toISOString(),
-        periodStart: invoice.period_start ? new Date(invoice.period_start * 1000).toISOString() : null,
-        periodEnd: invoice.period_end ? new Date(invoice.period_end * 1000).toISOString() : null,
-        hostedInvoiceUrl: invoice.hosted_invoice_url,
-        invoicePdf: invoice.invoice_pdf,
-        subtotal: invoice.subtotal,
-        total: invoice.total,
-        paid: invoice.status === 'paid',
-      })),
-      hasUnpaidInvoices: unpaidInvoices.length > 0,
-      unpaidInvoices: unpaidInvoices.map(invoice => ({
-        id: invoice.id,
-        number: invoice.number,
-        amountDue: invoice.amount_due,
-        currency: invoice.currency,
-        dueDate: invoice.due_date ? new Date(invoice.due_date * 1000).toISOString() : null,
-        hostedInvoiceUrl: invoice.hosted_invoice_url,
-      })),
-    });
+    return res.status(200).json(await BillingService.invoices(project.customer));
   }
 
   @Get('@me/projects/:id/security')
@@ -762,14 +552,6 @@ export class Users {
   public async getSecurityHealth(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new NotFound('Project ID is required');
-    }
 
     await MembershipService.requireAccess(auth.userId!, id);
 
@@ -785,24 +567,11 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new NotFound('Project ID is required');
-    }
-
     await MembershipService.requireAdminAccess(auth.userId!, id);
 
-    // Check if project is disabled - block reset operation
-    const isDisabled = await SecurityService.isProjectDisabled(id);
-    if (isDisabled) {
-      throw new HttpException(
-        403,
-        'This project has been disabled. Please contact support for assistance.',
-        ErrorCode.PROJECT_DISABLED,
-      );
+    const project = await prisma.project.findUnique({where: {id}, select: {disabled: true}});
+    if (project?.disabled) {
+      throw new ProjectDisabled();
     }
 
     await prisma.$transaction(async tx => {
@@ -849,14 +618,6 @@ export class Users {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    if (!auth.userId) {
-      throw new NotAuthenticated();
-    }
-
-    if (!id) {
-      throw new NotFound('Project ID is required');
-    }
-
     await MembershipService.requireAdminAccess(auth.userId!, id);
 
     // Get project to check for active subscription and disabled status
@@ -871,26 +632,18 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
-    // Check if project is disabled - block delete operation
     if (project.disabled) {
-      throw new HttpException(
-        403,
-        'This project has been disabled. Please contact support for assistance.',
-        ErrorCode.PROJECT_DISABLED,
-      );
+      throw new ProjectDisabled();
     }
 
     // If project has an active subscription, cancel it first
-    if (STRIPE_ENABLED && stripe && project.subscription) {
-      try {
-        await stripe.subscriptions.cancel(project.subscription);
-      } catch (error) {
-        // Log but don't fail if subscription cancellation fails
-        signale.error('Failed to cancel subscription:', error);
-      }
+    // Not caught: deleting the project would leave the subscription running with nothing to
+    // stop it, billing a customer who can no longer see it. The delete is retried instead.
+    if (stripe && project.subscription) {
+      await BillingService.cancelSubscription(project.subscription, {billUsage: false});
     }
 
     // Delete the project (cascading deletes will handle related data)

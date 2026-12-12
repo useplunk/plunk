@@ -13,6 +13,9 @@ declare global {
 			 * Set by auth middleware (requireAuth, requireSecretKey, requirePublicKey)
 			 */
 			auth: AuthResponse;
+
+			/** Set by the requestId middleware on every request; echoed in error responses and logs */
+			requestId?: string;
 		}
 	}
 }

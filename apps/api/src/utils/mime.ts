@@ -378,3 +378,181 @@ export function formatFilenameParameter(filename: string): string {
     .map((segment, index) => (index === 0 ? `filename*0*=UTF-8''${segment}` : `filename*${index}*=${segment}`))
     .join(';\n ');
 }
+
+export interface MimeAttachment {
+  filename: string;
+  /** Base64 encoded */
+  content: string;
+  contentType: string;
+  contentId?: string;
+  disposition?: 'attachment' | 'inline';
+}
+
+export interface Mailbox {
+  name?: string;
+  email: string;
+}
+
+export interface RawMessageParams {
+  from: Mailbox;
+  to: Mailbox;
+  subject: string;
+  html: string;
+  reply?: string;
+  /** Written as given, after the standard headers; built by EmailHeaderService.buildEmailHeaders */
+  headers?: Record<string, string> | null;
+  attachments?: MimeAttachment[] | null;
+}
+
+/** field-name of RFC 5322 §3.6.8: printable ASCII other than the colon */
+const HEADER_NAME = /^[\x21-\x39\x3B-\x7E]+$/;
+
+/**
+ * Refuse a value that would end its header line early. Every value here was validated when
+ * it was accepted, but emails are stored and sent later, so rows written before a check
+ * existed (or by another path) are checked again where the line is written.
+ */
+function assertSingleLine(label: string, value: string): void {
+  if (/[\r\n]/.test(value)) {
+    throw new Error(`${label} cannot contain line breaks`);
+  }
+}
+
+/**
+ * Break base64 content into fixed-width lines to comply with RFC 5322's line limit.
+ *
+ * Base64 is a fixed alphabet with no significant whitespace, so it can be split at any
+ * offset. Text and HTML parts do not go through here — they are quoted-printable
+ * encoded, which breaks lines with soft breaks the recipient's client removes.
+ */
+function breakLongLines(input: string, maxLineLength: number): string {
+  const result = [];
+  for (let i = 0; i < input.length; i += maxLineLength) {
+    result.push(input.substring(i, i + maxLineLength));
+  }
+  return result.join('\n');
+}
+
+/**
+ * The full MIME message: headers, a text and an HTML alternative, and attachments. Lines
+ * end in a bare LF, which SES normalizes (see `encodeQuotedPrintable`). Throws when a header
+ * or attachment field would inject lines.
+ */
+export function buildRawMessage({from, to, subject, html, reply, headers, attachments}: RawMessageParams): string {
+  assertSingleLine('From address', from.email);
+  assertSingleLine('To address', to.email);
+  assertSingleLine('Reply-To address', reply ?? '');
+
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (!HEADER_NAME.test(name)) {
+      throw new Error(`Header name "${name}" contains invalid characters`);
+    }
+    assertSingleLine(`Header ${name}`, value);
+  }
+
+  for (const attachment of attachments ?? []) {
+    for (const field of [attachment.filename, attachment.contentType, attachment.contentId ?? '']) {
+      assertSingleLine('Attachment header fields', field);
+    }
+  }
+
+  const altBoundary = `----=_AltPart_${Math.random().toString(36).substring(2)}`;
+  const mixedBoundary = attachments?.some(a => (a.disposition ?? 'attachment') === 'attachment')
+    ? `----=_MixedPart_${Math.random().toString(36).substring(2)}`
+    : null;
+  const relatedBoundary = attachments?.some(a => a.disposition === 'inline')
+    ? `----=_RelatedPart_${Math.random().toString(36).substring(2)}`
+    : null;
+
+  let rootContentType = `multipart/alternative; boundary="${altBoundary}"`;
+  if (mixedBoundary) {
+    rootContentType = `multipart/mixed; boundary="${mixedBoundary}"`;
+  } else if (relatedBoundary) {
+    rootContentType = `multipart/related; boundary="${relatedBoundary}"`;
+  }
+
+  // Empties are filtered out: per RFC 5322 §2.1 a blank line ends the header section, so one
+  // here would push the headers after it (notably List-Unsubscribe) into the body.
+  const extraHeaderLines = Object.entries(headers ?? {}).map(([key, value]) => `${key}: ${value}`);
+  const extraHeaders = extraHeaderLines.length > 0 ? `\n${extraHeaderLines.join('\n')}` : '';
+
+  let rawMessage = `From: ${formatMailbox(from.name, from.email)}
+To: ${formatMailbox(to.name, to.email)}
+Reply-To: ${reply || from.email}
+Subject: ${encodeHeaderValue(subject, 'Subject: '.length)}
+MIME-Version: 1.0
+Content-Type: ${rootContentType}${extraHeaders}
+
+`;
+
+  if (mixedBoundary) {
+    rawMessage += `--${mixedBoundary}\n`;
+    if (relatedBoundary) {
+      rawMessage += `Content-Type: multipart/related; boundary="${relatedBoundary}"\n\n`;
+      rawMessage += `--${relatedBoundary}\n`;
+    }
+  } else if (relatedBoundary) {
+    rawMessage += `--${relatedBoundary}\n`;
+  }
+
+  // Nested: this next part is the alternative container
+  if (mixedBoundary || relatedBoundary) {
+    rawMessage += `Content-Type: multipart/alternative; boundary="${altBoundary}"\n\n`;
+  }
+
+  // The plain-text alternative comes first: `multipart/alternative` is ordered
+  // least-rich to most-rich (RFC 2046 §5.1.4), and clients render the last part they
+  // can display. Emitting these the other way round would show plain text to everyone.
+  //
+  // Skipped entirely when the conversion yields nothing (an image-only email, say).
+  // An empty text part is worse than no text part: it is the exact shape of the
+  // filter-evasion message the spam rules are looking for.
+  const plainText = htmlToPlainText(html);
+  if (plainText.trim().length > 0) {
+    rawMessage += `--${altBoundary}
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+${encodeQuotedPrintable(plainText)}
+`;
+  }
+
+  rawMessage += `--${altBoundary}
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+${encodeQuotedPrintable(html)}
+--${altBoundary}--
+`;
+
+  if (relatedBoundary) {
+    const inlineAttachments = attachments?.filter(a => a.disposition === 'inline') ?? [];
+    for (const attachment of inlineAttachments) {
+      rawMessage += `\n--${relatedBoundary}
+Content-Type: ${attachment.contentType}
+Content-Transfer-Encoding: base64
+Content-ID: <${attachment.contentId || attachment.filename}>
+Content-Disposition: inline;
+ ${formatFilenameParameter(attachment.filename)}
+
+${breakLongLines(attachment.content, 76)}`;
+    }
+    rawMessage += `\n--${relatedBoundary}--`;
+  }
+
+  if (mixedBoundary) {
+    const regularAttachments = attachments?.filter(a => (a.disposition ?? 'attachment') === 'attachment') ?? [];
+    for (const attachment of regularAttachments) {
+      rawMessage += `\n--${mixedBoundary}
+Content-Type: ${attachment.contentType}
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+ ${formatFilenameParameter(attachment.filename)}
+
+${breakLongLines(attachment.content, 76)}`;
+    }
+    rawMessage += `\n--${mixedBoundary}--`;
+  }
+
+  return rawMessage;
+}

@@ -3,7 +3,7 @@ title: Errors
 description: The error format, status codes and error codes, and how to handle them
 ---
 
-Every failed request returns the same JSON shape: a machine-readable `code`, a message, the HTTP status, a `requestId` to quote to support and, where it helps, a `suggestion` and the fields that failed validation.
+Every failed request returns the same JSON shape, from every endpoint: a machine-readable `code`, a message, the HTTP status, a `requestId` to quote to support and, where it helps, a `suggestion` and the fields that failed validation.
 
 ## Error format
 
@@ -48,24 +48,23 @@ Every failed request returns the same JSON shape: a machine-readable `code`, a m
 | `201 Created` | The resource was created. |
 | `400 Bad Request` | The request is malformed or has invalid parameters. Check the error details. |
 | `401 Unauthorized` | Authentication is missing or failed. Check your API key. |
-| `402 Payment Required` | A billing limit was reached or the operation needs a plan upgrade. Returned with `BILLING_LIMIT_EXCEEDED` and `UPGRADE_REQUIRED`. |
-| `403 Forbidden` | Not allowed: check permissions and project status. Also returned when email verification is required (`EMAIL_VERIFICATION_REQUIRED`) or the project is disabled (`PROJECT_DISABLED`). |
+| `403 Forbidden` | Not allowed: check permissions and project status. Also returned when email verification is required (`EMAIL_VERIFICATION_REQUIRED`), the project is disabled (`PROJECT_DISABLED`), or a campaign would go over its billing limit (`BILLING_LIMIT_EXCEEDED`). |
 | `404 Not Found` | The resource does not exist. Check the ID. |
 | `409 Conflict` | The request conflicts with the resource's current state, such as creating a contact with an email that already exists. Returned with `CONFLICT`. |
 | `422 Unprocessable Entity` | Validation failed. The `errors` array lists the fields. |
-| `429 Too Many Requests` | Rate limit exceeded. Wait before retrying. |
+| `429 Too Many Requests` | Rate limit exceeded (`RATE_LIMIT_EXCEEDED`), or the project reached its billing limit for this kind of email (`BILLING_LIMIT_EXCEEDED`). |
 | `500 Internal Server Error` | Something went wrong on our side. Contact support with the request ID. |
 
 ## Error codes
 
-Handle errors by `code` rather than by status: several codes share a status.
+Handle errors by `code` rather than by status: several codes share a status. An error without a more specific code gets the general one for its status: `BAD_REQUEST` (400), `UNAUTHORIZED` (401), `FORBIDDEN` (403), `RESOURCE_NOT_FOUND` (404), `CONFLICT` (409), `VALIDATION_ERROR` (422), `RATE_LIMIT_EXCEEDED` (429) or `INTERNAL_SERVER_ERROR` (5xx).
 
 ### Authentication and access
 
 | Code | Status | Description |
 |------|--------|-------------|
 | `UNAUTHORIZED` | 401 | General authentication failure |
-| `INVALID_CREDENTIALS` | 401 | Login credentials are incorrect |
+| `INVALID_CREDENTIALS` | 401 | Dashboard sign-in only: the email and password, or the two-factor code, are incorrect |
 | `MISSING_AUTH` | 401 | Authorization header is missing or malformed |
 | `INVALID_API_KEY` | 401 | API key is invalid or not found |
 | `API_KEY_REVOKED` | 401 | The secret key was revoked |
@@ -85,9 +84,6 @@ Handle errors by `code` rather than by status: several codes share a status.
 |------|--------|-------------|
 | `BAD_REQUEST` | 400 | General request error |
 | `VALIDATION_ERROR` | 422 | Request validation failed (includes field errors) |
-| `INVALID_EMAIL` | 422 | Email format is invalid |
-| `INVALID_REQUEST_BODY` | 400 | Request body is malformed |
-| `MISSING_REQUIRED_FIELD` | 422 | Required field is missing |
 
 ### Resources
 
@@ -99,6 +95,7 @@ Handle errors by `code` rather than by status: several codes share a status.
 | `CAMPAIGN_NOT_FOUND` | 404 | Campaign does not exist |
 | `WORKFLOW_NOT_FOUND` | 404 | Workflow does not exist |
 | `CONFLICT` | 409 | Resource conflict (e.g., duplicate) |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | The `Idempotency-Key` was already used for a different request |
 | `EMAIL_NOT_SCHEDULED` | 409 | The email can no longer be rescheduled or cancelled: it is sending, sent or already cancelled |
 
 ### Rate limits and billing
@@ -106,16 +103,13 @@ Handle errors by `code` rather than by status: several codes share a status.
 | Code | Status | Description |
 |------|--------|-------------|
 | `RATE_LIMIT_EXCEEDED` | 429 | Too many requests |
-| `BILLING_LIMIT_EXCEEDED` | 402 | Billing limit reached |
-| `UPGRADE_REQUIRED` | 402 | Feature requires plan upgrade |
+| `BILLING_LIMIT_EXCEEDED` | 429 | The project reached its billing limit for this kind of email. Sending a campaign that would go over the limit is refused with 403 |
 
 ### Server
 
 | Code | Status | Description |
 |------|--------|-------------|
 | `INTERNAL_SERVER_ERROR` | 500 | Unexpected server error |
-| `DATABASE_ERROR` | 500 | Database operation failed |
-| `EXTERNAL_SERVICE_ERROR` | 500 | External service unavailable |
 
 ## Examples
 

@@ -21,7 +21,7 @@ vi.hoisted(() => {
 const {API_URI, DASHBOARD_URI} = await import('../../app/constants');
 const {Authentik} = await import('../Oauth/Authentik');
 const {OAUTH_STATE_COOKIE} = await import('../Oauth/state');
-const {UserService} = await import('../../services/UserService');
+const {SessionService} = await import('../../services/SessionService');
 
 function createApp() {
   const app = express();
@@ -48,7 +48,7 @@ function mockAuthentik(userInfo: Record<string, unknown>, token: Record<string, 
       throw new Error(`Unexpected request to ${url}`);
     }
 
-    return {json: async () => answers[url]} as Response;
+    return {ok: true, json: async () => answers[url]} as Response;
   });
 
   vi.stubGlobal('fetch', fetchMock);
@@ -73,7 +73,7 @@ async function finishFlow() {
 function sessionCookie(res: request.Response) {
   const cookiesSet = (res.headers['set-cookie'] as unknown as string[] | undefined) ?? [];
 
-  return cookiesSet.find(c => c.startsWith(`${UserService.COOKIE_NAME}=`));
+  return cookiesSet.find(c => c.startsWith(`${SessionService.COOKIE_NAME}=`));
 }
 
 /**

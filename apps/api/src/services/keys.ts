@@ -106,8 +106,9 @@ export const Keys = {
     },
   },
   Workflow: {
+    /** The project's enabled event triggers, as `{id, eventName}`. Rename on a shape change: old entries outlive a deploy. */
     enabled(projectId: string): string {
-      return `workflows:enabled:${projectId}`;
+      return `workflows:triggers:${projectId}`;
     },
   },
   Membership: {

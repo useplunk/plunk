@@ -1,13 +1,14 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {WorkflowExecutionStatus, WorkflowTriggerType} from '@plunk/db';
 import {EventService} from '../EventService';
-import {Keys} from '../keys';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 // Mock Redis for caching tests - must be inline to avoid hoisting issues
-vi.mock('../../database/redis', () => {
+vi.mock('../../database/redis', async importOriginal => {
+  const {redisOptions} = await importOriginal<typeof import('../../database/redis')>();
   const store = new Map<string, {value: string; expiry?: number}>();
   return {
+    redisOptions,
     redis: {
       // ContactFieldService registers its Lua scripts at import
       defineCommand: vi.fn(),
@@ -148,9 +149,8 @@ describe('EventService', () => {
       });
 
       expect(executions).toHaveLength(1);
-      // Workflow should be in COMPLETED status since DELAY step completes and has no next step
-      // (DELAY sets to WAITING then processNextSteps sees no transitions and completes it)
-      expect([WorkflowExecutionStatus.WAITING, WorkflowExecutionStatus.COMPLETED]).toContain(executions[0].status);
+      // Parked on the 24-hour delay
+      expect(executions[0].status).toBe(WorkflowExecutionStatus.WAITING);
     });
 
     it('should NOT start a workflow for a contact from another project', async () => {
@@ -306,8 +306,8 @@ describe('EventService', () => {
         where: {workflowId: workflow2.id},
       });
 
-      expect(execution1).toBeDefined();
-      expect(execution2).toBeDefined();
+      expect(execution1).not.toBeNull();
+      expect(execution2).not.toBeNull();
     });
   });
 
@@ -503,24 +503,48 @@ describe('EventService', () => {
     });
   });
 
-  describe('invalidateWorkflowCache', () => {
-    it('should invalidate workflow cache for project', async () => {
-      const {redis} = await import('../../database/redis');
+  describe('workflow triggers', () => {
+    async function createEventWorkflow(eventName: string) {
+      return factories.createWorkflow({
+        projectId,
+        enabled: true,
+        triggerType: WorkflowTriggerType.EVENT,
+        triggerConfig: {eventName},
+      });
+    }
 
-      const cacheKey = Keys.Workflow.enabled(projectId);
-      await redis.set(cacheKey, JSON.stringify([{id: 'test'}]));
+    const runsOf = (workflowId: string, contactId: string) =>
+      prisma.workflowExecution.count({where: {workflowId, contactId}});
 
-      const cached = await redis.get(cacheKey);
-      expect(cached).toBeTruthy();
+    it('does not start a workflow disabled after its trigger was cached', async () => {
+      const [first, second] = [await factories.createContact({projectId}), await factories.createContact({projectId})];
+      const workflow = await createEventWorkflow('trial.ended');
 
-      await EventService.invalidateWorkflowCache(projectId);
+      await EventService.trackEvent(projectId, 'trial.ended', first.id);
+      expect(await runsOf(workflow.id, first.id)).toBe(1);
 
-      const afterInvalidation = await redis.get(cacheKey);
-      expect(afterInvalidation).toBeNull();
+      await prisma.workflow.update({where: {id: workflow.id}, data: {enabled: false}});
+      await EventService.trackEvent(projectId, 'trial.ended', second.id);
+
+      expect(await runsOf(workflow.id, second.id)).toBe(0);
     });
 
-    it('should not throw error if cache does not exist', async () => {
-      await expect(EventService.invalidateWorkflowCache(projectId)).resolves.not.toThrow();
+    it('does not resume the runs waiting for an event tracked without a contact', async () => {
+      const contact = await factories.createContact({projectId});
+      const workflow = await createEventWorkflow('order.placed');
+      const trigger = await prisma.workflowStep.findFirstOrThrow({where: {workflowId: workflow.id, type: 'TRIGGER'}});
+      const wait = await factories.createWorkflowStep({
+        workflowId: workflow.id,
+        type: 'WAIT_FOR_EVENT',
+        config: {eventName: 'order.shipped', timeout: 3600},
+      });
+      await prisma.workflowTransition.create({data: {fromStepId: trigger.id, toStepId: wait.id}});
+
+      await EventService.trackEvent(projectId, 'order.placed', contact.id);
+      await EventService.trackEvent(projectId, 'order.shipped');
+
+      const waiting = await prisma.workflowStepExecution.findFirstOrThrow({where: {stepId: wait.id}});
+      expect(waiting.status).toBe('WAITING');
     });
   });
 
@@ -780,7 +804,7 @@ describe('EventService', () => {
   });
 
   describe('Event Data - Persistent vs Non-Persistent', () => {
-    it('should store all event data (persistent + non-persistent) in event record', async () => {
+    it('stores all event data, with non-persistent fields unwrapped to their value', async () => {
       const contact = await factories.createContact({projectId});
 
       const eventData = {
@@ -791,15 +815,14 @@ describe('EventService', () => {
 
       const event = await EventService.trackEvent(projectId, 'purchase', contact.id, undefined, eventData);
 
-      // Event should store ALL data for workflow access
-      expect(event.data).toMatchObject({
+      expect(event.data).toEqual({
         totalSpent: 599.99,
-        orderId: {value: 'ORD-123', persistent: false},
-        items: {value: [{name: 'Widget', qty: 2}], persistent: false},
+        orderId: 'ORD-123',
+        items: [{name: 'Widget', qty: 2}],
       });
     });
 
-    it('should pass all event data to workflow execution context', async () => {
+    it('passes all event data to the workflow, so {{confirmationCode}} renders its value', async () => {
       const contact = await factories.createContact({projectId});
 
       const workflow = await factories.createWorkflow({
@@ -809,23 +832,12 @@ describe('EventService', () => {
         triggerConfig: {eventName: 'order_placed'},
       });
 
-      await factories.createWorkflowStep({
-        workflowId: workflow.id,
-        type: 'TRIGGER',
-        name: 'Order Trigger',
-        position: {x: 0, y: 0},
-        config: {},
-      });
-
       const eventData = {
         amount: 99.99, // Persistent
         confirmationCode: {value: 'CONF-456', persistent: false}, // Non-persistent
       };
 
       await EventService.trackEvent(projectId, 'order_placed', contact.id, undefined, eventData);
-
-      // Wait for async workflow creation
-      await new Promise(resolve => setTimeout(resolve, 50));
 
       const execution = await prisma.workflowExecution.findFirst({
         where: {
@@ -834,42 +846,13 @@ describe('EventService', () => {
         },
       });
 
-      // Execution context should have ALL event data
-      expect(execution).toBeDefined();
-      expect(execution?.context).toMatchObject({
-        amount: 99.99,
-        confirmationCode: {value: 'CONF-456', persistent: false},
-      });
+      expect(execution?.context).toEqual({amount: 99.99, confirmationCode: 'CONF-456'});
     });
   });
 
   describe('isReservedEvent', () => {
     describe('Email events (email.*)', () => {
-      it('should identify email.sent as reserved', () => {
-        expect(EventService.isReservedEvent('email.sent')).toBe(true);
-      });
-
-      it('should identify email.delivery as reserved', () => {
-        expect(EventService.isReservedEvent('email.delivery')).toBe(true);
-      });
-
-      it('should identify email.open as reserved', () => {
-        expect(EventService.isReservedEvent('email.open')).toBe(true);
-      });
-
-      it('should identify email.click as reserved', () => {
-        expect(EventService.isReservedEvent('email.click')).toBe(true);
-      });
-
-      it('should identify email.bounce as reserved', () => {
-        expect(EventService.isReservedEvent('email.bounce')).toBe(true);
-      });
-
-      it('should identify email.complaint as reserved', () => {
-        expect(EventService.isReservedEvent('email.complaint')).toBe(true);
-      });
-
-      it('should identify any email.* pattern as reserved', () => {
+      it('reserves every email.* name', () => {
         expect(EventService.isReservedEvent('email.custom')).toBe(true);
         expect(EventService.isReservedEvent('email.anything')).toBe(true);
       });

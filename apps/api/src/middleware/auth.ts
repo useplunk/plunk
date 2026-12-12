@@ -1,13 +1,12 @@
-import dayjs from 'dayjs';
 import type {NextFunction, Request, Response} from 'express';
-import jsonwebtoken from 'jsonwebtoken';
 
-import {JWT_SECRET, PLUNK_ENABLED} from '../app/constants.js';
+import {PLUNK_ENABLED} from '../app/constants.js';
 import {isAllowedOrigin} from '../app/origins.js';
-import {ErrorCode, HttpException, NotAllowed, NotAuthenticated} from '../exceptions/index.js';
+import {ErrorCode, HttpException, NotAllowed, NotAuthenticated, ProjectDisabled} from '../exceptions/index.js';
 import {ApiKeyService} from '../services/ApiKeyService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {ProjectService} from '../services/ProjectService.js';
+import {SessionService} from '../services/SessionService.js';
 import {UserService} from '../services/UserService.js';
 
 /**
@@ -17,33 +16,6 @@ export const isAuthenticated = (req: Request, res: Response, next: NextFunction)
   res.locals.auth = {type: 'jwt', userId: parseJwt(req)};
 
   next();
-};
-
-export const jwt = {
-  /**
-   * The user id a JWT was signed for, or null when it is invalid or expired
-   */
-  verify(token: string): string | null {
-    try {
-      const verified = jsonwebtoken.verify(token, JWT_SECRET) as {
-        id: string;
-      };
-      return verified.id;
-    } catch {
-      return null;
-    }
-  },
-  sign(id: string): string {
-    return jsonwebtoken.sign({id}, JWT_SECRET, {
-      expiresIn: '168h',
-    });
-  },
-  expires(token: string): dayjs.Dayjs {
-    const {exp} = jsonwebtoken.verify(token, JWT_SECRET) as {
-      exp?: number;
-    };
-    return dayjs(exp);
-  },
 };
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -69,18 +41,12 @@ export function assertTrustedOrigin(request: Request): void {
 }
 
 /**
- * Parse a user's ID from the request JWT token
+ * The signed-in user's id, from the session cookie; 401 without a valid session
  */
 export function parseJwt(request: Request): string {
   assertTrustedOrigin(request);
 
-  const token: string | undefined = request.cookies.next_token;
-
-  if (!token) {
-    throw new NotAuthenticated();
-  }
-
-  const id = jwt.verify(token);
+  const id = SessionService.userId(request);
 
   if (!id) {
     throw new NotAuthenticated();
@@ -120,11 +86,7 @@ function rejectWritesToDisabledProject(req: Request, disabled: boolean | undefin
   const isWriteOperation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
 
   if (isWriteOperation) {
-    throw new HttpException(
-      403,
-      'This project has been disabled. Please contact support for assistance.',
-      ErrorCode.PROJECT_DISABLED,
-    );
+    throw new ProjectDisabled();
   }
 }
 

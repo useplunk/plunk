@@ -11,7 +11,9 @@ import type {NextFunction, Request, Response} from 'express';
  *
  * This decorator ensures all errors (sync and async) thrown in the method
  * are caught and passed to the Express error middleware; without it a thrown
- * error (e.g. a failed Zod parse) leaves the request hanging.
+ * error (e.g. a failed Zod parse) leaves the request hanging. Overnight builds
+ * its routers with the Express 4 it bundles, not the app's Express 5, so a
+ * returned promise is never awaited. Every route needs it; a test checks.
  */
 export function CatchAsync(target: object, propertyKey: string, descriptor: PropertyDescriptor) {
   const originalMethod = descriptor.value;

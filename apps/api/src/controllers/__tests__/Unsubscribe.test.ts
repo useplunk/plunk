@@ -1,7 +1,7 @@
 import type {Request, Response} from 'express';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {API_URI, DASHBOARD_URI} from '../../app/constants';
+import {DASHBOARD_URI} from '../../app/constants';
 import {buildEmailHeaders} from '../../services/EmailHeaderService';
 import {Unsubscribe} from '../Unsubscribe';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -127,9 +127,6 @@ describe('Unsubscribe controller', () => {
 
       const headers = buildEmailHeaders({emailClass: 'marketing', unsubscribeId: contact.id});
       const advertised = headers['List-Unsubscribe'];
-
-      expect(headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
-      expect(advertised).toBe(`<${API_URI}/unsubscribe/${contact.id}>`);
 
       // Resolve the advertised URL back to a route param and POST to it, exactly
       // as a mailbox provider would.

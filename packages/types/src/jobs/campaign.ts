@@ -5,7 +5,11 @@
 export interface CampaignBatchJobData {
   campaignId: string;
   batchNumber: number;
-  offset: number;
+  /**
+   * The send this batch belongs to (the campaign's sentAt, in ms), so a campaign sent again
+   * after a cancel gets job ids of its own. Missing on jobs queued before it existed.
+   */
+  sendId?: number;
   limit: number;
   cursor?: string;
 }
@@ -16,17 +20,6 @@ export interface CampaignBatchJobData {
  */
 export interface ScheduledCampaignJobData {
   campaignId: string;
-}
-
-/**
- * Job data for the campaign stats reconcile sweep
- * Used by: campaignStatsSweepQueue worker
- *
- * The work to do is whatever is in the dirty set when the sweep runs.
- */
-export interface CampaignStatsSweepJobData {
-  /** Optional override for how many campaigns one run may reconcile. */
-  batchSize?: number;
 }
 
 /**

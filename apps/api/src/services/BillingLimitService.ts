@@ -1,4 +1,4 @@
-import {EmailSourceType, EmailStatus} from '@plunk/db';
+import {EmailSourceType, Prisma} from '@plunk/db';
 import type {BillingLimitsResponse, CategoryUsage, LimitCheckResult} from '@plunk/types';
 import {BillingLimitExceededEmail, BillingLimitWarningEmail, sendPlatformEmail} from '@plunk/email';
 import React from 'react';
@@ -28,6 +28,8 @@ import {NtfyService} from './NtfyService.js';
  *   without ever being metered -- a disabled project flipping its PENDING backlog, a workflow
  *   email to an unsubscribed contact, SES rejecting the send, or a scheduled email cancelled
  *   before its time. Counting those billed customers for mail that never left the building.
+ * - An email with attachments counts as two, as Stripe charges it (`emailUnits`), in the row
+ *   counts, the sent floor and the cache alike.
  * - SCHEDULED, PENDING and SENDING still count. The limit is checked before the rows exist, and a campaign
  *   is checked once for the whole batch, so in-flight mail must hold its own quota or a second
  *   campaign would sail past a cap the first one already consumed.
@@ -42,6 +44,11 @@ import {NtfyService} from './NtfyService.js';
  * - Graceful degradation: cache misses fall back to DB without blocking
  * - Non-blocking: errors are logged but don't prevent email sending
  */
+/** What one email costs: two with attachments, one without */
+export function emailUnits(attachments: readonly unknown[] | null | undefined): number {
+  return attachments && attachments.length > 0 ? 2 : 1;
+}
+
 export class BillingLimitService {
   private static readonly CACHE_TTL = 300; // 5 minutes
   private static readonly WARNING_THRESHOLD = 0.8; // 80%
@@ -57,17 +64,7 @@ export class BillingLimitService {
     const {start, end} = this.getCurrentMonthRange();
 
     try {
-      const count = await prisma.email.count({
-        where: {
-          projectId,
-          // Never metered, so never counted -- see WHAT COUNTS AS USAGE above.
-          status: {notIn: [EmailStatus.FAILED, EmailStatus.CANCELLED]},
-          createdAt: {
-            gte: start,
-            lt: end,
-          },
-        },
-      });
+      const count = await this.countUnits(projectId, null, start, end);
 
       return Math.max(count, await this.getSentFloor(projectId, Object.values(EmailSourceType)));
     } catch (error) {
@@ -100,11 +97,11 @@ export class BillingLimitService {
    * Called where Stripe is metered, so the floor counts exactly what the invoice does.
    * Never throws: the message is already sent.
    */
-  public static async recordSent(projectId: string, sourceType: EmailSourceType): Promise<void> {
+  public static async recordSent(projectId: string, sourceType: EmailSourceType, units: number): Promise<void> {
     const key = this.getSentKey(projectId, sourceType);
 
     try {
-      await redis.multi().incr(key).expire(key, this.SENT_FLOOR_TTL_SECONDS).exec();
+      await redis.multi().incrby(key, units).expire(key, this.SENT_FLOOR_TTL_SECONDS).exec();
     } catch (error) {
       signale.warn(`[BILLING_LIMIT] Failed to record send for ${key}:`, error);
     }
@@ -141,18 +138,7 @@ export class BillingLimitService {
     const {start, end} = this.getCurrentMonthRange();
 
     try {
-      const count = await prisma.email.count({
-        where: {
-          projectId,
-          sourceType,
-          // Never metered, so never counted -- see WHAT COUNTS AS USAGE above.
-          status: {notIn: [EmailStatus.FAILED, EmailStatus.CANCELLED]},
-          createdAt: {
-            gte: start,
-            lt: end,
-          },
-        },
-      });
+      const count = await this.countUnits(projectId, sourceType, start, end);
 
       try {
         await redis.setex(cacheKey, this.CACHE_TTL, count.toString());
@@ -171,14 +157,14 @@ export class BillingLimitService {
    * Increment usage counter in cache (called after successful email send)
    * This keeps the cache accurate without requiring frequent DB queries
    */
-  public static async incrementUsage(projectId: string, sourceType: EmailSourceType): Promise<void> {
+  public static async incrementUsage(projectId: string, sourceType: EmailSourceType, units: number): Promise<void> {
     const cacheKey = this.getCacheKey(projectId, sourceType);
 
     try {
       const exists = await redis.exists(cacheKey);
       if (exists) {
         // Only increment if key exists (was previously cached)
-        await redis.incr(cacheKey);
+        await redis.incrby(cacheKey, units);
       }
       // If not cached, next getUsage call will fetch from DB
     } catch (error) {
@@ -598,6 +584,28 @@ export class BillingLimitService {
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
     return Keys.Billing.sent(projectId, sourceType, year, month);
+  }
+
+  /**
+   * This month's units from Email rows, in one pass over the (projectId, sourceType, createdAt)
+   * index: every row once, and rows with attachments once more. A null source type counts all.
+   */
+  private static async countUnits(
+    projectId: string,
+    sourceType: EmailSourceType | null,
+    start: Date,
+    end: Date,
+  ): Promise<number> {
+    const [row] = await prisma.$queryRaw<[{units: bigint}]>`
+      SELECT count(*) + count(*) FILTER (WHERE attachments IS NOT NULL AND attachments <> '[]'::jsonb) AS units
+      FROM emails
+      WHERE "projectId" = ${projectId}
+        ${sourceType ? Prisma.sql`AND "sourceType" = ${sourceType}::"EmailSourceType"` : Prisma.empty}
+        AND "createdAt" >= ${start} AND "createdAt" < ${end}
+        -- Never metered, so never counted (see WHAT COUNTS AS USAGE)
+        AND status NOT IN ('FAILED', 'CANCELLED')`;
+
+    return Number(row.units);
   }
 
   /**

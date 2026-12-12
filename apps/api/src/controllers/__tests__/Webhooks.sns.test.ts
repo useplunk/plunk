@@ -1,14 +1,17 @@
-import type {Request, Response} from 'express';
+import type {NextFunction, Request, Response} from 'express';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {EmailStatus} from '@plunk/db';
 
+import {prisma as appPrisma} from '../../database/prisma';
 import {redis} from '../../database/redis';
 import {CampaignService} from '../../services/CampaignService';
 import {ContactService} from '../../services/ContactService';
+import {EventService} from '../../services/EventService';
 import {Keys} from '../../services/keys';
 import {NtfyService} from '../../services/NtfyService';
 import {SecurityService} from '../../services/SecurityService';
+import {SnsService} from '../../services/SnsService';
 import {getAwsAccountId} from '../../services/SESService';
 import {Webhooks} from '../Webhooks';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -39,7 +42,7 @@ describe('Webhooks - SES event notifications', () => {
 
     // The signature is AWS's to produce; every test here is about what happens after it checks
     // out. The rejection path is covered separately below.
-    vi.spyOn(SecurityService, 'verifySnsSignature').mockResolvedValue(true);
+    vi.spyOn(SnsService, 'verifySignature').mockResolvedValue(true);
     vi.mocked(getAwsAccountId).mockResolvedValue('111111111111');
 
     // One Redis key holds the dirty set for the whole worker, so an id left behind by an
@@ -82,8 +85,11 @@ describe('Webhooks - SES event notifications', () => {
     const {res, captured, sent} = mockResponse();
     const req = {body, get: () => undefined, headers: {}} as unknown as Request;
 
-    await new Webhooks().receiveSNSWebhook(req, res);
-    await sent;
+    // An error handed to `next` fails the test instead of leaving it waiting for a response
+    await new Promise<void>((resolve, reject) => {
+      void new Webhooks().receiveSNSWebhook(req, res, reject as NextFunction);
+      void sent.then(resolve);
+    });
 
     return captured;
   }
@@ -117,6 +123,47 @@ describe('Webhooks - SES event notifications', () => {
   }
 
   describe('email row transitions', () => {
+    /** Runs the SNS route; resolves with the error it handed to the error handler (a 5xx), if any. */
+    function deliverExpectingError(event: object) {
+      return new Promise<unknown>(resolve => {
+        const req = {
+          body: {Type: 'Notification', TopicArn: OWN_TOPIC, Message: JSON.stringify(event)},
+          get: () => undefined,
+          headers: {},
+        } as unknown as Request;
+        void new Webhooks().receiveSNSWebhook(req, mockResponse().res, resolve as NextFunction);
+      });
+    }
+
+    it('fails the request when the email row cannot be written, so SNS delivers it again', async () => {
+      await sentEmail('ses-retry-1');
+      const write = vi.spyOn(appPrisma.email, 'update').mockRejectedValueOnce(new Error('database unavailable'));
+
+      expect(await deliverExpectingError(notification('Delivery', 'ses-retry-1'))).toEqual(
+        new Error('database unavailable'),
+      );
+
+      write.mockRestore();
+      expect((await post(notification('Delivery', 'ses-retry-1'))).status).toBe(200);
+      expect(await prisma.event.count({where: {name: 'email.delivery', email: {messageId: 'ses-retry-1'}}})).toBe(1);
+    });
+
+    it('acknowledges an event whose follow-up fails after the row is written, so a retry cannot count it twice', async () => {
+      const email = await sentEmail('ses-retry-2');
+      const track = vi.spyOn(EventService, 'trackEvent').mockRejectedValueOnce(new Error('workflow start failed'));
+
+      expect((await post(notification('Open', 'ses-retry-2', {open: {}}))).status).toBe(200);
+
+      track.mockRestore();
+      expect((await prisma.email.findUniqueOrThrow({where: {id: email.id}})).opens).toBe(1);
+    });
+
+    it('acknowledges a notification whose message cannot be read, since a retry would not read it either', async () => {
+      const captured = await postSns({Type: 'Notification', TopicArn: OWN_TOPIC, Message: '{not json'});
+
+      expect(captured.status).toBe(200);
+    });
+
     it('stamps a delivery', async () => {
       const email = await sentEmail('ses-delivery-1');
 
@@ -218,10 +265,14 @@ describe('Webhooks - SES event notifications', () => {
      * suppress the contact, and it must not count toward the bounce rate SES enforcement
      * watches.
      */
-    it('leaves the row and the contact alone on a transient bounce', async () => {
+    it('leaves the row and the contact alone on a transient bounce, and does not enforce', async () => {
+      const enforce = vi.spyOn(SecurityService, 'checkAndEnforceSecurityLimits');
       const email = await sentEmail('ses-bounce-2');
 
       await post(notification('Bounce', 'ses-bounce-2', {bounce: {bounceType: 'Transient'}}));
+
+      expect(enforce).not.toHaveBeenCalled();
+      enforce.mockRestore();
 
       const updated = await prisma.email.findUnique({where: {id: email.id}});
       expect(updated?.status).toBe(EmailStatus.SENT);
@@ -346,6 +397,15 @@ describe('Webhooks - SES event notifications', () => {
       expect(await prisma.email.count({where: {projectId, sourceType: 'INBOUND'}})).toBe(0);
     });
 
+    it('acknowledges an inbound email without a sender instead of failing on it', async () => {
+      await factories.createDomain({projectId, domain: 'acme-inbound.test'});
+
+      const captured = await post({...inbound('', 'hello@acme-inbound.test'), mail: {messageId: 'inbound-2'}});
+
+      expect(captured.status).toBe(200);
+      expect(await prisma.email.count({where: {projectId, sourceType: 'INBOUND'}})).toBe(0);
+    });
+
     it('still processes an inbound email from its own account', async () => {
       await factories.createDomain({projectId, domain: 'acme-inbound.test'});
 
@@ -415,7 +475,7 @@ describe('Webhooks - SES event notifications', () => {
 
   describe('rejected and unmatched events', () => {
     it('rejects a notification whose signature does not verify', async () => {
-      vi.spyOn(SecurityService, 'verifySnsSignature').mockResolvedValue(false);
+      vi.spyOn(SnsService, 'verifySignature').mockResolvedValue(false);
       const email = await sentEmail('ses-unsigned-1');
 
       const captured = await post(notification('Delivery', 'ses-unsigned-1'));
@@ -566,15 +626,6 @@ describe('Webhooks - SES event notifications', () => {
       expect(enforce).not.toHaveBeenCalled();
       expect(notify).not.toHaveBeenCalled();
     });
-
-    it('still enforces on a real bounce', async () => {
-      const enforce = vi.spyOn(SecurityService, 'checkAndEnforceSecurityLimits').mockResolvedValue();
-      await sentEmail('ses-real-bounce');
-
-      await post(notification('Bounce', 'ses-real-bounce', {bounce: {bounceType: 'Permanent'}}));
-
-      expect(enforce).toHaveBeenCalledWith(projectId, 'bounce');
-    });
   });
 
   /**
@@ -650,15 +701,6 @@ describe('Webhooks - SES event notifications', () => {
       expect(updated?.bouncedAt).not.toBeNull();
       expect(enforce).not.toHaveBeenCalled();
     });
-
-    it('does not enforce on a transient bounce', async () => {
-      const enforce = vi.spyOn(SecurityService, 'checkAndEnforceSecurityLimits').mockResolvedValue();
-      await sentEmail('ses-transient-bounce');
-
-      await post(notification('Bounce', 'ses-transient-bounce', {bounce: {bounceType: 'Transient'}}));
-
-      expect(enforce).not.toHaveBeenCalled();
-    });
   });
 
   /**
@@ -696,6 +738,20 @@ describe('Webhooks - SES event notifications', () => {
 
       expect(enforce).not.toHaveBeenCalled();
       expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('acknowledges a suppression whose event fails, once the contact is unsubscribed', async () => {
+      vi.spyOn(EventService, 'trackEvent').mockRejectedValueOnce(new Error('workflow start failed'));
+      await sentEmail('ses-suppressed-retry');
+
+      const captured = await post(
+        notification('Complaint', 'ses-suppressed-retry', {
+          complaint: {complaintSubType: 'OnAccountSuppressionList', complainedRecipients: []},
+        }),
+      );
+
+      expect(captured.status).toBe(200);
+      expect((await prisma.contact.findUniqueOrThrow({where: {id: contactId}})).subscribed).toBe(false);
     });
 
     it('does not count a suppression-list bounce toward the bounce rate', async () => {

@@ -20,7 +20,7 @@ export function validateEnv<T extends string = string>(key: keyof NodeJS.Process
 }
 
 // Environment
-export const NODE_ENV = validateEnv('NODE_ENV', 'development');
+export const NODE_ENV = validateEnv<'development' | 'production' | 'test'>('NODE_ENV', 'development');
 export const JWT_SECRET = validateEnv('JWT_SECRET');
 export const PORT = Number(validateEnv('PORT', '8080'));
 
@@ -28,7 +28,8 @@ export const PORT = Number(validateEnv('PORT', '8080'));
 export const API_URI = validateEnv('API_URI');
 export const DASHBOARD_URI = validateEnv('DASHBOARD_URI');
 export const LANDING_URI = validateEnv('LANDING_URI');
-export const WIKI_URI = validateEnv('WIKI_URI');
+// Optional: an install without the documentation site leaves it unset
+export const WIKI_URI = validateEnv('WIKI_URI', '');
 
 // S3-compatible storage (Minio)
 export const S3_ENDPOINT = validateEnv('S3_ENDPOINT', 'http://minio:9000');
@@ -139,6 +140,12 @@ export const PLUNK_ENABLED = PLUNK_API_KEY !== '' && PLUNK_FROM_ADDRESS !== '';
 // Useful for self-hosters who want to manage project status manually
 export const AUTO_PROJECT_DISABLE = validateEnv('AUTO_PROJECT_DISABLE', 'true') === 'true';
 
+// Notifications (optional): ntfy topic for operator alerts; unset skips them
+export const NTFY_URL = validateEnv('NTFY_URL', '');
+
+// Logging: set REQUEST_LOGGING=false to stop writing every API request to the database
+export const REQUEST_LOGGING_ENABLED = validateEnv<string>('REQUEST_LOGGING', 'true') !== 'false';
+
 // Self-hosting Configuration (optional)
 // When true, new user signups are refused (default: false)
 export const DISABLE_SIGNUPS = process.env.DISABLE_SIGNUPS === 'true';
@@ -187,6 +194,7 @@ export const TOKEN_EXPIRY_SECONDS = 3600; // 1 hour
 export const EMAIL_VERIFICATION_RATE_LIMIT = 3; // Max 3 emails per hour
 export const PASSWORD_RESET_RATE_LIMIT = 3; // Max 3 emails per hour
 export const EMAIL_VERIFICATION_RATE_WINDOW = 3600; // 1 hour in seconds
+export const PASSWORD_RESET_RATE_WINDOW = 3600; // 1 hour in seconds
 // Authenticated password change: bounds guesses at the current password
 export const PASSWORD_CHANGE_RATE_LIMIT = 5; // Max 5 attempts per window
 export const PASSWORD_CHANGE_RATE_WINDOW = 900; // 15 minutes in seconds

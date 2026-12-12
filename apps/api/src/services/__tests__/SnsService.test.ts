@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {SecurityService, snsTopicAccountId} from '../SecurityService';
+import {SnsService, snsTopicAccountId} from '../SnsService';
 import {getAwsAccountId} from '../SESService';
 
 vi.mock('../SESService', () => ({
@@ -11,7 +11,7 @@ vi.mock('../SESService', () => ({
  * An SNS message is only trusted when its topic is in the AWS account Plunk sends from. The
  * signature alone proves AWS delivered it, not that it came from this installation's topic.
  */
-describe('SecurityService - SNS topic origin', () => {
+describe('SnsService - SNS topic origin', () => {
   beforeEach(() => {
     vi.mocked(getAwsAccountId).mockReset().mockResolvedValue('111111111111');
   });
@@ -40,28 +40,26 @@ describe('SecurityService - SNS topic origin', () => {
     });
   });
 
-  describe('snsTopicOrigin', () => {
+  describe('topicOrigin', () => {
     it('trusts a topic in its own account', async () => {
-      await expect(
-        SecurityService.snsTopicOrigin('arn:aws:sns:eu-north-1:111111111111:plunk-ses-events'),
-      ).resolves.toBe('own');
+      await expect(SnsService.topicOrigin('arn:aws:sns:eu-north-1:111111111111:plunk-ses-events')).resolves.toBe('own');
     });
 
     it('does not trust a topic in another account', async () => {
-      await expect(
-        SecurityService.snsTopicOrigin('arn:aws:sns:eu-north-1:999999999999:plunk-ses-events'),
-      ).resolves.toBe('foreign');
+      await expect(SnsService.topicOrigin('arn:aws:sns:eu-north-1:999999999999:plunk-ses-events')).resolves.toBe(
+        'foreign',
+      );
     });
 
     it('does not trust an account id that only starts with its own', async () => {
-      await expect(
-        SecurityService.snsTopicOrigin('arn:aws:sns:eu-north-1:1111111111119:plunk-ses-events'),
-      ).resolves.toBe('foreign');
+      await expect(SnsService.topicOrigin('arn:aws:sns:eu-north-1:1111111111119:plunk-ses-events')).resolves.toBe(
+        'foreign',
+      );
     });
 
     it('does not trust a missing or malformed topic, and does not look up the account for it', async () => {
-      await expect(SecurityService.snsTopicOrigin(undefined)).resolves.toBe('foreign');
-      await expect(SecurityService.snsTopicOrigin('not-an-arn')).resolves.toBe('foreign');
+      await expect(SnsService.topicOrigin(undefined)).resolves.toBe('foreign');
+      await expect(SnsService.topicOrigin('not-an-arn')).resolves.toBe('foreign');
 
       expect(getAwsAccountId).not.toHaveBeenCalled();
     });
@@ -69,9 +67,9 @@ describe('SecurityService - SNS topic origin', () => {
     it('reports unknown when the account cannot be looked up', async () => {
       vi.mocked(getAwsAccountId).mockRejectedValue(new Error('STS unreachable'));
 
-      await expect(
-        SecurityService.snsTopicOrigin('arn:aws:sns:eu-north-1:111111111111:plunk-ses-events'),
-      ).resolves.toBe('unknown');
+      await expect(SnsService.topicOrigin('arn:aws:sns:eu-north-1:111111111111:plunk-ses-events')).resolves.toBe(
+        'unknown',
+      );
     });
   });
 });

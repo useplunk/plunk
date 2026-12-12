@@ -5,7 +5,8 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {ErrorCode, HttpException} from '../../exceptions/index.js';
 import {warnExpiringApiKeys} from '../../jobs/api-key-expiry-processor.js';
-import {jwt, requireSecretKey} from '../../middleware/auth.js';
+import {requireSecretKey} from '../../middleware/auth.js';
+import {SessionService} from '../../services/SessionService.js';
 import {NtfyService} from '../../services/NtfyService.js';
 import {MfaService} from '../../services/MfaService.js';
 import {Actions} from '../Actions';
@@ -51,7 +52,7 @@ async function call(
       return this;
     },
   } as unknown as Response;
-  const req = {params, body, query, cookies: {next_token: token ?? jwt.sign(userId)}, headers: {}, method: 'POST'} as unknown as Request;
+  const req = {params, body, query, cookies: {next_token: token ?? SessionService.sign(userId)}, headers: {}, method: 'POST'} as unknown as Request;
   handler(req, res, (error?: unknown) => {
     result.error = error as HttpException;
     done();
@@ -132,7 +133,7 @@ describe('API key management', () => {
   describe('step-up', () => {
     it('asks a 2FA user for a code, and honours it for this session for five minutes', async () => {
       await enableMfa(adminId);
-      const token = jwt.sign(adminId);
+      const token = SessionService.sign(adminId);
 
       const refused = await call(projects.createApiKey!, {userId: adminId, token, params: {id: projectId}, body: {name: 'x'}});
       expect(refused.error?.errorCode).toBe(ErrorCode.STEP_UP_REQUIRED);
@@ -147,7 +148,7 @@ describe('API key management', () => {
       // Another session of the same user does not inherit the window
       const other = await call(projects.createApiKey!, {
         userId: adminId,
-        token: jwt.sign(adminId) + ' ',
+        token: SessionService.sign(adminId) + ' ',
         params: {id: projectId},
         body: {name: 'y'},
       });
@@ -164,7 +165,7 @@ describe('API key management', () => {
 
       vi.spyOn(MfaService, 'verifySecondFactor').mockResolvedValueOnce({ok: true, method: 'recovery'});
       await call(users.stepUp!, {userId: adminId, body: {code: 'abcde-fghjk'}});
-      expect(sendPlatformEmail).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(sendPlatformEmail).toHaveBeenCalledTimes(1));
       expect(sendPlatformEmail.mock.calls[0]![1]).toBe('A recovery code was used to confirm a change');
     });
 

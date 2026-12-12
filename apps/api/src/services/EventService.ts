@@ -1,15 +1,14 @@
 import type {Event} from '@plunk/db';
 import {Prisma} from '@plunk/db';
-import type {FilterCondition, FilterGroup} from '@plunk/types';
+import {conditionFilters} from '@plunk/shared';
+import type {FilterCondition} from '@plunk/types';
 import {toPrismaJson} from '@plunk/types';
-import signale from 'signale';
 
 import {prisma} from '../database/prisma.js';
-import {redis} from '../database/redis.js';
-import {Keys} from './keys.js';
+import {HttpException} from '../exceptions/index.js';
 
-import {WorkflowEntryService} from './WorkflowEntryService.js';
-import {WorkflowExecutionService} from './WorkflowExecutionService.js';
+import {decodePayload} from './templateVariables.js';
+import {WorkflowTriggerService} from './WorkflowTriggerService.js';
 
 export class EventService {
   public static async trackEvent(
@@ -19,6 +18,9 @@ export class EventService {
     emailId?: string,
     data?: Record<string, unknown>,
   ): Promise<Event> {
+    // Stored and passed on decoded: a workflow reads `{{orderId}}`, not its wrapper
+    data = data && decodePayload(data);
+
     const event = await prisma.event.create({
       data: {
         projectId,
@@ -29,25 +31,9 @@ export class EventService {
       },
     });
 
-    await this.triggerWorkflows(projectId, eventName, contactId, data);
-
-    // Resume workflows waiting for this event
-    await WorkflowExecutionService.handleEvent(projectId, eventName, contactId, data);
+    await WorkflowTriggerService.onEvent(projectId, eventName, contactId, data);
 
     return event;
-  }
-
-  /**
-   * Invalidate the workflow cache for a project
-   * Should be called when workflows are enabled/disabled or updated
-   */
-  public static async invalidateWorkflowCache(projectId: string): Promise<void> {
-    const cacheKey = Keys.Workflow.enabled(projectId);
-    try {
-      await redis.del(cacheKey);
-    } catch (error) {
-      signale.warn('[EVENT] Failed to invalidate workflow cache:', error);
-    }
   }
 
   public static async getContactEvents(projectId: string, contactId: string, limit = 50): Promise<Event[]> {
@@ -180,7 +166,7 @@ export class EventService {
 
     const usedInSegments = segments.filter(segment => {
       const condition = segment.condition as FilterCondition | null;
-      return this.eventUsedInCondition(eventName, condition);
+      return conditionFilters(condition).some(filter => filter.field === `event.${eventName}`);
     });
 
     const workflows = await prisma.workflow.findMany({
@@ -257,12 +243,13 @@ export class EventService {
    */
   public static async deleteEvent(projectId: string, eventName: string): Promise<{deletedCount: number}> {
     if (this.isReservedEvent(eventName)) {
-      throw new Error(`Cannot delete reserved system event: ${eventName}`);
+      throw new HttpException(400, `Cannot delete reserved system event: ${eventName}`);
     }
 
     const usage = await this.getEventUsage(projectId, eventName);
     if (!usage.canDelete) {
-      throw new Error(
+      throw new HttpException(
+        400,
         `Cannot delete event: used in ${usage.usedInSegments.length} segment(s) and ${usage.usedInWorkflows.length} workflow(s)`,
       );
     }
@@ -295,159 +282,6 @@ export class EventService {
 
     if (eventName.startsWith('segment.') && (eventName.endsWith('.entry') || eventName.endsWith('.exit'))) {
       return true;
-    }
-
-    return false;
-  }
-
-  /**
-   * Trigger workflows based on an event
-   * Uses Redis caching for enabled workflows to improve performance
-   */
-  private static async triggerWorkflows(
-    projectId: string,
-    eventName: string,
-    contactId?: string,
-    data?: Record<string, unknown>,
-  ): Promise<void> {
-    const cacheKey = Keys.Workflow.enabled(projectId);
-    let workflows;
-
-    try {
-      const cached = await redis.get(cacheKey);
-      if (cached) {
-        workflows = JSON.parse(cached);
-      }
-    } catch (error) {
-      signale.warn('[EVENT] Failed to get workflows from cache:', error);
-    }
-
-    if (!workflows) {
-      workflows = await prisma.workflow.findMany({
-        where: {
-          projectId,
-          enabled: true,
-          triggerType: 'EVENT',
-        },
-        include: {
-          steps: {
-            where: {type: 'TRIGGER'},
-          },
-        },
-      });
-
-      // Cache for 5 minutes
-      try {
-        await redis.setex(cacheKey, 300, JSON.stringify(workflows));
-      } catch (error) {
-        signale.warn('[EVENT] Failed to cache workflows:', error);
-      }
-    }
-
-    for (const workflow of workflows) {
-      const triggerConfig = workflow.triggerConfig;
-
-      if (triggerConfig?.eventName === eventName) {
-        if (contactId) {
-          await this.startWorkflowForContact(workflow.id, contactId, data);
-        } else {
-          signale.info(`[EVENT] Event ${eventName} triggered workflow ${workflow.id}, but no contact specified`);
-        }
-      }
-    }
-  }
-
-  private static async startWorkflowForContact(
-    workflowId: string,
-    contactId: string,
-    context?: Record<string, unknown>,
-  ): Promise<void> {
-    try {
-      const workflow = await prisma.workflow.findUnique({
-        where: {id: workflowId},
-        include: {
-          steps: {
-            where: {type: 'TRIGGER'},
-          },
-        },
-      });
-
-      if (!workflow || workflow.steps.length === 0) {
-        signale.error(`[EVENT] Workflow ${workflowId} has no trigger step`);
-        return;
-      }
-
-      // Never run a workflow against a contact from another project.
-      // Queried directly instead of via ContactService, which imports this service.
-      const contact = await prisma.contact.findFirst({
-        where: {id: contactId, projectId: workflow.projectId},
-        select: {id: true},
-      });
-
-      if (!contact) {
-        signale.warn(
-          `[EVENT] Refusing to start workflow ${workflowId} for contact ${contactId}: contact does not belong to project ${workflow.projectId}`,
-        );
-        return;
-      }
-
-      const triggerStep = workflow.steps[0];
-
-      if (!triggerStep) {
-        signale.error(`[EVENT] Workflow ${workflowId} trigger step not found`);
-        return;
-      }
-
-      const entry = await WorkflowEntryService.enter(workflow, contactId, triggerStep.id, context);
-
-      if (!entry.entered) {
-        return;
-      }
-
-      const {execution} = entry;
-
-      signale.info(
-        `[EVENT] Started workflow ${workflowId} execution ${execution.id} for contact ${contactId}${workflow.allowReentry ? ' (re-entry allowed)' : ''}`,
-      );
-
-      await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
-    } catch (error) {
-      signale.error(`[EVENT] Error starting workflow ${workflowId}:`, error);
-    }
-  }
-
-  private static eventUsedInCondition(eventName: string, condition: FilterCondition | null): boolean {
-    if (!condition || typeof condition !== 'object') {
-      return false;
-    }
-
-    if (Array.isArray(condition.groups)) {
-      for (const group of condition.groups) {
-        if (this.eventUsedInGroup(eventName, group)) {
-          return true;
-        }
-      }
-    }
-
-    return false;
-  }
-
-  private static eventUsedInGroup(eventName: string, group: FilterGroup): boolean {
-    if (!group || typeof group !== 'object') {
-      return false;
-    }
-
-    if (Array.isArray(group.filters)) {
-      for (const filter of group.filters) {
-        // Event filters use field name like "event.eventName"
-        if (filter.field === `event.${eventName}`) {
-          return true;
-        }
-      }
-    }
-
-    if (group.conditions) {
-      return this.eventUsedInCondition(eventName, group.conditions);
     }
 
     return false;

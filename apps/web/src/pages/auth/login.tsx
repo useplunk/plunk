@@ -1,6 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {AuthenticationSchemas} from '@plunk/shared';
-import type {LoginMfaRequired} from '@plunk/types';
+import {ErrorCode, type LoginMfaRequired} from '@plunk/types';
 import {Button, Form, FormControl, FormField, FormItem, FormLabel, IconSpinner, Input, Label} from '@plunk/ui';
 import {ArrowLeft} from 'lucide-react';
 import {NextSeo} from 'next-seo';
@@ -27,9 +27,9 @@ import {Turnstile} from '../../components/Turnstile';
 import {useConfig} from '../../lib/hooks/useConfig';
 import {useProjects} from '../../lib/hooks/useProject';
 import {useUser} from '../../lib/hooks/useUser';
-import {network} from '../../lib/network';
+import {ApiError, network} from '../../lib/network';
 
-type LoginResponse = {success: boolean; data: {id: string; email: string} | string} | LoginMfaRequired;
+type LoginResponse = {success: true; data: {id: string; email: string}} | LoginMfaRequired;
 
 /**
  * The second step of a password login, for accounts with two-factor authentication. The password
@@ -65,19 +65,17 @@ function TwoFactorStep({
     setSubmitting(true);
     setError(null);
     try {
-      const response = await network.fetch<
-        {success: boolean; data: {id: string; email: string} | string},
-        typeof AuthenticationSchemas.loginMfa
-      >('POST', '/auth/login/mfa', {challenge, code: value});
-
-      if (response.success) {
-        await onSuccess();
+      await network.fetch<{success: true}, typeof AuthenticationSchemas.loginMfa>('POST', '/auth/login/mfa', {
+        challenge,
+        code: value,
+      });
+      await onSuccess();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === ErrorCode.INVALID_CREDENTIALS) {
+        setError(err.message);
+        setCode('');
         return;
       }
-
-      setError(typeof response.data === 'string' ? response.data : 'That code didn’t work. Try again.');
-      setCode('');
-    } catch (err) {
       // Expired, or too many wrong codes for this attempt: the password has to be entered again.
       onRestart(err instanceof Error ? err.message : 'Something went wrong. Log in again.');
     } finally {
@@ -314,15 +312,12 @@ export default function Login() {
       if (response.success === 'mfa') {
         setErrorMessage(null);
         setMfaChallenge(response.data.challenge);
-      } else if (!response.success) {
-        setErrorMessage(typeof response.data === 'string' ? response.data : 'Email or password is incorrect');
-        // The token was spent on this attempt, so the next one needs a fresh challenge
-        turnstileRef.current?.reset();
       } else {
         await completeLogin();
       }
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Something went wrong');
+      // The captcha token was spent on this attempt, so the next one needs a fresh challenge
       turnstileRef.current?.reset();
     }
   }

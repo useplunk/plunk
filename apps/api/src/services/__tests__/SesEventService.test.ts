@@ -1,13 +1,13 @@
 import {EmailStatus} from '@plunk/db';
 import {describe, expect, it} from 'vitest';
-import {nextStatus} from '../Webhooks';
+
+import {isAutomaticOpen, nextStatus} from '../SesEventService';
 
 /**
- * SES publishes its events through SNS, which does not order them, so this handler sees an
+ * SES publishes its events through SNS, which does not order them, so SesEventService sees an
  * arbitrary sequence. The ordinary way a complaint happens -- open the mail, then report it --
- * often reaches the handler in the harmful order, and must not leave the email reading OPENED
+ * often arrives in the harmful order, and must not leave the email reading OPENED
  * with `complainedAt` set.
-
  *
  * The campaign complaint and bounce lists select on `status`, so these cases are the thing
  * holding those lists level with the figures above them. See CampaignService.listRecipients.
@@ -53,5 +53,28 @@ describe('nextStatus', () => {
 
   it('changes nothing when the event carries no status', () => {
     expect(nextStatus(EmailStatus.OPENED, undefined)).toBeUndefined();
+  });
+});
+
+/**
+ * SES marks each Open with `isBotEvent`. Only an exact "Likely" leaves an open out: anything SES
+ * does not mark that way counts.
+ */
+describe('isAutomaticOpen', () => {
+  it('leaves out an open SES marks as likely automated', () => {
+    expect(isAutomaticOpen({isBotEvent: 'Likely'})).toBe(true);
+  });
+
+  it('counts an open SES marks as made by a person', () => {
+    expect(isAutomaticOpen({isBotEvent: 'Unlikely'})).toBe(false);
+  });
+
+  it('counts an open without the mark, or with one it does not recognise', () => {
+    expect(isAutomaticOpen(undefined)).toBe(false);
+    expect(isAutomaticOpen(null)).toBe(false);
+    expect(isAutomaticOpen({})).toBe(false);
+    for (const isBotEvent of ['likely', 'Unknown', true, null]) {
+      expect(isAutomaticOpen({isBotEvent})).toBe(false);
+    }
   });
 });

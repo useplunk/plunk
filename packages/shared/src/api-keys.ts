@@ -36,6 +36,11 @@ function checksum(entropy: string): string {
   return toBase62(buf, CHECKSUM_LENGTH);
 }
 
+/** A project's public key, used by the browser tracking snippet. Same shape as ever: `pk_` + hex. */
+export function generatePublicKey(): string {
+  return `pk_${randomBytes(32).toString('hex')}`;
+}
+
 export function generateApiKey(): string {
   const entropy = toBase62(randomBytes(32), ENTROPY_LENGTH);
   return `${API_KEY_PREFIX}${entropy}${checksum(entropy)}`;

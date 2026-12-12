@@ -1,325 +1,30 @@
-import {CampaignStatus, EmailSourceType, EmailStatus, WorkflowExecutionStatus} from '@plunk/db';
-import {type Job, Queue} from 'bullmq';
-import type {RedisOptions} from 'ioredis';
+import {EmailSourceType} from '@plunk/db';
+import type {Job, Queue} from 'bullmq';
 import signale from 'signale';
 import type {
-  ApiKeyExpiryJobData,
-  ApiRequestCleanupJobData,
   BulkContactActionJobData,
   BulkContactActionSelector,
   CampaignBatchJobData,
-  CampaignStatsSweepJobData,
   CardVerificationJobData,
-  CardVerificationSweepJobData,
   ContactImportJobData,
-  DomainVerificationJobData,
-  CampaignCancelCleanupJobData,
-  ContactFieldsJobData,
-  EmailBodyCleanupJobData,
-  IdempotencyKeyCleanupJobData,
   MeterEventJobData,
   ScheduledCampaignJobData,
-  ScheduledEmailSweepJobData,
-  SegmentCountJobData,
   SendEmailJobData,
-  SnoozeSweepJobData,
   WorkflowStepJobData,
 } from '@plunk/types';
 
-import {REDIS_URL} from '../app/constants.js';
-import {prisma} from '../database/prisma.js';
-import {parseRedisUrl} from '../utils/redis.js';
+import {
+  bulkContactQueue,
+  campaignCancelCleanupQueue,
+  campaignQueue,
+  cardVerificationQueue,
+  emailQueue,
+  importQueue,
+  meterQueue,
+  scheduledQueue,
+  workflowQueue,
+} from '../jobs/queues.js';
 
-import {ThrottleService} from './ThrottleService.js';
-
-const redisConnection: RedisOptions = {
-  maxRetriesPerRequest: null,
-  enableReadyCheck: false,
-  ...parseRedisUrl(REDIS_URL),
-};
-
-export const emailQueue = new Queue<SendEmailJobData>('email', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 2000,
-    },
-    removeOnComplete: 1000,
-    removeOnFail: 5000,
-  },
-});
-
-export const campaignQueue = new Queue<CampaignBatchJobData>('campaign', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 5000,
-    },
-    removeOnComplete: 100,
-    removeOnFail: 500,
-  },
-});
-
-export const workflowQueue = new Queue<WorkflowStepJobData>('workflow', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 2000,
-    },
-    removeOnComplete: 1000,
-    removeOnFail: 5000,
-  },
-});
-
-export const scheduledQueue = new Queue<ScheduledCampaignJobData>('scheduled', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 10000,
-    },
-    removeOnComplete: 100,
-    removeOnFail: 500,
-  },
-});
-
-export const importQueue = new Queue<ContactImportJobData>('import', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 5000,
-    },
-    removeOnComplete: 50,
-    removeOnFail: 100,
-  },
-});
-
-export const segmentCountQueue = new Queue<SegmentCountJobData>('segment-count', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 10000,
-    },
-    removeOnComplete: 10,
-    removeOnFail: 50,
-  },
-});
-
-export const domainVerificationQueue = new Queue<DomainVerificationJobData>('domain-verification', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 10000,
-    },
-    removeOnComplete: 10,
-    removeOnFail: 50,
-  },
-});
-
-export const apiRequestCleanupQueue = new Queue<ApiRequestCleanupJobData>('api-request-cleanup', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 30000,
-    },
-    removeOnComplete: 5,
-    removeOnFail: 20,
-  },
-});
-
-export const apiKeyExpiryQueue = new Queue<ApiKeyExpiryJobData>('api-key-expiry', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 30000,
-    },
-    removeOnComplete: 5,
-    removeOnFail: 20,
-  },
-});
-
-export const idempotencyKeyCleanupQueue = new Queue<IdempotencyKeyCleanupJobData>('idempotency-key-cleanup', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 30000,
-    },
-    removeOnComplete: 5,
-    removeOnFail: 20,
-  },
-});
-
-export const emailBodyCleanupQueue = new Queue<EmailBodyCleanupJobData>('email-body-cleanup', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 30000,
-    },
-    removeOnComplete: 5,
-    removeOnFail: 20,
-  },
-});
-
-export const campaignCancelCleanupQueue = new Queue<CampaignCancelCleanupJobData>('campaign-cancel-cleanup', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    // Retried generously: the job is idempotent (it deletes what is left and re-checks
-    // before promoting the campaign), and a campaign stuck at CANCELLED with nothing
-    // sent is precisely the state this feature exists to avoid.
-    attempts: 5,
-    backoff: {
-      type: 'exponential',
-      delay: 10000,
-    },
-    removeOnComplete: 100,
-    removeOnFail: 500,
-  },
-});
-
-export const bulkContactQueue = new Queue<BulkContactActionJobData>('bulk-contact-actions', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 5000,
-    },
-    removeOnComplete: 50,
-    removeOnFail: 100,
-  },
-});
-
-export const meterQueue = new Queue<MeterEventJobData>('meter', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 10,
-    backoff: {
-      type: 'exponential',
-      delay: 5000,
-    },
-    removeOnComplete: 5000,
-    removeOnFail: 10000,
-  },
-});
-
-// Retries here only cover soft failures (network, Stripe 5xx, issuer timeouts). A hard
-// decline is a verdict, not a failure, so the processor resolves it without throwing.
-export const cardVerificationQueue = new Queue<CardVerificationJobData>('card-verification', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 4,
-    backoff: {
-      type: 'exponential',
-      delay: 10000,
-    },
-    removeOnComplete: 500,
-    removeOnFail: 1000,
-  },
-});
-
-// Reconciles campaign counters against the email rows the events landed on. Retries are
-// pointless here beyond a transient blip: whatever is still dirty is swept again on the next
-// run, so a failed sweep costs a couple of minutes of staleness rather than data.
-export const campaignStatsSweepQueue = new Queue<CampaignStatsSweepJobData>('campaign-stats-sweep', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 10000,
-    },
-    removeOnComplete: 20,
-    removeOnFail: 50,
-  },
-});
-
-export const cardVerificationSweepQueue = new Queue<CardVerificationSweepJobData>('card-verification-sweep', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 30000,
-    },
-    removeOnComplete: 20,
-    removeOnFail: 50,
-  },
-});
-
-/**
- * Resubscribes contacts whose snooze window has ended. Retries are cheap and safe: the sweep
- * only ever acts on contacts that are still due, so a repeat run after a failure does nothing
- * to the ones it already woke.
- */
-export const snoozeSweepQueue = new Queue<SnoozeSweepJobData>('snooze-sweep', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 30000,
-    },
-    removeOnComplete: 20,
-    removeOnFail: 50,
-  },
-});
-
-/**
- * Re-queues scheduled transactional emails whose time has passed while they are still
- * SCHEDULED, which only happens when their delayed job was lost. Safe to repeat: the email
- * processor only promotes an email that is still scheduled and due.
- */
-export const scheduledEmailSweepQueue = new Queue<ScheduledEmailSweepJobData>('scheduled-email-sweep', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 30000,
-    },
-    removeOnComplete: 20,
-    removeOnFail: 50,
-  },
-});
-
-/**
- * Measures coverage and type of a project's custom contact fields. One job per project at a
- * time: the job id is the project, so writes that discover new keys while a scan is queued
- * collapse onto it. Completed and failed jobs are removed so the id frees up for the next one.
- */
-export const contactFieldsQueue = new Queue<ContactFieldsJobData>('contact-fields', {
-  connection: redisConnection,
-  defaultJobOptions: {
-    attempts: 2,
-    backoff: {
-      type: 'exponential',
-      delay: 30000,
-    },
-    removeOnComplete: true,
-    removeOnFail: true,
-  },
-});
 
 function emailPriorityFor(sourceType: EmailSourceType): number {
   switch (sourceType) {
@@ -332,6 +37,27 @@ function emailPriorityFor(sourceType: EmailSourceType): number {
     default:
       return 5;
   }
+}
+
+/**
+ * The job of a queue whose data is scoped to a project, or null when it does not exist or
+ * belongs to another project.
+ */
+async function ownedJobStatus<T extends {projectId: string}>(queue: Queue<T>, jobId: string, projectId: string) {
+  const job = await queue.getJob(jobId);
+
+  if (!job || job.data.projectId !== projectId) {
+    return null;
+  }
+
+  return {
+    id: job.id,
+    state: await job.getState(),
+    progress: job.progress,
+    result: job.returnvalue,
+    data: job.data,
+    failedReason: job.failedReason,
+  };
 }
 
 export class QueueService {
@@ -417,8 +143,10 @@ export class QueueService {
   }
 
   public static async queueCampaignBatch(data: CampaignBatchJobData): Promise<Job<CampaignBatchJobData>> {
+    // A job id BullMQ still holds (kept completed or failed jobs) makes `add` a silent no-op,
+    // so the id names the send, not just the campaign
     return campaignQueue.add('process-batch', data, {
-      jobId: `campaign-${data.campaignId}-batch-${data.batchNumber}`,
+      jobId: `campaign-${data.campaignId}-${data.sendId ?? 0}-batch-${data.batchNumber}`,
     });
   }
 
@@ -489,6 +217,13 @@ export class QueueService {
   public static async scheduleCampaign(campaignId: string, scheduledFor: Date): Promise<Job<ScheduledCampaignJobData>> {
     const delay = scheduledFor.getTime() - Date.now();
 
+    // The id is fixed so `cancelScheduledCampaign` can find the job. A finished job kept under
+    // it (an earlier schedule of this campaign that ran) would make `add` a silent no-op.
+    const previous = await scheduledQueue.getJob(`scheduled-campaign-${campaignId}`);
+    if (previous && ((await previous.isCompleted()) || (await previous.isFailed()))) {
+      await previous.remove();
+    }
+
     return scheduledQueue.add(
       'send-scheduled-campaign',
       {campaignId},
@@ -542,31 +277,8 @@ export class QueueService {
   }
 
   /** Null when the job does not exist or belongs to another project */
-  public static async getImportJobStatus(jobId: string, projectId: string) {
-    const job = await importQueue.getJob(jobId);
-
-    if (!job) {
-      return null;
-    }
-
-    // Security: Verify that the job belongs to the requesting project
-    if (job.data.projectId !== projectId) {
-      return null;
-    }
-
-    const state = await job.getState();
-    const progress = job.progress;
-    const returnValue = job.returnvalue;
-    const failedReason = job.failedReason;
-
-    return {
-      id: job.id,
-      state,
-      progress,
-      result: returnValue,
-      data: job.data,
-      failedReason,
-    };
+  public static getImportJobStatus(jobId: string, projectId: string) {
+    return ownedJobStatus(importQueue, jobId, projectId);
   }
 
   public static async queueMeterEvent(
@@ -613,282 +325,7 @@ export class QueueService {
   }
 
   /** Null when the job does not exist or belongs to another project */
-  public static async getBulkActionJobStatus(jobId: string, projectId: string) {
-    const job = await bulkContactQueue.getJob(jobId);
-
-    if (!job) {
-      return null;
-    }
-
-    // Security: Verify that the job belongs to the requesting project
-    if (job.data.projectId !== projectId) {
-      return null;
-    }
-
-    const state = await job.getState();
-    const progress = job.progress;
-    const returnValue = job.returnvalue;
-    const failedReason = job.failedReason;
-
-    return {
-      id: job.id,
-      state,
-      progress,
-      result: returnValue,
-      data: job.data,
-      failedReason,
-    };
-  }
-
-  public static async queueSegmentCountUpdate(projectId?: string): Promise<Job<SegmentCountJobData>> {
-    return segmentCountQueue.add(
-      'update-segment-counts',
-      {projectId},
-      {
-        jobId: projectId ? `segment-count-${projectId}-${Date.now()}` : `segment-count-all-${Date.now()}`,
-      },
-    );
-  }
-
-  public static async getStats() {
-    const [
-      emailCounts,
-      campaignCounts,
-      workflowCounts,
-      scheduledCounts,
-      importCounts,
-      segmentCountCounts,
-      domainVerificationCounts,
-      apiRequestCleanupCounts,
-      idempotencyKeyCleanupCounts,
-      bulkContactCounts,
-      meterCounts,
-    ] = await Promise.all([
-      emailQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      campaignQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      workflowQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      scheduledQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      importQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      segmentCountQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      domainVerificationQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      apiRequestCleanupQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      idempotencyKeyCleanupQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      bulkContactQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-      meterQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
-    ]);
-
-    return {
-      email: emailCounts,
-      campaign: campaignCounts,
-      workflow: workflowCounts,
-      scheduled: scheduledCounts,
-      import: importCounts,
-      segmentCount: segmentCountCounts,
-      domainVerification: domainVerificationCounts,
-      apiRequestCleanup: apiRequestCleanupCounts,
-      idempotencyKeyCleanup: idempotencyKeyCleanupCounts,
-      bulkContact: bulkContactCounts,
-      meter: meterCounts,
-    };
-  }
-
-  public static async pauseAll(): Promise<void> {
-    await Promise.all([
-      emailQueue.pause(),
-      campaignQueue.pause(),
-      workflowQueue.pause(),
-      scheduledQueue.pause(),
-      importQueue.pause(),
-      segmentCountQueue.pause(),
-      domainVerificationQueue.pause(),
-      apiRequestCleanupQueue.pause(),
-      bulkContactQueue.pause(),
-      meterQueue.pause(),
-    ]);
-  }
-
-  public static async resumeAll(): Promise<void> {
-    await Promise.all([
-      emailQueue.resume(),
-      campaignQueue.resume(),
-      workflowQueue.resume(),
-      scheduledQueue.resume(),
-      importQueue.resume(),
-      segmentCountQueue.resume(),
-      domainVerificationQueue.resume(),
-      apiRequestCleanupQueue.resume(),
-      bulkContactQueue.resume(),
-      meterQueue.resume(),
-    ]);
-  }
-
-  /**
-   * Clean old jobs (should be run periodically)
-   */
-  public static async cleanOldJobs(): Promise<void> {
-    const gracePeriod = 24 * 60 * 60 * 1000; // 24 hours
-
-    await Promise.all([
-      emailQueue.clean(gracePeriod, 1000, 'completed'),
-      emailQueue.clean(gracePeriod * 7, 1000, 'failed'), // Keep failed jobs for 7 days
-      campaignQueue.clean(gracePeriod, 100, 'completed'),
-      campaignQueue.clean(gracePeriod * 7, 500, 'failed'),
-      workflowQueue.clean(gracePeriod, 1000, 'completed'),
-      workflowQueue.clean(gracePeriod * 7, 1000, 'failed'),
-      scheduledQueue.clean(gracePeriod, 100, 'completed'),
-      scheduledQueue.clean(gracePeriod * 7, 500, 'failed'),
-      importQueue.clean(gracePeriod, 50, 'completed'),
-      importQueue.clean(gracePeriod * 7, 100, 'failed'),
-      segmentCountQueue.clean(gracePeriod, 10, 'completed'),
-      segmentCountQueue.clean(gracePeriod * 7, 50, 'failed'),
-      domainVerificationQueue.clean(gracePeriod, 10, 'completed'),
-      domainVerificationQueue.clean(gracePeriod * 7, 50, 'failed'),
-      bulkContactQueue.clean(gracePeriod, 50, 'completed'),
-      bulkContactQueue.clean(gracePeriod * 7, 100, 'failed'),
-      meterQueue.clean(gracePeriod * 30, 5000, 'completed'), // Keep 30 days for billing audit
-      meterQueue.clean(gracePeriod * 30, 10000, 'failed'),
-    ]);
-  }
-
-  /**
-   * Cancel all pending jobs for a specific project
-   * This should be called when a project is disabled
-   */
-  public static async cancelAllProjectJobs(projectId: string): Promise<void> {
-    signale.info(`[QUEUE] Cancelling all pending jobs for project ${projectId}`);
-
-    // Cancel all scheduled campaigns for this project. A disable is final for what was planned:
-    // re-enabling the project must not send them, so the campaign itself is cancelled, not only its job
-    const scheduledCampaigns = await prisma.campaign.findMany({
-      where: {projectId, status: CampaignStatus.SCHEDULED},
-      select: {id: true},
-    });
-
-    if (scheduledCampaigns.length > 0) {
-      await prisma.campaign.updateMany({
-        where: {id: {in: scheduledCampaigns.map(c => c.id)}, status: CampaignStatus.SCHEDULED},
-        data: {status: CampaignStatus.CANCELLED},
-      });
-
-      for (const campaign of scheduledCampaigns) {
-        await this.cancelScheduledCampaign(campaign.id);
-      }
-
-      signale.info(`[QUEUE] Cancelled ${scheduledCampaigns.length} scheduled campaigns for project ${projectId}`);
-    }
-
-    // Cancel scheduled transactional emails (`delivery.at`) for the same reason, and release
-    // the throttle claims they held. Their queued jobs find them CANCELLED and do nothing.
-    const scheduledEmails = await prisma.email.findMany({
-      where: {projectId, status: EmailStatus.SCHEDULED},
-      select: {id: true},
-    });
-
-    if (scheduledEmails.length > 0) {
-      const ids = scheduledEmails.map(e => e.id);
-
-      await prisma.email.updateMany({
-        where: {id: {in: ids}, status: EmailStatus.SCHEDULED},
-        data: {status: EmailStatus.CANCELLED, error: 'Project is disabled'},
-      });
-      await ThrottleService.releaseForEmails(ids);
-
-      signale.info(`[QUEUE] Cancelled ${ids.length} scheduled emails for project ${projectId}`);
-    }
-
-    const pendingEmails = await emailQueue.getJobs(['waiting', 'delayed']);
-    for (const job of pendingEmails) {
-      const email = await prisma.email.findUnique({
-        where: {id: job.data.emailId},
-        select: {projectId: true},
-      });
-
-      if (email?.projectId === projectId) {
-        await job.remove();
-        signale.info(`[QUEUE] Removed email job ${job.id}`);
-      }
-    }
-
-    const campaignBatches = await campaignQueue.getJobs(['waiting', 'delayed']);
-    for (const job of campaignBatches) {
-      const campaign = await prisma.campaign.findUnique({
-        where: {id: job.data.campaignId},
-        select: {projectId: true},
-      });
-
-      if (campaign?.projectId === projectId) {
-        await job.remove();
-        signale.info(`[QUEUE] Removed campaign batch job ${job.id}`);
-      }
-    }
-
-    // Cancel every workflow execution still in progress: removing their queued jobs alone would leave
-    // them WAITING forever, and re-enabling the project must not resume them either. Jobs still queued for
-    // them stay in Redis and do nothing when they fire, since the engine never moves a cancelled execution on.
-    const cancelledExecutions = await prisma.workflowExecution.updateMany({
-      where: {
-        workflow: {projectId},
-        status: {in: [WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.WAITING]},
-      },
-      data: {
-        status: WorkflowExecutionStatus.CANCELLED,
-        completedAt: new Date(),
-        exitReason: 'Project disabled',
-      },
-    });
-
-    if (cancelledExecutions.count > 0) {
-      signale.info(`[QUEUE] Cancelled ${cancelledExecutions.count} workflow executions for project ${projectId}`);
-    }
-
-    // Mark every still-PENDING email for this project as FAILED. We just stripped
-    // their queue jobs, so without this they'd sit as PENDING forever and any
-    // campaign waiting on them would stay stuck in SENDING.
-    const failed = await prisma.email.updateMany({
-      where: {projectId, status: EmailStatus.PENDING},
-      data: {status: EmailStatus.FAILED, error: 'Project is disabled'},
-    });
-
-    if (failed.count > 0) {
-      signale.info(`[QUEUE] Marked ${failed.count} pending emails as failed for project ${projectId}`);
-    }
-
-    // Finalize any in-flight campaigns. With the orphaned PENDING emails now FAILED
-    // (terminal), the campaign can move to SENT with a partial sentCount instead of
-    // staying stuck in SENDING. Reconcile totalRecipients first since the batch
-    // chain may have been cut short.
-    const sendingCampaigns = await prisma.campaign.findMany({
-      where: {projectId, status: CampaignStatus.SENDING},
-      select: {id: true},
-    });
-
-    if (sendingCampaigns.length > 0) {
-      const {CampaignService} = await import('./CampaignService.js');
-      for (const campaign of sendingCampaigns) {
-        const actualEmailCount = await prisma.email.count({where: {campaignId: campaign.id}});
-        await prisma.campaign.update({
-          where: {id: campaign.id},
-          data: {totalRecipients: actualEmailCount},
-        });
-        await CampaignService.finalizeIfDone(campaign.id);
-      }
-    }
-
-    signale.info(`[QUEUE] Finished cancelling jobs for project ${projectId}`);
-  }
-
-  public static async closeAll(): Promise<void> {
-    await Promise.all([
-      emailQueue.close(),
-      campaignQueue.close(),
-      workflowQueue.close(),
-      scheduledQueue.close(),
-      importQueue.close(),
-      segmentCountQueue.close(),
-      domainVerificationQueue.close(),
-      apiRequestCleanupQueue.close(),
-      bulkContactQueue.close(),
-      meterQueue.close(),
-    ]);
+  public static getBulkActionJobStatus(jobId: string, projectId: string) {
+    return ownedJobStatus(bulkContactQueue, jobId, projectId);
   }
 }

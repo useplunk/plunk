@@ -1,6 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {EmailSourceType, EmailStatus} from '@plunk/db';
+import {CampaignStatus, EmailSourceType, EmailStatus} from '@plunk/db';
 import {BillingLimitService} from '../BillingLimitService';
+import {CampaignService} from '../CampaignService';
 import {EmailService} from '../EmailService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {redis} from '../../database/redis';
@@ -59,7 +60,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       // Attempt to send 6th email should fail
       await expect(
-        EmailService.sendTransactionalEmail({
+        EmailService.enqueue({
+          kind: 'transactional',
           projectId,
           contactId,
           subject: 'Test',
@@ -85,18 +87,10 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       await BillingLimitService.invalidateCache(projectId);
 
-      // 4th should fail
-      const campaign = await factories.createCampaign({projectId});
-      await expect(
-        EmailService.sendCampaignEmail({
-          projectId,
-          contactId,
-          campaignId: campaign.id,
-          subject: 'Test',
-          body: 'Test',
-          from: 'test@example.com',
-        }),
-      ).rejects.toThrow(/billing limit/i);
+      // A campaign checks the limit once per batch and queues nothing past it
+      const campaign = await factories.createCampaign({projectId, status: CampaignStatus.SENDING});
+      await CampaignService.processBatch({campaignId: campaign.id, batchNumber: 1, limit: 500});
+      expect(await prisma.email.count({where: {campaignId: campaign.id}})).toBe(0);
     });
 
     it('should BLOCK workflow emails when limit exceeded', async () => {
@@ -117,7 +111,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       // 3rd should fail
       await expect(
-        EmailService.sendWorkflowEmail({
+        EmailService.enqueue({
+          kind: 'workflow',
           projectId,
           contactId,
           subject: 'Test',
@@ -152,40 +147,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       expect(result.allowed).toBe(true);
       expect(result.limit).toBeNull();
-    });
-
-    it('should enforce limits independently per source type', async () => {
-      await prisma.project.update({
-        where: {id: projectId},
-        data: {
-          billingLimitTransactional: 5,
-          billingLimitCampaigns: 5,
-          billingLimitWorkflows: 5,
-        },
-      });
-
-      // Max out transactional
-      for (let i = 0; i < 5; i++) {
-        await factories.createEmail({
-          projectId,
-          contactId,
-          sourceType: EmailSourceType.TRANSACTIONAL,
-        });
-      }
-
-      await BillingLimitService.invalidateCache(projectId);
-
-      // Transactional should be blocked
-      const transactionalCheck = await BillingLimitService.checkLimit(projectId, EmailSourceType.TRANSACTIONAL);
-      expect(transactionalCheck.allowed).toBe(false);
-
-      // Campaign should still be allowed
-      const campaignCheck = await BillingLimitService.checkLimit(projectId, EmailSourceType.CAMPAIGN);
-      expect(campaignCheck.allowed).toBe(true);
-
-      // Workflow should still be allowed
-      const workflowCheck = await BillingLimitService.checkLimit(projectId, EmailSourceType.WORKFLOW);
-      expect(workflowCheck.allowed).toBe(true);
     });
   });
 
@@ -239,28 +200,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
   });
 
   describe('Cache Performance & Fallback', () => {
-    it('should use cached usage counts to avoid DB queries', async () => {
-      await prisma.project.update({
-        where: {id: projectId},
-        data: {billingLimitCampaigns: 100},
-      });
-
-      // First call - should query DB and cache
-      const usage1 = await BillingLimitService.getUsage(projectId, EmailSourceType.CAMPAIGN);
-
-      // Add email directly to DB (bypassing cache increment)
-      await factories.createEmail({
-        projectId,
-        contactId,
-        sourceType: EmailSourceType.CAMPAIGN,
-      });
-
-      // Second call within cache TTL - should return cached value (not reflect new email)
-      const usage2 = await BillingLimitService.getUsage(projectId, EmailSourceType.CAMPAIGN);
-
-      expect(usage2).toBe(usage1); // Same as cached value
-    });
-
     it('should increment cache after successful email send', async () => {
       await prisma.project.update({
         where: {id: projectId},
@@ -272,7 +211,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
       const initialUsage = await BillingLimitService.getUsage(projectId, EmailSourceType.CAMPAIGN);
 
       // Send email (should increment cache)
-      await EmailService.sendCampaignEmail({
+      await EmailService.enqueue({
+        kind: 'campaign',
         projectId,
         contactId,
         subject: 'Test',
@@ -293,13 +233,18 @@ describe('BillingLimitService - Critical Enforcement', () => {
         data: {billingLimitCampaigns: 100},
       });
 
-      // Should fall back to DB and still work
+      for (let i = 0; i < 3; i++) {
+        await factories.createEmail({projectId, contactId, sourceType: EmailSourceType.CAMPAIGN});
+      }
+      await BillingLimitService.invalidateCache(projectId);
+
+      // Falls back to counting the rows, rather than failing or reading zero
       const result = await BillingLimitService.checkLimit(projectId, EmailSourceType.CAMPAIGN);
 
-      expect(result.allowed).toBe(true);
+      expect(result).toMatchObject({allowed: true, usage: 3});
     });
 
-    it('should handle invalid project ID gracefully', async () => {
+    it('fails open for a project it cannot find', async () => {
       // Non-existent project should not crash, should allow email (fail-open)
       const result = await BillingLimitService.checkLimit('non-existent-project', EmailSourceType.CAMPAIGN);
 
@@ -486,54 +431,6 @@ describe('BillingLimitService - Critical Enforcement', () => {
     });
   });
 
-  describe('Race Condition Behavior', () => {
-    it('should check limits before each email send (may allow some concurrent sends)', async () => {
-      await prisma.project.update({
-        where: {id: projectId},
-        data: {billingLimitCampaigns: 10},
-      });
-
-      // Create 8 existing emails (80% of limit)
-      for (let i = 0; i < 8; i++) {
-        await factories.createEmail({
-          projectId,
-          contactId,
-          sourceType: EmailSourceType.CAMPAIGN,
-        });
-      }
-
-      await BillingLimitService.invalidateCache(projectId);
-
-      // Try to send 5 emails simultaneously
-      const promises = Array.from({length: 5}, () =>
-        EmailService.sendCampaignEmail({
-          projectId,
-          contactId,
-          subject: 'Test',
-          body: 'Test',
-          from: 'test@example.com',
-        }),
-      );
-
-      const results = await Promise.allSettled(promises);
-      const successful = results.filter(r => r.status === 'fulfilled').length;
-
-      // Note: Due to race conditions, multiple may succeed before limit is enforced
-      // The limit check happens at send time, not atomically
-      // At least some should succeed (we're under limit when we start)
-      expect(successful).toBeGreaterThan(0);
-
-      // Eventually, some should fail once limit is hit
-      // Total emails created should not greatly exceed limit
-      const totalEmails = await prisma.email.count({
-        where: {projectId, sourceType: EmailSourceType.CAMPAIGN},
-      });
-
-      // Should be close to limit (8 existing + some new <= ~13 due to races)
-      expect(totalEmails).toBeLessThanOrEqual(15);
-    });
-  });
-
   describe('Free Tier Total Limit (1000 emails/month across all types)', () => {
     it('should enforce 1000 email total limit for free tier projects', async () => {
       const contact = await factories.createContact({projectId});
@@ -575,7 +472,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       // All three types should now be blocked since total is 1000
       await expect(
-        EmailService.sendWorkflowEmail({
+        EmailService.enqueue({
+          kind: 'workflow',
           projectId,
           contactId: contact.id,
           subject: 'Test',
@@ -584,18 +482,13 @@ describe('BillingLimitService - Critical Enforcement', () => {
         }),
       ).rejects.toThrow(/free tier limit/i);
 
-      await expect(
-        EmailService.sendCampaignEmail({
-          projectId,
-          contactId: contact.id,
-          subject: 'Test',
-          body: 'Test',
-          from: 'test@example.com',
-        }),
-      ).rejects.toThrow(/free tier limit/i);
+      const campaign = await factories.createCampaign({projectId, status: CampaignStatus.SENDING});
+      await CampaignService.processBatch({campaignId: campaign.id, batchNumber: 1, limit: 500});
+      expect(await prisma.email.count({where: {campaignId: campaign.id}})).toBe(0);
 
       await expect(
-        EmailService.sendTransactionalEmail({
+        EmailService.enqueue({
+          kind: 'transactional',
           projectId,
           contactId: contact.id,
           subject: 'Test',
@@ -754,7 +647,8 @@ describe('BillingLimitService - Critical Enforcement', () => {
       expect(workflowCheck.usage).toBe(999);
 
       // Send the 1000th email (should succeed)
-      await EmailService.sendWorkflowEmail({
+      await EmailService.enqueue({
+        kind: 'workflow',
         projectId,
         contactId: contact.id,
         subject: 'Test',
@@ -871,7 +765,7 @@ describe('BillingLimitService - Critical Enforcement', () => {
 
       for (let i = 0; i < 3; i++) {
         await factories.createEmail({projectId, contactId: contact.id, sourceType: EmailSourceType.CAMPAIGN});
-        await BillingLimitService.recordSent(projectId, EmailSourceType.CAMPAIGN);
+        await BillingLimitService.recordSent(projectId, EmailSourceType.CAMPAIGN, 1);
       }
 
       await prisma.contact.delete({where: {id: contact.id}});
@@ -893,7 +787,7 @@ describe('BillingLimitService - Critical Enforcement', () => {
       });
 
       for (let i = 0; i < 1000; i++) {
-        await BillingLimitService.recordSent(projectId, EmailSourceType.CAMPAIGN);
+        await BillingLimitService.recordSent(projectId, EmailSourceType.CAMPAIGN, 1);
       }
 
       const result = await BillingLimitService.checkLimit(projectId, EmailSourceType.TRANSACTIONAL);

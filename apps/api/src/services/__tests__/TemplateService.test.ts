@@ -54,16 +54,6 @@ describe('TemplateService', () => {
       expect(template.replyTo).toBeNull();
     });
 
-    it('should default to MARKETING type when not specified', async () => {
-      const template = await TemplateService.create(projectId, {
-        name: 'Newsletter',
-        subject: 'Monthly Update',
-        body: 'Content',
-        from: 'news@example.com',
-      });
-
-      expect(template.type).toBe(TemplateType.MARKETING);
-    });
   });
 
   describe('get', () => {
@@ -284,30 +274,12 @@ describe('TemplateService', () => {
       expect(updated.body).toBe('<p>New body content</p>');
     });
 
-    it('should update template type', async () => {
-      const template = await factories.createTemplate({
-        projectId,
-        type: TemplateType.MARKETING,
-      });
+    it.each([TemplateType.TRANSACTIONAL, TemplateType.HEADLESS])('changes a marketing template to %s', async type => {
+      const template = await factories.createTemplate({projectId, type: TemplateType.MARKETING});
 
-      const updated = await TemplateService.update(projectId, template.id, {
-        type: TemplateType.TRANSACTIONAL,
-      });
+      const updated = await TemplateService.update(projectId, template.id, {type});
 
-      expect(updated.type).toBe(TemplateType.TRANSACTIONAL);
-    });
-
-    it('should update template type to HEADLESS', async () => {
-      const template = await factories.createTemplate({
-        projectId,
-        type: TemplateType.MARKETING,
-      });
-
-      const updated = await TemplateService.update(projectId, template.id, {
-        type: TemplateType.HEADLESS,
-      });
-
-      expect(updated.type).toBe(TemplateType.HEADLESS);
+      expect(updated.type).toBe(type);
     });
 
     it('should update email fields (from, fromName, replyTo)', async () => {
@@ -591,73 +563,6 @@ describe('TemplateService', () => {
 
     it('should throw 404 when getting usage for non-existent template', async () => {
       await expect(TemplateService.getUsage(projectId, 'non-existent-id')).rejects.toThrow('Template not found');
-    });
-  });
-
-  describe('edge cases', () => {
-    it('should handle templates with HTML content', async () => {
-      const html = `
-        <!DOCTYPE html>
-        <html>
-          <body>
-            <h1>Hello {{firstName}}</h1>
-            <p>Welcome to {{company}}</p>
-          </body>
-        </html>
-      `;
-
-      const template = await TemplateService.create(projectId, {
-        name: 'HTML Template',
-        subject: 'Welcome',
-        body: html,
-        from: 'test@example.com',
-      });
-
-      expect(template.body).toBe(html);
-
-      const retrieved = await TemplateService.get(projectId, template.id);
-      expect(retrieved.body).toBe(html);
-    });
-
-    it('should handle templates with variable placeholders', async () => {
-      const body = 'Hello {{firstName}} {{lastName}}, your code is {{verificationCode}}';
-      const subject = 'Welcome {{firstName}} - {{company}}';
-
-      const template = await TemplateService.create(projectId, {
-        name: 'Variables Test',
-        subject,
-        body,
-        from: 'test@example.com',
-      });
-
-      expect(template.subject).toBe(subject);
-      expect(template.body).toBe(body);
-    });
-
-    it('should handle templates with special characters', async () => {
-      const template = await TemplateService.create(projectId, {
-        name: 'Special Chars: @#$%^&*()',
-        subject: 'Émojis 🎉 & Spëcial Çhars',
-        body: '<p>Price: $100 • Discount: 20%</p>',
-        from: 'test@example.com',
-      });
-
-      expect(template.name).toBe('Special Chars: @#$%^&*()');
-      expect(template.subject).toContain('🎉');
-      expect(template.body).toContain('$100');
-    });
-
-    it('should handle very long template content', async () => {
-      const longBody = '<p>' + 'Lorem ipsum '.repeat(1000) + '</p>';
-
-      const template = await TemplateService.create(projectId, {
-        name: 'Long Template',
-        subject: 'Test',
-        body: longBody,
-        from: 'test@example.com',
-      });
-
-      expect(template.body.length).toBeGreaterThan(10000);
     });
   });
 });

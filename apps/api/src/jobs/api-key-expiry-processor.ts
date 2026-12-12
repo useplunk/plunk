@@ -1,13 +1,9 @@
-import type {ApiKeyExpiryJobData} from '@plunk/types';
-import {Worker} from 'bullmq';
-import type {RedisOptions} from 'ioredis';
-import signale from 'signale';
-
-import {REDIS_URL} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {ApiKeyService} from '../services/ApiKeyService.js';
 import {SecurityNoticeService} from '../services/SecurityNoticeService.js';
-import {parseRedisUrl} from '../utils/redis.js';
+
+import {defineJob} from './job.js';
+import {apiKeyExpiryQueue} from './queues.js';
 
 const WARN_WITHIN_DAYS = 7;
 const BATCH_SIZE = 500;
@@ -53,25 +49,9 @@ export async function warnExpiringApiKeys(): Promise<{keys: number; projects: nu
   return {keys, projects: projects.size};
 }
 
-export function createApiKeyExpiryWorker(): Worker<ApiKeyExpiryJobData> {
-  const redisConnection: RedisOptions = {
-    maxRetriesPerRequest: null,
-    enableReadyCheck: false,
-    ...parseRedisUrl(REDIS_URL),
-  };
-
-  const worker = new Worker<ApiKeyExpiryJobData>('api-key-expiry', () => warnExpiringApiKeys(), {
-    connection: redisConnection,
-    concurrency: 1,
-  });
-
-  worker.on('completed', job => {
-    signale.success(`[API-KEY-EXPIRY] Job ${job.id} completed:`, job.returnvalue);
-  });
-
-  worker.on('failed', (job, err) => {
-    signale.error(`[API-KEY-EXPIRY] Job ${job?.id} failed:`, err);
-  });
-
-  return worker;
-}
+export const apiKeyExpiryJob = defineJob({
+  queue: apiKeyExpiryQueue,
+  process: () => warnExpiringApiKeys(),
+  settings: {concurrency: 1},
+  schedule: '0 9 * * *', // Daily at 9 AM
+});

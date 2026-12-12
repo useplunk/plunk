@@ -1,6 +1,8 @@
 import {type NtfyNotification, NtfyPriority, NtfyTag} from '@plunk/types';
 import signale from 'signale';
 
+import {NTFY_URL} from '../app/constants.js';
+
 /**
  * Service for sending notifications via ntfy.sh
  * Supports configurable ntfy server URL via NTFY_URL environment variable
@@ -803,7 +805,7 @@ export class NtfyService {
       return;
     }
 
-    this.ntfyUrl = process.env.NTFY_URL || null;
+    this.ntfyUrl = NTFY_URL || null;
     this.isConfigured = true;
 
     if (!this.ntfyUrl) {

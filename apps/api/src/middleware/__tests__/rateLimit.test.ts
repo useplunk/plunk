@@ -85,12 +85,13 @@ describe('Rate Limit Middleware', () => {
   });
 
   it('never refills past the burst ceiling while idle', async () => {
-    const limiter = rateLimit({name: `test:${randomUUID()}`, refillPerSecond: 100, burst: 2});
+    // Slow enough that the three calls below cannot earn a token back between them
+    const limiter = rateLimit({name: `test:${randomUUID()}`, refillPerSecond: 10, burst: 2});
     const projectId = randomUUID();
 
     await run(limiter, createResponse(projectId).res);
-    // Long enough at 100/s to have accrued far more than the ceiling.
-    await new Promise(resolve => setTimeout(resolve, 100));
+    // Long enough at 10/s to have accrued more than the ceiling.
+    await new Promise(resolve => setTimeout(resolve, 300));
 
     expect(await run(limiter, createResponse(projectId).res)).toBeUndefined();
     expect(await run(limiter, createResponse(projectId).res)).toBeUndefined();

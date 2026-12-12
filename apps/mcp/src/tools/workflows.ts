@@ -150,6 +150,7 @@ const stepConfigShape = {
     .optional()
     .describe(
       'CONDITION (yes/no): value to compare against; equals is strict, so true ≠ "true". ' +
+        'greaterThan/lessThan compare numbers with numbers and text with text, so send 3, not "3". ' +
         'Omit for exists / notExists.',
     ),
   branches: z

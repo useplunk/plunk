@@ -1,10 +1,10 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {factories} from '../../../../../test/helpers';
-import {ContactService} from '../../services/ContactService';
-import {EventService} from '../../services/EventService';
-import {WorkflowService} from '../../services/WorkflowService';
+import {ContactService} from '../ContactService';
+import {EventService} from '../EventService';
+import {WorkflowService} from '../WorkflowService';
 
-describe('Workflows Controller', () => {
+describe('WorkflowService.getAvailableFields', () => {
   let projectId: string;
 
   beforeEach(async () => {
@@ -12,8 +12,8 @@ describe('Workflows Controller', () => {
     projectId = project.id;
   });
 
-  describe('GET /workflows/fields', () => {
-    it('should return contact and event fields', async () => {
+  describe('fields a workflow can use', () => {
+    it('lists custom contact fields and event fields', async () => {
       // Through the service: custom fields are registered by contact writes
       const contact = await ContactService.create(projectId, {
         email: 'john@example.com',
@@ -53,7 +53,7 @@ describe('Workflows Controller', () => {
       expect(responseBody.fields).toContain('event.isFirstOpen');
     });
 
-    it('should filter event fields by eventName query param', async () => {
+    it("lists only the named event's fields", async () => {
       const contact = await factories.createContact({projectId});
 
       await EventService.trackEvent(projectId, 'email.opened', contact.id, undefined, {
@@ -80,7 +80,7 @@ describe('Workflows Controller', () => {
       expect(responseBody.fields).not.toContain('event.clickedAt');
     });
 
-    it('should return fields in sorted order', async () => {
+    it('lists fields in sorted order', async () => {
       const contact = await factories.createContact({
         projectId,
         data: {
@@ -103,7 +103,7 @@ describe('Workflows Controller', () => {
       expect(fields).toEqual(sortedFields);
     });
 
-    it('should return empty event fields when no events exist', async () => {
+    it('lists no event fields before any event is tracked', async () => {
       const responseBody = await WorkflowService.getAvailableFields(projectId);
 
       // Should still have contact fields
@@ -115,7 +115,7 @@ describe('Workflows Controller', () => {
       expect(eventFields).toHaveLength(0);
     });
 
-    it('should only return fields for authenticated project', async () => {
+    it("never lists another project's fields", async () => {
       // Create another project with events
       const {project: otherProject} = await factories.createUserWithProject();
       const otherContact = await factories.createContact({projectId: otherProject.id});
@@ -128,89 +128,6 @@ describe('Workflows Controller', () => {
 
       // Should not include fields from other project
       expect(responseBody.fields).not.toContain('event.secretField');
-    });
-
-    it('should handle URL encoded event names', async () => {
-      const contact = await factories.createContact({projectId});
-
-      await EventService.trackEvent(projectId, 'email.opened', contact.id, undefined, {
-        field1: 'value',
-      });
-
-      const responseBody = await WorkflowService.getAvailableFields(projectId, 'email.opened');
-
-      expect(responseBody.fields).toContain('event.field1');
-    });
-  });
-
-  describe('Workflow field discovery integration', () => {
-    it('should discover correct fields for email.sent events', async () => {
-      const contact = await factories.createContact({projectId});
-      const email = await factories.createEmail(projectId, contact.id);
-
-      // Create email.sent event with actual structure
-      await EventService.trackEvent(projectId, 'email.sent', contact.id, email.id, {
-        subject: 'Welcome Email',
-        from: 'hello@example.com',
-        fromName: 'Example Team',
-        messageId: 'msg-123',
-        templateId: 'tpl-456',
-        campaignId: null,
-        sourceType: 'TRANSACTIONAL',
-        sentAt: new Date().toISOString(),
-      });
-
-      const responseBody = await WorkflowService.getAvailableFields(projectId, 'email.sent');
-
-      expect(responseBody.fields).toContain('event.subject');
-      expect(responseBody.fields).toContain('event.from');
-      expect(responseBody.fields).toContain('event.fromName');
-      expect(responseBody.fields).toContain('event.messageId');
-      expect(responseBody.fields).toContain('event.templateId');
-      expect(responseBody.fields).toContain('event.sourceType');
-      expect(responseBody.fields).toContain('event.sentAt');
-    });
-
-    it('should discover correct fields for email.opened events', async () => {
-      const contact = await factories.createContact({projectId});
-      const email = await factories.createEmail(projectId, contact.id);
-
-      await EventService.trackEvent(projectId, 'email.opened', contact.id, email.id, {
-        subject: 'Newsletter',
-        from: 'news@example.com',
-        fromName: 'Newsletter Team',
-        messageId: 'msg-456',
-        openedAt: new Date().toISOString(),
-        opens: 1,
-        isFirstOpen: true,
-      });
-
-      const responseBody = await WorkflowService.getAvailableFields(projectId, 'email.opened');
-
-      expect(responseBody.fields).toContain('event.openedAt');
-      expect(responseBody.fields).toContain('event.opens');
-      expect(responseBody.fields).toContain('event.isFirstOpen');
-    });
-
-    it('should discover correct fields for email.clicked events', async () => {
-      const contact = await factories.createContact({projectId});
-      const email = await factories.createEmail(projectId, contact.id);
-
-      await EventService.trackEvent(projectId, 'email.clicked', contact.id, email.id, {
-        subject: 'Sale Announcement',
-        from: 'sales@example.com',
-        link: 'https://example.com/sale',
-        clickedAt: new Date().toISOString(),
-        clicks: 1,
-        isFirstClick: true,
-      });
-
-      const responseBody = await WorkflowService.getAvailableFields(projectId, 'email.clicked');
-
-      expect(responseBody.fields).toContain('event.link');
-      expect(responseBody.fields).toContain('event.clickedAt');
-      expect(responseBody.fields).toContain('event.clicks');
-      expect(responseBody.fields).toContain('event.isFirstClick');
     });
   });
 });

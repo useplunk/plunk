@@ -150,7 +150,8 @@ describe('API key sending-domain limits', () => {
     const apiKey = await factories.createApiKey({projectId});
     const contact = await factories.createContact({projectId});
 
-    const email = await EmailService.sendTransactionalEmail({
+    const email = await EmailService.enqueue({
+      kind: 'transactional',
       projectId,
       contactId: contact.id,
       subject: 'Hi',

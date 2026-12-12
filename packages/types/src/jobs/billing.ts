@@ -17,12 +17,3 @@ export interface CardVerificationJobData {
   /** Promo code typed at checkout, applied as credit only once verification succeeds */
   promoCode?: string;
 }
-
-/**
- * Job data for reconciling projects stuck mid-verification
- * Used by: cardVerificationSweepQueue worker
- */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface CardVerificationSweepJobData {
-  // Empty - sweeps every project whose verification never reached a verdict
-}

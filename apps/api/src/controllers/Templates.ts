@@ -2,13 +2,14 @@ import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/cor
 import {TemplateType} from '@plunk/db';
 import {TemplateSchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
+import {HttpException} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {DomainService} from '../services/DomainService.js';
 import {TemplateService} from '../services/TemplateService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseListSort} from '../utils/listSort.js';
 import {assertValidTemplateSyntax} from '../utils/templateValidation.js';
+import {CatchAsync} from '../utils/asyncHandler.js';
 
 @Controller('templates')
 export class Templates {
@@ -51,7 +52,7 @@ export class Templates {
     const templateId = req.params.id;
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
     const template = await TemplateService.get(auth.projectId!, templateId);
@@ -71,19 +72,19 @@ export class Templates {
     const {name, description, subject, body, from, fromName, replyTo, type} = req.body;
 
     if (!name) {
-      return res.status(400).json({error: 'Name is required'});
+      throw new HttpException(400, 'Name is required');
     }
 
     if (!subject) {
-      return res.status(400).json({error: 'Subject is required'});
+      throw new HttpException(400, 'Subject is required');
     }
 
     if (!body) {
-      return res.status(400).json({error: 'Body is required'});
+      throw new HttpException(400, 'Body is required');
     }
 
     if (!from) {
-      return res.status(400).json({error: 'From address is required'});
+      throw new HttpException(400, 'From address is required');
     }
 
     assertValidTemplateSyntax({subject, body});
@@ -117,7 +118,7 @@ export class Templates {
     const {name, description, subject, body, from, fromName, replyTo, type} = req.body;
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
     assertValidTemplateSyntax({subject, body});
@@ -152,7 +153,7 @@ export class Templates {
     const templateId = req.params.id;
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
     await TemplateService.delete(auth.projectId!, templateId);
@@ -201,7 +202,7 @@ export class Templates {
     const templateId = req.params.id;
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
     const template = await TemplateService.duplicate(auth.projectId!, templateId, auth.domainRestriction);
@@ -221,7 +222,7 @@ export class Templates {
     const templateId = req.params.id;
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
     const usage = await TemplateService.getUsage(auth.projectId!, templateId);

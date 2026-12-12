@@ -9,7 +9,13 @@ import type {
 } from '@plunk/db';
 import {StepExecutionStatus, WorkflowExecutionStatus} from '@plunk/db';
 import {toPrismaJson} from '@plunk/types';
-import {renderTemplate, WorkflowStepConfigSchemas} from '@plunk/shared';
+import {
+  type ComparisonOperator,
+  durationToMs,
+  matchesCondition,
+  renderTemplate,
+  WorkflowStepConfigSchemas,
+} from '@plunk/shared';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import signale from 'signale';
@@ -18,12 +24,12 @@ import type {RequestInit, Response} from 'undici';
 
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
-import {DASHBOARD_URI} from '../app/constants.js';
 
-import {ContactFieldService} from './ContactFieldService.js';
 import {EmailService} from './EmailService.js';
 import {NtfyService} from './NtfyService.js';
 import {QueueService} from './QueueService.js';
+import {templateVariables} from './templateVariables.js';
+import {resolveField, workflowFieldData} from './workflowFields.js';
 
 // A step's error is rethrown through the catch of every step before it in the same run, which
 // had completed; the step it came from has handled it, so those pass it up untouched.
@@ -466,7 +472,7 @@ export class WorkflowExecutionService {
   public static async handleEvent(
     projectId: string,
     eventName: string,
-    contactId?: string,
+    contactId: string,
     data?: Record<string, unknown>,
   ): Promise<void> {
     // Find workflows waiting for this event (a cancelled execution keeps its wait step WAITING)
@@ -476,7 +482,7 @@ export class WorkflowExecutionService {
         execution: {
           workflow: {projectId},
           status: {not: WorkflowExecutionStatus.CANCELLED},
-          ...(contactId ? {contactId} : {}),
+          contactId,
         },
         step: {
           type: 'WAIT_FOR_EVENT',
@@ -609,29 +615,8 @@ export class WorkflowExecutionService {
     const stepConfig = WorkflowStepConfigSchemas.sendEmail.parse(config);
     const recipientConfig = stepConfig.recipient || {type: 'CONTACT' as const};
 
-    // Get contact data for variable substitution
     const contact = execution.contact;
-    const contactData =
-      contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)
-        ? (contact.data as Record<string, unknown>)
-        : {};
-
-    const executionContext =
-      execution.context && typeof execution.context === 'object' && !Array.isArray(execution.context)
-        ? (execution.context as Record<string, unknown>)
-        : {};
-
-    const variables = {
-      id: contact.id,
-      email: contact.email,
-      ...contactData,
-      ...executionContext,
-      data: contactData,
-      event: executionContext,
-      unsubscribeUrl: `${DASHBOARD_URI}/unsubscribe/${contact.id}`,
-      subscribeUrl: `${DASHBOARD_URI}/subscribe/${contact.id}`,
-      manageUrl: `${DASHBOARD_URI}/manage/${contact.id}`,
-    };
+    const variables = templateVariables(contact, {event: execution.context});
 
     const renderedSubject = this.renderTemplate(step.template.subject, variables);
     const renderedBody = this.renderTemplate(step.template.body, variables);
@@ -639,7 +624,8 @@ export class WorkflowExecutionService {
     // Schema validation ensures customEmail exists when type is CUSTOM
     const recipientEmail = recipientConfig.type === 'CUSTOM' ? recipientConfig.customEmail! : contact.email;
 
-    const email = await EmailService.sendWorkflowEmail({
+    const email = await EmailService.enqueue({
+      kind: 'workflow',
       projectId: execution.workflow.projectId,
       contactId: contact.id, // Keep original contact for tracking
       workflowExecutionId: execution.id,
@@ -672,21 +658,7 @@ export class WorkflowExecutionService {
   ): Promise<StepResult> {
     const {amount, unit} = WorkflowStepConfigSchemas.delay.parse(config);
 
-    let delayMs = 0;
-
-    switch (unit) {
-      case 'minutes':
-        delayMs = amount * 60 * 1000;
-        break;
-      case 'hours':
-        delayMs = amount * 60 * 60 * 1000;
-        break;
-      case 'days':
-        delayMs = amount * 24 * 60 * 60 * 1000;
-        break;
-      default:
-        throw new Error(`Unknown delay unit: ${unit}`);
-    }
+    const delayMs = durationToMs(amount, unit);
 
     const resumeAt = new Date(Date.now() + delayMs);
 
@@ -780,35 +752,14 @@ export class WorkflowExecutionService {
   ): Promise<StepResult> {
     const parsed = WorkflowStepConfigSchemas.condition.parse(config);
 
-    const contact = execution.contact;
-    const contactData =
-      contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)
-        ? (contact.data as Record<string, unknown>)
-        : {};
-    const context = execution.context || {};
-
-    // Resolve the field value (support dot notation)
-    // Structure allows access to:
-    // - contact.email, contact.subscribed
-    // - data.firstName, data.lastName, etc.
-    // - workflow.* (execution context - alias for event data)
-    // - event.* (event data that triggered the workflow)
-    const fieldData = {
-      contact: {
-        email: contact.email,
-        subscribed: contact.subscribed,
-      },
-      data: contactData,
-      workflow: context,
-      event: context, // Alias for easier access to event data
-    };
+    const fieldData = workflowFieldData(execution.contact, execution.context);
 
     // Multi-branch mode (switch/case)
     if ('mode' in parsed && parsed.mode === 'multi') {
-      const actualValue = this.resolveField(parsed.field, fieldData);
+      const actualValue = resolveField(parsed.field, fieldData);
 
       for (const branch of parsed.branches) {
-        if (this.evaluateCondition(actualValue, branch.operator, branch.value)) {
+        if (this.evaluateCondition(parsed.field, actualValue, branch.operator, branch.value)) {
           return {
             field: parsed.field,
             mode: 'multi',
@@ -833,8 +784,8 @@ export class WorkflowExecutionService {
     const field = parsed.field;
     const operator = 'operator' in parsed ? parsed.operator : 'equals';
     const value = 'value' in parsed ? parsed.value : undefined;
-    const actualValue = this.resolveField(field, fieldData);
-    const result = this.evaluateCondition(actualValue, operator, value);
+    const actualValue = resolveField(field, fieldData);
+    const result = this.evaluateCondition(field, actualValue, operator, value);
 
     return {
       field,
@@ -1133,23 +1084,9 @@ export class WorkflowExecutionService {
       contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)
         ? (contact.data as Record<string, unknown>)
         : {};
-    const executionContext =
-      execution.context && typeof execution.context === 'object' && !Array.isArray(execution.context)
-        ? (execution.context as Record<string, unknown>)
-        : {};
     const context = execution.context || {};
 
-    const variables = {
-      id: contact.id,
-      email: contact.email,
-      ...contactData,
-      ...executionContext,
-      data: contactData,
-      event: context,
-      unsubscribeUrl: `${DASHBOARD_URI}/unsubscribe/${contact.id}`,
-      subscribeUrl: `${DASHBOARD_URI}/subscribe/${contact.id}`,
-      manageUrl: `${DASHBOARD_URI}/manage/${contact.id}`,
-    };
+    const variables = templateVariables(contact, {event: execution.context});
 
     const renderedUrl = this.renderTemplate(url, variables);
     const renderedHeaders = headers
@@ -1234,51 +1171,23 @@ export class WorkflowExecutionService {
     const {updates, subscriptionAction} = WorkflowStepConfigSchemas.updateContact.parse(config);
 
     const contact = execution.contact;
-    const currentData =
-      contact.data && typeof contact.data === 'object' && !Array.isArray(contact.data)
-        ? (contact.data as Record<string, unknown>)
-        : {};
-
-    const hasDataUpdates = updates && Object.keys(updates).length > 0;
-    const newData = hasDataUpdates ? {...currentData, ...updates} : currentData;
-
+    const hasDataUpdates = updates !== undefined && Object.keys(updates).length > 0;
     const desiredSubscribed =
       subscriptionAction === 'subscribe' ? true : subscriptionAction === 'unsubscribe' ? false : undefined;
     const subscriptionChanging = desiredSubscribed !== undefined && desiredSubscribed !== contact.subscribed;
 
-    const updateData: Prisma.ContactUpdateInput = {};
-    if (hasDataUpdates) {
-      updateData.data = toPrismaJson(newData);
-    }
-    if (desiredSubscribed !== undefined) {
-      // Written whenever the step asks for a subscription state, not only when the boolean
-      // flips: a snoozed contact is already `subscribed = false`, so an `unsubscribe` action
-      // on one changes nothing except the snooze -- which must still be cleared, or the sweep
-      // would resubscribe someone the workflow just unsubscribed.
-      // See SNOOZE_CLEARED_ON_WRITE in ContactService.
-      updateData.subscribed = desiredSubscribed;
-      updateData.snoozedUntil = null;
-    }
-
-    if (Object.keys(updateData).length > 0) {
-      await prisma.contact.update({
-        where: {id: contact.id},
-        data: updateData,
-      });
-    }
-
-    if (hasDataUpdates) {
-      await ContactFieldService.recordKeys(execution.workflow.projectId, Object.keys(newData));
-    }
-
-    if (subscriptionChanging) {
-      const {EventService} = await import('./EventService.js');
-      await EventService.trackEvent(
-        execution.workflow.projectId,
-        desiredSubscribed ? 'contact.subscribed' : 'contact.unsubscribed',
-        contact.id,
-      );
-    }
+    // Loaded lazily: a subscription change tracks an event, which can start workflows, so this
+    // import closes a loop back into this engine (a workflow may react to a contact another
+    // workflow unsubscribed)
+    const {ContactService} = await import('./ContactService.js');
+    const updated = await ContactService.update(
+      execution.workflow.projectId,
+      contact.id,
+      {...(hasDataUpdates ? {data: updates as Prisma.JsonValue} : {}), subscribed: desiredSubscribed},
+      {dataAsGiven: true},
+    );
+    const newData =
+      updated.data && typeof updated.data === 'object' && !Array.isArray(updated.data) ? updated.data : {};
 
     return {
       updated: hasDataUpdates || subscriptionChanging,
@@ -1392,87 +1301,14 @@ export class WorkflowExecutionService {
     return renderTemplate(template, variables);
   }
 
-  /**
-   * Helper: Resolve field value from object using dot notation
-   */
-  public static resolveField(field: string, data: Record<string, unknown>): unknown {
-    // Accept the legacy "contact.data.X" format by converting to "data.X": "data" is a
-    // top-level key, not nested under "contact"
-    let normalizedField = field;
-    if (field.startsWith('contact.data.')) {
-      normalizedField = field.substring(8); // Remove "contact." prefix, leaving "data.X"
-    }
-
-    const parts = normalizedField.split('.');
-    let value: unknown = data;
-
-    for (const part of parts) {
-      if (value && typeof value === 'object' && part in value) {
-        value = (value as Record<string, unknown>)[part];
-      } else {
-        return undefined;
-      }
-    }
-
-    return value;
-  }
-
-  private static evaluateCondition(actualValue: unknown, operator: string, expectedValue: unknown): boolean {
-    switch (operator) {
-      case 'equals':
-        // equals can match null/undefined if expectedValue is also null/undefined
-        return actualValue === expectedValue;
-      case 'notEquals':
-        // Match SegmentService behavior: only match when field exists and is not equal
-        // Missing fields (undefined/null) do NOT match
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return actualValue !== expectedValue;
-      case 'contains':
-        // Return false if the value doesn't exist (undefined/null)
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return String(actualValue).includes(String(expectedValue));
-      case 'notContains':
-        // Match SegmentService behavior: only match when field exists and doesn't contain substring
-        // Missing fields (undefined/null) do NOT match
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return !String(actualValue).includes(String(expectedValue));
-      case 'greaterThan':
-        // Numeric comparisons require field to exist
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return Number(actualValue) > Number(expectedValue);
-      case 'lessThan':
-        // Numeric comparisons require field to exist
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return Number(actualValue) < Number(expectedValue);
-      case 'greaterThanOrEqual':
-        // Numeric comparisons require field to exist
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return Number(actualValue) >= Number(expectedValue);
-      case 'lessThanOrEqual':
-        // Numeric comparisons require field to exist
-        if (actualValue === undefined || actualValue === null) {
-          return false;
-        }
-        return Number(actualValue) <= Number(expectedValue);
-      case 'exists':
-        return actualValue !== undefined && actualValue !== null;
-      case 'notExists':
-        return actualValue === undefined || actualValue === null;
-      default:
-        throw new Error(`Unknown operator: ${operator}`);
-    }
+  /** Segment rules (see @plunk/shared operators.ts); the email column compares without case */
+  private static evaluateCondition(
+    field: string,
+    actualValue: unknown,
+    operator: ComparisonOperator,
+    expectedValue: unknown,
+  ): boolean {
+    return matchesCondition(actualValue, operator, expectedValue, {caseInsensitive: field === 'contact.email'});
   }
 
   private static evaluateTransitionCondition(

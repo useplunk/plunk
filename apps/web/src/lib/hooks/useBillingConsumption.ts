@@ -5,11 +5,6 @@ export interface BillingPeriod {
   end: string;
 }
 
-export interface UsageRecord {
-  period: BillingPeriod;
-  totalUsage: number;
-}
-
 export interface UpcomingInvoice {
   amountDue: number;
   currency: string;
@@ -30,7 +25,6 @@ export interface BillingConsumptionData {
   period: BillingPeriod;
   usage: {
     total: number;
-    records: UsageRecord[];
   };
   credits: AccountCredits | null;
   upcomingInvoice: UpcomingInvoice | null;
