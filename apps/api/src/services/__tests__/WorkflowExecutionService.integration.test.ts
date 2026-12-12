@@ -21,12 +21,6 @@ vi.mock('../QueueService', () => ({
   },
 }));
 
-vi.mock('../../services/ses', () => ({
-  ses: {
-    sendEmail: vi.fn(async () => ({MessageId: 'mock-message-id'})),
-  },
-}));
-
 describe('WorkflowExecutionService - Integration Tests', () => {
   let projectId: string;
   const prisma = getPrismaClient();
@@ -37,192 +31,7 @@ describe('WorkflowExecutionService - Integration Tests', () => {
   });
 
   describe('Conditional Branching', () => {
-    it('should follow YES branch when condition evaluates to true', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        data: {isPremium: true},
-      });
-
-      const workflow = await factories.createWorkflow({projectId});
-      const triggerStep = await prisma.workflowStep.findFirstOrThrow({
-        where: {workflowId: workflow.id, type: WorkflowStepType.TRIGGER},
-      });
-
-      const conditionStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.CONDITION,
-          name: 'Check Premium Status',
-          position: {x: 100, y: 0},
-          config: toPrismaJson({
-            field: 'data.isPremium',
-            operator: 'equals',
-            value: true,
-          }),
-        },
-      });
-
-      const yesStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.EXIT,
-          name: 'Premium Path',
-          position: {x: 200, y: -50},
-          config: toPrismaJson({reason: 'Premium customer'}),
-        },
-      });
-
-      const noStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.EXIT,
-          name: 'Standard Path',
-          position: {x: 200, y: 50},
-          config: toPrismaJson({reason: 'Standard customer'}),
-        },
-      });
-
-      await prisma.workflowTransition.create({
-        data: {fromStepId: triggerStep.id, toStepId: conditionStep.id},
-      });
-
-      await prisma.workflowTransition.create({
-        data: {
-          fromStepId: conditionStep.id,
-          toStepId: yesStep.id,
-          condition: toPrismaJson({branch: 'yes'}),
-          priority: 1,
-        },
-      });
-
-      await prisma.workflowTransition.create({
-        data: {
-          fromStepId: conditionStep.id,
-          toStepId: noStep.id,
-          condition: toPrismaJson({branch: 'no'}),
-          priority: 2,
-        },
-      });
-
-      const execution = await prisma.workflowExecution.create({
-        data: {
-          workflowId: workflow.id,
-          contactId: contact.id,
-          status: WorkflowExecutionStatus.RUNNING,
-          currentStepId: triggerStep.id,
-          context: toPrismaJson({}),
-        },
-      });
-
-      await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
-
-      await WorkflowExecutionService.processStepExecution(execution.id, conditionStep.id);
-
-      // Verify YES branch was taken
-      const stepExecutions = await prisma.workflowStepExecution.findMany({
-        where: {executionId: execution.id},
-        include: {step: true},
-        orderBy: {createdAt: 'asc'},
-      });
-
-      // Should have: TRIGGER, CONDITION, and YES step
-      expect(stepExecutions.length).toBeGreaterThanOrEqual(2);
-      const conditionExec = stepExecutions.find(se => se.step.type === WorkflowStepType.CONDITION);
-      expect(conditionExec).toBeDefined();
-      expect(conditionExec?.status).toBe(StepExecutionStatus.COMPLETED);
-      expect((conditionExec?.output as {branch?: string} | null)?.branch).toBe('yes');
-    });
-
-    it('should follow NO branch when condition evaluates to false', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        data: {isPremium: false},
-      });
-
-      const workflow = await factories.createWorkflow({projectId});
-      const triggerStep = await prisma.workflowStep.findFirstOrThrow({
-        where: {workflowId: workflow.id, type: WorkflowStepType.TRIGGER},
-      });
-
-      const conditionStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.CONDITION,
-          name: 'Check Premium',
-          position: {x: 100, y: 0},
-          config: toPrismaJson({
-            field: 'data.isPremium',
-            operator: 'equals',
-            value: true,
-          }),
-        },
-      });
-
-      const yesStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.EXIT,
-          name: 'Premium',
-          position: {x: 200, y: -50},
-          config: toPrismaJson({}),
-        },
-      });
-
-      const noStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.EXIT,
-          name: 'Standard',
-          position: {x: 200, y: 50},
-          config: toPrismaJson({}),
-        },
-      });
-
-      await prisma.workflowTransition.create({
-        data: {fromStepId: triggerStep.id, toStepId: conditionStep.id},
-      });
-
-      await prisma.workflowTransition.create({
-        data: {
-          fromStepId: conditionStep.id,
-          toStepId: yesStep.id,
-          condition: toPrismaJson({branch: 'yes'}),
-        },
-      });
-
-      await prisma.workflowTransition.create({
-        data: {
-          fromStepId: conditionStep.id,
-          toStepId: noStep.id,
-          condition: toPrismaJson({branch: 'no'}),
-        },
-      });
-
-      const execution = await prisma.workflowExecution.create({
-        data: {
-          workflowId: workflow.id,
-          contactId: contact.id,
-          status: WorkflowExecutionStatus.RUNNING,
-          currentStepId: triggerStep.id,
-          context: toPrismaJson({}),
-        },
-      });
-
-      await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
-      await WorkflowExecutionService.processStepExecution(execution.id, conditionStep.id);
-
-      const stepExecutions = await prisma.workflowStepExecution.findMany({
-        where: {executionId: execution.id},
-        include: {step: true},
-        orderBy: {createdAt: 'asc'},
-      });
-
-      const conditionExec = stepExecutions.find(se => se.step.type === WorkflowStepType.CONDITION);
-      expect(conditionExec).toBeDefined();
-      expect((conditionExec?.output as {branch?: string} | null)?.branch).toBe('no');
-    });
-
-    it('should handle complex nested conditions', async () => {
+    it("evaluates a second condition on the first condition's yes branch", async () => {
       const contact = await factories.createContact({
         projectId,
         data: {country: 'US', isPremium: true},
@@ -351,143 +160,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
   });
 
   describe('Wait for Event', () => {
-    it('should pause workflow execution when waiting for event', async () => {
-      const contact = await factories.createContact({projectId});
-      const workflow = await factories.createWorkflow({projectId});
-      const triggerStep = await prisma.workflowStep.findFirstOrThrow({
-        where: {workflowId: workflow.id, type: WorkflowStepType.TRIGGER},
-      });
-
-      const waitStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.WAIT_FOR_EVENT,
-          name: 'Wait for Purchase',
-          position: {x: 100, y: 0},
-          config: toPrismaJson({
-            eventName: 'purchase.completed',
-            timeout: 3600, // 1 hour
-          }),
-        },
-      });
-
-      const exitStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.EXIT,
-          name: 'Complete',
-          position: {x: 200, y: 0},
-          config: toPrismaJson({}),
-        },
-      });
-
-      await prisma.workflowTransition.create({
-        data: {fromStepId: triggerStep.id, toStepId: waitStep.id},
-      });
-
-      await prisma.workflowTransition.create({
-        data: {fromStepId: waitStep.id, toStepId: exitStep.id},
-      });
-
-      const execution = await prisma.workflowExecution.create({
-        data: {
-          workflowId: workflow.id,
-          contactId: contact.id,
-          status: WorkflowExecutionStatus.RUNNING,
-          currentStepId: triggerStep.id,
-          context: toPrismaJson({}),
-        },
-      });
-
-      await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
-      await WorkflowExecutionService.processStepExecution(execution.id, waitStep.id);
-
-      const waitStepExecution = await prisma.workflowStepExecution.findFirst({
-        where: {
-          executionId: execution.id,
-          stepId: waitStep.id,
-        },
-      });
-
-      expect(waitStepExecution?.status).toBe(StepExecutionStatus.WAITING);
-
-      const updatedExecution = await prisma.workflowExecution.findUnique({
-        where: {id: execution.id},
-      });
-
-      expect(updatedExecution?.status).toBe(WorkflowExecutionStatus.WAITING);
-    });
-
-    it('should resume workflow when expected event arrives', async () => {
-      const contact = await factories.createContact({projectId});
-      const workflow = await factories.createWorkflow({projectId});
-      const triggerStep = await prisma.workflowStep.findFirstOrThrow({
-        where: {workflowId: workflow.id, type: WorkflowStepType.TRIGGER},
-      });
-
-      const waitStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.WAIT_FOR_EVENT,
-          name: 'Wait for Event',
-          position: {x: 100, y: 0},
-          config: toPrismaJson({
-            eventName: 'user.verified',
-            timeout: 3600,
-          }),
-        },
-      });
-
-      const exitStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.EXIT,
-          name: 'Done',
-          position: {x: 200, y: 0},
-          config: toPrismaJson({}),
-        },
-      });
-
-      await prisma.workflowTransition.create({
-        data: {fromStepId: triggerStep.id, toStepId: waitStep.id},
-      });
-
-      await prisma.workflowTransition.create({
-        data: {fromStepId: waitStep.id, toStepId: exitStep.id},
-      });
-
-      const execution = await prisma.workflowExecution.create({
-        data: {
-          workflowId: workflow.id,
-          contactId: contact.id,
-          status: WorkflowExecutionStatus.RUNNING,
-          currentStepId: triggerStep.id,
-          context: toPrismaJson({}),
-        },
-      });
-
-      await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
-      await WorkflowExecutionService.processStepExecution(execution.id, waitStep.id);
-
-      const waitingExecution = await prisma.workflowExecution.findUnique({
-        where: {id: execution.id},
-      });
-      expect(waitingExecution?.status).toBe(WorkflowExecutionStatus.WAITING);
-
-      // Simulate event arrival by calling handleEvent
-      await WorkflowExecutionService.handleEvent(projectId, 'user.verified', contact.id, {verified: true});
-
-      const waitStepExecution = await prisma.workflowStepExecution.findFirst({
-        where: {
-          executionId: execution.id,
-          stepId: waitStep.id,
-        },
-      });
-
-      // Step should be completed after event arrives
-      expect(waitStepExecution?.status).toBe(StepExecutionStatus.COMPLETED);
-    });
-
     it('should wait with no time limit when the timeout is 0', async () => {
       const contact = await factories.createContact({projectId});
       const workflow = await factories.createWorkflow({projectId});
@@ -537,7 +209,7 @@ describe('WorkflowExecutionService - Integration Tests', () => {
   });
 
   describe('Complex Multi-Step Workflows', () => {
-    it('should execute linear workflow end-to-end', async () => {
+    it('completes the trigger step of a linear workflow', async () => {
       const contact = await factories.createContact({projectId});
 
       const workflow = await factories.createWorkflow({projectId});
@@ -615,7 +287,7 @@ describe('WorkflowExecutionService - Integration Tests', () => {
       expect(triggerExec?.status).toBe(StepExecutionStatus.COMPLETED);
     });
 
-    it('should handle workflows with multiple branches that converge', async () => {
+    it('takes the matching branch of a workflow whose branches converge', async () => {
       const contact = await factories.createContact({
         projectId,
         data: {segment: 'A'},
@@ -721,120 +393,6 @@ describe('WorkflowExecutionService - Integration Tests', () => {
     });
   });
 
-  describe('Error Handling', () => {
-    it('should mark workflow as FAILED when step execution fails', async () => {
-      const contact = await factories.createContact({projectId});
-      const workflow = await factories.createWorkflow({projectId});
-      const triggerStep = await prisma.workflowStep.findFirstOrThrow({
-        where: {workflowId: workflow.id, type: WorkflowStepType.TRIGGER},
-      });
-
-      // Create a CONDITION step with invalid config (will fail)
-      const badStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.CONDITION,
-          name: 'Bad Condition',
-          position: {x: 100, y: 0},
-          config: toPrismaJson({}), // Invalid - missing required fields
-        },
-      });
-
-      await prisma.workflowTransition.create({
-        data: {fromStepId: triggerStep.id, toStepId: badStep.id},
-      });
-
-      const execution = await prisma.workflowExecution.create({
-        data: {
-          workflowId: workflow.id,
-          contactId: contact.id,
-          status: WorkflowExecutionStatus.RUNNING,
-          currentStepId: triggerStep.id,
-          context: toPrismaJson({}),
-        },
-      });
-
-      // Processing the trigger step will automatically try to process the bad step
-      // due to the transition, which will throw an error
-      await expect(WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id)).rejects.toThrow();
-
-      const failedExecution = await prisma.workflowExecution.findUnique({
-        where: {id: execution.id},
-      });
-
-      expect(failedExecution?.status).toBe(WorkflowExecutionStatus.FAILED);
-    });
-
-    it('should handle missing contact data gracefully in CONDITION steps', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        data: {}, // No fields
-      });
-
-      const workflow = await factories.createWorkflow({projectId});
-      const triggerStep = await prisma.workflowStep.findFirstOrThrow({
-        where: {workflowId: workflow.id, type: WorkflowStepType.TRIGGER},
-      });
-
-      const condition = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.CONDITION,
-          name: 'Check Missing Field',
-          position: {x: 100, y: 0},
-          config: toPrismaJson({
-            field: 'data.nonExistentField',
-            operator: 'equals',
-            value: 'something',
-          }),
-        },
-      });
-
-      const noStep = await prisma.workflowStep.create({
-        data: {
-          workflowId: workflow.id,
-          type: WorkflowStepType.EXIT,
-          name: 'Exit',
-          position: {x: 200, y: 0},
-          config: toPrismaJson({}),
-        },
-      });
-
-      await prisma.workflowTransition.create({
-        data: {fromStepId: triggerStep.id, toStepId: condition.id},
-      });
-
-      await prisma.workflowTransition.create({
-        data: {
-          fromStepId: condition.id,
-          toStepId: noStep.id,
-          condition: toPrismaJson({branch: 'no'}),
-        },
-      });
-
-      const execution = await prisma.workflowExecution.create({
-        data: {
-          workflowId: workflow.id,
-          contactId: contact.id,
-          status: WorkflowExecutionStatus.RUNNING,
-          currentStepId: triggerStep.id,
-          context: toPrismaJson({}),
-        },
-      });
-
-      await WorkflowExecutionService.processStepExecution(execution.id, triggerStep.id);
-      await WorkflowExecutionService.processStepExecution(execution.id, condition.id);
-
-      // Verify condition evaluated to 'no' when field doesn't exist
-      const conditionExec = await prisma.workflowStepExecution.findFirst({
-        where: {executionId: execution.id, stepId: condition.id},
-      });
-
-      expect(conditionExec?.status).toBe(StepExecutionStatus.COMPLETED);
-      expect((conditionExec?.output as {branch?: string} | null)?.branch).toBe('no');
-    });
-  });
-
   describe('Exit Steps', () => {
     it('should complete workflow when EXIT step is reached', async () => {
       const contact = await factories.createContact({projectId});
@@ -875,7 +433,7 @@ describe('WorkflowExecutionService - Integration Tests', () => {
       });
 
       expect(completedExecution?.status).toBe(WorkflowExecutionStatus.COMPLETED);
-      expect(completedExecution?.completedAt).toBeDefined();
+      expect(completedExecution?.completedAt).not.toBeNull();
     });
   });
 

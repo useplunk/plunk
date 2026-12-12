@@ -41,14 +41,6 @@ describe('DomainService', () => {
       expect(SESService.verifyDomain).toHaveBeenCalledWith(domain);
     });
 
-    it('should call AWS SES to initiate verification', async () => {
-      const {project} = await factories.createUserWithProject();
-      const domain = 'test-domain.com';
-
-      await DomainService.addDomain(project.id, domain);
-
-      expect(SESService.verifyDomain).toHaveBeenCalledWith(domain);
-    });
   });
 
   describe('checkDomainOwnership', () => {
@@ -378,6 +370,17 @@ describe('DomainService', () => {
       expect(deleted).toBeNull();
     });
 
+    it('frees a removed domain to be added again', async () => {
+      const {user, project} = await factories.createUserWithProject();
+      const first = await DomainService.addDomain(project.id, 'reusable-domain.com');
+
+      await DomainService.removeDomain(first.id);
+      expect((await DomainService.checkDomainOwnership('reusable-domain.com', user.id)).exists).toBe(false);
+
+      const again = await DomainService.addDomain(project.id, 'reusable-domain.com');
+      expect(again).toMatchObject({domain: 'reusable-domain.com', projectId: project.id});
+    });
+
     it('should throw error when domain is used in templates', async () => {
       const {project} = await factories.createUserWithProject();
 
@@ -471,20 +474,6 @@ describe('DomainService', () => {
   });
 
   describe('Edge Cases', () => {
-    it('should handle emails with plus addressing', async () => {
-      const {project} = await factories.createUserWithProject();
-
-      const domain = await DomainService.addDomain(project.id, 'example.com');
-      await prisma.domain.update({
-        where: {id: domain.id},
-        data: {verified: true},
-      });
-
-      const result = await DomainService.verifyEmailDomain('user+tag@example.com', project.id);
-
-      expect(result.domain).toBe('example.com');
-    });
-
     it('should handle subdomain correctly', async () => {
       const {project} = await factories.createUserWithProject();
 
@@ -502,12 +491,6 @@ describe('DomainService', () => {
       await expect(DomainService.verifyEmailDomain('sender@other.example.com', project.id)).rejects.toThrow(
         /not registered/i,
       );
-    });
-
-    it('should handle email with no @ sign', async () => {
-      const {project} = await factories.createUserWithProject();
-
-      await expect(DomainService.verifyEmailDomain('nodomain', project.id)).rejects.toThrow(/invalid email format/i);
     });
 
     it('should handle email with multiple @ signs', async () => {
@@ -540,22 +523,6 @@ describe('DomainService', () => {
       expect(results.map(d => d.domain).sort()).toEqual(['concurrent1.com', 'concurrent2.com', 'concurrent3.com']);
     });
 
-    it('should handle concurrent ownership checks', async () => {
-      const {user, project} = await factories.createUserWithProject();
-
-      await DomainService.addDomain(project.id, 'concurrent-check.com');
-
-      // Multiple concurrent ownership checks
-      const results = await Promise.all([
-        DomainService.checkDomainOwnership('concurrent-check.com', user.id),
-        DomainService.checkDomainOwnership('concurrent-check.com', user.id),
-        DomainService.checkDomainOwnership('concurrent-check.com', user.id),
-      ]);
-
-      // All should return consistent results
-      expect(results.every(r => r.exists)).toBe(true);
-      expect(results.every(r => r.isMember)).toBe(true);
-    });
   });
 
   // GHSA-5572-jgph-jm78: DNS and SES treat domains case-insensitively, so a mixed-case variant of

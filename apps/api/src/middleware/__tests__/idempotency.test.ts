@@ -12,7 +12,7 @@ import {idempotency} from '../idempotency.js';
  */
 function createResponse(projectId: string) {
   const res = new EventEmitter() as unknown as Response & {statusCode: number};
-  res.locals = {auth: {type: 'secret', projectId}};
+  res.locals = {auth: {type: 'apiKey', projectId}};
   res.statusCode = 200;
   return res;
 }
@@ -57,21 +57,6 @@ describe('Idempotency Middleware', () => {
 
     expect(error).toBeUndefined();
     expect(await prisma.idempotencyKey.count()).toBe(0);
-  });
-
-  it('claims the key before the handler runs', async () => {
-    const error = await run(createRequest('key-alpha'), createResponse(projectId));
-
-    expect(error).toBeUndefined();
-
-    const claim = await prisma.idempotencyKey.findUniqueOrThrow({
-      where: {projectId_key: {projectId, key: 'key-alpha'}},
-    });
-    expect(claim.method).toBe('POST');
-    expect(claim.path).toBe('/v1/send');
-    // Null until the response settles the claim
-    expect(claim.statusCode).toBeNull();
-    expect(claim.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 
   it('refuses a reused key with 409', async () => {

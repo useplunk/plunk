@@ -1,8 +1,10 @@
-import type {Prisma} from '@plunk/db';
+import {randomUUID} from 'node:crypto';
+
 import {beforeEach, describe, expect, it} from 'vitest';
 import {redis} from '../../database/redis';
 import {CampaignService} from '../CampaignService';
 import {Keys} from '../keys';
+import {SesEventService} from '../SesEventService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 /**
@@ -42,43 +44,36 @@ describe('CampaignService - stats counters', () => {
         body: '<p>x</p>',
         from: 'hello@plunk.test',
         sourceType: 'CAMPAIGN',
+        messageId: `ses-${randomUUID()}`,
         sentAt: new Date(),
       },
     });
   }
 
   /**
-   * One SES event as the webhook applies it: stamp the email row and mark the campaign. The
-   * sweep is left to the caller, so tests can assert on the window between the two.
+   * One SES event, through the same handler the SNS webhook uses. The sweep is left to the
+   * caller, so tests can assert on the window between the two.
    */
-  const EVENT_STAMPS: Record<string, Prisma.EmailUpdateInput> = {
-    delivered: {status: 'DELIVERED', deliveredAt: new Date()},
-    opened: {status: 'OPENED', openedAt: new Date()},
-    clicked: {status: 'CLICKED', clickedAt: new Date()},
-    bounced: {status: 'BOUNCED', bouncedAt: new Date()},
-    complained: {status: 'COMPLAINED', complainedAt: new Date()},
+  const SES_EVENTS: Record<string, Record<string, unknown>> = {
+    delivered: {eventType: 'Delivery'},
+    opened: {eventType: 'Open', open: {}},
+    clicked: {eventType: 'Click', click: {link: 'https://plunk.test/'}},
+    bounced: {eventType: 'Bounce', bounce: {bounceType: 'Permanent'}},
+    complained: {eventType: 'Complaint', complaint: {}},
   };
 
-  async function receiveEvent(emailId: string, eventType: keyof typeof EVENT_STAMPS | string) {
-    const stamp = EVENT_STAMPS[eventType];
-    if (!stamp) {
+  async function receiveEvent(emailId: string, eventType: keyof typeof SES_EVENTS | string) {
+    const event = SES_EVENTS[eventType];
+    if (!event) {
       throw new Error(`Unknown event type ${eventType}`);
     }
+    const email = await prisma.email.findUniqueOrThrow({where: {id: emailId}, include: {contact: true}});
 
-    // First-event only, exactly as the webhook guards it: a replay must not move the timestamp.
-    const email = await prisma.email.findUniqueOrThrow({where: {id: emailId}});
-    const already =
-      (eventType === 'delivered' && email.deliveredAt) ||
-      (eventType === 'opened' && email.openedAt) ||
-      (eventType === 'clicked' && email.clickedAt) ||
-      (eventType === 'bounced' && email.bouncedAt) ||
-      (eventType === 'complained' && email.complainedAt);
-
-    if (!already) {
-      await prisma.email.update({where: {id: emailId}, data: stamp});
-    }
-
-    await CampaignService.markStatsDirty(campaignId);
+    const outcome = await SesEventService.applyEvent({
+      ...event,
+      mail: {messageId: email.messageId, destination: [email.contact.email]},
+    });
+    expect(outcome).toBe('applied');
   }
 
   /**

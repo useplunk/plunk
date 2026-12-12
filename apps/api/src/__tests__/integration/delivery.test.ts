@@ -30,7 +30,7 @@ let templateId: string;
 function send(body: Record<string, unknown>): Promise<{emails: SendEmailResult[]}> {
   return new Promise((resolve, reject) => {
     const res = {
-      locals: {auth: {type: 'secret', projectId}},
+      locals: {auth: {type: 'apiKey', projectId}},
       status: () => res,
       json: (payload: {data: {emails: SendEmailResult[]}}) => resolve(payload.data),
     } as unknown as Response;

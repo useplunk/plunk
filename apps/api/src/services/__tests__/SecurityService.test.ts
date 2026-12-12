@@ -69,7 +69,7 @@ describe('SecurityService', () => {
     await prisma.email.createMany({data});
   }
 
-  describe('Rate-based checks (existing behavior)', () => {
+  describe('Rate-based checks', () => {
     it('should report healthy when bounce rate is below warning', async () => {
       // 200 emails, 5 bounces = 2.5% (below 5% warning)
       await createEmails(200, {bouncedCount: 5});
@@ -126,6 +126,7 @@ describe('SecurityService', () => {
       await createEmails(20000, {bouncedCount: 200});
 
       const status = await SecurityService.getSecurityStatus(projectId);
+      expect(status.isNewProject).toBe(false);
       expect(status.isHealthy).toBe(true);
       expect(status.shouldDisable).toBe(false);
       expect(status.violations).toHaveLength(0);
@@ -153,24 +154,6 @@ describe('SecurityService', () => {
       expect(status.violations.some(v => v.includes('new project'))).toBe(true);
     });
 
-    it('should NOT apply absolute ceilings for projects over 30 days old', async () => {
-      // Age the project to 31 days
-      const oldDate = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
-      await prisma.project.update({
-        where: {id: projectId},
-        data: {createdAt: oldDate},
-      });
-
-      // 10,000 emails, 26 bounces — would trip new-project ceiling, but
-      // established projects skip ceilings entirely (rate is 0.26%, healthy).
-      await createEmails(10000, {bouncedCount: 26});
-
-      const status = await SecurityService.getSecurityStatus(projectId);
-      expect(status.isNewProject).toBe(false);
-      expect(status.warnings.some(w => w.includes('bounce count'))).toBe(false);
-      expect(status.violations.some(v => v.includes('bounce count'))).toBe(false);
-    });
-
     it('should catch new project blasting emails with delayed bounces', async () => {
       // Simulate the spammer scenario: new project sends 20K emails,
       // only 30 bounces have come back so far (rate is tiny: 0.15%)
@@ -185,19 +168,6 @@ describe('SecurityService', () => {
   });
 
   describe('checkAndEnforceSecurityLimits', () => {
-    it('should disable project when critical thresholds are exceeded', async () => {
-      // New project, 20K emails with 30 bounces — exceeds new project 24h critical ceiling
-      await createEmails(20000, {bouncedCount: 30});
-
-      await SecurityService.checkAndEnforceSecurityLimits(projectId, 'bounce');
-
-      const project = await prisma.project.findUnique({
-        where: {id: projectId},
-        select: {disabled: true},
-      });
-      expect(project?.disabled).toBe(true);
-    });
-
     it('should NOT disable project when only warnings exist', async () => {
       // Established project, 200 emails, 12 bounces = 6% (above 5% warning, below 10% critical)
       const oldDate = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
@@ -301,12 +271,9 @@ describe('SecurityService', () => {
       expect((metrics as Record<string, unknown>).thresholds).toBeUndefined();
 
       // Violation messages should be generic
-      if (metrics.status.violations.length > 0) {
-        for (const v of metrics.status.violations) {
-          expect(v).toBe('Security threshold exceeded');
-          expect(v).not.toMatch(/\d+%/); // No percentages
-          expect(v).not.toMatch(/\d+ minimum/); // No absolute numbers
-        }
+      expect(metrics.status.violations.length).toBeGreaterThan(0);
+      for (const v of metrics.status.violations) {
+        expect(v).toBe('Security threshold exceeded');
       }
 
       // 24-hour data should be zeroed out

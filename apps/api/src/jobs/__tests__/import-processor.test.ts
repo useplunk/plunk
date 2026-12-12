@@ -1,9 +1,10 @@
+import type {ContactImportJobData} from '@plunk/types';
+import type {Job} from 'bullmq';
 import {beforeEach, describe, expect, it} from 'vitest';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
-import {ContactService} from '../../services/ContactService.js';
-import {coerceCustomValue} from '../import-processor.js';
+import {coerceCustomValue, importJob} from '../import-processor.js';
 
-describe('Contact Import - Subscription Status Preservation', () => {
+describe('contact import: the subscribed column', () => {
   let projectId: string;
   const prisma = getPrismaClient();
 
@@ -12,257 +13,71 @@ describe('Contact Import - Subscription Status Preservation', () => {
     projectId = project.id;
   });
 
-  describe('Existing contacts', () => {
-    it('should NOT change subscription status when CSV has no subscribed column for subscribed contact', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        subscribed: true,
-        email: 'existing-subscribed@example.com',
-      });
+  async function importCsv(csv: string) {
+    const job = {
+      data: {projectId, csvData: Buffer.from(csv).toString('base64'), filename: 'contacts.csv'},
+      updateProgress: async () => {},
+    } as unknown as Job<ContactImportJobData>;
+    await importJob.process(job);
+  }
 
-      expect(contact.subscribed).toBe(true);
+  const subscribedOf = async (email: string) =>
+    (await prisma.contact.findFirstOrThrow({where: {projectId, email}})).subscribed;
 
-      // Simulate import without subscribed column (undefined)
-      await ContactService.upsert(projectId, contact.email, {firstName: 'John'}, undefined);
+  it('leaves existing contacts as they were when the CSV has no subscribed column', async () => {
+    await factories.createContact({projectId, email: 'in@example.com', subscribed: true});
+    await factories.createContact({projectId, email: 'out@example.com', subscribed: false});
 
-      const updated = await prisma.contact.findUnique({
-        where: {id: contact.id},
-      });
+    await importCsv('email,firstName\nin@example.com,Ada\nout@example.com,Grace\n');
 
-      expect(updated?.subscribed).toBe(true);
-    });
-
-    it('should NOT re-subscribe unsubscribed contact when CSV has no subscribed column', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        subscribed: false,
-        email: 'existing-unsubscribed@example.com',
-      });
-
-      expect(contact.subscribed).toBe(false);
-
-      // Simulate import without subscribed column (undefined)
-      await ContactService.upsert(projectId, contact.email, {firstName: 'Jane'}, undefined);
-
-      // Verify subscription status unchanged (should NOT be re-subscribed)
-      const updated = await prisma.contact.findUnique({
-        where: {id: contact.id},
-      });
-
-      expect(updated?.subscribed).toBe(false);
-    });
-
-    it('should update subscription status when CSV explicitly has subscribed=true', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        subscribed: false,
-        email: 'import-resubscribe@example.com',
-      });
-
-      expect(contact.subscribed).toBe(false);
-
-      // Simulate import with explicit subscribed=true
-      await ContactService.upsert(projectId, contact.email, {firstName: 'John'}, true);
-
-      const updated = await prisma.contact.findUnique({
-        where: {id: contact.id},
-      });
-
-      expect(updated?.subscribed).toBe(true);
-    });
-
-    it('should update subscription status when CSV explicitly has subscribed=false', async () => {
-      const contact = await factories.createContact({
-        projectId,
-        subscribed: true,
-        email: 'import-unsubscribe@example.com',
-      });
-
-      expect(contact.subscribed).toBe(true);
-
-      // Simulate import with explicit subscribed=false
-      await ContactService.upsert(projectId, contact.email, {firstName: 'Jane'}, false);
-
-      const updated = await prisma.contact.findUnique({
-        where: {id: contact.id},
-      });
-
-      expect(updated?.subscribed).toBe(false);
-    });
+    expect([await subscribedOf('in@example.com'), await subscribedOf('out@example.com')]).toEqual([true, false]);
   });
 
-  describe('New contacts', () => {
-    it('should create new contact as subscribed when CSV has no subscribed column', async () => {
-      const newEmail = 'new-import-default@example.com';
+  it('creates new contacts as subscribed when the CSV has no subscribed column', async () => {
+    await importCsv('email\nnew@example.com\n');
 
-      // Simulate import without subscribed column (undefined)
-      const contact = await ContactService.upsert(projectId, newEmail, {firstName: 'New'}, undefined);
-
-      // New contacts should default to subscribed=true
-      expect(contact.subscribed).toBe(true);
-    });
-
-    it('should create new contact as subscribed when CSV explicitly has subscribed=true', async () => {
-      const newEmail = 'new-import-explicit-sub@example.com';
-
-      // Simulate import with explicit subscribed=true
-      const contact = await ContactService.upsert(projectId, newEmail, {firstName: 'New'}, true);
-
-      expect(contact.subscribed).toBe(true);
-    });
-
-    it('should create new contact as unsubscribed when CSV explicitly has subscribed=false', async () => {
-      const newEmail = 'new-import-explicit-unsub@example.com';
-
-      // Simulate import with explicit subscribed=false
-      const contact = await ContactService.upsert(projectId, newEmail, {firstName: 'New'}, false);
-
-      expect(contact.subscribed).toBe(false);
-    });
+    expect(await subscribedOf('new@example.com')).toBe(true);
   });
 
-  describe('CSV parsing logic', () => {
-    it('should parse "true" string as boolean true', () => {
-      const subscribedValue = 'true';
-      const lowerValue = subscribedValue.toLowerCase().trim();
-      const subscribed = lowerValue === 'true' || lowerValue === '1' || lowerValue === 'yes';
+  it.each([
+    ['true', true],
+    ['1', true],
+    ['YES', true],
+    ['false', false],
+    ['0', false],
+    ['no', false],
+  ])('reads subscribed=%s as %s, for new and existing contacts', async (value, expected) => {
+    await factories.createContact({projectId, email: 'existing@example.com', subscribed: !expected});
 
-      expect(subscribed).toBe(true);
-    });
+    await importCsv(`email,subscribed\nexisting@example.com,${value}\nnew@example.com,${value}\n`);
 
-    it('should parse "1" string as boolean true', () => {
-      const subscribedValue = '1';
-      const lowerValue = subscribedValue.toLowerCase().trim();
-      const subscribed = lowerValue === 'true' || lowerValue === '1' || lowerValue === 'yes';
-
-      expect(subscribed).toBe(true);
-    });
-
-    it('should parse "yes" string as boolean true', () => {
-      const subscribedValue = 'yes';
-      const lowerValue = subscribedValue.toLowerCase().trim();
-      const subscribed = lowerValue === 'true' || lowerValue === '1' || lowerValue === 'yes';
-
-      expect(subscribed).toBe(true);
-    });
-
-    it('should parse "false" string as boolean false', () => {
-      const subscribedValue = 'false';
-      const lowerValue = subscribedValue.toLowerCase().trim();
-      const subscribed = lowerValue === 'true' || lowerValue === '1' || lowerValue === 'yes';
-
-      expect(subscribed).toBe(false);
-    });
-
-    it('should parse "0" string as boolean false', () => {
-      const subscribedValue = '0';
-      const lowerValue = subscribedValue.toLowerCase().trim();
-      const subscribed = lowerValue === 'true' || lowerValue === '1' || lowerValue === 'yes';
-
-      expect(subscribed).toBe(false);
-    });
-
-    it('should parse "no" string as boolean false', () => {
-      const subscribedValue = 'no';
-      const lowerValue = subscribedValue.toLowerCase().trim();
-      const subscribed = lowerValue === 'true' || lowerValue === '1' || lowerValue === 'yes';
-
-      expect(subscribed).toBe(false);
-    });
-
-    it('should handle empty string as undefined', () => {
-      const subscribedValue = '';
-      let subscribed: boolean | undefined;
-
-      if (subscribedValue !== undefined && subscribedValue !== '') {
-        const lowerValue = subscribedValue.toLowerCase().trim();
-        subscribed = lowerValue === 'true' || lowerValue === '1' || lowerValue === 'yes';
-      }
-
-      expect(subscribed).toBeUndefined();
-    });
-
-    it('should handle undefined as undefined', () => {
-      const subscribedValue = undefined;
-      let subscribed: boolean | undefined;
-
-      if (subscribedValue !== undefined && subscribedValue !== '') {
-        const lowerValue = subscribedValue.toLowerCase().trim();
-        subscribed = lowerValue === 'true' || lowerValue === '1' || lowerValue === 'yes';
-      }
-
-      expect(subscribed).toBeUndefined();
-    });
+    expect([await subscribedOf('existing@example.com'), await subscribedOf('new@example.com')]).toEqual([
+      expected,
+      expected,
+    ]);
   });
 
-  describe('Data preservation', () => {
-    it('should preserve existing contact data while updating subscription', async () => {
-      // Create contact with existing data
-      const contact = await factories.createContact({
-        projectId,
-        subscribed: false,
-        email: 'preserve-data@example.com',
-        data: {
-          firstName: 'Original',
-          lastName: 'Name',
-          plan: 'pro',
-        },
-      });
+  it('leaves a contact alone when its subscribed cell is empty', async () => {
+    await factories.createContact({projectId, email: 'out@example.com', subscribed: false});
 
-      // Update only subscription via import
-      await ContactService.upsert(projectId, contact.email, {}, true);
+    await importCsv('email,subscribed\nout@example.com,\n');
 
-      const updated = await prisma.contact.findUnique({
-        where: {id: contact.id},
-      });
+    expect(await subscribedOf('out@example.com')).toBe(false);
+  });
 
-      // Subscription should be updated
-      expect(updated?.subscribed).toBe(true);
-
-      // Original data should be preserved
-      const data = updated?.data as Record<string, unknown>;
-      expect(data?.firstName).toBe('Original');
-      expect(data?.lastName).toBe('Name');
-      expect(data?.plan).toBe('pro');
+  it('merges imported fields into existing data without touching subscription', async () => {
+    const contact = await factories.createContact({
+      projectId,
+      email: 'merge@example.com',
+      subscribed: false,
+      data: {firstName: 'John', plan: 'pro'},
     });
 
-    it('should merge new data while preserving subscription', async () => {
-      // Create contact with existing data
-      const contact = await factories.createContact({
-        projectId,
-        subscribed: false,
-        email: 'merge-data@example.com',
-        data: {
-          firstName: 'John',
-          plan: 'pro',
-        },
-      });
+    await importCsv('email,lastName,company\nmerge@example.com,Doe,Acme Inc\n');
 
-      // Import new data without changing subscription
-      await ContactService.upsert(
-        projectId,
-        contact.email,
-        {
-          lastName: 'Doe',
-          company: 'Acme Inc',
-        },
-        undefined,
-      );
-
-      const updated = await prisma.contact.findUnique({
-        where: {id: contact.id},
-      });
-
-      // Subscription should be unchanged
-      expect(updated?.subscribed).toBe(false);
-
-      // Data should be merged
-      const data = updated?.data as Record<string, unknown>;
-      expect(data?.firstName).toBe('John'); // Preserved
-      expect(data?.plan).toBe('pro'); // Preserved
-      expect(data?.lastName).toBe('Doe'); // New
-      expect(data?.company).toBe('Acme Inc'); // New
-    });
+    const updated = await prisma.contact.findUniqueOrThrow({where: {id: contact.id}});
+    expect(updated.subscribed).toBe(false);
+    expect(updated.data).toMatchObject({firstName: 'John', plan: 'pro', lastname: 'Doe', company: 'Acme Inc'});
   });
 });
 

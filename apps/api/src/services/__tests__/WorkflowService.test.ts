@@ -1,55 +1,8 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {beforeEach, describe, expect, it} from 'vitest';
 import {WorkflowExecutionStatus, WorkflowStepType, WorkflowTriggerType} from '@plunk/db';
 import {WorkflowService} from '../WorkflowService';
-import {Keys} from '../keys';
+import {WorkflowTriggerService} from '../WorkflowTriggerService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
-
-// Mock Redis for caching tests - must be inline to avoid hoisting issues
-vi.mock('../../database/redis', async importOriginal => {
-  const {redisOptions} = await importOriginal<typeof import('../../database/redis')>();
-  const store = new Map<string, {value: string; expiry?: number}>();
-  return {
-    redisOptions,
-    redis: {
-      // ContactFieldService registers its Lua scripts at import
-      defineCommand: vi.fn(),
-      get: vi.fn(async (key: string) => {
-        const item = store.get(key);
-        if (!item) return null;
-        if (item.expiry && Date.now() > item.expiry) {
-          store.delete(key);
-          return null;
-        }
-        return item.value;
-      }),
-      set: vi.fn(async (key: string, value: string) => {
-        store.set(key, {value});
-        return 'OK';
-      }),
-      setex: vi.fn(async (key: string, seconds: number, value: string) => {
-        store.set(key, {value, expiry: Date.now() + seconds * 1000});
-        return 'OK';
-      }),
-      del: vi.fn(async (key: string) => {
-        store.delete(key);
-        return 1;
-      }),
-      incr: vi.fn(async (key: string) => {
-        const current = store.get(key);
-        const newValue = current ? parseInt(current.value) + 1 : 1;
-        store.set(key, {value: String(newValue)});
-        return newValue;
-      }),
-      expire: vi.fn(async (key: string, seconds: number) => {
-        const item = store.get(key);
-        if (!item) return 0;
-        store.set(key, {...item, expiry: Date.now() + seconds * 1000});
-        return 1;
-      }),
-      clear: () => store.clear(),
-    },
-  };
-});
 
 describe('WorkflowService', () => {
   let projectId: string;
@@ -58,13 +11,6 @@ describe('WorkflowService', () => {
   beforeEach(async () => {
     const {project} = await factories.createUserWithProject();
     projectId = project.id;
-  });
-
-  afterEach(async () => {
-    const {redis} = await import('../../database/redis');
-    if ('clear' in redis) {
-      (redis as unknown as {clear: () => void}).clear();
-    }
   });
 
   // ========================================
@@ -133,23 +79,6 @@ describe('WorkflowService', () => {
       ).rejects.toThrow('Event name is required');
     });
 
-    it('should invalidate cache when creating enabled workflow', async () => {
-      const {redis} = await import('../../database/redis');
-      const cacheKey = Keys.Workflow.enabled(projectId);
-
-      await redis.set(cacheKey, JSON.stringify([{id: 'old'}]));
-
-      // Create enabled workflow
-      await WorkflowService.create(projectId, {
-        name: 'Test',
-        eventName: 'test.event',
-        enabled: true,
-      });
-
-      // Cache should be invalidated
-      const cached = await redis.get(cacheKey);
-      expect(cached).toBeNull();
-    });
   });
 
   describe('get', () => {
@@ -323,22 +252,6 @@ describe('WorkflowService', () => {
       expect(updated.allowReentry).toBe(true);
     });
 
-    it('should invalidate cache when enabling workflow', async () => {
-      const {redis} = await import('../../database/redis');
-      const cacheKey = Keys.Workflow.enabled(projectId);
-
-      const workflow = await factories.createWorkflow({
-        projectId,
-        enabled: false,
-      });
-
-      await redis.set(cacheKey, JSON.stringify([]));
-
-      await WorkflowService.update(projectId, workflow.id, {enabled: true});
-
-      const cached = await redis.get(cacheKey);
-      expect(cached).toBeNull();
-    });
   });
 
   describe('delete', () => {
@@ -362,21 +275,45 @@ describe('WorkflowService', () => {
       expect(steps).toHaveLength(0);
     });
 
-    it('should invalidate cache when deleting enabled workflow', async () => {
-      const {redis} = await import('../../database/redis');
-      const cacheKey = Keys.Workflow.enabled(projectId);
+  });
 
-      const workflow = await factories.createWorkflow({
-        projectId,
-        enabled: true,
-      });
+  /**
+   * Every tracked event reads the project's enabled workflows from a cache, so each change below
+   * must reach the next event. The first event primes the cache before the change.
+   */
+  describe('the next event after a change', () => {
+    async function runsAfterEvent(workflowId: string, contactId: string) {
+      await WorkflowTriggerService.onEvent(projectId, 'cache.event', contactId, undefined);
+      return prisma.workflowExecution.count({where: {workflowId}});
+    }
 
-      await redis.set(cacheKey, JSON.stringify([{id: workflow.id}]));
+    it('starts a workflow created enabled', async () => {
+      const contact = await factories.createContact({projectId});
+      await WorkflowTriggerService.onEvent(projectId, 'cache.event', contact.id, undefined);
 
-      await WorkflowService.delete(projectId, workflow.id);
+      const workflow = await WorkflowService.create(projectId, {name: 'New', eventName: 'cache.event', enabled: true});
 
-      const cached = await redis.get(cacheKey);
-      expect(cached).toBeNull();
+      expect(await runsAfterEvent(workflow.id, contact.id)).toBe(1);
+    });
+
+    it('starts a workflow once it is enabled', async () => {
+      const contact = await factories.createContact({projectId});
+      const workflow = await WorkflowService.create(projectId, {name: 'Later', eventName: 'cache.event'});
+      expect(await runsAfterEvent(workflow.id, contact.id)).toBe(0);
+
+      await WorkflowService.update(projectId, workflow.id, {enabled: true});
+
+      expect(await runsAfterEvent(workflow.id, contact.id)).toBe(1);
+    });
+
+    it('stops starting a workflow once it is disabled', async () => {
+      const contact = await factories.createContact({projectId});
+      const workflow = await WorkflowService.create(projectId, {name: 'Off', eventName: 'cache.event', enabled: true});
+      await WorkflowTriggerService.onEvent(projectId, 'other.event', contact.id, undefined);
+
+      await WorkflowService.update(projectId, workflow.id, {enabled: false});
+
+      expect(await runsAfterEvent(workflow.id, contact.id)).toBe(0);
     });
   });
 
@@ -1277,7 +1214,7 @@ describe('WorkflowService', () => {
       const cancelled = await WorkflowService.cancelExecution(projectId, workflow.id, execution.id);
 
       expect(cancelled.status).toBe(WorkflowExecutionStatus.CANCELLED);
-      expect(cancelled.completedAt).toBeDefined();
+      expect(cancelled.completedAt).not.toBeNull();
     });
   });
 });

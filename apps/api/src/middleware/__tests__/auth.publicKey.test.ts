@@ -2,6 +2,7 @@ import type {NextFunction, Request, Response} from 'express';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ErrorCode, HttpException} from '../../exceptions/index.js';
+import {factories} from '../../../../../test/helpers';
 import {ProjectService} from '../../services/ProjectService.js';
 import {requirePublicKey} from '../auth.js';
 
@@ -38,11 +39,11 @@ describe('requirePublicKey', () => {
   });
 
   it('accepts a public key', async () => {
-    vi.spyOn(ProjectService, 'public').mockResolvedValue({id: 'project-1', disabled: false} as never);
+    const project = await factories.createProject();
 
-    const {res, next} = await run('Bearer pk_abc123');
+    const {res, next} = await run(`Bearer ${project.public}`);
 
     expect(next).toHaveBeenCalledWith();
-    expect(res.locals.auth).toEqual({type: 'apiKey', projectId: 'project-1'});
+    expect(res.locals.auth).toEqual({type: 'apiKey', projectId: project.id});
   });
 });

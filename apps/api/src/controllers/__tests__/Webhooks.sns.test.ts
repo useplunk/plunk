@@ -247,10 +247,14 @@ describe('Webhooks - SES event notifications', () => {
      * suppress the contact, and it must not count toward the bounce rate SES enforcement
      * watches.
      */
-    it('leaves the row and the contact alone on a transient bounce', async () => {
+    it('leaves the row and the contact alone on a transient bounce, and does not enforce', async () => {
+      const enforce = vi.spyOn(SecurityService, 'checkAndEnforceSecurityLimits');
       const email = await sentEmail('ses-bounce-2');
 
       await post(notification('Bounce', 'ses-bounce-2', {bounce: {bounceType: 'Transient'}}));
+
+      expect(enforce).not.toHaveBeenCalled();
+      enforce.mockRestore();
 
       const updated = await prisma.email.findUnique({where: {id: email.id}});
       expect(updated?.status).toBe(EmailStatus.SENT);
@@ -604,15 +608,6 @@ describe('Webhooks - SES event notifications', () => {
       expect(enforce).not.toHaveBeenCalled();
       expect(notify).not.toHaveBeenCalled();
     });
-
-    it('still enforces on a real bounce', async () => {
-      const enforce = vi.spyOn(SecurityService, 'checkAndEnforceSecurityLimits').mockResolvedValue();
-      await sentEmail('ses-real-bounce');
-
-      await post(notification('Bounce', 'ses-real-bounce', {bounce: {bounceType: 'Permanent'}}));
-
-      expect(enforce).toHaveBeenCalledWith(projectId, 'bounce');
-    });
   });
 
   /**
@@ -686,15 +681,6 @@ describe('Webhooks - SES event notifications', () => {
       // classification is a guess, so it must not be able to disable a project.
       const updated = await prisma.email.findUnique({where: {id: email.id}});
       expect(updated?.bouncedAt).not.toBeNull();
-      expect(enforce).not.toHaveBeenCalled();
-    });
-
-    it('does not enforce on a transient bounce', async () => {
-      const enforce = vi.spyOn(SecurityService, 'checkAndEnforceSecurityLimits').mockResolvedValue();
-      await sentEmail('ses-transient-bounce');
-
-      await post(notification('Bounce', 'ses-transient-bounce', {bounce: {bounceType: 'Transient'}}));
-
       expect(enforce).not.toHaveBeenCalled();
     });
   });

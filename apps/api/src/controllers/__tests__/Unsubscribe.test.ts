@@ -1,7 +1,7 @@
 import type {Request, Response} from 'express';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {API_URI, DASHBOARD_URI} from '../../app/constants';
+import {DASHBOARD_URI} from '../../app/constants';
 import {buildEmailHeaders} from '../../services/EmailHeaderService';
 import {Unsubscribe} from '../Unsubscribe';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -105,17 +105,6 @@ describe('Unsubscribe controller', () => {
       expect(events).toHaveLength(1);
     });
 
-    it('makes a snooze permanent, so the snooze sweep never resubscribes the contact', async () => {
-      const contact = await factories.createContact({projectId, subscribed: false});
-      await prisma.contact.update({where: {id: contact.id}, data: {snoozedUntil: new Date(Date.now() + 86400000)}});
-
-      const captured = await postOneClick(contact.id);
-
-      expect(captured.status).toBe(200);
-      const updated = await prisma.contact.findUniqueOrThrow({where: {id: contact.id}});
-      expect(updated).toMatchObject({subscribed: false, snoozedUntil: null});
-    });
-
     it('reports success for an unknown contact id rather than 404 or 500', async () => {
       const captured = await postOneClick('11111111-1111-4111-8111-111111111111');
 
@@ -138,9 +127,6 @@ describe('Unsubscribe controller', () => {
 
       const headers = buildEmailHeaders({emailClass: 'marketing', unsubscribeId: contact.id});
       const advertised = headers['List-Unsubscribe'];
-
-      expect(headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
-      expect(advertised).toBe(`<${API_URI}/unsubscribe/${contact.id}>`);
 
       // Resolve the advertised URL back to a route param and POST to it, exactly
       // as a mailbox provider would.

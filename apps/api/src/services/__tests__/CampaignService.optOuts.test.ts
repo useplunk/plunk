@@ -1,7 +1,9 @@
-import type {Prisma} from '@plunk/db';
+import {randomUUID} from 'node:crypto';
+
 import {beforeEach, describe, expect, it} from 'vitest';
 import {CampaignService} from '../CampaignService';
 import {ContactService} from '../ContactService';
+import {SesEventService} from '../SesEventService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 /**
@@ -11,9 +13,8 @@ import {factories, getPrismaClient} from '../../../../../test/helpers';
  * without recounting: `unsubscribedCount` is incremented by
  * ContactService.unsubscribe, which is the path these tests drive, while
  * `complainedCount` is recounted from the email rows by CampaignService
- * .reconcileStats. The bounce and complaint below are therefore stamped onto the
- * row the way the SES webhook stamps them — what matters here is which
- * suppressions the opt-out count excludes, not how the timestamp got there.
+ * .reconcileStats. The bounces and complaints below go through SesEventService,
+ * the handler the SNS webhook uses.
  *
  * The three ways a recipient can leave must never describe the same person twice —
  * a bounce, a complaint, and a deliberate unsubscribe each belong to exactly one
@@ -48,6 +49,7 @@ describe('CampaignService - opt-outs and complaints', () => {
         from: 'hello@plunk.test',
         sourceType: 'CAMPAIGN',
         sentAt: new Date(),
+        messageId: `ses-${randomUUID()}`,
       },
     });
 
@@ -60,26 +62,27 @@ describe('CampaignService - opt-outs and complaints', () => {
   }
 
   /**
-   * One SES event, applied the way the webhook applies it: stamp the email row, mark the
-   * campaign, then let the sweep recount it. Driving all three keeps these tests honest about
-   * where the numbers come from -- stamping the row alone would prove nothing, since the stats
-   * endpoint reads the campaign columns and never the emails. The handler itself is covered end
-   * to end in Webhooks.sns.test.ts; the sweep runs inline here instead of on its timer.
+   * One SES event through the handler the SNS webhook uses, then the sweep that recounts the
+   * campaign, run inline here instead of on its timer. The stats endpoint reads the campaign
+   * columns and never the emails, so the sweep is part of what is being tested.
    */
-  async function applyEvent(emailId: string, data: Prisma.EmailUpdateInput) {
-    const email = await prisma.email.update({where: {id: emailId}, data});
+  async function applyEvent(emailId: string, event: Record<string, unknown>) {
+    const email = await prisma.email.findUniqueOrThrow({where: {id: emailId}, include: {contact: true}});
+
+    const outcome = await SesEventService.applyEvent({
+      ...event,
+      mail: {messageId: email.messageId, destination: [email.contact.email]},
+    });
+    expect(outcome).toBe('applied');
 
     if (email.campaignId) {
-      await CampaignService.markStatsDirty(email.campaignId);
       await CampaignService.sweepDirtyStats(10);
     }
-
-    return email;
   }
 
-  const deliver = (emailId: string) => applyEvent(emailId, {status: 'DELIVERED', deliveredAt: new Date()});
-  const complain = (emailId: string) => applyEvent(emailId, {status: 'COMPLAINED', complainedAt: new Date()});
-  const bounce = (emailId: string) => applyEvent(emailId, {status: 'BOUNCED', bouncedAt: new Date()});
+  const deliver = (emailId: string) => applyEvent(emailId, {eventType: 'Delivery'});
+  const complain = (emailId: string) => applyEvent(emailId, {eventType: 'Complaint', complaint: {}});
+  const bounce = (emailId: string) => applyEvent(emailId, {eventType: 'Bounce', bounce: {bounceType: 'Permanent'}});
 
   async function storedCount() {
     const campaign = await prisma.campaign.findUnique({

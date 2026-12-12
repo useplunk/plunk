@@ -1,57 +1,10 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {beforeEach, describe, expect, it} from 'vitest';
 import {WorkflowExecutionStatus} from '@plunk/db';
 import {WorkflowThrottleSchemas} from '@plunk/shared';
 import {EventService} from '../EventService';
 import {WorkflowEntryService} from '../WorkflowEntryService';
 import {WorkflowService} from '../WorkflowService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
-
-// Mock Redis for caching tests - must be inline to avoid hoisting issues
-vi.mock('../../database/redis', async importOriginal => {
-  const {redisOptions} = await importOriginal<typeof import('../../database/redis')>();
-  const store = new Map<string, {value: string; expiry?: number}>();
-  return {
-    redisOptions,
-    redis: {
-      // ContactFieldService registers its Lua scripts at import
-      defineCommand: vi.fn(),
-      get: vi.fn(async (key: string) => {
-        const item = store.get(key);
-        if (!item) return null;
-        if (item.expiry && Date.now() > item.expiry) {
-          store.delete(key);
-          return null;
-        }
-        return item.value;
-      }),
-      set: vi.fn(async (key: string, value: string) => {
-        store.set(key, {value});
-        return 'OK';
-      }),
-      setex: vi.fn(async (key: string, seconds: number, value: string) => {
-        store.set(key, {value, expiry: Date.now() + seconds * 1000});
-        return 'OK';
-      }),
-      del: vi.fn(async (key: string) => {
-        store.delete(key);
-        return 1;
-      }),
-      incr: vi.fn(async (key: string) => {
-        const current = store.get(key);
-        const newValue = current ? parseInt(current.value) + 1 : 1;
-        store.set(key, {value: String(newValue)});
-        return newValue;
-      }),
-      expire: vi.fn(async (key: string, seconds: number) => {
-        const item = store.get(key);
-        if (!item) return 0;
-        store.set(key, {...item, expiry: Date.now() + seconds * 1000});
-        return 1;
-      }),
-      clear: () => store.clear(),
-    },
-  };
-});
 
 describe('Workflow entry throttle', () => {
   const prisma = getPrismaClient();
@@ -60,13 +13,6 @@ describe('Workflow entry throttle', () => {
   beforeEach(async () => {
     const {project} = await factories.createUserWithProject();
     projectId = project.id;
-  });
-
-  afterEach(async () => {
-    const {redis} = await import('../../database/redis');
-    if ('clear' in redis) {
-      (redis as unknown as {clear: () => void}).clear();
-    }
   });
 
   async function throttledWorkflow(throttle: {windowSeconds: number | null; key: string | null}) {
@@ -176,22 +122,28 @@ describe('Workflow entry throttle', () => {
       });
       const contact = await factories.createContact({projectId});
 
-      await EventService.trackEvent(projectId, 'org.invited', contact.id, undefined, {
-        orgId: {value: 'acme', persistent: false},
-      });
+      const invite = async (orgId: string) => {
+        await EventService.trackEvent(projectId, 'org.invited', contact.id, undefined, {
+          orgId: {value: orgId, persistent: false},
+        });
+        await finishRuns(workflow.id);
+        return prisma.workflowExecution.count({where: {workflowId: workflow.id}});
+      };
 
-      const claim = await prisma.throttleClaim.findFirstOrThrow({where: {projectId}});
-      expect(claim.key).toBe(`wf:${workflow.id}:acme`);
+      expect([await invite('acme'), await invite('acme'), await invite('globex')]).toEqual([1, 1, 2]);
     });
 
     it('reads the key from contact data', async () => {
       const {workflow, triggerId} = await throttledWorkflow({windowSeconds: 86400, key: 'data.plan'});
       const contact = await factories.createContact({projectId, data: {plan: 'pro'}});
 
-      await WorkflowEntryService.enter(workflow, contact.id, triggerId, {});
+      const pro = await WorkflowEntryService.enter(workflow, contact.id, triggerId, {});
+      await finishRuns(workflow.id);
+      const proAgain = await WorkflowEntryService.enter(workflow, contact.id, triggerId, {});
+      await prisma.contact.update({where: {id: contact.id}, data: {data: {plan: 'team'}}});
+      const team = await WorkflowEntryService.enter(workflow, contact.id, triggerId, {});
 
-      const claim = await prisma.throttleClaim.findFirstOrThrow({where: {projectId}});
-      expect(claim.key).toBe(`wf:${workflow.id}:pro`);
+      expect([pro.entered, proAgain.entered, team.entered]).toEqual([true, false, true]);
     });
 
     it('counts per contact when the key field is missing', async () => {
@@ -215,9 +167,7 @@ describe('Workflow entry throttle', () => {
       const november = await WorkflowEntryService.enter(workflow, contact.id, triggerId, {period: '2026-11'});
 
       expect([october.entered, octoberAgain.entered, november.entered]).toEqual([true, false, true]);
-      if (!octoberAgain.entered && octoberAgain.refusal.reason === 'throttled') {
-        expect(octoberAgain.refusal.nextAllowedAt).toBeNull();
-      }
+      expect(octoberAgain).toMatchObject({refusal: {reason: 'throttled', nextAllowedAt: null}});
     });
 
     it('keeps "every time" letting a contact in while an earlier run waits', async () => {

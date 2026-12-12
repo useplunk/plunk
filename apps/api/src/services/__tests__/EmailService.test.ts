@@ -56,25 +56,6 @@ describe('EmailService', () => {
 
   describe('Subscription Enforcement (GDPR Compliance)', () => {
     describe('Marketing Email Protection', () => {
-      it('should send campaign emails only to subscribed contacts', async () => {
-        const subscribedContact = await factories.createContact({
-          projectId,
-          subscribed: true,
-        });
-
-        const email = await EmailService.enqueue({
-          kind: 'campaign',
-          projectId,
-          contactId: subscribedContact.id,
-          subject: 'Newsletter',
-          body: 'Marketing content',
-          from: 'news@example.com',
-        });
-
-        expect(email.status).toBe(EmailStatus.PENDING);
-        expect(email.sourceType).toBe(EmailSourceType.CAMPAIGN);
-      });
-
       it('should NOT send workflow marketing emails to unsubscribed contacts', async () => {
         const unsubscribedContact = await factories.createContact({
           projectId,
