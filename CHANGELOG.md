@@ -1,5 +1,88 @@
 # Changelog
 
+## [0.20.0](https://github.com/useplunk/plunk/compare/v0.19.0...v0.20.0) (2026-12-12)
+
+
+### Features
+
+* **api-keys:** access templates and a lighter create dialog ([694952e](https://github.com/useplunk/plunk/commit/694952eef8d92d91c1d2916b4b8df522cd08ad58))
+* **api-keys:** aligned columns in the keys list for scanning ([aee38e2](https://github.com/useplunk/plunk/commit/aee38e268992008e099a11766130596d56f9cbcb))
+* **api-keys:** authenticate secret keys by hash ([6f7ec97](https://github.com/useplunk/plunk/commit/6f7ec97379cd7b041fc816862e96c6f331832e1b))
+* **api-keys:** check SMTP AUTH and MAIL FROM against api_keys ([44b794e](https://github.com/useplunk/plunk/commit/44b794eb739a207a8fcc70fe0d5358060bd1fb8d))
+* **api-keys:** dashboard key management, step-up prompt and reveal step ([75b506f](https://github.com/useplunk/plunk/commit/75b506f9663e15088afc46c39715266dd24282c1))
+* **api-keys:** drop projects.secret (Release B) ([e9a1451](https://github.com/useplunk/plunk/commit/e9a14517a7fede80ac55f13cdb3330d8009a326d))
+* **api-keys:** key details as permissions grid, domain tags, history timeline and actions ([f7e99fb](https://github.com/useplunk/plunk/commit/f7e99fb4a052d5bcf2eca99a3144c524d13a5400))
+* **api-keys:** key details grouped by permission level, with three facts and actions ([5e25555](https://github.com/useplunk/plunk/commit/5e255558c425e9e643ea23e1462f6e54e08a4451))
+* **api-keys:** key management endpoints, step-up and notices ([1e74d1b](https://github.com/useplunk/plunk/commit/1e74d1b1cc74e138fc7720150f62cdb16f485e4c))
+* **api-keys:** key rows like the Domains tab, details in labelled columns ([d828647](https://github.com/useplunk/plunk/commit/d828647875142980ecf8840eb5433538153086f1))
+* **api-keys:** lay the keys card out like Project settings ([857a7c0](https://github.com/useplunk/plunk/commit/857a7c00484a719dd633327e68b6de46fffd05c9))
+* **api-keys:** one grid and even spacing in the key details ([59a8537](https://github.com/useplunk/plunk/commit/59a85377ad5ced085ee08bd9eb1c1a32a6cc28fc))
+* **api-keys:** per-resource permissions and sending-domain limits ([a9b1662](https://github.com/useplunk/plunk/commit/a9b1662a6221b4edec3e7bcfbcbc880e7e1cccfe))
+* **api-keys:** plain-text values and no duplicate actions in key details ([b2d4238](https://github.com/useplunk/plunk/commit/b2d4238bff00bbd8f37a5c416355025266723a5d))
+* **api-keys:** redesign the keys table, details and dialogs ([c233d9a](https://github.com/useplunk/plunk/commit/c233d9a361d0e41f2603249a065197f4d9413203))
+* **api-keys:** shared key helpers, api_keys tables and migrations ([43bfc09](https://github.com/useplunk/plunk/commit/43bfc09bb50c7862ef211c6aa9b7e52b00abeb6f))
+* **api-keys:** tighter permissions after a route review ([1612fa8](https://github.com/useplunk/plunk/commit/1612fa8eaa94330b965a80ab1e8c8711d2ef3f8e))
+* **auth:** add Authentik login ([7aeb97b](https://github.com/useplunk/plunk/commit/7aeb97b52b2633955792369f3c4a039070c06dfa))
+* **auth:** add Authentik login ([e2c15a3](https://github.com/useplunk/plunk/commit/e2c15a3923bdf6a2d8518b00be1b4e34abc6d60e))
+* **email:** replace coloured callout boxes with notes and detail rows ([e2df363](https://github.com/useplunk/plunk/commit/e2df363d65b28cc40f7e4ab48cecbe678ecfbaa0))
+* **i18n:** add Arabic (ar) translation ([b1883df](https://github.com/useplunk/plunk/commit/b1883dfaf5422f0761f60b18381e35ecd685500a))
+* **i18n:** add Arabic (ar) translation ([7455096](https://github.com/useplunk/plunk/commit/745509674a911a64205bf34aa8805790b3dd7574))
+* **i18n:** add Turkish (tr) translation ([a4264f1](https://github.com/useplunk/plunk/commit/a4264f1bb311023a2dd82a27d17b40fa4c87dbdc))
+* **i18n:** add Turkish (tr) translation ([e5b0d1c](https://github.com/useplunk/plunk/commit/e5b0d1cf11e34949ec0085f8c5fc502aa6103aef))
+* **security:** refuse cards already used by projects disabled for abuse ([431dc68](https://github.com/useplunk/plunk/commit/431dc68dab76210d038411b51d0090d2f4558061))
+* **security:** show why emails didn't arrive on the Security tab ([351f48d](https://github.com/useplunk/plunk/commit/351f48d0031c9a8ebc7176c931893f4d801c46dd))
+* **settings:** redesign billing, domains, general and team settings ([e5e586b](https://github.com/useplunk/plunk/commit/e5e586bed641864db336bf38c292cfc96abebe4a))
+* **web:** redesign domain setup and add zone file export ([#612](https://github.com/useplunk/plunk/issues/612)) ([7087702](https://github.com/useplunk/plunk/commit/7087702fa1a2236cb1becfdfe1ad7737df83931e))
+
+
+### Bug Fixes
+
+* **activity:** exclude inbound emails from activity stats ([d260a46](https://github.com/useplunk/plunk/commit/d260a46875872693b83af9027cb6e21c43af4407))
+* **activity:** exclude inbound emails from activity stats ([40bb67b](https://github.com/useplunk/plunk/commit/40bb67b9ada596360070d0c14e6d99c05c4ec92a))
+* **api-keys:** one rule for which actions a key allows ([ce1a797](https://github.com/useplunk/plunk/commit/ce1a797ffc2cea8e02668beb3f03c2a0bef9e25b))
+* **api:** close the regressions found in verification ([407e8d8](https://github.com/useplunk/plunk/commit/407e8d805e673c133705a92e0d36a389282287fb))
+* **api:** two gaps the review of the verification fixes found ([8af914e](https://github.com/useplunk/plunk/commit/8af914e5fd2640427024837b9bf122ac0a50a8aa))
+* **email:** drop the container shadow that broke platform emails in Gmail ([8337758](https://github.com/useplunk/plunk/commit/833775847e0c96cb9743a12a18e4ce8dfecd9656))
+* **security:** compare domains case-insensitively ([37cd9d7](https://github.com/useplunk/plunk/commit/37cd9d7f676e15b02c32521a8116a5c0bda81823))
+* **security:** exclude inbound emails from bounce and complaint rates ([2eb24ac](https://github.com/useplunk/plunk/commit/2eb24ac0a2b548f097dd017ab4d0b24d3c4f0fe8))
+* **security:** exclude inbound emails from bounce and complaint rates ([45ee6c3](https://github.com/useplunk/plunk/commit/45ee6c372bdcee72d757f80c04bb045e9032d878))
+* **smtp:** relay List-* and Sender headers and inline images as sent ([0b07471](https://github.com/useplunk/plunk/commit/0b0747111f59f58516466f91b54fcbf7bdac0719))
+* **smtp:** relay List-* and Sender headers and inline images as sent ([0c00255](https://github.com/useplunk/plunk/commit/0c0025571d21f5b0c8d3e78d2661fb61c2b97ec8)), closes [#635](https://github.com/useplunk/plunk/issues/635)
+* **web:** encode search term in template selection dialog ([d4e1703](https://github.com/useplunk/plunk/commit/d4e1703886fba8d38ffdb00522c0faf5ae826186))
+* **web:** encode search term in template selection dialog ([09a6347](https://github.com/useplunk/plunk/commit/09a6347c281908eac8e3e4f19374e236d9da8a80))
+* **web:** onboarding says three DNS records ([3e89463](https://github.com/useplunk/plunk/commit/3e8946320a02934ec37072d1238e87c9633e818d))
+* **web:** sandbox the email editor preview iframes ([8cf1f68](https://github.com/useplunk/plunk/commit/8cf1f685b36076a546f72a237ef25ba269499a00))
+
+
+### Code Refactoring
+
+* **activity:** use EmailSourceType enum for inbound filter ([632752d](https://github.com/useplunk/plunk/commit/632752dde72802cf34fe53d8508c9a153f643c89))
+* **api-keys:** one function for a key's state ([53adac2](https://github.com/useplunk/plunk/commit/53adac2ce31c2ac4652f2332dccfe6ebc1eb07d4))
+* **api:** build template variables in one place ([67c1384](https://github.com/useplunk/plunk/commit/67c1384460ae3d33df3b1156525899942802b214))
+* **api:** controllers hand errors to one handler ([d01a643](https://github.com/useplunk/plunk/commit/d01a643e87123ac2dc9dc171be854cb847cc8d2d))
+* **api:** define background jobs as data ([2f1b428](https://github.com/useplunk/plunk/commit/2f1b428aa9a77bb5b7079e4b4ff4250462062dce))
+* **api:** one condition language for segments and workflows ([9e4dc58](https://github.com/useplunk/plunk/commit/9e4dc58443779df3baebb3dba0ee847a3f379c87))
+* **api:** one error contract, shared with the dashboard ([dddec04](https://github.com/useplunk/plunk/commit/dddec04687017a32702dae3c9b74b55623ac041c))
+* **api:** one guarded path for a campaign send ([5cd27e1](https://github.com/useplunk/plunk/commit/5cd27e1dbe14f535e08773177381cabcc7b3571d))
+* **api:** one owner each for sessions, accounts and sign-in ([5c07681](https://github.com/useplunk/plunk/commit/5c0768170e0e5b37525ba839b8d689e0ccd65e3c))
+* **api:** one owner for a project's disabled state ([6279c70](https://github.com/useplunk/plunk/commit/6279c70f65e8f9f456cc0c9f484fa348535fca4c))
+* **api:** one owner for Stripe, out of the controllers ([c6d696e](https://github.com/useplunk/plunk/commit/c6d696e4e6a5b051ccdcc73738a539ecc0f61b23))
+* **api:** one path for a domain's verification status ([c987ddb](https://github.com/useplunk/plunk/commit/c987ddb0367dbca04d82ebba5ccd8bef510738e6))
+* **api:** one way in and one way through the email pipeline ([f47620c](https://github.com/useplunk/plunk/commit/f47620c59ac51be670e9507cbb8c78c7a31fae5e))
+* **api:** one write path for a contact's subscription ([4fd08a4](https://github.com/useplunk/plunk/commit/4fd08a41194f967ef7125d75484d2ddf1b88a145))
+* **api:** read every environment variable through constants ([47e4948](https://github.com/useplunk/plunk/commit/47e4948921eb789f5a2ddc712f370c10b8c3e203))
+* **api:** remove duplicated key and upload rules ([f8303c7](https://github.com/useplunk/plunk/commit/f8303c73e8b1518d0b51c42d6552256a26735eab))
+* **api:** SES webhook logic out of the controller ([b964bb2](https://github.com/useplunk/plunk/commit/b964bb293ffa49b14517e17b4a711dc1e433092e))
+* **api:** split workflow triggering out of event recording ([8a5b920](https://github.com/useplunk/plunk/commit/8a5b9208ade92fda164b7845193779a50c40aea7))
+* **api:** tests that state and prove behaviour ([3e0f6db](https://github.com/useplunk/plunk/commit/3e0f6db2f9375b84a6d8208018772ac5e9e196a5))
+* **api:** untangle the API, one owner per concern ([5001a62](https://github.com/useplunk/plunk/commit/5001a62687c707290bac7b620f4276c29f23eaad))
+
+
+### Documentation
+
+* **api-keys:** access templates in the API keys page ([dd7760c](https://github.com/useplunk/plunk/commit/dd7760c6d248ae3dc90ab52d9521ee2fe629f288))
+* **api-keys:** multiple keys, permissions, domain limits and rolling ([a2a5781](https://github.com/useplunk/plunk/commit/a2a5781e65db8e7ff9a1945d4fb858443aca9ba6))
+
 ## [0.19.0](https://github.com/useplunk/plunk/compare/v0.18.0...v0.19.0) (2026-12-04)
 
 
