@@ -297,7 +297,7 @@ export class Users {
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
@@ -307,13 +307,13 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     // A subscription on the current price has nothing to change; one on an outdated price is replaced.
     const replacesSubscription = project.subscription ?? undefined;
     if (replacesSubscription && !(await needsBillingUpdate(replacesSubscription))) {
-      return res.status(400).json({error: 'Project already has a subscription'});
+      throw new HttpException(400, 'Project already has a subscription');
     }
 
     // A fresh subscription must not be a way around old debt. Send the customer to pay it
@@ -328,7 +328,7 @@ export class Users {
     // Metered pay-per-email is the only line item. Nothing is due at Checkout; the single
     // activation charge runs off-session afterwards (see CardVerificationService).
     if (!STRIPE_PRICE_EMAIL_USAGE) {
-      return res.status(500).json({error: 'Usage-based pricing not configured. Set STRIPE_PRICE_EMAIL_USAGE.'});
+      throw new HttpException(500, 'Usage-based pricing not configured. Set STRIPE_PRICE_EMAIL_USAGE.');
     }
     const lineItems = [{price: STRIPE_PRICE_EMAIL_USAGE}]; // No quantity for metered items
 
@@ -401,7 +401,7 @@ export class Users {
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
@@ -411,12 +411,12 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     // Project must have a customer ID to access billing portal
     if (!project.customer) {
-      return res.status(400).json({error: 'No customer found for this project'});
+      throw new HttpException(400, 'No customer found for this project');
     }
 
     const session = await stripe.billingPortal.sessions.create({
@@ -435,7 +435,7 @@ export class Users {
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     await MembershipService.requireAccess(auth.userId!, id);
@@ -443,7 +443,7 @@ export class Users {
     const project = await prisma.project.findUnique({where: {id}, select: {subscription: true}});
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     const required = project.subscription ? await needsBillingUpdate(project.subscription) : false;
@@ -462,7 +462,7 @@ export class Users {
     }
 
     if (!id) {
-      throw new NotFound('Project ID is required');
+      throw new BadRequest('Project ID is required');
     }
 
     await MembershipService.requireAccess(auth.userId!, id);
@@ -484,7 +484,7 @@ export class Users {
     }
 
     if (!id) {
-      throw new NotFound('Project ID is required');
+      throw new BadRequest('Project ID is required');
     }
 
     const data = BillingLimitSchemas.update.parse(req.body);
@@ -503,12 +503,12 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     // Require active subscription to set billing limits
     if (!project.subscription) {
-      return res.status(400).json({error: 'An active subscription is required to set billing limits'});
+      throw new HttpException(400, 'An active subscription is required to set billing limits');
     }
 
     await prisma.project.update({
@@ -547,7 +547,7 @@ export class Users {
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     if (!auth.userId) {
@@ -555,7 +555,7 @@ export class Users {
     }
 
     if (!id) {
-      throw new NotFound('Project ID is required');
+      throw new BadRequest('Project ID is required');
     }
 
     await MembershipService.requireAccess(auth.userId!, id);
@@ -569,11 +569,11 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     if (!project.customer || !project.subscription) {
-      return res.status(400).json({error: 'No active subscription found'});
+      throw new HttpException(400, 'No active subscription found');
     }
 
     // Get the current billing period (start of current month to now)
@@ -662,7 +662,7 @@ export class Users {
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!STRIPE_ENABLED || !stripe) {
-      return res.status(404).json({error: 'Billing is not enabled'});
+      throw new HttpException(404, 'Billing is not enabled');
     }
 
     if (!auth.userId) {
@@ -670,7 +670,7 @@ export class Users {
     }
 
     if (!id) {
-      throw new NotFound('Project ID is required');
+      throw new BadRequest('Project ID is required');
     }
 
     await MembershipService.requireAccess(auth.userId!, id);
@@ -683,11 +683,11 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     if (!project.customer) {
-      return res.status(400).json({error: 'No customer found'});
+      throw new HttpException(400, 'No customer found');
     }
 
     const invoices = await stripe.invoices.list({
@@ -740,7 +740,7 @@ export class Users {
     }
 
     if (!id) {
-      throw new NotFound('Project ID is required');
+      throw new BadRequest('Project ID is required');
     }
 
     await MembershipService.requireAccess(auth.userId!, id);
@@ -762,7 +762,7 @@ export class Users {
     }
 
     if (!id) {
-      throw new NotFound('Project ID is required');
+      throw new BadRequest('Project ID is required');
     }
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
@@ -821,7 +821,7 @@ export class Users {
     }
 
     if (!id) {
-      throw new NotFound('Project ID is required');
+      throw new BadRequest('Project ID is required');
     }
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
@@ -838,7 +838,7 @@ export class Users {
     });
 
     if (!project) {
-      throw new NotFound('Project not found');
+      throw new NotFound('project');
     }
 
     if (project.disabled) {

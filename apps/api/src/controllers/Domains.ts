@@ -3,7 +3,7 @@ import {DomainSchemas, UtilitySchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 
 import {redis} from '../database/redis.js';
-import {NotAllowed, NotFound} from '../exceptions/index.js';
+import {HttpException, NotAllowed, NotFound} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {DomainService} from '../services/DomainService.js';
@@ -96,7 +96,7 @@ export class Domains {
       return res.status(201).json(newDomain);
     } catch (error) {
       if (error instanceof Error) {
-        return res.status(400).json({error: error.message});
+        throw new HttpException(400, error.message);
       }
       throw error;
     }
@@ -115,7 +115,7 @@ export class Domains {
     const domain = await DomainService.id(id);
 
     if (!domain || domain.projectId !== auth.projectId) {
-      throw new NotFound('Domain not found');
+      throw new NotFound('domain');
     }
 
     const verificationStatus = await DomainService.checkVerification(id);
@@ -140,7 +140,7 @@ export class Domains {
     const domain = await DomainService.id(id);
 
     if (!domain || domain.projectId !== auth.projectId) {
-      throw new NotFound('Domain not found');
+      throw new NotFound('domain');
     }
 
     // Require admin role for JWT users (API keys bypass — project-scoped by design)

@@ -49,7 +49,7 @@ import {Webhooks} from './controllers/Webhooks.js';
 import {Workflows} from './controllers/Workflows.js';
 import {Config} from './controllers/Config.js';
 import {prisma} from './database/prisma.js';
-import {ErrorCode, type FieldError, HttpException, ValidationError} from './exceptions/index.js';
+import {ErrorCode, type FieldError, HttpException, toErrorResponse, ValidationError} from './exceptions/index.js';
 import * as S3Service from './services/S3Service.js';
 import {verifyConfigurationSets} from './services/SESService.js';
 import {requestIdMiddleware} from './middleware/requestId.js';
@@ -175,49 +175,20 @@ const server = new (class extends Server {
   }
 })();
 
-interface ErrorResponse {
-  success: false;
-  error: {
-    code: string; // Machine-readable error code (e.g., "VALIDATION_ERROR")
-    message: string; // Human-readable error message
-    statusCode: number; // HTTP status code
-    requestId?: string; // Request ID for tracking
-    errors?: FieldError[]; // Field-level validation errors
-    details?: Record<string, unknown>; // Additional error context
-    suggestion?: string; // Helpful suggestion for fixing the error
-  };
-  timestamp: string; // ISO timestamp
-}
-
 server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) => {
   const requestId = res.locals.requestId as string | undefined;
+  const endpoint = `${req.method} ${req.path}`;
 
-  // Handle JSON parsing errors (from express.json() middleware)
+  // JSON parsing errors (from express.json() middleware)
   if (error instanceof SyntaxError && 'body' in error) {
-    const statusCode = 400;
+    logger.warn('JSON parsing failed', {endpoint, contentType: req.get('content-type')}, res);
 
-    logger.warn(
-      'JSON parsing failed',
-      {
-        endpoint: `${req.method} ${req.path}`,
-        contentType: req.get('content-type'),
-      },
-      res,
-    );
-
-    const response: ErrorResponse = {
-      success: false,
-      error: {
-        code: ErrorCode.VALIDATION_ERROR,
-        message: 'Invalid JSON in request body',
-        statusCode,
+    return res.status(400).json(
+      toErrorResponse(400, ErrorCode.VALIDATION_ERROR, 'Invalid JSON in request body', {
         requestId,
         suggestion: 'Ensure your request body is valid JSON and Content-Type header is set to "application/json".',
-      },
-      timestamp: new Date().toISOString(),
-    };
-
-    return res.status(statusCode).json(response);
+      }),
+    );
   }
 
   if (error instanceof ZodError) {
@@ -228,9 +199,6 @@ server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) 
       received: err.code !== 'invalid_type' ? undefined : 'received' in err ? err.received : undefined,
     }));
 
-    const statusCode = 422;
-
-    // Create helpful suggestions based on common validation errors
     let suggestion = 'Please check the API documentation for the correct request format.';
     if (fieldErrors.some(e => e.code === 'invalid_type')) {
       suggestion =
@@ -241,134 +209,42 @@ server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) 
 
     logger.warn(
       'Validation failed',
-      {
-        endpoint: `${req.method} ${req.path}`,
-        fieldCount: fieldErrors.length,
-        fields: fieldErrors.map(e => e.field),
-      },
+      {endpoint, fieldCount: fieldErrors.length, fields: fieldErrors.map(e => e.field)},
       res,
     );
 
-    const response: ErrorResponse = {
-      success: false,
-      error: {
-        code: ErrorCode.VALIDATION_ERROR,
-        message: 'Request validation failed',
-        statusCode,
+    return res.status(422).json(
+      toErrorResponse(422, ErrorCode.VALIDATION_ERROR, 'Request validation failed', {
         requestId,
         errors: fieldErrors,
         suggestion,
-      },
-      timestamp: new Date().toISOString(),
-    };
-
-    return res.status(statusCode).json(response);
+      }),
+    );
   }
 
   if (error instanceof HttpException) {
-    const statusCode = error.code;
-    const errorCode = error.errorCode || ErrorCode.INTERNAL_SERVER_ERROR;
-
-    const validationError = error instanceof ValidationError ? error : null;
+    const {code: statusCode, errorCode} = error;
 
     if (statusCode >= 500) {
-      logger.error(
-        error.message,
-        error,
-        {
-          endpoint: `${req.method} ${req.path}`,
-          errorCode,
-          statusCode,
-        },
-        res,
-      );
-    } else if (statusCode >= 400) {
-      logger.warn(
-        error.message,
-        {
-          endpoint: `${req.method} ${req.path}`,
-          errorCode,
-          statusCode,
-        },
-        res,
-      );
+      logger.error(error.message, error, {endpoint, errorCode, statusCode}, res);
+    } else {
+      logger.warn(error.message, {endpoint, errorCode, statusCode}, res);
     }
 
-    let suggestion: string | undefined;
-    switch (errorCode) {
-      case ErrorCode.INVALID_API_KEY:
-        suggestion = 'Verify your API key is correct and starts with "sk_" for secret keys or "pk_" for public keys.';
-        break;
-      case ErrorCode.MISSING_AUTH:
-        suggestion = 'Include an Authorization header with format: "Authorization: Bearer YOUR_API_KEY"';
-        break;
-      case ErrorCode.FORBIDDEN:
-        suggestion =
-          'This action requires additional permissions. Check that you have access to this resource or contact support.';
-        break;
-      case ErrorCode.TEMPLATE_NOT_FOUND:
-        suggestion =
-          'Ensure the template ID is correct and belongs to your project. You can list available templates via the API.';
-        break;
-      case ErrorCode.VALIDATION_ERROR:
-        suggestion = 'Check the "errors" array for specific field-level validation issues.';
-        break;
-      case ErrorCode.RATE_LIMIT_EXCEEDED:
-        suggestion = 'You have exceeded the rate limit. Wait a moment before retrying, or upgrade your plan.';
-        break;
-      case ErrorCode.UPGRADE_REQUIRED:
-        suggestion = 'This feature requires a higher plan. Visit your dashboard to upgrade.';
-        break;
-      case ErrorCode.PROJECT_DISABLED:
-        suggestion = 'Your project has been disabled. Contact support for assistance.';
-        break;
-      case ErrorCode.IDEMPOTENCY_KEY_REUSED:
-        suggestion =
-          'This Idempotency-Key was already used, so the request was refused rather than performed twice. Generate a new key for a genuinely new request.';
-        break;
-    }
-
-    const response: ErrorResponse = {
-      success: false,
-      error: {
-        code: errorCode,
-        message: error.message,
-        statusCode,
+    return res.status(statusCode).json(
+      toErrorResponse(statusCode, errorCode, error.message, {
         requestId,
-        errors: validationError?.errors,
+        errors: error instanceof ValidationError ? error.errors : undefined,
         details: error.details,
-        suggestion,
-      },
-      timestamp: new Date().toISOString(),
-    };
-
-    return res.status(statusCode).json(response);
+      }),
+    );
   }
 
-  // Handle unexpected errors (not HttpException)
-  const statusCode = 500;
-  logger.error(
-    'Unexpected error occurred',
-    error,
-    {
-      endpoint: `${req.method} ${req.path}`,
-    },
-    res,
-  );
+  logger.error('Unexpected error occurred', error, {endpoint}, res);
 
-  const response: ErrorResponse = {
-    success: false,
-    error: {
-      code: ErrorCode.INTERNAL_SERVER_ERROR,
-      message: 'An unexpected error occurred',
-      statusCode,
-      requestId,
-      suggestion: 'This is an internal server error. Please contact support with the request ID if the issue persists.',
-    },
-    timestamp: new Date().toISOString(),
-  };
-
-  res.status(statusCode).json(response);
+  res
+    .status(500)
+    .json(toErrorResponse(500, ErrorCode.INTERNAL_SERVER_ERROR, 'An unexpected error occurred', {requestId}));
 });
 
 // Global error handlers to prevent server crashes

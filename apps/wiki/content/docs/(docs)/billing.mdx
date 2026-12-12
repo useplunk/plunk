@@ -65,7 +65,9 @@ Configure caps in **Settings → Billing → Limits**. Each category cap is inde
 
 When you exceed a per-category cap or your overall plan allowance:
 
-- **Outbound API calls** (`/v1/send`, campaign sends, workflow sends) return `402 Payment Required` with error code `BILLING_LIMIT_EXCEEDED`. Your application should handle this gracefully — typically by queuing the work or surfacing an error to the user.
+- **`/v1/send`** returns `429 Too Many Requests` with error code `BILLING_LIMIT_EXCEEDED`. Your application should handle this gracefully, typically by queuing the work or surfacing an error to the user.
+- **Campaigns**: sending or scheduling one that would go over the limit is refused with `403` and `BILLING_LIMIT_EXCEEDED`. A campaign that reaches the limit while sending stops there and is marked sent.
+- **Workflow emails** over the limit are recorded as failed.
 - **Inbound emails** are dropped silently for the affected project until the cap resets. They aren't queued or replayed.
 - Limits reset at the start of each billing period.
 

@@ -1,3 +1,6 @@
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+
 import {beforeEach, describe, expect, it} from 'vitest';
 import {ActionSchemas} from '@plunk/shared';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -327,12 +330,12 @@ describe('Actions API Integration Tests', () => {
     });
 
     it('should structure BadRequest errors', () => {
-      const error = new BadRequest('Invalid format', ErrorCode.INVALID_REQUEST_BODY, {
+      const error = new BadRequest('Invalid format', ErrorCode.BAD_REQUEST, {
         expected: 'JSON',
       });
 
       expect(error.code).toBe(400);
-      expect(error.errorCode).toBe(ErrorCode.INVALID_REQUEST_BODY);
+      expect(error.errorCode).toBe(ErrorCode.BAD_REQUEST);
       expect(error.details).toEqual({expected: 'JSON'});
     });
   });
@@ -387,47 +390,25 @@ describe('Actions API Integration Tests', () => {
     });
   });
 
-  describe('ErrorCode Enum Coverage', () => {
-    it('should have all expected error codes defined', () => {
-      const expectedCodes = [
-        // Auth (401, 403)
-        'UNAUTHORIZED',
-        'INVALID_CREDENTIALS',
-        'MISSING_AUTH',
-        'INVALID_API_KEY',
-        'FORBIDDEN',
-        'PROJECT_ACCESS_DENIED',
-        'PROJECT_DISABLED',
+  describe('Error contract', () => {
+    it('gives an error thrown without a code the general code for its status', () => {
+      expect(new HttpException(400, 'x').errorCode).toBe(ErrorCode.BAD_REQUEST);
+      expect(new HttpException(401, 'x').errorCode).toBe(ErrorCode.UNAUTHORIZED);
+      expect(new HttpException(403, 'x').errorCode).toBe(ErrorCode.FORBIDDEN);
+      expect(new HttpException(404, 'x').errorCode).toBe(ErrorCode.RESOURCE_NOT_FOUND);
+      expect(new HttpException(409, 'x').errorCode).toBe(ErrorCode.CONFLICT);
+      expect(new HttpException(429, 'x').errorCode).toBe(ErrorCode.RATE_LIMIT_EXCEEDED);
+      expect(new HttpException(500, 'x').errorCode).toBe(ErrorCode.INTERNAL_SERVER_ERROR);
+    });
 
-        // Resources (404, 409)
-        'RESOURCE_NOT_FOUND',
-        'CONTACT_NOT_FOUND',
-        'TEMPLATE_NOT_FOUND',
-        'CAMPAIGN_NOT_FOUND',
-        'WORKFLOW_NOT_FOUND',
-        'CONFLICT',
+    it('documents every error code on the errors page, and no others', () => {
+      const page = readFileSync(
+        fileURLToPath(new URL('../../../../wiki/content/docs/api-reference/errors.mdx', import.meta.url)),
+        'utf8',
+      );
+      const documented = [...page.matchAll(/^\| `([A-Z_]+)` \| \d{3} \|/gm)].map(m => m[1]).sort();
 
-        // Validation (400, 422)
-        'BAD_REQUEST',
-        'VALIDATION_ERROR',
-        'INVALID_EMAIL',
-        'INVALID_REQUEST_BODY',
-        'MISSING_REQUIRED_FIELD',
-
-        // Limits (429, 402)
-        'RATE_LIMIT_EXCEEDED',
-        'BILLING_LIMIT_EXCEEDED',
-        'UPGRADE_REQUIRED',
-
-        // Server (500+)
-        'INTERNAL_SERVER_ERROR',
-        'DATABASE_ERROR',
-        'EXTERNAL_SERVICE_ERROR',
-      ];
-
-      for (const code of expectedCodes) {
-        expect(ErrorCode[code as keyof typeof ErrorCode]).toBe(code);
-      }
+      expect(documented).toEqual(Object.values(ErrorCode).sort());
     });
   });
 

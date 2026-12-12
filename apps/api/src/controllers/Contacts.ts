@@ -117,7 +117,7 @@ export class Contacts {
     const limit = Math.min(parseInt(req.query.limit as string) || 100, 200);
 
     if (!field) {
-      return res.status(400).json({error: 'Field is required'});
+      throw new HttpException(400, 'Field is required');
     }
 
     try {
@@ -149,7 +149,7 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const contact = await ContactService.get(auth.projectId!, contactId);
@@ -169,7 +169,7 @@ export class Contacts {
     const {email, data, subscribed} = req.body;
 
     if (!email) {
-      return res.status(400).json({error: 'Email is required'});
+      throw new HttpException(400, 'Email is required');
     }
 
     // Check if contact exists before upserting
@@ -200,7 +200,7 @@ export class Contacts {
     const {email, data, subscribed} = req.body;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const contact = await ContactService.update(auth.projectId!, contactId, {email, data, subscribed});
@@ -220,7 +220,7 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     await ContactService.delete(auth.projectId!, contactId);
@@ -238,7 +238,7 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const contact = await ContactService.getById(contactId);
@@ -288,7 +288,7 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const contact = await ContactService.subscribe(contactId, {emailId: readSourceEmailId(req)});
@@ -311,7 +311,7 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const contact = await ContactService.unsubscribe(contactId, {emailId: readSourceEmailId(req)});
@@ -340,13 +340,13 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const body = ContactSchemas.snooze.safeParse(req.body);
 
     if (!body.success) {
-      return res.status(400).json({error: 'A valid snooze duration is required'});
+      throw new HttpException(400, 'A valid snooze duration is required');
     }
 
     const contact = await ContactService.snooze(contactId, body.data.duration, {
@@ -373,11 +373,11 @@ export class Contacts {
     const {emails} = req.body as {emails: string[]};
 
     if (!Array.isArray(emails) || emails.length === 0) {
-      return res.status(400).json({error: 'emails must be a non-empty array'});
+      throw new HttpException(400, 'emails must be a non-empty array');
     }
 
     if (emails.length > 500) {
-      return res.status(400).json({error: 'Maximum 500 emails per lookup'});
+      throw new HttpException(400, 'Maximum 500 emails per lookup');
     }
 
     const result = await ContactService.lookup(auth.projectId!, emails);
@@ -396,7 +396,7 @@ export class Contacts {
     const auth = res.locals.auth;
 
     if (!req.file) {
-      return res.status(400).json({error: 'CSV file is required'});
+      throw new HttpException(400, 'CSV file is required');
     }
 
     try {
@@ -430,14 +430,14 @@ export class Contacts {
     const jobId = req.params.jobId;
 
     if (!jobId) {
-      return res.status(400).json({error: 'Job ID is required'});
+      throw new HttpException(400, 'Job ID is required');
     }
 
     try {
       const status = await QueueService.getImportJobStatus(jobId, auth.projectId!);
 
       if (!status) {
-        return res.status(404).json({error: 'Import job not found'});
+        throw new HttpException(404, 'Import job not found');
       }
 
       return res.status(200).json(status);
@@ -462,7 +462,7 @@ export class Contacts {
     const field = req.params.field;
 
     if (!field) {
-      return res.status(400).json({error: 'Field is required'});
+      throw new HttpException(400, 'Field is required');
     }
 
     try {
@@ -489,7 +489,7 @@ export class Contacts {
     const field = req.params.field;
 
     if (!field) {
-      return res.status(400).json({error: 'Field is required'});
+      throw new HttpException(400, 'Field is required');
     }
 
     try {
@@ -548,14 +548,14 @@ export class Contacts {
     const jobId = req.params.jobId;
 
     if (!jobId) {
-      return res.status(400).json({error: 'Job ID is required'});
+      throw new HttpException(400, 'Job ID is required');
     }
 
     try {
       const status = await QueueService.getBulkActionJobStatus(jobId, auth.projectId!);
 
       if (!status) {
-        return res.status(404).json({error: 'Bulk action job not found'});
+        throw new HttpException(404, 'Bulk action job not found');
       }
 
       return res.status(200).json(status);

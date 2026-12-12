@@ -20,7 +20,7 @@ import {
   VERIFY_EMAIL_ON_SIGNUP,
 } from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
-import {BadRequest, NotAuthenticated, RateLimitError} from '../exceptions/index.js';
+import {BadRequest, ErrorCode, HttpException, NotAuthenticated, RateLimitError} from '../exceptions/index.js';
 import {assertTrustedOrigin, parseJwt} from '../middleware/auth.js';
 import {EmailVerificationService} from '../services/EmailVerificationService.js';
 import {Keys} from '../services/keys.js';
@@ -62,14 +62,14 @@ export class Auth {
     const {email, password, captchaToken} = AuthenticationSchemas.login.parse(req.body);
 
     if (!(await TurnstileService.verify(captchaToken))) {
-      return res.json({success: false, data: CAPTCHA_FAILED_MESSAGE});
+      throw new BadRequest(CAPTCHA_FAILED_MESSAGE);
     }
 
     // From the database, not the cache: a password changed a moment ago must be the one checked
     const user = await UserService.withPassword({email});
 
     if (!user || !(await UserService.verifyPassword(user, password))) {
-      return res.json({success: false, data: 'Incorrect email or password'});
+      throw new HttpException(401, 'Incorrect email or password', ErrorCode.INVALID_CREDENTIALS);
     }
 
     // Checked on every login, not only while TWO_FACTOR_ENABLED is on, so turning the flag off
@@ -93,7 +93,7 @@ export class Auth {
     const answer = await MfaService.answerChallenge(challenge, code);
 
     if (!answer) {
-      return res.json({success: false, data: 'That code didn’t work. Try again.'});
+      throw new HttpException(401, 'That code didn’t work. Try again.', ErrorCode.INVALID_CREDENTIALS);
     }
 
     const user = await UserService.id(answer.userId);
@@ -113,16 +113,13 @@ export class Auth {
   @CatchAsync
   public async signup(req: Request, res: Response, _next: NextFunction) {
     if (DISABLE_SIGNUPS) {
-      return res.json({
-        success: false,
-        data: 'New user signups are currently disabled',
-      });
+      throw new HttpException(403, 'New user signups are currently disabled');
     }
 
     const {email, password, captchaToken} = AuthenticationSchemas.signup.parse(req.body);
 
     if (!(await TurnstileService.verify(captchaToken))) {
-      return res.json({success: false, data: CAPTCHA_FAILED_MESSAGE});
+      throw new BadRequest(CAPTCHA_FAILED_MESSAGE);
     }
 
     // Verify email is valid and not disposable/plus-addressed (if verification enabled)
@@ -143,23 +140,11 @@ export class Auth {
 
         await NtfyService.notifyFailedSignupAttempt(email, reasons);
 
-        return res.json({
-          success: false,
-          data: 'This email address cannot be used for signup',
-        });
+        throw new BadRequest('This email address cannot be used for signup');
       }
     }
 
-    let user;
-    try {
-      user = await UserService.create({email, type: 'PASSWORD', password});
-    } catch (error) {
-      // Signups closed, or the address is taken: answered the way the signup page expects
-      if (error instanceof BadRequest) {
-        return res.json({success: false, data: error.message});
-      }
-      throw error;
-    }
+    const user = await UserService.create({email, type: 'PASSWORD', password});
 
     if (PLUNK_ENABLED) {
       await sendVerificationEmail(user);

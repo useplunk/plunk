@@ -1,5 +1,5 @@
 import type {ApiKeySchemas} from '@plunk/shared';
-import type {StepUpResult} from '@plunk/types';
+import {ErrorCode, type StepUpResult} from '@plunk/types';
 import {Button, cn, Dialog, DialogContent, IconSpinner, Label} from '@plunk/ui';
 import {ShieldCheck} from 'lucide-react';
 import {useCallback, useEffect, useId, useRef, useState} from 'react';
@@ -39,7 +39,7 @@ export function useStepUp() {
     try {
       return await action();
     } catch (error) {
-      if (!(error instanceof ApiError) || error.code !== 'STEP_UP_REQUIRED') throw error;
+      if (!(error instanceof ApiError) || error.code !== ErrorCode.STEP_UP_REQUIRED) throw error;
       await ask();
       return action();
     }

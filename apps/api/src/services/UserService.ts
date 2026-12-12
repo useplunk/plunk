@@ -8,7 +8,7 @@ import bcrypt from 'bcrypt';
 import {DISABLE_SIGNUPS, PLUNK_ENABLED, STRIPE_ENABLED, TOKEN_EXPIRY_SECONDS} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {redis, wrapRedis} from '../database/redis.js';
-import {BadRequest} from '../exceptions/index.js';
+import {BadRequest, ConflictError, HttpException} from '../exceptions/index.js';
 
 import {Keys} from './keys.js';
 import {NtfyService} from './NtfyService.js';
@@ -91,7 +91,7 @@ export class UserService {
   /**
    * Create an account. A password account confirms its address by email when this instance can
    * send one; a provider has already confirmed it.
-   * @throws BadRequest when signups are disabled or the address already has an account
+   * @throws 403 when signups are disabled, 409 when the address already has an account
    */
   public static async create(
     account:
@@ -99,11 +99,11 @@ export class UserService {
       | {email: string; type: Exclude<AuthMethod, 'PASSWORD'>},
   ): Promise<AccountUser> {
     if (DISABLE_SIGNUPS) {
-      throw new BadRequest('New user signups are currently disabled');
+      throw new HttpException(403, 'New user signups are currently disabled');
     }
 
     if (await this.email(account.email)) {
-      throw new BadRequest('That email is already associated with another user');
+      throw new ConflictError('That email is already associated with another user');
     }
 
     const user = await prisma.user.create({

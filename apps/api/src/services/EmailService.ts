@@ -164,6 +164,7 @@ export class EmailService {
       throw new HttpException(
         429,
         limitCheck.message || `Billing limit exceeded for ${sourceType.toLowerCase()} emails`,
+        ErrorCode.BILLING_LIMIT_EXCEEDED,
       );
     }
 

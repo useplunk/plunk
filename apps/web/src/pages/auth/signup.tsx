@@ -51,29 +51,21 @@ export default function Signup() {
     }
 
     try {
-      const response = await network.fetch<
-        {
-          success: boolean;
-          data: {id: string; email: string} | string;
-        },
-        typeof AuthenticationSchemas.signup
-      >('POST', '/auth/signup', {...values, captchaToken: captchaToken ?? undefined});
+      await network.fetch<{success: true; data: {id: string; email: string}}, typeof AuthenticationSchemas.signup>(
+        'POST',
+        '/auth/signup',
+        {...values, captchaToken: captchaToken ?? undefined},
+      );
 
-      if (!response.success) {
-        const errorData = typeof response.data === 'string' ? response.data : 'Something went wrong';
-        setErrorMessage(errorData);
-        // The token was spent on this attempt, so the next one needs a fresh challenge
-        turnstileRef.current?.reset();
-      } else {
-        setErrorMessage(null);
+      setErrorMessage(null);
 
-        await userMutate();
-        await projectsMutate();
+      await userMutate();
+      await projectsMutate();
 
-        await router.push('/projects/create');
-      }
+      await router.push('/projects/create');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Something went wrong');
+      // The captcha token was spent on this attempt, so the next one needs a fresh challenge
       turnstileRef.current?.reset();
     }
   }

@@ -71,7 +71,8 @@ describe('Auth', () => {
 
     const res = await login(user.email, 'anything-1');
 
-    expect(res.body).toEqual({success: false, data: 'Incorrect email or password'});
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({message: 'Incorrect email or password'});
     expect(JSON.stringify(res.body)).not.toContain(user.id);
   });
 
@@ -83,7 +84,8 @@ describe('Auth', () => {
     expect(stored.email).toBe(email);
 
     const again = await request(app).post('/auth/signup').send({email, password: 'password-123'});
-    expect(again.body).toEqual({success: false, data: 'That email is already associated with another user'});
+    expect(again.status).toBe(409);
+    expect(again.body).toEqual({message: 'That email is already associated with another user'});
     expect(signedIn(await login(email.toUpperCase(), 'password-123'))).toBe(true);
   });
 
