@@ -14,21 +14,16 @@ WORKDIR /app
 # Install curl for health checks
 RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 
-# Enable Corepack and set Yarn version
-RUN corepack enable && corepack prepare yarn@4.9.1 --activate
-
-# Copy Yarn configuration and release
-COPY .yarnrc.yml ./
-COPY .yarn/releases ./.yarn/releases
+# Enable Corepack and set pnpm version
+RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
 
 # Copy package files for dependency installation
-COPY package.json yarn.lock ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 # Copy workspace package.json files
 # Every workspace listed in the root package.json must be present here, even if
-# it is never built or run in the image: `yarn install --immutable` re-resolves
-# the whole workspace graph and fails if a manifest is missing, because the
-# lockfile it produces would differ from the committed one.
+# it is never built or run in the image: `pnpm install --frozen-lockfile`
+# fails if a workspace package that another one depends on is missing.
 COPY apps/api/package.json ./apps/api/
 COPY apps/mcp/package.json ./apps/mcp/
 COPY apps/smtp/package.json ./apps/smtp/
@@ -52,11 +47,10 @@ COPY apps/wiki/next.config.mjs ./apps/wiki/next.config.mjs
 COPY apps/wiki/tsconfig.json ./apps/wiki/tsconfig.json
 
 # Install dependencies (runs on build platform, fetches binaries for target platform)
-# Use cache mounts for Yarn cache to speed up dependency installation
-RUN --mount=type=cache,target=/root/.yarn/berry/cache,sharing=locked \
-    --mount=type=cache,target=/root/.cache/yarn,sharing=locked \
+# Use a cache mount for the pnpm store to speed up dependency installation
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
     echo "Building on $BUILDPLATFORM for $TARGETPLATFORM" && \
-    yarn install --immutable
+    pnpm install --frozen-lockfile
 
 # ============================================
 # Stage 1b: Production Dependencies for API/SMTP
@@ -67,28 +61,27 @@ ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 WORKDIR /app
 
-# Enable Corepack and set Yarn version
-RUN corepack enable && corepack prepare yarn@4.9.1 --activate
+# Enable Corepack and set pnpm version
+RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
 
-# Copy Yarn configuration
-COPY .yarnrc.yml ./
-COPY .yarn/releases ./.yarn/releases
-
-# Copy all package.json files (needed for workspace resolution)
-COPY package.json yarn.lock ./
+# Copy only the manifests API and SMTP need, see the install step below
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/
 COPY apps/smtp/package.json ./apps/smtp/
 COPY packages/db/package.json ./packages/db/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/types/package.json ./packages/types/
 COPY packages/email/package.json ./packages/email/
+COPY packages/typescript-config/package.json ./packages/typescript-config/
 
 # Install ONLY production dependencies for api, smtp, and their workspace dependencies
-# This excludes devDependencies and unneeded workspaces (web, landing, wiki, ui)
-RUN --mount=type=cache,target=/root/.yarn/berry/cache,sharing=locked \
-    --mount=type=cache,target=/root/.cache/yarn,sharing=locked \
+# This excludes devDependencies and unneeded workspaces (web, landing, wiki, ui).
+# The first install trims the lockfile to the manifests copied above, keeping its
+# versions. `--filter` does not do this: with the hoisted linker it still installs
+# the frontend dependencies and more than doubles the image.
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
     echo "Installing production dependencies for API/SMTP on $BUILDPLATFORM for $TARGETPLATFORM" && \
-    yarn workspaces focus api smtp --production
+    pnpm install --lockfile-only --no-frozen-lockfile && pnpm install --frozen-lockfile --prod
 
 # ============================================
 # Stage 2: Builder
@@ -110,15 +103,11 @@ WORKDIR /app
 # Install OpenSSL for Prisma
 RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 
-# Enable Corepack and set Yarn version
-RUN corepack enable && corepack prepare yarn@4.9.1 --activate
+# Enable Corepack and set pnpm version
+RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
 
-# Copy dependencies from deps stage
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/.yarn ./.yarn
-COPY --from=deps /app/.yarnrc.yml ./
-COPY --from=deps /app/package.json ./
-COPY --from=deps /app/yarn.lock ./
+# Copy dependencies from deps stage, including the node_modules inside each workspace
+COPY --from=deps /app ./
 
 # ============================================
 # OPTIMIZATION: Copy and build in layers for better Docker cache utilization
@@ -136,13 +125,11 @@ RUN chmod +x /usr/local/bin/generate-url-manifest.sh
 # Shared packages are dependencies for apps, so build them first.
 #
 # Note on @plunk/mcp: despite the name it lives in apps/, and no stage copies
-# apps/mcp source into the builder, so the "@plunk/*" filter below never matches
-# it. Do not "fix" this with an explicit --filter="!@plunk/mcp" — turbo errors
-# with "No package found with name" when a negative filter names a workspace
-# that is not on disk. The MCP server is an stdio binary users run via
+# apps/mcp source into the builder, but its package.json is there, so filter by
+# path below: "@plunk/*" would match it and fail. The MCP server is an stdio binary users run via
 # `npx @plunk/mcp`; it is published to npm by npm-publish.yml, not shipped here.
 COPY packages ./packages
-RUN yarn workspace @plunk/db db:generate
+RUN pnpm --filter @plunk/db db:generate
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     API_URI=${API_URI} \
     DASHBOARD_URI=${DASHBOARD_URI} \
@@ -152,7 +139,7 @@ RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
     NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
     NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
-    yarn turbo build --filter="@plunk/*"
+    pnpm turbo build --filter="./packages/*"
 
 # Step 2: Copy and build API (backend services)
 COPY apps/api ./apps/api
@@ -166,7 +153,7 @@ RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
     NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
     NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
-    yarn turbo build --filter=api --filter=smtp
+    pnpm turbo build --filter=api --filter=smtp
 
 # Step 3: Copy and build Wiki (includes API doc generation)
 COPY apps/wiki ./apps/wiki
@@ -186,9 +173,9 @@ RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
     NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
     NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
-    yarn turbo build --filter=wiki
+    pnpm turbo build --filter=wiki
 # Generate sitemap for wiki
-RUN NEXT_PUBLIC_WIKI_URI=${WIKI_URI} yarn workspace wiki sitemap
+RUN NEXT_PUBLIC_WIKI_URI=${WIKI_URI} pnpm --filter wiki sitemap
 # Generate URL replacement manifest for wiki (build-time optimization)
 RUN generate-url-manifest.sh wiki /app/apps/wiki
 
@@ -203,9 +190,9 @@ RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
     NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
     NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
-    yarn turbo build --filter=web
+    pnpm turbo build --filter=web
 # Generate sitemap for web
-RUN NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} yarn workspace web sitemap
+RUN NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} pnpm --filter web sitemap
 # Generate URL replacement manifest for web (build-time optimization)
 RUN generate-url-manifest.sh web /app/apps/web
 
@@ -220,9 +207,9 @@ RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
     NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
     NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
-    yarn turbo build --filter=landing
+    pnpm turbo build --filter=landing
 # Generate sitemap for landing
-RUN NEXT_PUBLIC_LANDING_URI=${LANDING_URI} yarn workspace landing sitemap
+RUN NEXT_PUBLIC_LANDING_URI=${LANDING_URI} pnpm --filter landing sitemap
 # Generate URL replacement manifest for landing (build-time optimization)
 RUN generate-url-manifest.sh landing /app/apps/landing
 
@@ -270,8 +257,9 @@ RUN mkdir -p /var/log/nginx /var/lib/nginx /run/nginx && \
 COPY --from=builder --chown=plunk:nodejs /app/apps/api/dist ./apps/api/dist
 COPY --from=builder --chown=plunk:nodejs /app/apps/smtp/dist ./apps/smtp/dist
 
-# Copy ONLY production dependencies for API/SMTP (excludes dev deps and frontend packages)
-COPY --from=prod-deps --chown=plunk:nodejs /app/node_modules ./node_modules
+# Copy ONLY production dependencies for API/SMTP (excludes dev deps and frontend packages),
+# including the node_modules inside each workspace
+COPY --from=prod-deps --chown=plunk:nodejs /app ./
 
 # Copy Prisma client from builder (includes generated client with correct platform binaries)
 COPY --from=builder --chown=plunk:nodejs /app/node_modules/.prisma ./node_modules/.prisma
@@ -291,11 +279,8 @@ COPY --from=builder --chown=plunk:nodejs /app/packages/types/package.json ./pack
 # Copy Prisma schema (needed for migrations at runtime)
 COPY --from=builder --chown=plunk:nodejs /app/packages/db/prisma ./packages/db/prisma
 
-# Copy root package.json and workspace config (needed for yarn workspace commands in entrypoint)
+# Copy root package.json
 COPY --from=builder --chown=plunk:nodejs /app/package.json ./
-COPY --from=prod-deps --chown=plunk:nodejs /app/.yarnrc.yml ./
-COPY --from=prod-deps --chown=plunk:nodejs /app/.yarn ./.yarn
-COPY --from=prod-deps --chown=plunk:nodejs /app/yarn.lock ./
 
 # Copy API/SMTP package.json files
 COPY --from=builder --chown=plunk:nodejs /app/apps/api/package.json ./apps/api/
