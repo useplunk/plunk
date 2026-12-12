@@ -84,7 +84,7 @@ class TestDatabase {
     // Run pending migrations against this worker's DB. `migrate deploy` is a no-op
     // when up-to-date and avoids the drift prompts that `migrate dev` does.
     try {
-      execSync('yarn workspace @plunk/db migrate:prod', {
+      execSync('pnpm --filter @plunk/db migrate:prod', {
         env: {
           ...process.env,
           DATABASE_URL: url.toString(),

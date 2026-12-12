@@ -11,9 +11,10 @@
     "clean": "rimraf node_modules .next .turbo"
   },
   "dependencies": {
-    "@plunk/db": "*",
-    "@plunk/shared": "*",
-    "@plunk/ui": "*",
+    "@plunk/db": "workspace:*",
+    "@plunk/shared": "workspace:*",
+    "@plunk/types": "workspace:*",
+    "@plunk/ui": "workspace:*",
     "@tiptap/core": "^3.31.2",
     "@tiptap/extension-color": "^3.31.2",
     "@tiptap/extension-image": "^3.31.2",
@@ -34,7 +35,8 @@
     "sonner": "^2.0.6"
   },
   "devDependencies": {
-    "@plunk/eslint-config": "*",
+    "@plunk/eslint-config": "workspace:*",
+    "@plunk/typescript-config": "workspace:*",
     "@tailwindcss/forms": "^0.5.10",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "^0.5.19",
@@ -47,9 +49,5 @@
     "postcss": "^8.5.23",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.7.2"
-  },
-  "resolutions": {
-    "@types/react": "19.2.7",
-    "@types/react-dom": "19.2.3"
   }
 }

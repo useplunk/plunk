@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 Plunk is a Turborepo monorepo containing multiple applications and shared packages for a platform service. The project
-uses Yarn workspaces with Node.js 20+ requirement.
+uses pnpm workspaces with Node.js 20+ requirement.
 
 ## Scale & Performance Requirements
 
@@ -37,27 +37,27 @@ When implementing features that query or process contacts, segments, or campaign
 
 ### Environment Setup
 
-- **Start services**: `yarn services:up` - Starts PostgreSQL, Redis, Minio, and Browserless via Docker Compose
-- **Build shared packages**: `yarn build --filter="@plunk/shared"` - Required before running apps
+- **Start services**: `pnpm services:up` - Starts PostgreSQL, Redis, Minio, and Browserless via Docker Compose
+- **Build shared packages**: `pnpm build --filter="@plunk/shared"` - Required before running apps
 
 ### Development
 
-- **Start all apps**: `yarn dev` - Starts all apps including API server and worker process
-- **Start specific app**: `yarn dev --filter="<app-name>"` (e.g., `yarn dev --filter="web"`)
-- **Start API only (server)**: `yarn workspace api dev:server` - API server without worker
-- **Start API only (worker)**: `yarn workspace api dev:worker` - Worker process only
-- **Build all**: `yarn build`
-- **Lint all**: `yarn lint`
-- **Clean all**: `yarn clean` - Removes node_modules, .turbo, and build artifacts
+- **Start all apps**: `pnpm dev` - Starts all apps including API server and worker process
+- **Start specific app**: `pnpm dev --filter="<app-name>"` (e.g., `pnpm dev --filter="web"`)
+- **Start API only (server)**: `pnpm --filter api dev:server` - API server without worker
+- **Start API only (worker)**: `pnpm --filter api dev:worker` - Worker process only
+- **Build all**: `pnpm build`
+- **Lint all**: `pnpm lint`
+- **Clean all**: `pnpm clean` - Removes node_modules, .turbo, and build artifacts
 
 **Note**: The API's `dev` script automatically runs both the server and worker process using `concurrently`. If you need
 to run them separately (e.g., for debugging), use `dev:server` and `dev:worker` individually.
 
 ### Database (Prisma)
 
-- **Generate client**: `yarn workspace @plunk/db db:generate`
-- **Run migrations (dev)**: `yarn workspace @plunk/db migrate:dev`
-- **Deploy migrations (prod)**: `yarn workspace @plunk/db migrate:prod`
+- **Generate client**: `pnpm --filter @plunk/db db:generate`
+- **Run migrations (dev)**: `pnpm --filter @plunk/db migrate:dev`
+- **Deploy migrations (prod)**: `pnpm --filter @plunk/db migrate:prod`
 
 ## Architecture
 

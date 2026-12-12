@@ -46,17 +46,17 @@ See `.env.self-host.example` in the repository root for full configuration optio
 ### Prerequisites
 
 - Node.js 20+
-- PostgreSQL database (running via `yarn services:up`)
-- Redis (running via `yarn services:up`)
+- PostgreSQL database (running via `pnpm services:up`)
+- Redis (running via `pnpm services:up`)
 
 ### Running Locally
 
 ```bash
 # Install dependencies
-yarn install
+pnpm install
 
 # Start development server (with hot reload)
-yarn workspace smtp dev
+pnpm --filter smtp dev
 ```
 
 The SMTP server will start on ports 465 and 587. For local testing without TLS certificates, it will run in plaintext

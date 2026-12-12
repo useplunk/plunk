@@ -11,14 +11,15 @@
     "clean": "rimraf node_modules dist .turbo"
   },
   "dependencies": {
-    "@plunk/db": "*",
-    "@plunk/shared": "*",
+    "@plunk/db": "workspace:*",
+    "@plunk/shared": "workspace:*",
     "dotenv": "^17.2.3",
     "mailparser": "^3.9.3",
     "signale": "^1.4.0",
     "smtp-server": "^3.18.3"
   },
   "devDependencies": {
+    "@plunk/typescript-config": "workspace:*",
     "@types/mailparser": "^3.4.4",
     "@types/node": "^24.10.0",
     "@types/signale": "^1.4.7",

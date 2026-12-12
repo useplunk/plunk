@@ -38,7 +38,7 @@ For local development without Docker:
 ### Prerequisites
 
 - Node.js 20+
-- Yarn 4.9+
+- pnpm 10 (`corepack enable` picks up the pinned version)
 - Docker & Docker Compose (for services)
 
 ### Quick Start
@@ -47,20 +47,20 @@ For local development without Docker:
 # Clone and install
 git clone <repo-url>
 cd app
-yarn install
+pnpm install
 
 # Start infrastructure services (PostgreSQL, Redis, MinIO)
-yarn services:up
+pnpm services:up
 
 # Set up environment variables
 cp .env.example .env
 # Edit .env with your configuration
 
 # Run database migrations
-yarn workspace @plunk/db migrate:dev
+pnpm --filter @plunk/db migrate:dev
 
 # Start all development servers
-yarn dev
+pnpm dev
 ```
 
 **Note**: The `dev` command starts the API server, worker process, and web apps. For production-like setup or debugging,
@@ -68,36 +68,36 @@ you can run components separately:
 
 ```bash
 # Terminal 1: API Server
-yarn workspace api dev:server
+pnpm --filter api dev:server
 
 # Terminal 2: Background Worker (required for emails)
-yarn workspace api dev:worker
+pnpm --filter api dev:worker
 
 # Terminal 3: Web Dashboard
-yarn workspace web dev
+pnpm --filter web dev
 ```
 
 ## Development Commands
 
 ### Environment Setup
 
-- **Start services**: `yarn services:up` - Starts PostgreSQL, Redis, MinIO via Docker Compose
-- **Stop services**: `yarn services:down` - Stops all infrastructure services
+- **Start services**: `pnpm services:up` - Starts PostgreSQL, Redis, MinIO via Docker Compose
+- **Stop services**: `pnpm services:down` - Stops all infrastructure services
 
 ### Development
 
-- **Start all apps**: `yarn dev` - Starts all apps including API server and worker process
-- **Start specific app**: `yarn dev --filter="<app-name>"` (e.g., `yarn dev --filter="web"`)
-- **Start API only (server)**: `yarn workspace api dev:server` - API server without worker
-- **Start API only (worker)**: `yarn workspace api dev:worker` - Worker process only
-- **Build all**: `yarn build`
-- **Lint all**: `yarn lint`
-- **Clean all**: `yarn clean` - Removes node_modules, .turbo, and build artifacts
+- **Start all apps**: `pnpm dev` - Starts all apps including API server and worker process
+- **Start specific app**: `pnpm dev --filter="<app-name>"` (e.g., `pnpm dev --filter="web"`)
+- **Start API only (server)**: `pnpm --filter api dev:server` - API server without worker
+- **Start API only (worker)**: `pnpm --filter api dev:worker` - Worker process only
+- **Build all**: `pnpm build`
+- **Lint all**: `pnpm lint`
+- **Clean all**: `pnpm clean` - Removes node_modules, .turbo, and build artifacts
 
 ### Database (Prisma)
 
-- **Generate client**: `yarn workspace @plunk/db db:generate`
-- **Run migrations (dev)**: `yarn workspace @plunk/db migrate:dev`
+- **Generate client**: `pnpm --filter @plunk/db db:generate`
+- **Run migrations (dev)**: `pnpm --filter @plunk/db migrate:dev`
 
 ## Code Standards
 

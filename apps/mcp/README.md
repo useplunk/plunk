@@ -291,8 +291,8 @@ not exist. Setting `PLUNK_PUBLIC_KEY` just makes it one request instead of two.
 ## Development
 
 ```bash
-yarn workspace @plunk/mcp build
-yarn vitest run apps/mcp
+pnpm --filter @plunk/mcp build
+pnpm vitest run apps/mcp
 
 # Explore the server interactively
 PLUNK_API_KEY=sk_… npx @modelcontextprotocol/inspector node apps/mcp/dist/index.js

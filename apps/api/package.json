@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -n \"api,worker\" -c \"blue,magenta\" \"yarn dev:server\" \"yarn dev:worker\"",
+    "dev": "concurrently -n \"api,worker\" -c \"blue,magenta\" \"pnpm dev:server\" \"pnpm dev:worker\"",
     "dev:server": "tsx watch src/app.ts",
     "dev:worker": "tsx watch src/jobs/worker.ts",
     "build": "tsc",
@@ -18,10 +18,10 @@
     "@aws-sdk/client-ses": "^3.937.0",
     "@aws-sdk/client-sts": "3.948.0",
     "@overnightjs/core": "^1.7.6",
-    "@plunk/db": "*",
-    "@plunk/email": "*",
-    "@plunk/shared": "*",
-    "@plunk/types": "*",
+    "@plunk/db": "workspace:*",
+    "@plunk/email": "workspace:*",
+    "@plunk/shared": "workspace:*",
+    "@plunk/types": "workspace:*",
     "@react-email/render": "^2.0.0",
     "@zootools/email-spell-checker": "^1.12.0",
     "bcrypt": "^6.0.0",
@@ -50,6 +50,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@plunk/typescript-config": "workspace:*",
     "@types/bcrypt": "^6.0.0",
     "@types/cookie-parser": "^1.4.7",
     "@types/cors": "^2.8.17",

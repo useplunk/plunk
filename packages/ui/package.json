@@ -6,7 +6,7 @@
     "clean": "rimraf node_modules .turbo dist"
   },
   "devDependencies": {
-    "@plunk/typescript-config": "*",
+    "@plunk/typescript-config": "workspace:*",
     "@tailwindcss/forms": "^0.5.10",
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.7",
@@ -24,9 +24,9 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@hookform/resolvers": "^3.9.1",
     "@number-flow/react": "^0.5.9",
-    "@plunk/db": "*",
-    "@plunk/shared": "*",
-    "@plunk/types": "*",
+    "@plunk/db": "workspace:*",
+    "@plunk/shared": "workspace:*",
+    "@plunk/types": "workspace:*",
     "@radix-ui/react-accordion": "^1.2.3",
     "@radix-ui/react-alert-dialog": "^1.1.2",
     "@radix-ui/react-checkbox": "^1.1.4",
