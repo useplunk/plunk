@@ -9,12 +9,12 @@ import {redis} from '../database/redis.js';
 import {HttpException, NotAuthenticated} from '../exceptions/index.js';
 import {isAuthenticated, requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {dashboardOnly, requirePermission} from '../middleware/permissions.js';
-import {requireRecentStepUp} from '../middleware/stepUp.js';
 import type {Actor} from '../services/ApiKeyService.js';
 import {ApiKeyService} from '../services/ApiKeyService.js';
 import {DeliverabilityService} from '../services/DeliverabilityService.js';
 import {Keys} from '../services/keys.js';
 import {MembershipService} from '../services/MembershipService.js';
+import {MfaService} from '../services/MfaService.js';
 import {SecurityNoticeService} from '../services/SecurityNoticeService.js';
 import {SecurityService} from '../services/SecurityService.js';
 import {UserService} from '../services/UserService.js';
@@ -194,12 +194,9 @@ export class Projects {
     const {email, role} = parseResult.data;
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
-    await requireRecentStepUp(req, auth.userId!);
+    await MfaService.requireRecentStepUp(req, auth.userId!);
 
-    const userToAdd = await prisma.user.findUnique({
-      where: {email: email.toLowerCase()},
-      select: {id: true, email: true},
-    });
+    const userToAdd = await UserService.email(email);
 
     if (!userToAdd) {
       throw new HttpException(404, 'User with this email does not have an account');
@@ -251,7 +248,7 @@ export class Projects {
 
     await MembershipService.requireAdminAccess(auth.userId!, id);
     if (role === 'ADMIN') {
-      await requireRecentStepUp(req, auth.userId!);
+      await MfaService.requireRecentStepUp(req, auth.userId!);
     }
 
     const user = await prisma.user.findUnique({
@@ -342,7 +339,7 @@ export class Projects {
 
     await MembershipService.requireAdminAccess(userId!, id);
     const input = ApiKeySchemas.create.parse(req.body);
-    await requireRecentStepUp(req, userId!);
+    await MfaService.requireRecentStepUp(req, userId!);
 
     const by = await actor(userId);
     const key = await ApiKeyService.create(id, by, input);
@@ -370,7 +367,7 @@ export class Projects {
     const current = await ApiKeyService.get(id, keyId);
     const currentScope = ApiKeyService.nextScope(current, {});
     if (isApiKeyWidening(currentScope, ApiKeyService.nextScope(current, input))) {
-      await requireRecentStepUp(req, userId!);
+      await MfaService.requireRecentStepUp(req, userId!);
     }
 
     return res.json({success: true, data: await ApiKeyService.update(id, keyId, input)});
@@ -389,7 +386,7 @@ export class Projects {
 
     await MembershipService.requireAdminAccess(userId!, id);
     const {oldKeyExpiresIn} = ApiKeySchemas.roll.parse(req.body ?? {});
-    await requireRecentStepUp(req, userId!);
+    await MfaService.requireRecentStepUp(req, userId!);
 
     const by = await actor(userId);
     const {replaced, key} = await ApiKeyService.roll(id, keyId, by, oldKeyExpiresIn);
@@ -413,7 +410,7 @@ export class Projects {
 
     await MembershipService.requireAdminAccess(userId!, id);
     const {reason} = ApiKeySchemas.revoke.parse(req.body ?? {});
-    await requireRecentStepUp(req, userId!);
+    await MfaService.requireRecentStepUp(req, userId!);
 
     const by = await actor(userId);
     const key = await ApiKeyService.revoke(id, keyId, by, reason);

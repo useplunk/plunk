@@ -1,78 +1,33 @@
 import {Controller, Get, Middleware, Post} from '@overnightjs/core';
-import {sendPlatformEmail, TwoFactorChangedEmail} from '@plunk/email';
 import {UserSchemas} from '@plunk/shared';
 import type {MfaRecoveryCodes} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
-import * as React from 'react';
 
-import {DASHBOARD_URI, LANDING_URI, TWO_FACTOR_ENABLED} from '../app/constants.js';
-import {prisma} from '../database/prisma.js';
+import {TWO_FACTOR_ENABLED} from '../app/constants.js';
 import {BadRequest, NotAuthenticated} from '../exceptions/index.js';
 import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
-import {AuthService} from '../services/AuthService.js';
 import {MfaService} from '../services/MfaService.js';
+import {UserService} from '../services/UserService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
-type TwoFactorEvent = React.ComponentProps<typeof TwoFactorChangedEmail>['event'];
-
 /**
- * The signed-in user, read from the database rather than UserService's Redis cache, because the
- * password hash is checked against it. Two-factor authentication only covers password logins:
- * Google and GitHub accounts rely on the provider's own second factor.
+ * The signed-in user with their password hash. Two-factor authentication only covers password
+ * logins: Google and GitHub accounts rely on the provider's own second factor.
  */
 async function passwordUser(userId: string) {
-  const user = await prisma.user.findUnique({where: {id: userId}});
+  const user = await UserService.withPassword({id: userId});
 
-  if (!user) {
+  if (user === undefined) {
     throw new NotAuthenticated();
   }
 
-  if (user.type !== 'PASSWORD' || !user.password) {
+  if (user === null) {
     throw new BadRequest(
       'Two-factor authentication is for accounts that sign in with a password. Turn it on with your Google or GitHub account instead.',
     );
   }
 
-  return {...user, password: user.password};
-}
-
-/**
- * Re-authentication for actions that weaken or reset 2FA: a stolen session alone must not be
- * enough. The password is checked before the code, so a wrong password never uses up a recovery code.
- */
-async function confirmIdentity(userId: string, password: string, code: string) {
-  const user = await passwordUser(userId);
-
-  if (!(await MfaService.isEnabled(user.id))) {
-    throw new BadRequest('Two-factor authentication is not turned on');
-  }
-
-  // One attempt covers the password and the code together, counted before either is checked.
-  await MfaService.reserveAttempt(user.id);
-
-  if (!(await AuthService.verifyHash(password, user.password))) {
-    throw new BadRequest('That password is incorrect');
-  }
-
-  const result = await MfaService.verifySecondFactor(user.id, code, {attemptReserved: true});
-
-  if (!result.ok) {
-    throw new BadRequest('That code didn’t work. Try the newest one.');
-  }
-
   return user;
-}
-
-function notify(email: string, event: TwoFactorEvent, subject: string) {
-  void sendPlatformEmail(
-    email,
-    subject,
-    React.createElement(TwoFactorChangedEmail, {
-      event,
-      accountUrl: `${DASHBOARD_URI}/account`,
-      landingUrl: LANDING_URI,
-    }),
-  );
 }
 
 @Controller('users/@me/mfa')
@@ -105,7 +60,7 @@ export class Mfa {
     // The correct code at the next step clears the count.
     await MfaService.reserveAttempt(user.id);
 
-    if (!(await AuthService.verifyHash(password, user.password))) {
+    if (!(await UserService.verifyPassword(user, password))) {
       throw new BadRequest('That password is incorrect');
     }
 
@@ -126,7 +81,7 @@ export class Mfa {
 
     const recoveryCodes = await MfaService.confirmTotpSetup(user.id, code);
 
-    notify(user.email, 'enabled', 'Two-factor authentication is on');
+    MfaService.notify(user, 'enabled');
 
     const response: MfaRecoveryCodes = {recoveryCodes};
     return res.json(response);
@@ -137,11 +92,12 @@ export class Mfa {
   @CatchAsync
   public async regenerateRecoveryCodes(req: Request, res: Response, _next: NextFunction) {
     const {password, code} = UserSchemas.mfaConfirm.parse(req.body);
-    const user = await confirmIdentity(res.locals.auth.userId, password, code);
+    const user = await passwordUser(res.locals.auth.userId);
+    await MfaService.confirmIdentity(user, password, code);
 
     const recoveryCodes = await MfaService.regenerateRecoveryCodes(user.id);
 
-    notify(user.email, 'recovery-codes-regenerated', 'New recovery codes were created');
+    MfaService.notify(user, 'recovery-codes-regenerated');
 
     const response: MfaRecoveryCodes = {recoveryCodes};
     return res.json(response);
@@ -153,11 +109,12 @@ export class Mfa {
   @CatchAsync
   public async disable(req: Request, res: Response, _next: NextFunction) {
     const {password, code} = UserSchemas.mfaConfirm.parse(req.body);
-    const user = await confirmIdentity(res.locals.auth.userId, password, code);
+    const user = await passwordUser(res.locals.auth.userId);
+    await MfaService.confirmIdentity(user, password, code);
 
     await MfaService.disable(user.id);
 
-    notify(user.email, 'disabled', 'Two-factor authentication is off');
+    MfaService.notify(user, 'disabled');
 
     return res.json({success: true});
   }

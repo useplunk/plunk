@@ -1,10 +1,16 @@
 import {createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, randomInt} from 'node:crypto';
 
 import type {MfaFactor} from '@plunk/db';
+import {sendPlatformEmail, TwoFactorChangedEmail} from '@plunk/email';
 import type {MfaStatus, MfaTotpSetup} from '@plunk/types';
+import type {Request} from 'express';
 import {Secret, TOTP} from 'otpauth';
+import * as React from 'react';
+import signale from 'signale';
 
 import {
+  DASHBOARD_URI,
+  LANDING_URI,
   TWO_FACTOR_ATTEMPT_LIMIT,
   TWO_FACTOR_ATTEMPT_WINDOW,
   TWO_FACTOR_ENABLED,
@@ -12,9 +18,12 @@ import {
 } from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
-import {BadRequest, RateLimitError} from '../exceptions/index.js';
+import {BadRequest, ErrorCode, HttpException, NotAuthenticated, RateLimitError} from '../exceptions/index.js';
+import {countAttempt} from '../utils/attempts.js';
 
 import {Keys} from './keys.js';
+import {SessionService} from './SessionService.js';
+import {UserService} from './UserService.js';
 
 const ISSUER = 'Plunk';
 const TOTP_PERIOD = 30;
@@ -35,6 +44,27 @@ const SECRET_FORMAT_VERSION = 'v1';
 export type MfaMethod = 'totp' | 'recovery';
 
 export type SecondFactorResult = {ok: true; method: MfaMethod} | {ok: false};
+
+type TwoFactorEvent = React.ComponentProps<typeof TwoFactorChangedEmail>['event'];
+
+const NOTICE_SUBJECTS: Record<TwoFactorEvent, string> = {
+  'enabled': 'Two-factor authentication is on',
+  'disabled': 'Two-factor authentication is off',
+  'recovery-codes-regenerated': 'New recovery codes were created',
+  'recovery-code-used': 'A recovery code was used to sign in',
+  'recovery-code-used-to-confirm': 'A recovery code was used to confirm a change',
+};
+
+/** How long a step-up answer counts for, in this session. */
+export const STEP_UP_WINDOW_SECONDS = 5 * 60;
+
+function stepUpKey(req: Request): string {
+  const session = SessionService.id(req);
+  if (!session) {
+    throw new NotAuthenticated();
+  }
+  return Keys.ApiKey.stepUp(session);
+}
 
 /**
  * Separate keys for encryption and hashing, derived from the one configured key, so neither use
@@ -259,19 +289,89 @@ export class MfaService {
   }
 
   /**
-   * Check a second-factor answer against the user's confirmed factors. A 6-digit answer is treated
-   * as an authenticator code, anything else as a recovery code. Counts towards the per-user limit;
-   * pass `attemptReserved` when the caller already reserved this attempt (see confirmIdentity).
+   * Check a second-factor answer against the user's confirmed factors, counting towards the
+   * per-user limit. A 6-digit answer is treated as an authenticator code, anything else as a
+   * recovery code.
    */
-  public static async verifySecondFactor(
-    userId: string,
-    code: string,
-    {attemptReserved = false}: {attemptReserved?: boolean} = {},
-  ): Promise<SecondFactorResult> {
-    if (!attemptReserved) {
-      await this.reserveAttempt(userId);
+  public static async verifySecondFactor(userId: string, code: string): Promise<SecondFactorResult> {
+    await this.reserveAttempt(userId);
+    return this.checkSecondFactor(userId, code);
+  }
+
+  /**
+   * Re-authentication for actions that weaken or reset 2FA: a stolen session alone must not be
+   * enough. One attempt covers the password and the code together, counted before either is
+   * checked, and the password is checked first, so a wrong password never uses up a recovery code.
+   */
+  public static async confirmIdentity(user: {id: string; password: string}, password: string, code: string) {
+    if (!(await this.isEnabled(user.id))) {
+      throw new BadRequest('Two-factor authentication is not turned on');
     }
 
+    await this.reserveAttempt(user.id);
+
+    if (!(await UserService.verifyPassword(user, password))) {
+      throw new BadRequest('That password is incorrect');
+    }
+
+    if (!(await this.checkSecondFactor(user.id, code)).ok) {
+      throw new BadRequest('That code didn’t work. Try the newest one.');
+    }
+  }
+
+  /**
+   * Tell the user their second factor changed, or that a recovery code was spent: a change they
+   * didn't make means someone else has their session or password.
+   */
+  public static notify(user: {id: string; email: string}, event: TwoFactorEvent): void {
+    void (async () => {
+      const recoveryCodesRemaining = event.startsWith('recovery-code-used')
+        ? (await this.status(user.id)).recoveryCodesRemaining
+        : undefined;
+
+      await sendPlatformEmail(
+        user.email,
+        NOTICE_SUBJECTS[event],
+        React.createElement(TwoFactorChangedEmail, {
+          event,
+          recoveryCodesRemaining,
+          accountUrl: `${DASHBOARD_URI}/account`,
+          landingUrl: LANDING_URI,
+        }),
+      );
+    })().catch(error => signale.error('[MFA] Failed to send a two-factor notice:', error));
+  }
+
+  /**
+   * Throw 403 STEP_UP_REQUIRED unless this session answered a code in the last five minutes, for
+   * actions that hand out access: creating, rolling and revoking API keys, widening one, and
+   * adding or promoting team members. Without it a stolen session could add a no-2FA account as
+   * admin and mint keys from there. Passes for users without 2FA (there is nothing to ask for).
+   *
+   * The window means an incident (revoking several keys) doesn't need a fresh code per action; a
+   * code can't be reused within its 30 seconds anyway. It is tied to the session, so another
+   * session doesn't inherit it. Call it after the admin check, so members are not asked for a
+   * code for something they can't do anyway.
+   */
+  public static async requireRecentStepUp(req: Request, userId: string): Promise<void> {
+    if (!(await this.isEnabled(userId))) {
+      return;
+    }
+
+    if ((await redis.exists(stepUpKey(req))) === 1) {
+      return;
+    }
+
+    throw new HttpException(403, 'Enter a code from your authenticator app to continue.', ErrorCode.STEP_UP_REQUIRED);
+  }
+
+  /** Open the step-up window for this session, after a correct code. */
+  public static async recordStepUp(req: Request): Promise<Date> {
+    await redis.set(stepUpKey(req), '1', 'EX', STEP_UP_WINDOW_SECONDS);
+    return new Date(Date.now() + STEP_UP_WINDOW_SECONDS * 1000);
+  }
+
+  private static async checkSecondFactor(userId: string, code: string): Promise<SecondFactorResult> {
     let result: SecondFactorResult = {ok: false};
 
     if (/^\d{6}$/.test(code.replace(/\s/g, ''))) {
@@ -291,26 +391,21 @@ export class MfaService {
   }
 
   /**
-   * Count an attempt before checking it, and refuse it if the user is over the limit. Counting
-   * first, in one Redis transaction, is what makes the limit hold against many requests fired at
-   * once: checking and counting separately would let a burst through before any of it was counted.
-   * A right answer clears the count (clearAttempts), so only wrong ones add up.
+   * Count an attempt before checking it, and refuse it if the user is over the limit (see
+   * countAttempt). A right answer clears the count (clearAttempts), so only wrong ones add up.
    *
    * A per-challenge limit alone is not enough: anyone who has the password can start a new
    * challenge for every guess. This limit holds per user, across challenges and settings actions.
    */
   public static async reserveAttempt(userId: string): Promise<void> {
-    const key = Keys.User.mfaAttempts(userId);
-    // SET NX starts the window with its expiry only for the first attempt; INCR keeps that expiry.
-    const results = await redis.multi().set(key, 0, 'EX', TWO_FACTOR_ATTEMPT_WINDOW, 'NX').incr(key).ttl(key).exec();
-    const attempts = Number(results?.[1]?.[1] ?? 0);
-    const ttl = Number(results?.[2]?.[1] ?? -1);
+    const {allowed, retryAfter} = await countAttempt(
+      Keys.User.mfaAttempts(userId),
+      TWO_FACTOR_ATTEMPT_LIMIT,
+      TWO_FACTOR_ATTEMPT_WINDOW,
+    );
 
-    if (attempts > TWO_FACTOR_ATTEMPT_LIMIT) {
-      throw new RateLimitError(
-        'Too many wrong codes. Try again in 15 minutes.',
-        ttl > 0 ? ttl : TWO_FACTOR_ATTEMPT_WINDOW,
-      );
+    if (!allowed) {
+      throw new RateLimitError('Too many wrong codes. Try again in 15 minutes.', retryAfter);
     }
   }
 

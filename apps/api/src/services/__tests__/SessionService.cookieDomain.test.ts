@@ -8,11 +8,11 @@ async function cookieDomainFor(apiUri: string) {
   vi.resetModules();
   vi.stubEnv('API_URI', apiUri);
 
-  const {UserService} = await import('../UserService.js');
-  return UserService.cookieOptions().domain;
+  const {SessionService} = await import('../SessionService.js');
+  return SessionService.cookieOptions().domain;
 }
 
-describe('UserService.cookieOptions domain', () => {
+describe('SessionService.cookieOptions domain', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });

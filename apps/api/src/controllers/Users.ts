@@ -1,15 +1,12 @@
 import {randomBytes} from 'node:crypto';
 
 import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '@overnightjs/core';
-import {sendPlatformEmail, TwoFactorChangedEmail} from '@plunk/email';
 import {ApiKeySchemas, BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
 import type {StepUpResult} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
-import * as React from 'react';
 
 import {
   DASHBOARD_URI,
-  LANDING_URI,
   PASSWORD_CHANGE_RATE_LIMIT,
   PASSWORD_CHANGE_RATE_WINDOW,
   PLUNK_ENABLED,
@@ -29,8 +26,6 @@ import {
   RateLimitError,
 } from '../exceptions/index.js';
 import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
-import {recordStepUp} from '../middleware/stepUp.js';
-import {AuthService} from '../services/AuthService.js';
 import {BillingLimitService} from '../services/BillingLimitService.js';
 import {MfaService} from '../services/MfaService.js';
 import {VERIFICATION_AMOUNT} from '../services/CardVerificationService.js';
@@ -38,8 +33,10 @@ import {MembershipService} from '../services/MembershipService.js';
 import {NtfyService} from '../services/NtfyService.js';
 import {OutstandingInvoiceService} from '../services/OutstandingInvoiceService.js';
 import {SecurityService} from '../services/SecurityService.js';
+import {SessionService} from '../services/SessionService.js';
 import {UserService} from '../services/UserService.js';
 import {Keys} from '../services/keys.js';
+import {countAttempt} from '../utils/attempts.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 import signale from 'signale';
 
@@ -101,46 +98,29 @@ export class Users {
 
     const {currentPassword, newPassword} = UserSchemas.changePassword.parse(req.body);
 
-    const rateLimitKey = Keys.User.passwordChangeRateLimit(auth.userId);
-    const attempts = await redis.get(rateLimitKey);
+    const user = await UserService.withPassword({id: auth.userId});
 
-    if (attempts && parseInt(attempts) >= PASSWORD_CHANGE_RATE_LIMIT) {
-      throw new RateLimitError('Too many password change attempts. Please try again later.');
-    }
-
-    // Read straight from the database: UserService.id is Redis-cached for an hour, and a
-    // stale entry here would mean checking the old hash.
-    const user = await prisma.user.findUnique({where: {id: auth.userId}});
-
-    if (!user) {
+    if (user === undefined) {
       throw new NotAuthenticated();
     }
 
-    if (user.type !== 'PASSWORD' || !user.password) {
+    if (user === null) {
       throw new BadRequest('Your password is managed by your identity provider, so it cannot be changed here');
     }
 
-    // Count the attempt before verifying, so a wrong guess is what the limit actually bounds.
-    if (attempts) {
-      await redis.incr(rateLimitKey);
-    } else {
-      await redis.setex(rateLimitKey, PASSWORD_CHANGE_RATE_WINDOW, '1');
+    // Counted before verifying, so a wrong guess is what the limit actually bounds
+    const rateLimitKey = Keys.User.passwordChangeRateLimit(user.id);
+    const attempt = await countAttempt(rateLimitKey, PASSWORD_CHANGE_RATE_LIMIT, PASSWORD_CHANGE_RATE_WINDOW);
+
+    if (!attempt.allowed) {
+      throw new RateLimitError('Too many password change attempts. Please try again later.', attempt.retryAfter);
     }
 
-    const verified = await AuthService.verifyHash(currentPassword, user.password);
-
-    if (!verified) {
+    if (!(await UserService.verifyPassword(user, currentPassword))) {
       throw new BadRequest('Current password is incorrect');
     }
 
-    await prisma.user.update({
-      where: {id: user.id},
-      data: {password: await AuthService.generateHash(newPassword)},
-    });
-
-    // UserService caches the user under both keys; a stale copy would keep the old hash alive.
-    await redis.del(Keys.User.id(user.id));
-    await redis.del(Keys.User.email(user.email));
+    await UserService.setPassword(user, newPassword);
     await redis.del(rateLimitKey);
 
     return res.status(200).json({success: true, message: 'Password changed successfully'});
@@ -193,15 +173,11 @@ export class Users {
       await tx.user.delete({where: {id: user.id}});
     });
 
-    await redis.del(Keys.User.id(user.id));
-    await redis.del(Keys.User.email(user.email));
+    await UserService.invalidate(user);
 
     await NtfyService.notifyUserDeleted(user.email, user.id);
 
-    return res
-      .status(200)
-      .cookie(UserService.COOKIE_NAME, '', UserService.cookieOptions(new Date()))
-      .json({success: true, message: 'Account deleted successfully'});
+    return SessionService.end(res.status(200)).json({success: true, message: 'Account deleted successfully'});
   }
 
   /**
@@ -227,25 +203,13 @@ export class Users {
 
     // Same warning as a recovery-code sign-in: a burnt code the owner didn't use means a takeover.
     if (result.method === 'recovery') {
-      const [user, {recoveryCodesRemaining}] = await Promise.all([
-        prisma.user.findUnique({where: {id: userId}, select: {email: true}}),
-        MfaService.status(userId),
-      ]);
+      const user = await UserService.id(userId);
       if (user) {
-        void sendPlatformEmail(
-          user.email,
-          'A recovery code was used to confirm a change',
-          React.createElement(TwoFactorChangedEmail, {
-            event: 'recovery-code-used-to-confirm',
-            recoveryCodesRemaining,
-            accountUrl: `${DASHBOARD_URI}/account`,
-            landingUrl: LANDING_URI,
-          }),
-        );
+        MfaService.notify(user, 'recovery-code-used-to-confirm');
       }
     }
 
-    const expiresAt = await recordStepUp(req);
+    const expiresAt = await MfaService.recordStepUp(req);
     const response: StepUpResult = {expiresAt: expiresAt.toISOString()};
     return res.json(response);
   }

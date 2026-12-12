@@ -9,11 +9,11 @@ async function sameSiteFor(apiUri: string, dashboardUri: string) {
   vi.stubEnv('API_URI', apiUri);
   vi.stubEnv('DASHBOARD_URI', dashboardUri);
 
-  const {UserService} = await import('../UserService.js');
-  return UserService.cookieOptions().sameSite;
+  const {SessionService} = await import('../SessionService.js');
+  return SessionService.cookieOptions().sameSite;
 }
 
-describe('UserService.cookieOptions sameSite', () => {
+describe('SessionService.cookieOptions sameSite', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });

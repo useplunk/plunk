@@ -5,7 +5,8 @@ import {describe, expect, it} from 'vitest';
 
 import {DASHBOARD_URI} from '../../app/constants';
 import {HttpException} from '../../exceptions/index';
-import {isAuthenticated, jwt} from '../auth';
+import {SessionService} from '../../services/SessionService';
+import {isAuthenticated} from '../auth';
 
 /**
  * Cookie-only routes must reject cross-site form submissions: CORS hides the response but does not stop
@@ -35,7 +36,7 @@ function createApp() {
 
 const app = createApp();
 const userId = 'user-1';
-const sessionCookie = `next_token=${jwt.sign(userId)}`;
+const sessionCookie = `next_token=${SessionService.sign(userId)}`;
 
 function crossSiteReset(origin?: string) {
   const req = request(app)

@@ -1,100 +1,159 @@
+import {randomBytes} from 'node:crypto';
+
+import type {AuthMethod, User} from '@plunk/db';
 import {TERMS_VERSION} from '@plunk/shared';
 import type {ProjectWithRole} from '@plunk/types';
-import dayjs from 'dayjs';
-import {getDomain} from 'tldts';
+import bcrypt from 'bcrypt';
 
-import {API_URI, DASHBOARD_URI, NODE_ENV, STRIPE_ENABLED} from '../app/constants.js';
+import {DISABLE_SIGNUPS, PLUNK_ENABLED, STRIPE_ENABLED, TOKEN_EXPIRY_SECONDS} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
-import {wrapRedis} from '../database/redis.js';
+import {redis, wrapRedis} from '../database/redis.js';
+import {BadRequest} from '../exceptions/index.js';
 
 import {Keys} from './keys.js';
+import {NtfyService} from './NtfyService.js';
+
+/** A user as cached and handed around: never with the password hash. */
+export type AccountUser = Omit<User, 'password'>;
+
+/** Single-use links sent by email. */
+export type AccountTokenKind = 'emailVerification' | 'passwordReset';
+
+const TOKEN_KEYS: Record<AccountTokenKind, (token: string) => string> = {
+  emailVerification: token => Keys.User.emailVerificationToken(token),
+  passwordReset: token => Keys.User.passwordResetToken(token),
+};
+
+const OAUTH_PROVIDER_NAMES: Record<Exclude<AuthMethod, 'PASSWORD'>, 'GitHub' | 'Google' | 'Authentik'> = {
+  GITHUB_OAUTH: 'GitHub',
+  GOOGLE_OAUTH: 'Google',
+  AUTHENTIK_OAUTH: 'Authentik',
+};
 
 /**
- * Extract the registrable domain from URL for cookie sharing across subdomains.
- * Uses the Public Suffix List: taking the last two labels would scope the cookie
- * to a public suffix such as ".com.br" or ".co.uk", which browsers reject.
- * e.g., "http://api.example.com" -> ".example.com"
- * e.g., "http://api.example.com.br" -> ".example.com.br"
- * e.g., "http://api.localhost" -> ".localhost"
- * e.g., "http://app.plunk.local" -> ".plunk.local"
- * e.g., "http://localhost" or an IP address -> no domain
+ * Accounts: lookups, passwords, the links sent to confirm an address or reset a password, and
+ * account creation for every sign-up path.
  */
-function getCookieDomain(): string | undefined {
-  if (NODE_ENV === 'development') {
-    return undefined;
-  }
-
-  try {
-    const {hostname} = new URL(API_URI);
-
-    // *.localhost is a reserved TLD, so share the cookie across all of it
-    if (hostname.endsWith('.localhost')) {
-      return '.localhost';
-    }
-
-    // Private suffixes (e.g. up.railway.app) are included, since browsers reject cookies scoped to them too
-    const domain = getDomain(hostname, {allowPrivateDomains: true});
-    return domain ? `.${domain}` : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Whether the dashboard and API are the same site (same scheme and registrable domain), as browsers define it
- * for SameSite. When they are, the session cookie can be `Lax`, which stops browsers from attaching it to
- * cross-site form submissions. Only split-domain deployments need `None`.
- */
-function isDashboardSameSite(): boolean {
-  try {
-    const api = new URL(API_URI);
-    const dashboard = new URL(DASHBOARD_URI);
-
-    if (api.protocol !== dashboard.protocol) {
-      return false;
-    }
-
-    const apiSite = getDomain(api.hostname, {allowPrivateDomains: true}) ?? api.hostname;
-    const dashboardSite = getDomain(dashboard.hostname, {allowPrivateDomains: true}) ?? dashboard.hostname;
-
-    return apiSite === dashboardSite;
-  } catch {
-    return false;
-  }
-}
-
 export class UserService {
-  public static readonly COOKIE_NAME = 'next_token';
-
-  /**
-   * Fields recording Terms and DPA acceptance, for a new user. Signup shows the agreement
-   * line only on the hosted service (billing enabled); self-hosted instances record nothing.
-   */
-  public static termsAcceptance(): {termsAcceptedAt?: Date; termsVersion?: string} {
-    return STRIPE_ENABLED ? {termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION} : {};
+  /** Emails are compared without case everywhere; new accounts store them lowercased. */
+  public static normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
   }
 
-  public static async id(id: string) {
-    return wrapRedis(Keys.User.id(id), async () => {
-      return prisma.user.findUnique({where: {id}});
-    });
+  public static async id(id: string): Promise<AccountUser | null> {
+    return wrapRedis(Keys.User.id(id), () => prisma.user.findUnique({where: {id}, omit: {password: true}}));
   }
 
-  public static async email(email: string) {
+  public static async email(email: string): Promise<AccountUser | null> {
     if (!email) {
       return null;
     }
 
-    return wrapRedis(Keys.User.email(email), async () => {
-      return prisma.user.findFirst({
-        where: {
-          email: {
-            equals: email,
-            mode: 'insensitive',
-          },
-        },
-      });
+    return wrapRedis(Keys.User.email(this.normalizeEmail(email)), () =>
+      prisma.user.findFirst({where: {email: {equals: email, mode: 'insensitive'}}, omit: {password: true}}),
+    );
+  }
+
+  /** Drop the cached copies of a user, after any change to it. */
+  public static async invalidate(user: {id: string; email: string}): Promise<void> {
+    await redis.del(Keys.User.id(user.id), Keys.User.email(this.normalizeEmail(user.email)));
+  }
+
+  /**
+   * A password account with its hash, read from the database so a password changed a moment ago
+   * is the one checked. Null for an account that signs in with a provider or never set a password.
+   */
+  public static async withPassword(where: {id: string} | {email: string}) {
+    const user = await prisma.user.findFirst({
+      where: 'id' in where ? {id: where.id} : {email: {equals: where.email, mode: 'insensitive'}},
     });
+
+    if (!user) {
+      return undefined;
+    }
+
+    return user.type === 'PASSWORD' && user.password ? {...user, password: user.password} : null;
+  }
+
+  public static async verifyPassword(user: {password: string}, password: string): Promise<boolean> {
+    return bcrypt.compare(password, user.password);
+  }
+
+  public static async hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, 10);
+  }
+
+  public static async setPassword(user: {id: string; email: string}, password: string): Promise<void> {
+    await prisma.user.update({where: {id: user.id}, data: {password: await this.hashPassword(password)}});
+    await this.invalidate(user);
+  }
+
+  /**
+   * Create an account. A password account confirms its address by email when this instance can
+   * send one; a provider has already confirmed it.
+   * @throws BadRequest when signups are disabled or the address already has an account
+   */
+  public static async create(
+    account:
+      | {email: string; type: 'PASSWORD'; password: string}
+      | {email: string; type: Exclude<AuthMethod, 'PASSWORD'>},
+  ): Promise<AccountUser> {
+    if (DISABLE_SIGNUPS) {
+      throw new BadRequest('New user signups are currently disabled');
+    }
+
+    if (await this.email(account.email)) {
+      throw new BadRequest('That email is already associated with another user');
+    }
+
+    const user = await prisma.user.create({
+      data: {
+        email: this.normalizeEmail(account.email),
+        type: account.type,
+        password: account.type === 'PASSWORD' ? await this.hashPassword(account.password) : undefined,
+        emailVerified: account.type === 'PASSWORD' ? !PLUNK_ENABLED : true,
+        // Signup shows the Terms and DPA line only on the hosted service (billing enabled)
+        ...(STRIPE_ENABLED && {termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION}),
+      },
+      omit: {password: true},
+    });
+
+    if (account.type === 'PASSWORD') {
+      await NtfyService.notifyUserSignup(user.email, user.id);
+    } else {
+      await NtfyService.notifyUserOAuthSignup(user.email, user.id, OAUTH_PROVIDER_NAMES[account.type]);
+    }
+
+    return user;
+  }
+
+  /** A single-use token for a link sent to the user, valid for TOKEN_EXPIRY_SECONDS. */
+  public static async issueToken(kind: AccountTokenKind, user: {id: string; email: string}): Promise<string> {
+    const token = randomBytes(32).toString('hex');
+    await redis.setex(
+      TOKEN_KEYS[kind](token),
+      TOKEN_EXPIRY_SECONDS,
+      JSON.stringify({userId: user.id, email: user.email, createdAt: Date.now()}),
+    );
+    return token;
+  }
+
+  /**
+   * Use up a token: read and delete it in one transaction, so two requests cannot both use it.
+   * @throws BadRequest when it is unknown, expired or already used
+   */
+  public static async consumeToken(kind: AccountTokenKind, token: string): Promise<{userId: string}> {
+    const key = TOKEN_KEYS[kind](token);
+    const results = await redis.multi().get(key).del(key).exec();
+    const data = results?.[0]?.[1];
+
+    if (typeof data !== 'string') {
+      throw new BadRequest(
+        kind === 'passwordReset' ? 'Invalid or expired reset token' : 'Invalid or expired verification token',
+      );
+    }
+
+    return {userId: (JSON.parse(data) as {userId: string}).userId};
   }
 
   /**
@@ -111,21 +170,5 @@ export class UserService {
     });
 
     return memberships ? memberships.map(({project, role}) => ({...project, role})) : [];
-  }
-
-  /**
-   * @param expires An optional expiry for this cookie (useful for a logout)
-   */
-  public static cookieOptions(expires?: Date) {
-    const isHttps = NODE_ENV === 'development' ? false : API_URI.startsWith('https://');
-
-    return {
-      httpOnly: true,
-      expires: expires ?? dayjs().add(7, 'days').toDate(),
-      secure: isHttps,
-      sameSite: isHttps && !isDashboardSameSite() ? 'none' : 'lax',
-      path: '/',
-      domain: getCookieDomain(),
-    } as const;
   }
 }

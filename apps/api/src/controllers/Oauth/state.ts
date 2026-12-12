@@ -1,17 +1,15 @@
 import {randomBytes, timingSafeEqual} from 'node:crypto';
 import type {Request, Response} from 'express';
 
-import {API_URI, NODE_ENV} from '../../app/constants.js';
+import {API_IS_HTTPS} from '../../services/SessionService.js';
 
 export const OAUTH_STATE_COOKIE = 'oauth_state';
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 
 function stateCookieOptions(maxAge: number) {
-  const isHttps = NODE_ENV === 'development' ? false : API_URI.startsWith('https://');
-
   // Lax so the cookie comes back on the provider's top-level redirect to the callback
-  return {httpOnly: true, secure: isHttps, sameSite: 'lax', path: '/', maxAge} as const;
+  return {httpOnly: true, secure: API_IS_HTTPS, sameSite: 'lax', path: '/', maxAge} as const;
 }
 
 /**
