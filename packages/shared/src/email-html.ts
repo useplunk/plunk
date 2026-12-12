@@ -20,6 +20,47 @@ const hasUnsupportedSpanStyle = (html: string): boolean => {
   return false;
 };
 
+// Declarations TipTap actually round-trips in the visual editor. Anything else is dropped
+// when the visual editor loads the HTML, so the element must open in HTML mode.
+// - <span>: TextStyle + Color keep `color`. `background-color: initial|transparent`
+//   is a TipTap export artifact.
+// - <a>: TipTap's Link extension does not parse `style`, so any inline style on a link is dropped.
+// - <p> and <h1>–<h3>: TextAlign (types heading + paragraph) keeps text-align when
+//   the value is one of left, center, right, or justify.
+const TEXT_ALIGN_VALUES = new Set(['left', 'center', 'right', 'justify']);
+
+const isRoundTrippedEditorStyle = (tag: string, property: string, value: string): boolean => {
+  if (tag === 'span') {
+    if (property === 'color') return true;
+    if (property === 'background-color' && (value === 'initial' || value === 'transparent')) return true;
+    return false;
+  }
+  if (tag === 'a') return false;
+  return property === 'text-align' && TEXT_ALIGN_VALUES.has(value);
+};
+
+const hasUnsupportedEditorInlineStyle = (html: string): boolean => {
+  const matches = html.matchAll(/<(span|a|p|h[1-3])\b[^>]*?\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi);
+  for (const match of matches) {
+    // noUncheckedIndexedAccess: the capture is string | undefined even though
+    // the group is required when the regex matches.
+    const rawTag = match[1];
+    if (!rawTag) continue;
+    const tag = rawTag.toLowerCase();
+    const declarations = (match[2] ?? match[3] ?? match[4] ?? '').split(';');
+    for (const declaration of declarations) {
+      const separator = declaration.indexOf(':');
+      if (separator === -1) continue;
+      const property = declaration.slice(0, separator).trim().toLowerCase();
+      const value = declaration.slice(separator + 1).trim().toLowerCase();
+      if (!property) continue;
+      if (isRoundTrippedEditorStyle(tag, property, value)) continue;
+      return true;
+    }
+  }
+  return false;
+};
+
 // Detects if HTML contains custom patterns that indicate it was written in the HTML editor
 // rather than the visual editor. Custom HTML should render as-is without prose wrapper.
 // Shared by the web preview and the API send path so a previewed email matches the sent one.
@@ -85,4 +126,13 @@ export const detectCustomHtmlPatterns = (html: string): boolean => {
     hasStyleTags ||
     hasCustomSpanStyle
   );
+};
+
+// Editor-only check: extends detectCustomHtmlPatterns with inline styles on <p>, <h1>–<h3>,
+// and <a> that TipTap drops when loading HTML into the visual editor. Kept separate from
+// detectCustomHtmlPatterns so EmailService and wrapEmailWithStyles keep wrapping existing
+// templates and API sends in the standard prose layout.
+export const detectEditorCustomHtmlPatterns = (html: string): boolean => {
+  if (!html || html.trim() === '') return false;
+  return detectCustomHtmlPatterns(html) || hasUnsupportedEditorInlineStyle(html);
 };
