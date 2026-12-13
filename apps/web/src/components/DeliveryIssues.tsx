@@ -7,7 +7,8 @@ import {useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 
-import {network} from '../lib/network';
+import {formatCount, pluralize} from '../lib/format';
+import {errorText, network} from '../lib/network';
 
 interface CauseCopy {
   label: string;
@@ -135,10 +136,10 @@ export function DeliveryIssues({projectId}: {projectId: string}) {
         `/projects/${projectId}/security/deliverability/unsubscribe-repeat-bounces`,
       );
       const {updated} = response.data;
-      toast.success(`Unsubscribed ${updated.toLocaleString()} ${updated === 1 ? 'contact' : 'contacts'}`);
+      toast.success(`Unsubscribed ${pluralize(updated, 'contact')}`);
       await mutate();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Couldn’t unsubscribe the contacts. Try again.');
+      toast.error(errorText(err, 'Couldn’t unsubscribe the contacts. Try again.'));
     }
   };
 
@@ -160,7 +161,7 @@ export function DeliveryIssues({projectId}: {projectId: string}) {
         <h3 className="text-sm font-medium text-neutral-900">Why emails didn’t arrive</h3>
         {insights && insights.sent > 0 && issues.length > 0 && (
           <p className="text-xs text-neutral-500 tabular-nums">
-            {total(issues).toLocaleString()} of {insights.sent.toLocaleString()} sent in the last 30 days
+            {formatCount(total(issues))} of {formatCount(insights.sent)} sent in the last 30 days
           </p>
         )}
       </div>
@@ -178,7 +179,7 @@ export function DeliveryIssues({projectId}: {projectId: string}) {
         <p className="mt-2 flex items-center gap-2 text-sm text-neutral-600">
           <CircleCheck aria-hidden className="h-4 w-4 shrink-0 text-green-600" />
           {insights?.sent
-            ? `All ${insights.sent.toLocaleString()} emails from the last 30 days were accepted.`
+            ? `All ${formatCount(insights.sent)} emails from the last 30 days were accepted.`
             : 'Nothing was sent in the last 30 days.'}
         </p>
       ) : (
@@ -201,13 +202,13 @@ export function DeliveryIssues({projectId}: {projectId: string}) {
             {toFix.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden className="h-2 w-2 rounded-[2px] bg-neutral-900" />
-                To fix {total(toFix).toLocaleString()}
+                To fix {formatCount(total(toFix))}
               </span>
             )}
             {noAction.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden className="h-2 w-2 rounded-[2px] bg-neutral-300" />
-                No action needed {total(noAction).toLocaleString()}
+                No action needed {formatCount(total(noAction))}
               </span>
             )}
           </p>
@@ -228,7 +229,7 @@ export function DeliveryIssues({projectId}: {projectId: string}) {
             <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-neutral-200 px-4 py-3">
               <p className="max-w-prose text-sm text-pretty text-neutral-600">
                 <span className="font-medium text-neutral-900 tabular-nums">
-                  {repeat.toLocaleString()} {repeat === 1 ? 'contact keeps' : 'contacts keep'} bouncing
+                  {pluralize(repeat, 'contact keeps', 'contacts keep')} bouncing
                 </span>{' '}
                 for a full mailbox or an unreachable domain, 3 times or more.
               </p>
@@ -245,7 +246,7 @@ export function DeliveryIssues({projectId}: {projectId: string}) {
         open={confirming}
         onOpenChange={setConfirming}
         onConfirm={unsubscribe}
-        title={`Unsubscribe ${repeat.toLocaleString()} ${repeat === 1 ? 'contact' : 'contacts'}?`}
+        title={`Unsubscribe ${pluralize(repeat, 'contact')}?`}
         description="They stop getting campaigns and marketing workflow emails. Transactional email still goes out. You can subscribe them again from Contacts."
         icon={UserMinus}
         confirmText="Unsubscribe"
@@ -305,7 +306,7 @@ function Cause({
         >
           {copy.label}
         </span>
-        <span className="text-sm text-neutral-900 tabular-nums">{issue.count.toLocaleString()}</span>
+        <span className="text-sm text-neutral-900 tabular-nums">{formatCount(issue.count)}</span>
         <span className="hidden w-12 text-right text-xs text-neutral-500 tabular-nums sm:block">
           {share(issue.count, sent)}
         </span>
@@ -386,7 +387,7 @@ function BarList({title, rows}: {title: string; rows: {key: string; label: React
               style={{width: `${(row.count / top) * 100}%`}}
             />
             <span className="relative flex min-w-0 flex-1 items-baseline gap-2">{row.label}</span>
-            <span className="relative shrink-0 text-neutral-600 tabular-nums">{row.count.toLocaleString()}</span>
+            <span className="relative shrink-0 text-neutral-600 tabular-nums">{formatCount(row.count)}</span>
           </li>
         ))}
       </ul>

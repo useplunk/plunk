@@ -25,6 +25,7 @@ import {
   type VisibilityState,
 } from '@tanstack/react-table';
 import {DashboardLayout} from '../../components/DashboardLayout';
+import {DateTooltip} from '../../components/DateTooltip';
 import {
   BulkActionBar,
   DataTable,
@@ -38,8 +39,8 @@ import {
   type DataTableColumnMeta,
   type DataTableView,
 } from '../../components/data-table';
-import {network} from '../../lib/network';
-import {formatRelativeTime} from '../../lib/dateUtils';
+import {formatRelativeTime} from '../../lib/format';
+import {errorText, network} from '../../lib/network';
 import {useColumnVisibility} from '../../lib/hooks/useColumnVisibility';
 import {usePersistentState} from '../../lib/hooks/usePersistentState';
 import {useShiftClickSelection} from '../../lib/hooks/useShiftClickSelection';
@@ -49,7 +50,6 @@ import Link from 'next/link';
 import {useEffect, useMemo, useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
-import dayjs from 'dayjs';
 
 type TypeFilter = 'ALL' | 'TRANSACTIONAL' | 'MARKETING' | 'HEADLESS';
 
@@ -100,17 +100,6 @@ function InboxLine({template, className = ''}: {template: Template; className?: 
           template.from
         )}
       </p>
-    </div>
-  );
-}
-
-function EditedAt({date, className = ''}: {date: Date | string; className?: string}) {
-  return (
-    <div className={'group relative inline-block cursor-help whitespace-nowrap ' + className}>
-      Edited {formatRelativeTime(date)}
-      <div className="hidden group-hover:block absolute z-10 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
-        {dayjs(date).format('DD MMMM YYYY, HH:mm')}
-      </div>
     </div>
   );
 }
@@ -168,7 +157,7 @@ export default function TemplatesPage() {
       toast.success('Template deleted');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the template. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the template. Try again.'));
     } finally {
       setTemplateToDelete(null);
     }
@@ -180,7 +169,7 @@ export default function TemplatesPage() {
       toast.success('Template duplicated');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t duplicate the template. Try again.');
+      toast.error(errorText(error, 'Couldn’t duplicate the template. Try again.'));
     }
   };
 
@@ -203,7 +192,7 @@ export default function TemplatesPage() {
       setRowSelection({});
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete those templates. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete those templates. Try again.'));
     } finally {
       // ConfirmDialog closes itself after onConfirm resolves.
       setBulkDeleteStatus('idle');
@@ -317,7 +306,7 @@ export default function TemplatesPage() {
         sortDescFirst: true,
         meta: {label: 'Edited'} satisfies DataTableColumnMeta,
         header: ({column}) => <DataTableColumnHeader column={column}>Edited</DataTableColumnHeader>,
-        cell: ({row}) => <EditedAt date={row.original.updatedAt} className="text-sm text-neutral-500" />,
+        cell: ({row}) => <DateTooltip date={row.original.updatedAt} className="text-sm text-neutral-500">Edited {formatRelativeTime(row.original.updatedAt)}</DateTooltip>,
       },
       {
         id: 'actions',
@@ -500,7 +489,7 @@ export default function TemplatesPage() {
                           <InboxLine template={template} className="mt-4" />
                         </Link>
                         <div className="px-6 py-2 border-t border-neutral-100 flex items-center justify-between">
-                          <EditedAt date={template.updatedAt} className="text-xs text-neutral-400" />
+                          <DateTooltip date={template.updatedAt} className="text-xs text-neutral-400">Edited {formatRelativeTime(template.updatedAt)}</DateTooltip>
                           {actionsMenu(template)}
                         </div>
                       </Card>

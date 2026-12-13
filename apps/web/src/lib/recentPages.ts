@@ -20,6 +20,10 @@ export function addRecentPage(page: RecentPage) {
   localStorage.setItem(RECENT_KEY, JSON.stringify([page, ...current].slice(0, MAX_RECENT)));
 }
 
+export function clearRecentPages() {
+  localStorage.removeItem(RECENT_KEY);
+}
+
 const STATIC_LABELS: Record<string, string> = {
   '/': 'Dashboard',
   '/contacts': 'Contacts',

@@ -9,10 +9,11 @@ import {useForm} from 'react-hook-form';
 import {toast} from 'sonner';
 import type {z} from 'zod';
 
+import {formatCount} from '../lib/format';
 import {useBillingConsumption} from '../lib/hooks/useBillingConsumption';
 import {type Invoice, useBillingInvoices} from '../lib/hooks/useBillingInvoices';
 import {type BillingLimitsData, useBillingLimits} from '../lib/hooks/useBillingLimits';
-import {network} from '../lib/network';
+import {errorText, network} from '../lib/network';
 
 type Tone = 'healthy' | 'neutral' | 'warning' | 'critical';
 
@@ -195,10 +196,10 @@ function Verdict({
   } else if (!subscribed) {
     if (free?.isBlocked) {
       [tone, icon, title] = ['critical', Ban, 'Free limit reached'];
-      body = `You’ve sent ${free.usage.toLocaleString()} of this month’s ${free.limit?.toLocaleString()} free emails, so sending is paused until ${reset}. Subscribe to keep sending at €0.001 per email.`;
+      body = `You’ve sent ${formatCount(free.usage)} of this month’s ${formatCount(free.limit ?? 0)} free emails, so sending is paused until ${reset}. Subscribe to keep sending at €0.001 per email.`;
     } else if (free?.isWarning) {
       [tone, icon, title] = ['warning', TriangleAlert, 'Close to the free limit'];
-      body = `${free.usage.toLocaleString()} of this month’s ${free.limit?.toLocaleString()} free emails sent. Sending pauses at the limit until ${reset}; subscribe to send more at €0.001 per email.`;
+      body = `${formatCount(free.usage)} of this month’s ${formatCount(free.limit ?? 0)} free emails sent. Sending pauses at the limit until ${reset}; subscribe to send more at €0.001 per email.`;
     } else {
       [tone, icon, title] = ['neutral', CreditCard, 'Free plan'];
       body = '1,000 emails a month, free. Subscribe to send more at €0.001 per email, with no monthly fee.';
@@ -305,9 +306,9 @@ function FreeUsage({usage}: {usage: CategoryUsage}) {
             tone === 'critical' ? 'text-red-700' : tone === 'warning' ? 'text-amber-700' : 'text-neutral-900',
           )}
         >
-          {usage.usage.toLocaleString()}
+          {formatCount(usage.usage)}
         </span>
-        <span className="text-sm text-neutral-500 tabular-nums">of {usage.limit?.toLocaleString()} free emails</span>
+        <span className="text-sm text-neutral-500 tabular-nums">of {formatCount(usage.limit ?? 0)} free emails</span>
       </p>
       <div className="mt-3">
         <Meter usage={usage} />
@@ -359,14 +360,14 @@ function PaidUsage({
       setEditing(false);
       toast.success('Limits saved');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t save your limits. Try again.');
+      toast.error(errorText(error, 'Couldn’t save your limits. Try again.'));
     }
   });
 
   return (
     <form onSubmit={save}>
       <dl className="mt-3 flex flex-wrap gap-x-10 gap-y-3">
-        <Figure label="Emails sent" value={total.toLocaleString()} />
+        <Figure label="Emails sent" value={formatCount(total)} />
         {invoice && (
           <Figure
             label="Estimated bill"
@@ -468,7 +469,7 @@ function CategoryRow({
             tone === 'critical' ? 'text-red-700' : tone === 'warning' ? 'text-amber-700' : 'text-neutral-900',
           )}
         >
-          {usage.usage.toLocaleString()}
+          {formatCount(usage.usage)}
         </span>
         <span className="block text-xs text-neutral-500 tabular-nums">{money(usage.usage * CENTS_PER_EMAIL, currency)}</span>
       </span>
@@ -493,7 +494,7 @@ function CategoryRow({
         ) : (
           <>
             <span className="block text-sm text-neutral-900 tabular-nums">
-              {usage.limit === null ? 'No limit' : usage.limit.toLocaleString()}
+              {usage.limit === null ? 'No limit' : formatCount(usage.limit)}
             </span>
             {usage.limit !== null && (
               <span className="block text-xs text-neutral-500 tabular-nums">

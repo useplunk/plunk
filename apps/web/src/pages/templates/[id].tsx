@@ -15,7 +15,7 @@ import type {Template} from '@plunk/db';
 import {DashboardLayout} from '../../components/DashboardLayout';
 import {EmailSettings} from '../../components/EmailSettings';
 import {EmailEditor} from '../../components/EmailEditor';
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
 import {useChangeTracking} from '../../lib/hooks/useChangeTracking';
 import {ArrowLeft, Save, Trash2, TriangleAlert} from 'lucide-react';
 import Link from 'next/link';
@@ -90,7 +90,7 @@ export default function TemplateEditorPage() {
       // Silent save - no toast notification
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t save the template. Try again.');
+      toast.error(errorText(error, 'Couldn’t save the template. Try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -102,7 +102,7 @@ export default function TemplateEditorPage() {
       toast.success('Template deleted');
       void router.push('/templates');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the template. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the template. Try again.'));
     }
   };
 

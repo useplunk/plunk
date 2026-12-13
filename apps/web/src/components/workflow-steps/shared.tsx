@@ -4,7 +4,7 @@ import {WorkflowSchemas} from '@plunk/shared';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
 
 export const STEP_TYPE_LABELS: Record<WorkflowStep['type'], string> = {
   TRIGGER:        'Trigger',
@@ -60,7 +60,7 @@ export function useStepUpdate(workflowId: string, stepId: string) {
       toast.success('Step updated');
       return true;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t save the step. Try again.');
+      toast.error(errorText(error, 'Couldn’t save the step. Try again.'));
       return false;
     } finally {
       setIsSubmitting(false);

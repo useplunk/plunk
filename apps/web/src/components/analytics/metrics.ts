@@ -1,6 +1,8 @@
 import type {AnalyticsGranularity, AnalyticsTimeseriesPoint} from '@plunk/types';
 import dayjs from 'dayjs';
 
+import {formatCount, formatRate} from '../../lib/format';
+
 export type MetricKey =
   | 'sent'
   | 'deliveryRate'
@@ -63,25 +65,6 @@ export const METRICS: MetricDefinition[] = [
 ];
 
 export const metric = (key: MetricKey) => METRICS.find(m => m.key === key)!;
-
-export function formatCount(n: number): string {
-  return n.toLocaleString('en-US');
-}
-
-/** Compact for axes: 12.4k */
-export function formatCompact(n: number): string {
-  return new Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits: 1}).format(n);
-}
-
-/**
- * Percentages keep enough precision to be told apart: complaint rates live in the
- * hundredths of a percent, open rates do not need them.
- */
-export function formatRate(n: number): string {
-  const abs = Math.abs(n);
-  const digits = abs === 0 ? 0 : abs < 0.1 ? 3 : abs < 1 ? 2 : 1;
-  return `${n.toFixed(digits)}%`;
-}
 
 export function formatValue(def: Pick<MetricDefinition, 'kind'>, n: number): string {
   return def.kind === 'count' ? formatCount(n) : formatRate(n);

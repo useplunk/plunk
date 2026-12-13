@@ -35,6 +35,7 @@ import {
   type VisibilityState,
 } from '@tanstack/react-table';
 import {DashboardLayout} from '../../components/DashboardLayout';
+import {DateTooltip} from '../../components/DateTooltip';
 import {
   DEFAULT_ENTRY_RULE,
   entryRuleError,
@@ -54,8 +55,8 @@ import {
   type DataTableColumnMeta,
   type DataTableView,
 } from '../../components/data-table';
-import {network} from '../../lib/network';
-import {formatRelativeTime} from '../../lib/dateUtils';
+import {formatCount, formatRelativeTime} from '../../lib/format';
+import {errorText, network} from '../../lib/network';
 import {useColumnVisibility} from '../../lib/hooks/useColumnVisibility';
 import {usePersistentState} from '../../lib/hooks/usePersistentState';
 import {useShiftClickSelection} from '../../lib/hooks/useShiftClickSelection';
@@ -66,7 +67,6 @@ import {useEffect, useMemo, useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 import {WorkflowSchemas} from '@plunk/shared';
-import dayjs from 'dayjs';
 
 type WorkflowRow = Workflow & {_count?: {steps: number; executions: number}};
 
@@ -124,17 +124,6 @@ function Trigger({workflow}: {workflow: WorkflowRow}) {
         <code className="truncate font-mono bg-neutral-100 px-1.5 py-0.5 rounded text-neutral-700">{code}</code>
       )}
     </span>
-  );
-}
-
-function EditedAt({date, className = ''}: {date: Date | string; className?: string}) {
-  return (
-    <div className={'group relative inline-block cursor-help whitespace-nowrap ' + className}>
-      Edited {formatRelativeTime(date)}
-      <div className="hidden group-hover:block absolute z-10 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
-        {dayjs(date).format('DD MMMM YYYY, HH:mm')}
-      </div>
-    </div>
   );
 }
 
@@ -200,7 +189,7 @@ export default function WorkflowsPage() {
       toast.success('Workflow deleted');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the workflow. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the workflow. Try again.'));
     } finally {
       setWorkflowToDelete(null);
     }
@@ -212,7 +201,7 @@ export default function WorkflowsPage() {
       toast.success('Workflow duplicated');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t duplicate the workflow. Try again.');
+      toast.error(errorText(error, 'Couldn’t duplicate the workflow. Try again.'));
     }
   };
 
@@ -224,7 +213,7 @@ export default function WorkflowsPage() {
       toast.success(`Workflow ${!currentlyEnabled ? 'enabled' : 'disabled'}`);
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t change the workflow. Try again.');
+      toast.error(errorText(error, 'Couldn’t change the workflow. Try again.'));
     }
   };
 
@@ -247,7 +236,7 @@ export default function WorkflowsPage() {
       setRowSelection({});
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete those workflows. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete those workflows. Try again.'));
     } finally {
       // ConfirmDialog closes itself after onConfirm resolves.
       setBulkDeleteStatus('idle');
@@ -388,7 +377,7 @@ export default function WorkflowsPage() {
         ),
         cell: ({row}) => (
           <span className="text-sm font-semibold tabular-nums text-neutral-900">
-            {(row.original._count?.executions ?? 0).toLocaleString()}
+            {formatCount(row.original._count?.executions ?? 0)}
           </span>
         ),
       },
@@ -400,7 +389,7 @@ export default function WorkflowsPage() {
         sortDescFirst: true,
         meta: {label: 'Edited'} satisfies DataTableColumnMeta,
         header: ({column}) => <DataTableColumnHeader column={column}>Edited</DataTableColumnHeader>,
-        cell: ({row}) => <EditedAt date={row.original.updatedAt} className="text-sm text-neutral-500" />,
+        cell: ({row}) => <DateTooltip date={row.original.updatedAt} className="text-sm text-neutral-500">Edited {formatRelativeTime(row.original.updatedAt)}</DateTooltip>,
       },
       {
         id: 'actions',
@@ -589,14 +578,14 @@ export default function WorkflowsPage() {
                             <span className="h-3 w-px bg-neutral-200" aria-hidden="true" />
                             <span>
                               <strong className="font-semibold text-neutral-900 tabular-nums">
-                                {(workflow._count?.executions ?? 0).toLocaleString()}
+                                {formatCount(workflow._count?.executions ?? 0)}
                               </strong>
                               <span className="text-neutral-400 ml-1 text-xs">executions</span>
                             </span>
                           </div>
                         </Link>
                         <div className="px-6 py-2 border-t border-neutral-100 flex items-center justify-between">
-                          <EditedAt date={workflow.updatedAt} className="text-xs text-neutral-400" />
+                          <DateTooltip date={workflow.updatedAt} className="text-xs text-neutral-400">Edited {formatRelativeTime(workflow.updatedAt)}</DateTooltip>
                           {actionsMenu(workflow)}
                         </div>
                       </Card>
@@ -708,7 +697,7 @@ function CreateWorkflowDialog({open, onOpenChange, onSuccess}: CreateWorkflowDia
 
       window.location.href = `/workflows/${workflow.id}`;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t create the workflow. Try again.');
+      toast.error(errorText(error, 'Couldn’t create the workflow. Try again.'));
     } finally {
       setIsSubmitting(false);
     }

@@ -1,5 +1,4 @@
 import {cn} from '@plunk/ui';
-import React from 'react';
 
 /**
  * The line under an input: its error, else its hint. Forms put every error here, under the field

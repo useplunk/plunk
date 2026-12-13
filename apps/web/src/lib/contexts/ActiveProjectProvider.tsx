@@ -2,8 +2,9 @@ import type {ProjectRecord as Project} from '@plunk/types';
 import {createContext, type ReactNode, use, useEffect, useState} from 'react';
 import {useSWRConfig} from 'swr';
 
-import {pickActiveProject} from '../activeProject';
+import {getActiveProjectId, pickActiveProject, storeActiveProjectId} from '../activeProject';
 import {useProjects} from '../hooks/useProject';
+import {clearRecentPages} from '../recentPages';
 
 interface ActiveProjectContextValue {
   activeProject: Project | null;
@@ -27,14 +28,14 @@ export function ActiveProjectProvider({children}: {children: ReactNode}) {
   useEffect(() => {
     if (!projects) return;
 
-    const choice = pickActiveProject(projects, localStorage.getItem('activeProjectId'));
+    const choice = pickActiveProject(projects, getActiveProjectId());
     if (!choice) return;
 
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveProjectState(choice.project);
 
     if (choice.persist) {
-      localStorage.setItem('activeProjectId', choice.project.id);
+      storeActiveProjectId(choice.project.id);
 
       // Pages mount and fetch before this effect runs, so on a fresh session (e.g. after signing
       // out and back in) their requests went out without X-Project-Id, or with a stale one, and failed.
@@ -45,7 +46,9 @@ export function ActiveProjectProvider({children}: {children: ReactNode}) {
 
   const setActiveProject = (project: Project) => {
     setActiveProjectState(project);
-    localStorage.setItem('activeProjectId', project.id);
+    storeActiveProjectId(project.id);
+    // Recents point at the previous project's contacts and campaigns, which this one can't open.
+    clearRecentPages();
 
     // Invalidate all SWR cache to refetch data for new project
     void mutate(() => true, undefined, {revalidate: true});

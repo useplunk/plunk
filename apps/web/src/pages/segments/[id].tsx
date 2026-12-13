@@ -15,7 +15,8 @@ import {
 import type {Contact, Segment} from '@plunk/db';
 import type {PaginatedResponse} from '@plunk/types';
 import {DashboardLayout} from '../../components/DashboardLayout';
-import {network} from '../../lib/network';
+import {DateTooltip} from '../../components/DateTooltip';
+import {errorText, network} from '../../lib/network';
 import {ArrowLeft, Database, Filter, Layers, MailCheck, MailX, RefreshCw, Save, Trash2, UserMinus, Users} from 'lucide-react';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
@@ -27,7 +28,6 @@ import type {FilterCondition} from '@plunk/types';
 import {SegmentSchemas} from '@plunk/shared';
 import {SegmentFilterBuilder} from '../../components/SegmentFilterBuilder';
 import {ContactPicker} from '../../components/ContactPicker';
-import dayjs from 'dayjs';
 
 type SegmentType = 'DYNAMIC' | 'STATIC';
 type SegmentWithType = Segment & {type: SegmentType};
@@ -99,7 +99,7 @@ export default function SegmentDetailPage() {
       toast.success('Segment updated');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t save the segment. Try again.');
+      toast.error(errorText(error, 'Couldn’t save the segment. Try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -120,7 +120,7 @@ export default function SegmentDetailPage() {
       toast.success(`Membership updated: ${result.added} added, ${result.removed} removed, ${result.total} total`);
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t recompute membership. Try again.');
+      toast.error(errorText(error, 'Couldn’t recompute membership. Try again.'));
     } finally {
       setIsComputing(false);
     }
@@ -143,7 +143,7 @@ export default function SegmentDetailPage() {
       void mutate();
       void mutateContacts();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t add those contacts. Try again.');
+      toast.error(errorText(error, 'Couldn’t add those contacts. Try again.'));
     } finally {
       setIsAddingMembers(false);
     }
@@ -159,7 +159,7 @@ export default function SegmentDetailPage() {
       void mutate();
       void mutateContacts();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t remove the contact. Try again.');
+      toast.error(errorText(error, 'Couldn’t remove the contact. Try again.'));
     } finally {
       setRemovingEmail(null);
     }
@@ -171,7 +171,7 @@ export default function SegmentDetailPage() {
       toast.success('Segment deleted');
       void router.push('/segments');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the segment. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the segment. Try again.'));
     }
   };
 
@@ -478,22 +478,12 @@ export default function SegmentDetailPage() {
 
                 <div>
                   <p className="text-sm font-medium text-neutral-900">Created</p>
-                  <div className="group relative inline-block cursor-help">
-                    <p className="text-sm text-neutral-500">{dayjs(segment.createdAt).fromNow()}</p>
-                    <div className="hidden group-hover:block absolute z-10 w-48 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
-                      {dayjs(segment.createdAt).format('DD MMMM YYYY, hh:mm')}
-                    </div>
-                  </div>
+                  <DateTooltip date={segment.createdAt} className="text-sm text-neutral-500" />
                 </div>
 
                 <div>
                   <p className="text-sm font-medium text-neutral-900">Last updated</p>
-                  <div className="group relative inline-block cursor-help">
-                    <p className="text-sm text-neutral-500">{dayjs(segment.updatedAt).fromNow()}</p>
-                    <div className="hidden group-hover:block absolute z-10 w-48 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
-                      {dayjs(segment.updatedAt).format('DD MMMM YYYY, hh:mm')}
-                    </div>
-                  </div>
+                  <DateTooltip date={segment.updatedAt} className="text-sm text-neutral-500" />
                 </div>
               </CardContent>
             </Card>

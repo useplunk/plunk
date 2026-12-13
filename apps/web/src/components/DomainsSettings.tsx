@@ -41,7 +41,9 @@ import {
 } from 'lucide-react';
 import {buildDnsRecordGroups, quoteTxt, toZoneFile} from '../lib/dnsRecords';
 import type {DnsRecord, DnsRecordGroup} from '../lib/dnsRecords';
+import {downloadText} from '../lib/downloadText';
 import {useConfig} from '../lib/hooks/useConfig';
+import {useCopy, useTransientFlag} from '../lib/hooks/useCopy';
 import {
   useAddDomain,
   useCheckDomainVerification,
@@ -49,11 +51,11 @@ import {
   useDomains,
   useRemoveDomain,
 } from '../lib/hooks/useDomains';
+import {errorText} from '../lib/network';
 import {AccountDialogShell, accountDialogClass} from './AccountSection';
 import {CopiedSwap} from './CopiedSwap';
 
 const CHECK_COOLDOWN_SECONDS = 10;
-const COPIED_FEEDBACK_MS = 2000;
 
 interface DnsField {
   label: string;
@@ -75,19 +77,9 @@ function recordFields(record: DnsRecord, domain: string): DnsField[] {
   ];
 }
 
-function useTransientFlag(durationMs: number): [boolean, () => void] {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    if (!on) return;
-    const timeout = setTimeout(() => setOn(false), durationMs);
-    return () => clearTimeout(timeout);
-  }, [on, durationMs]);
-  return [on, () => setOn(true)];
-}
-
 /** The whole value is the click target: a DNS value is long and fiddly to hit with a small icon. */
 function CopyField({field}: {field: DnsField}) {
-  const [copied, flagCopied] = useTransientFlag(COPIED_FEEDBACK_MS);
+  const {copied, copy} = useCopy();
 
   return (
     <div className="contents">
@@ -96,10 +88,7 @@ function CopyField({field}: {field: DnsField}) {
         <button
           type="button"
           aria-label={`Copy ${field.label.toLowerCase()}: ${field.value}`}
-          onClick={async () => {
-            await navigator.clipboard.writeText(field.value);
-            flagCopied();
-          }}
+          onClick={() => void copy(field.value)}
           className="group col-span-2 -mx-1.5 grid cursor-pointer grid-cols-subgrid items-start rounded-md px-1.5 py-1 text-left transition-colors hover:bg-neutral-900/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
         >
           <span className="min-w-0 break-all font-mono text-xs leading-5">
@@ -164,15 +153,10 @@ function OptionalRecords({title, description, children}: {title: string; descrip
 
 /** A secondary route to the same records, so it stays one quiet line under them. */
 function ZoneFileDownload({domain, groups}: {domain: string; groups: DnsRecordGroup[]}) {
-  const [downloaded, flagDownloaded] = useTransientFlag(COPIED_FEEDBACK_MS);
+  const [downloaded, flagDownloaded] = useTransientFlag();
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([toZoneFile(domain, groups)], {type: 'text/plain'}));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${domain}.zone`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadText(`${domain}.zone`, toZoneFile(domain, groups));
     flagDownloaded();
   };
 
@@ -490,7 +474,7 @@ function DomainRow({
     } catch (error) {
       setOutcome({
         tone: 'error',
-        message: error instanceof Error ? error.message : 'Couldn’t check verification. Try again in a moment.',
+        message: errorText(error, 'Couldn’t check verification. Try again in a moment.'),
       });
     } finally {
       setChecking(false);
@@ -704,7 +688,7 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
       setShowAddDialog(false);
       toast.success(`${values.domain} added. Add its DNS records to verify it.`);
     } catch (error) {
-      setAddError(error instanceof Error ? error.message : 'Couldn’t add the domain. Check the spelling and try again.');
+      setAddError(errorText(error, 'Couldn’t add the domain. Check the spelling and try again.'));
     }
   };
 
@@ -716,7 +700,7 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
       await mutateDomains();
       toast.success(`${domainToRemove.name} deleted`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the domain. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the domain. Try again.'));
     }
   };
 

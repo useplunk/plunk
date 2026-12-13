@@ -1,3 +1,18 @@
+const STORAGE_KEY = 'activeProjectId';
+
+/** The project every API request is made for. network.ts sends it as X-Project-Id. */
+export function getActiveProjectId(): string | null {
+  return typeof window === 'undefined' ? null : localStorage.getItem(STORAGE_KEY);
+}
+
+export function storeActiveProjectId(projectId: string): void {
+  localStorage.setItem(STORAGE_KEY, projectId);
+}
+
+export function clearActiveProjectId(): void {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
 export interface ActiveProjectChoice<T> {
   project: T;
   persist: boolean;

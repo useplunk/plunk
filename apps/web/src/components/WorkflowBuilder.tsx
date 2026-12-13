@@ -39,7 +39,7 @@ import {
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import dagre from 'dagre';
 import {WorkflowEdge} from './WorkflowEdge';
-import {network} from '../lib/network';
+import {errorText, network} from '../lib/network';
 import {toast} from 'sonner';
 import {Button, ConfirmDialog, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from '@plunk/ui';
 import {WorkflowSchemas} from '@plunk/shared';
@@ -794,7 +794,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
             window.dispatchEvent(event);
           }, 100);
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : 'Couldn’t insert the step. Try again.');
+          toast.error(errorText(error, 'Couldn’t insert the step. Try again.'));
         }
         return;
       }
@@ -866,7 +866,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
           window.dispatchEvent(event);
         }, 100);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Couldn’t add the step. Try again.');
+        toast.error(errorText(error, 'Couldn’t add the step. Try again.'));
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -925,7 +925,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
 
       onUpdate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the step. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the step. Try again.'));
     } finally {
       setStepToDelete(null);
     }
@@ -953,7 +953,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
       toast.success('Steps disconnected');
       onUpdate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t disconnect those steps. Try again.');
+      toast.error(errorText(error, 'Couldn’t disconnect those steps. Try again.'));
     } finally {
       setTransitionToDisconnect(null);
     }
@@ -1032,7 +1032,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
         toast.success('Steps connected');
         onUpdate();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Couldn’t connect those steps. Try again.');
+        toast.error(errorText(error, 'Couldn’t connect those steps. Try again.'));
       }
     },
     [isValidConnection, steps, workflowId, onUpdate],
@@ -1062,7 +1062,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate}: WorkflowBuilderPr
         setPickerContext(null);
         onUpdate();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Couldn’t connect those steps. Try again.');
+        toast.error(errorText(error, 'Couldn’t connect those steps. Try again.'));
       }
     },
     [pickerContext, steps, workflowId, onUpdate],

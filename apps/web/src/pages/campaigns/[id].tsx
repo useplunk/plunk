@@ -39,8 +39,9 @@ import {CampaignRecipientsSheet} from '../../components/CampaignRecipientsSheet'
 import {DashboardLayout} from '../../components/DashboardLayout';
 import {EmailSettings} from '../../components/EmailSettings';
 import {EmailEditor} from '../../components/EmailEditor';
-import {network} from '../../lib/network';
-import {formatFullDateTime, formatUTCDateTime, getUserTimezone, schedulePresets} from '../../lib/dateUtils';
+import {formatCount, formatFullDateTime, formatPercent, formatUTCDateTime, pluralize} from '../../lib/format';
+import {errorText, network} from '../../lib/network';
+import {getUserTimezone, schedulePresets} from '../../lib/dateUtils';
 import {useChangeTracking} from '../../lib/hooks/useChangeTracking';
 import {
   AlertCircle,
@@ -253,7 +254,7 @@ export default function CampaignDetailsPage() {
 
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t cancel the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn’t cancel the campaign. Try again.'));
     }
   };
 
@@ -263,7 +264,7 @@ export default function CampaignDetailsPage() {
       toast.success('Campaign deleted');
       void router.push('/campaigns');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the campaign. Try again.'));
     }
   };
 
@@ -278,9 +279,7 @@ export default function CampaignDetailsPage() {
       void mutate();
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : `Couldn\u2019t ${archived ? 'archive' : 'restore'} the campaign. Try again.`,
+        errorText(error, `Couldn\u2019t ${archived ? 'archive' : 'restore'} the campaign. Try again.`),
       );
     }
   };
@@ -291,7 +290,7 @@ export default function CampaignDetailsPage() {
       toast.success('Campaign is being sent!');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t send the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn’t send the campaign. Try again.'));
     }
   };
 
@@ -324,7 +323,7 @@ export default function CampaignDetailsPage() {
       setSelectedPreset(null);
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t schedule the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn’t schedule the campaign. Try again.'));
     }
   };
 
@@ -345,7 +344,7 @@ export default function CampaignDetailsPage() {
       setDialog({type: 'none'});
       setTestEmailAddress('');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t send the test email. Try again.');
+      toast.error(errorText(error, 'Couldn’t send the test email. Try again.'));
     } finally {
       setDialog(d => (d.type === 'testEmail' ? {type: 'testEmail', sending: false} : d));
     }
@@ -390,7 +389,7 @@ export default function CampaignDetailsPage() {
         });
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t save the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn’t save the campaign. Try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -500,9 +499,7 @@ export default function CampaignDetailsPage() {
         }
       : {
           title: 'Cancel this campaign?',
-          description: `Sending stops now. The ${sentSoFar.toLocaleString()} ${
-            sentSoFar === 1 ? 'contact' : 'contacts'
-          } who already received it keep their copy, and the campaign is permanently cancelled.`,
+          description: `Sending stops now. The ${pluralize(sentSoFar, 'contact')} who already received it keep their copy, and the campaign is permanently cancelled.`,
           confirmText: 'Cancel campaign',
         };
 
@@ -637,7 +634,7 @@ export default function CampaignDetailsPage() {
                 <div className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 shrink-0">
                   <Users className="h-4 w-4 text-neutral-500" />
                   <span className="text-sm font-semibold text-neutral-900 tabular-nums">
-                    {draftRecipientCount.toLocaleString()} {draftRecipientCount === 1 ? 'recipient' : 'recipients'}
+                    {pluralize(draftRecipientCount, 'recipient')}
                   </span>
                 </div>
               )}
@@ -704,7 +701,7 @@ export default function CampaignDetailsPage() {
                               key={segment.id}
                               value={segment.id}
                               title={segment.name}
-                              description={`${segment.memberCount.toLocaleString()} contacts`}
+                              description={`${formatCount(segment.memberCount)} contacts`}
                             />
                           ))}
                       </SelectContent>
@@ -1021,7 +1018,7 @@ export default function CampaignDetailsPage() {
                           <span className="text-xs font-medium uppercase tracking-wide">To</span>
                         </div>
                         <p className="mt-1 text-sm text-neutral-900">
-                          <span className="font-semibold tabular-nums">{draftRecipientCount.toLocaleString()}</span>
+                          <span className="font-semibold tabular-nums">{formatCount(draftRecipientCount)}</span>
                           <span className="text-neutral-600">
                             {draftRecipientCount === 1 ? ' recipient in ' : ' recipients in '}
                           </span>
@@ -1080,7 +1077,7 @@ export default function CampaignDetailsPage() {
                   <span className="text-xs font-medium uppercase tracking-wide">Recipients</span>
                 </div>
                 <div className="mt-1.5 text-4xl font-bold text-neutral-900 tabular-nums">
-                  {draftRecipientCount.toLocaleString()}
+                  {formatCount(draftRecipientCount)}
                 </div>
                 <div className="mt-1 text-xs text-neutral-500">
                   {(editedCampaign.audienceType ?? c.audienceType) === CampaignAudienceType.ALL &&
@@ -1118,7 +1115,7 @@ export default function CampaignDetailsPage() {
               </Button>
               <Button onClick={async () => { await handleSend(); setDialog({type: 'none'}); }}>
                 <Send className="h-4 w-4" />
-                Send to {draftRecipientCount.toLocaleString()} {draftRecipientCount === 1 ? 'contact' : 'contacts'}
+                Send to {pluralize(draftRecipientCount, 'contact')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1197,12 +1194,12 @@ export default function CampaignDetailsPage() {
                   <div>
                     <h3 className="font-semibold text-neutral-900 text-lg">Sending in progress</h3>
                     <p className="text-sm text-neutral-500 mt-1 tabular-nums">
-                      {s.sentCount.toLocaleString()} of {s.totalRecipients.toLocaleString()} emails sent
+                      {formatCount(s.sentCount)} of {formatCount(s.totalRecipients)} emails sent
                     </p>
                   </div>
                   <div className="text-right">
                     <div className="text-3xl font-semibold tracking-tight tabular-nums text-neutral-900">
-                      {sendProgress.toFixed(0)}%
+                      {formatPercent(sendProgress, 0)}
                     </div>
                     <p className="text-xs text-neutral-500 mt-1">Complete</p>
                   </div>
@@ -1281,7 +1278,7 @@ export default function CampaignDetailsPage() {
             <CardHeader>
               <CardTitle>Results</CardTitle>
               <CardDescription>
-                {`Sent to ${s.sentCount.toLocaleString()} ${s.sentCount === 1 ? 'contact' : 'contacts'}`}
+                {`Sent to ${pluralize(s.sentCount, 'contact')}`}
                 {c.sentAt ? ` on ${formatFullDateTime(new Date(c.sentAt))}` : ''}.
               </CardDescription>
             </CardHeader>
@@ -1297,9 +1294,7 @@ export default function CampaignDetailsPage() {
                 </div>
                 <p className="mt-2 text-sm text-neutral-500">
                   {s.sentCount > 0
-                    ? `${s.openRate.toFixed(1)}% open rate, measured against the ${s.sentCount.toLocaleString()} ${
-                        s.sentCount === 1 ? 'email' : 'emails'
-                      } sent`
+                    ? `${formatPercent(s.openRate)} open rate, measured against the ${pluralize(s.sentCount, 'email')} sent`
                     : 'Nothing has been sent yet'}
                 </p>
               </div>
@@ -1312,10 +1307,10 @@ export default function CampaignDetailsPage() {
                   const value = (
                     <>
                       <span className={`text-xl font-semibold tabular-nums ${figureTone(figure, s)}`}>
-                        {figure.count(s).toLocaleString()}
+                        {formatCount(figure.count(s))}
                       </span>
                       {s.sentCount > 0 && (
-                        <span className="text-xs tabular-nums text-neutral-500">{figure.rate(s).toFixed(1)}%</span>
+                        <span className="text-xs tabular-nums text-neutral-500">{formatPercent(figure.rate(s))}</span>
                       )}
                     </>
                   );
@@ -1336,7 +1331,7 @@ export default function CampaignDetailsPage() {
                           >
                             {value}
                             <span className="sr-only">
-                              {`Show the ${figure.count(s).toLocaleString()} ${figure.label.toLowerCase()} recipients`}
+                              {`Show the ${formatCount(figure.count(s))} ${figure.label.toLowerCase()} recipients`}
                             </span>
                           </button>
                         ) : (
@@ -1351,7 +1346,7 @@ export default function CampaignDetailsPage() {
               {/* Only worth a line when it happened: on a healthy campaign it is zero. */}
               {lostContacts > 0 && (
                 <p className="border-t border-neutral-100 pt-4 text-xs text-neutral-500">
-                  <span className="font-medium tabular-nums text-neutral-900">{lostContacts.toLocaleString()}</span>{' '}
+                  <span className="font-medium tabular-nums text-neutral-900">{formatCount(lostContacts)}</span>{' '}
                   {lostContacts === 1 ? 'contact' : 'contacts'} bounced, reported spam, or unsubscribed and no longer
                   {' '}
                   {lostContacts === 1 ? 'receives' : 'receive'} marketing from this project.
@@ -1420,7 +1415,7 @@ export default function CampaignDetailsPage() {
                     {c.audienceType === CampaignAudienceType.SEGMENT &&
                       segments?.find(s => s.id === c.segmentId)?.memberCount && (
                         <p className="text-xs text-neutral-500">
-                          {segments.find(s => s.id === c.segmentId)!.memberCount.toLocaleString()} contacts
+                          {formatCount(segments.find(s => s.id === c.segmentId)!.memberCount)} contacts
                         </p>
                       )}
                   </div>

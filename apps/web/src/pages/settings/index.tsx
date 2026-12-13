@@ -51,7 +51,7 @@ import {TeamSettings} from '../../components/TeamSettings';
 import {BillingSettings} from '../../components/BillingSettings';
 import {SecuritySettings} from '../../components/SecuritySettings';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
 import {useProjects} from '../../lib/hooks/useProject';
 import {useConfig} from '../../lib/hooks/useConfig';
 import {useUser} from '../../lib/hooks/useUser';
@@ -213,7 +213,7 @@ export default function Settings() {
 
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Couldn’t save your project settings. Try again.');
+      setErrorMessage(errorText(error, 'Couldn’t save your project settings. Try again.'));
     }
   };
 
@@ -237,7 +237,7 @@ export default function Settings() {
         window.location.href = response.url;
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Couldn’t open checkout. Try again in a moment.');
+      setErrorMessage(errorText(error, 'Couldn’t open checkout. Try again in a moment.'));
       setIsLoadingBilling(false);
     }
   };
@@ -262,7 +262,7 @@ export default function Settings() {
         window.location.href = response.url;
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Couldn’t open the billing portal. Try again in a moment.');
+      setErrorMessage(errorText(error, 'Couldn’t open the billing portal. Try again in a moment.'));
       setIsLoadingBilling(false);
     }
   };
@@ -283,7 +283,7 @@ export default function Settings() {
         window.location.reload();
       }, 1500);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Couldn’t reset the project. Try again.');
+      setErrorMessage(errorText(error, 'Couldn’t reset the project. Try again.'));
       setDialog({type: 'none'});
     }
   };
@@ -306,7 +306,7 @@ export default function Settings() {
         window.location.href = '/';
       }, 1500);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Couldn’t delete the project. Try again.');
+      setErrorMessage(errorText(error, 'Couldn’t delete the project. Try again.'));
       setDialog({type: 'none'});
     }
   };

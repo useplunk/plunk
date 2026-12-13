@@ -39,7 +39,8 @@ import {FieldMessage} from '../../components/FieldMessage';
 import {TwoFactorRows} from '../../components/TwoFactorSettings';
 import {useProjects} from '../../lib/hooks/useProject';
 import {useUser} from '../../lib/hooks/useUser';
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
+import {endSession} from '../../lib/session';
 
 const SIGN_IN_METHODS: Record<AuthMethod, string> = {
   PASSWORD: 'Email and password',
@@ -143,7 +144,7 @@ function ChangePasswordDialog({open, onOpenChange}: {open: boolean; onOpenChange
     } catch (error) {
       // Almost always a wrong current password, so the answer goes under that field.
       form.setError('currentPassword', {
-        message: error instanceof Error ? error.message : 'Couldn’t change your password. Try again.',
+        message: errorText(error, 'Couldn’t change your password. Try again.'),
       });
     }
   };
@@ -207,7 +208,7 @@ function ChangePasswordDialog({open, onOpenChange}: {open: boolean; onOpenChange
 }
 
 export default function Account() {
-  const {data: user, mutate: mutateUser} = useUser();
+  const {data: user} = useUser();
   const {data: projects} = useProjects();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
@@ -218,13 +219,9 @@ export default function Account() {
 
     try {
       await network.fetch('DELETE', '/users/@me');
-      localStorage.removeItem('token');
-      localStorage.removeItem('activeProjectId');
-      await mutateUser(null, false);
-      // A hard navigation, so no SWR state survives into the login page.
-      window.location.href = '/auth/login';
+      endSession();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete your account. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete your account. Try again.'));
       setShowDeleteDialog(false);
       setIsDeleting(false);
     }

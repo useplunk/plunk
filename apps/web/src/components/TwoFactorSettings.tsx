@@ -8,7 +8,9 @@ import {useEffect, useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 
-import {network} from '../lib/network';
+import {downloadText} from '../lib/downloadText';
+import {useCopy} from '../lib/hooks/useCopy';
+import {errorText, network} from '../lib/network';
 
 import {AccountDialogShell, accountDialogClass, accountFieldClass, AccountRow} from './AccountSection';
 import {quietLinkClassName} from './auth/AuthLayout';
@@ -17,26 +19,6 @@ import type {OneTimeCodeMode} from './OneTimeCodeInput';
 import {OneTimeCodeInput, oneTimeCodeLength} from './OneTimeCodeInput';
 
 const TOTAL_RECOVERY_CODES = 10;
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
-}
-
-function useCopy() {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error('Couldn’t copy. Select the text and copy it yourself.');
-    }
-  };
-
-  return {copied, copy};
-}
 
 /** The base32 secret in groups of four, as authenticator apps show it. */
 function groupSecret(secret: string): string {
@@ -74,12 +56,7 @@ function RecoveryCodesStep({
       '',
     ].join('\n');
 
-    const url = URL.createObjectURL(new Blob([body], {type: 'text/plain'}));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'plunk-recovery-codes.txt';
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadText('plunk-recovery-codes.txt', body);
   };
 
   return (
@@ -183,7 +160,7 @@ function SetupDialog({
       );
       setPassword('');
     } catch (err) {
-      setError(errorMessage(err, 'Couldn’t start setup. Try again.'));
+      setError(errorText(err, 'Couldn’t start setup. Try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -203,7 +180,7 @@ function SetupDialog({
       setRecoveryCodes(recoveryCodes);
       onEnabled();
     } catch (err) {
-      setError(errorMessage(err, 'That code didn’t work. Try the newest one.'));
+      setError(errorText(err, 'That code didn’t work. Try the newest one.'));
       setCode('');
     } finally {
       setSubmitting(false);
@@ -430,7 +407,7 @@ function ConfirmIdentityDialog({
         onClose();
       }
     } catch (err) {
-      setError(errorMessage(err, 'Something went wrong. Try again.'));
+      setError(errorText(err, 'Something went wrong. Try again.'));
       setCode('');
     } finally {
       setSubmitting(false);

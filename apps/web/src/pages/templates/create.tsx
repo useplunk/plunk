@@ -12,7 +12,7 @@ import {NextSeo} from 'next-seo';
 import {DashboardLayout} from '../../components/DashboardLayout';
 import {EmailSettings} from '../../components/EmailSettings';
 import {EmailEditor} from '../../components/EmailEditor';
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
 import {EmailFormValidator} from '../../lib/validation';
 import {ArrowLeft, TriangleAlert} from 'lucide-react';
 import Link from 'next/link';
@@ -61,7 +61,7 @@ export default function CreateTemplatePage() {
       toast.success('Template created');
       void router.push(`/templates/${template.id}`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t create the template. Try again.');
+      toast.error(errorText(error, 'Couldn’t create the template. Try again.'));
       setSaving(false);
     }
   };

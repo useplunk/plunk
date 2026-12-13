@@ -27,7 +27,7 @@ import {Turnstile} from '../../components/Turnstile';
 import {useConfig} from '../../lib/hooks/useConfig';
 import {useProjects} from '../../lib/hooks/useProject';
 import {useUser} from '../../lib/hooks/useUser';
-import {ApiError, network} from '../../lib/network';
+import {ApiError, errorText, network} from '../../lib/network';
 
 type LoginResponse = {success: true; data: {id: string; email: string}} | LoginMfaRequired;
 
@@ -77,7 +77,7 @@ function TwoFactorStep({
         return;
       }
       // Expired, or too many wrong codes for this attempt: the password has to be entered again.
-      onRestart(err instanceof Error ? err.message : 'Something went wrong. Log in again.');
+      onRestart(errorText(err, 'Something went wrong. Log in again.'));
     } finally {
       setSubmitting(false);
     }
@@ -316,7 +316,7 @@ export default function Login() {
         await completeLogin();
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Something went wrong');
+      setErrorMessage(errorText(error, 'Something went wrong'));
       // The captcha token was spent on this attempt, so the next one needs a fresh challenge
       turnstileRef.current?.reset();
     }

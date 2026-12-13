@@ -40,7 +40,7 @@ import {MoreVertical, Trash2, UserMinus, UserPlus} from 'lucide-react';
 import {useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {z} from 'zod';
-import {network} from '../lib/network';
+import {errorText, network} from '../lib/network';
 import {AccountDialogShell, accountDialogClass} from './AccountSection';
 import {StatusMessage} from './StatusMessage';
 import {isStepUpCancelled, useStepUp} from './StepUpDialog';
@@ -117,7 +117,7 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
     } catch (err: unknown) {
       if (isStepUpCancelled(err)) return;
       setAddError(
-        err instanceof Error ? err.message : 'Couldn’t add that member. Check the email address and try again.',
+        errorText(err, 'Couldn’t add that member. Check the email address and try again.'),
       );
     } finally {
       setIsSubmitting(false);

@@ -1,8 +1,9 @@
 import {Button, Card, CardContent, CardHeader, CardTitle} from '@plunk/ui';
 import {BookOpen, Check, CheckCircle2, Mail, MessageCircle, Shield, Users, Zap} from 'lucide-react';
 import Link from 'next/link';
-import {useMemo, useState} from 'react';
+import {useMemo} from 'react';
 import {LANDING_URI, WIKI_URI} from '../lib/constants';
+import {useCopy} from '../lib/hooks/useCopy';
 import type {ProjectSetupState} from '../lib/hooks/useProjectSetupState';
 import {useConfig} from '../lib/hooks/useConfig';
 import {CopiedSwap} from './CopiedSwap';
@@ -24,13 +25,7 @@ interface QuickStartProps {
 
 // Help resources that always appear
 function HelpResources() {
-  const [copied, setCopied] = useState(false);
-
-  const copyEmail = () => {
-    void navigator.clipboard.writeText('support@useplunk.com');
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const {copied, copy} = useCopy();
 
   return (
     <div className="px-6 pb-6 pt-4 border-t border-neutral-200">
@@ -50,7 +45,7 @@ function HelpResources() {
         </Button>
         <button
           type="button"
-          onClick={copyEmail}
+          onClick={() => void copy('support@useplunk.com')}
           className="flex-1 relative flex items-center justify-center gap-1.5 h-9 rounded-md border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 overflow-hidden transition-[color,background-color,border-color,scale] duration-150 ease-out motion-safe:active:scale-[0.97] hover:bg-neutral-50 hover:text-neutral-900 hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           <CopiedSwap

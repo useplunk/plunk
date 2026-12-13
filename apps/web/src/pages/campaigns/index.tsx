@@ -26,6 +26,7 @@ import {
   type VisibilityState,
 } from '@tanstack/react-table';
 import {DashboardLayout} from '../../components/DashboardLayout';
+import {DateTooltip} from '../../components/DateTooltip';
 import {TemplateSelectionDialog} from '../../components/TemplateSelectionDialog';
 import {CampaignSelectionDialog} from '../../components/CampaignSelectionDialog';
 import {
@@ -41,9 +42,9 @@ import {
   type DataTableColumnMeta,
   type DataTableView,
 } from '../../components/data-table';
+import {formatCount, formatPercent, formatRelativeTime} from '../../lib/format';
 import {useShiftClickSelection} from '../../lib/hooks/useShiftClickSelection';
-import {network} from '../../lib/network';
-import {formatRelativeTime} from '../../lib/dateUtils';
+import {errorText, network} from '../../lib/network';
 import {
   Archive,
   ArchiveRestore,
@@ -149,7 +150,7 @@ function Audience({campaign, className = ''}: {campaign: CampaignListItem; class
  * The one date that matters for the campaign's state: when it went out, when it will, or when
  * the draft was last touched. `updatedAt` alone says little once a campaign has been sent.
  */
-function CampaignTiming({campaign, className = ''}: {campaign: CampaignListItem; className?: string}) {
+function CampaignTiming({campaign, className}: {campaign: CampaignListItem; className?: string}) {
   let label: string;
   let date: Date | string;
   switch (campaign.status) {
@@ -174,12 +175,9 @@ function CampaignTiming({campaign, className = ''}: {campaign: CampaignListItem;
       label = `Edited ${formatRelativeTime(date)}`;
   }
   return (
-    <div className={'group relative inline-block cursor-help whitespace-nowrap ' + className}>
+    <DateTooltip date={date} className={className}>
       {label}
-      <div className="hidden group-hover:block absolute z-10 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
-        {dayjs(date).format('DD MMMM YYYY, HH:mm')}
-      </div>
-    </div>
+    </DateTooltip>
   );
 }
 
@@ -201,9 +199,9 @@ function CampaignCardStats({campaign}: {campaign: CampaignListItem}) {
     return (
       <div className="mt-4 text-sm">
         <div className="flex items-baseline justify-between">
-          {stat(`${pct.toFixed(0)}%`, 'sent')}
+          {stat(formatPercent(pct, 0), 'sent')}
           <span className="text-xs text-neutral-400 tabular-nums">
-            {campaign.sentCount.toLocaleString()} of {campaign.totalRecipients.toLocaleString()}
+            {formatCount(campaign.sentCount)} of {formatCount(campaign.totalRecipients)}
           </span>
         </div>
         <div className="mt-1.5 h-1 rounded-full bg-neutral-100">
@@ -216,11 +214,11 @@ function CampaignCardStats({campaign}: {campaign: CampaignListItem}) {
   if (campaign.status === 'SENT' || (campaign.status === 'CANCELLED' && campaign.sentCount > 0)) {
     return (
       <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-        {stat(campaign.sentCount.toLocaleString(), 'sent')}
+        {stat(formatCount(campaign.sentCount), 'sent')}
         {divider}
-        {stat(`${rate(campaign.openedCount, campaign.sentCount).toFixed(1)}%`, 'opened')}
+        {stat(formatPercent(rate(campaign.openedCount, campaign.sentCount)), 'opened')}
         {divider}
-        {stat(`${rate(campaign.clickedCount, campaign.sentCount).toFixed(1)}%`, 'clicked')}
+        {stat(formatPercent(rate(campaign.clickedCount, campaign.sentCount)), 'clicked')}
       </div>
     );
   }
@@ -228,7 +226,7 @@ function CampaignCardStats({campaign}: {campaign: CampaignListItem}) {
   if (campaign.totalRecipients === 0) return null;
   return (
     <div className="mt-4 text-sm">
-      {stat(campaign.totalRecipients.toLocaleString(), campaign.status === 'CANCELLED' ? 'recipients' : 'estimated recipients')}
+      {stat(formatCount(campaign.totalRecipients), campaign.status === 'CANCELLED' ? 'recipients' : 'estimated recipients')}
     </div>
   );
 }
@@ -238,8 +236,8 @@ function MetricCell({value, of, decimals = 1}: {value: number; of: number; decim
   if (of === 0) return <span className="text-sm text-neutral-300">—</span>;
   return (
     <div className="text-sm tabular-nums">
-      <span className="font-semibold text-neutral-900">{rate(value, of).toFixed(decimals)}%</span>
-      <span className="block text-xs text-neutral-400">{value.toLocaleString()}</span>
+      <span className="font-semibold text-neutral-900">{formatPercent(rate(value, of), decimals)}</span>
+      <span className="block text-xs text-neutral-400">{formatCount(value)}</span>
     </div>
   );
 }
@@ -331,7 +329,7 @@ export default function CampaignsPage() {
       );
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t cancel the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn’t cancel the campaign. Try again.'));
     } finally {
       setCampaignToCancel(null);
     }
@@ -343,7 +341,7 @@ export default function CampaignsPage() {
       toast.success('Campaign duplicated');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t duplicate the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn’t duplicate the campaign. Try again.'));
     }
   };
 
@@ -353,7 +351,7 @@ export default function CampaignsPage() {
       toast.success('Campaign restored');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn\u2019t restore the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn\u2019t restore the campaign. Try again.'));
     }
   };
 
@@ -367,7 +365,7 @@ export default function CampaignsPage() {
       });
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn\u2019t archive the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn\u2019t archive the campaign. Try again.'));
     }
   };
 
@@ -379,7 +377,7 @@ export default function CampaignsPage() {
       toast.success('Campaign deleted');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the campaign. Try again.'));
     } finally {
       setCampaignToDelete(null);
     }
@@ -404,7 +402,7 @@ export default function CampaignsPage() {
       setRowSelection({});
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete those campaigns. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete those campaigns. Try again.'));
     } finally {
       // ConfirmDialog closes itself after onConfirm resolves.
       setBulkDeleteStatus('idle');
@@ -429,9 +427,7 @@ export default function CampaignsPage() {
       void mutate();
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : `Couldn\u2019t ${archived ? 'archive' : 'restore'} those campaigns. Try again.`,
+        errorText(error, `Couldn\u2019t ${archived ? 'archive' : 'restore'} those campaigns. Try again.`),
       );
     } finally {
       setBulkArchiveStatus('idle');
@@ -529,7 +525,7 @@ export default function CampaignsPage() {
       const pct = rate(campaign.sentCount, campaign.totalRecipients);
       return (
         <div className="ml-auto w-24 text-sm tabular-nums">
-          <span className="font-semibold text-neutral-900">{pct.toFixed(0)}%</span>
+          <span className="font-semibold text-neutral-900">{formatPercent(pct, 0)}</span>
           <span className="text-xs text-neutral-400"> sent</span>
           <div className="mt-1 h-1 rounded-full bg-neutral-100">
             <div className="h-1 rounded-full bg-neutral-900" style={{width: `${pct}%`}} />
@@ -547,7 +543,7 @@ export default function CampaignsPage() {
         }
         title={campaign.status === 'SENT' ? undefined : 'Estimated, counted when the campaign sends'}
       >
-        {count.toLocaleString()}
+        {formatCount(count)}
       </span>
     );
   };
@@ -900,7 +896,7 @@ export default function CampaignsPage() {
                   <Archive className="h-4 w-4 text-neutral-500" />
                   <span>Archived</span>
                   {!showArchived && archivedCount > 0 && (
-                    <span className="text-neutral-500 tabular-nums">{archivedCount.toLocaleString()}</span>
+                    <span className="text-neutral-500 tabular-nums">{formatCount(archivedCount)}</span>
                   )}
                 </Button>
               )}

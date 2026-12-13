@@ -2,11 +2,11 @@ import {EASE_OUT} from '@plunk/ui';
 import {animate, motion, useMotionValue, useReducedMotion, useTransform} from 'framer-motion';
 import {useEffect} from 'react';
 
+import {formatCount} from '../lib/format';
+
 interface AnimatedNumberProps {
   value: number;
-  /** Defaults to a locale-grouped integer. */
   format?: (n: number) => string;
-  className?: string;
 }
 
 /**
@@ -17,12 +17,10 @@ interface AnimatedNumberProps {
  * on every visit would make readers wait to read a number that did not change.
  * Readers who asked for less motion always get the final value immediately.
  */
-export function AnimatedNumber({value, format, className}: AnimatedNumberProps) {
+export function AnimatedNumber({value, format = n => formatCount(Math.round(n))}: AnimatedNumberProps) {
   const reduceMotion = useReducedMotion();
   const motionValue = useMotionValue(value);
-  const rounded = useTransform(motionValue, latest =>
-    format ? format(Math.round(latest)) : Math.round(latest).toLocaleString(),
-  );
+  const text = useTransform(motionValue, latest => format(latest));
 
   useEffect(() => {
     if (reduceMotion || motionValue.get() === value) {
@@ -34,5 +32,5 @@ export function AnimatedNumber({value, format, className}: AnimatedNumberProps) 
     return () => controls.stop();
   }, [value, motionValue, reduceMotion]);
 
-  return <motion.span className={className}>{rounded}</motion.span>;
+  return <motion.span>{text}</motion.span>;
 }

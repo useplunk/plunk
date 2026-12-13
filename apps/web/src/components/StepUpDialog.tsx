@@ -4,7 +4,7 @@ import {Button, cn, Dialog, DialogContent, IconSpinner, Label} from '@plunk/ui';
 import {ShieldCheck} from 'lucide-react';
 import {useCallback, useEffect, useId, useRef, useState} from 'react';
 
-import {ApiError, network} from '../lib/network';
+import {ApiError, errorText, network} from '../lib/network';
 
 import {AccountDialogShell, accountDialogClass} from './AccountSection';
 import {quietLinkClassName} from './auth/AuthLayout';
@@ -94,7 +94,7 @@ function StepUpDialog({open, onVerified, onCancel}: {open: boolean; onVerified: 
       await network.fetch<StepUpResult, typeof ApiKeySchemas.stepUp>('POST', '/users/@me/step-up', {code: value});
       onVerified();
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'That code didn’t work. Try the newest one.');
+      setError(errorText(err, 'That code didn’t work. Try the newest one.'));
       setCode('');
     } finally {
       setSubmitting(false);

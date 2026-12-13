@@ -2,6 +2,7 @@ import type {ProjectSecurityMetrics, SecurityLevel} from '@plunk/types';
 import {cn} from '@plunk/ui';
 import {Ban, CircleAlert, CircleCheck, TriangleAlert} from 'lucide-react';
 
+import {formatCount, formatPercent} from '../lib/format';
 import {DeliveryIssues} from './DeliveryIssues';
 
 /**
@@ -113,7 +114,7 @@ export function SecuritySettings({projectId, metrics}: {projectId: string; metri
 }
 
 function formatRate(metric: RateMetric, rate: number): string {
-  return `${rate.toFixed(LIMITS[metric].digits)}%`;
+  return formatPercent(rate, LIMITS[metric].digits);
 }
 
 function Rate({
@@ -141,7 +142,7 @@ function Rate({
           {formatRate(metric, rate)}
         </span>
         <span className="mt-0.5 block text-xs text-neutral-500 tabular-nums">
-          {count.toLocaleString()} of {total.toLocaleString()} emails in the last 7 days · all time{' '}
+          {formatCount(count)} of {formatCount(total)} emails in the last 7 days · all time{' '}
           {formatRate(metric, allTime)}
         </span>
         <RateMeter metric={metric} rate={rate} level={level} />

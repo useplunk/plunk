@@ -3,7 +3,7 @@ import {NextSeo} from 'next-seo';
 import {DashboardLayout} from '../../components/DashboardLayout';
 import {SegmentFilterBuilder} from '../../components/SegmentFilterBuilder';
 import {ContactPicker} from '../../components/ContactPicker';
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
 import {ArrowLeft, Save} from 'lucide-react';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
@@ -67,7 +67,7 @@ export default function NewSegmentPage() {
 
       void router.push('/segments');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t create the segment. Try again.');
+      toast.error(errorText(error, 'Couldn’t create the segment. Try again.'));
     } finally {
       setIsSubmitting(false);
     }

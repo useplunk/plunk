@@ -8,25 +8,20 @@ import {Toaster} from 'sonner';
 import {SWRConfig} from 'swr';
 import {DefaultSeo} from 'next-seo';
 import {NuqsAdapter} from 'nuqs/adapters/next/pages';
+import {TooltipProvider} from '@plunk/ui';
 import {ActiveProjectProvider} from '../lib/contexts/ActiveProjectProvider';
 import {AppLoader} from '../components/AppLoader';
 import {CommandPalette} from '../components/CommandPalette';
 import {useProjects} from '../lib/hooks/useProject';
+import {useTrackRecentPages} from '../lib/hooks/useTrackRecentPages';
 import {useUser} from '../lib/hooks/useUser';
 import {network} from '../lib/network';
-import {addRecentPage, getFallbackLabel} from '../lib/recentPages';
-import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
-import advancedFormat from 'dayjs/plugin/advancedFormat';
 import Script from 'next/script';
 
 // Self-hosted at build time by next/font, so visitors' browsers never contact Google.
 // Exposed as --font-inter on :root rather than a class, so portals (dialogs, toasts)
 // rendered outside the app tree get it too.
 const inter = Inter({subsets: ['latin'], display: 'swap'});
-
-dayjs.extend(relativeTime);
-dayjs.extend(advancedFormat);
 
 const PUBLIC_ROUTES = [
   '/auth/login',
@@ -55,12 +50,15 @@ function App({Component, pageProps}: AppProps) {
   );
 }
 
+function useIsPublicRoute(): boolean {
+  const {pathname} = useRouter();
+  return PUBLIC_ROUTES.some(route => pathname === route || pathname.startsWith(`${route}/`));
+}
+
 function AuthGuard({children}: {children: React.ReactNode}) {
   const {data: user, isLoading} = useUser();
   const router = useRouter();
-  const isPublicRoute = PUBLIC_ROUTES.some(
-    route => router.pathname === route || router.pathname.startsWith(`${route}/`),
-  );
+  const isPublicRoute = useIsPublicRoute();
 
   useEffect(() => {
     if (!isLoading && !user && !isPublicRoute) {
@@ -128,7 +126,9 @@ export default function WithProviders(props: AppProps) {
         {/* "user": framer-motion drops transform animations (keeps opacity) when the OS asks for reduced motion. */}
         <MotionConfig reducedMotion="user">
           <ActiveProjectProvider>
-            <Root {...props} />
+            <TooltipProvider delayDuration={100}>
+              <Root {...props} />
+            </TooltipProvider>
           </ActiveProjectProvider>
         </MotionConfig>
       </SWRConfig>
@@ -137,35 +137,9 @@ export default function WithProviders(props: AppProps) {
 }
 
 function Root(props: AppProps) {
-  const router = useRouter();
-  const isPublicRoute = PUBLIC_ROUTES.some(
-    route => router.pathname === route || router.pathname.startsWith(`${route}/`),
-  );
+  const isPublicRoute = useIsPublicRoute();
 
-  useEffect(() => {
-    const handleRouteChange = () => {
-      const pathname = window.location.pathname;
-
-      // Pass 1: record immediately with a route-pattern label so detail pages
-      // are always captured even before their data loads.
-      const fallback = getFallbackLabel(pathname);
-      if (fallback) {
-        addRecentPage({label: fallback, href: pathname});
-      }
-
-      // Pass 2: after data loads, replace the label with the page's own title
-      // (e.g. contact email set by NextSeo after the API response arrives).
-      setTimeout(() => {
-        const titleLabel = document.title.split(' | ')[0]?.trim();
-        if (titleLabel && titleLabel !== 'Plunk' && titleLabel !== fallback) {
-          addRecentPage({label: titleLabel, href: pathname});
-        }
-      }, 800);
-    };
-
-    router.events.on('routeChangeComplete', handleRouteChange);
-    return () => router.events.off('routeChangeComplete', handleRouteChange);
-  }, [router.events]);
+  useTrackRecentPages();
 
   return (
     <>

@@ -22,7 +22,8 @@ import {Database, Trash2, Zap} from 'lucide-react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
-import {network} from '../lib/network';
+import {formatCount} from '../lib/format';
+import {errorText, network} from '../lib/network';
 
 interface FieldUsage {
   usedInSegments: Array<{id: string; name: string}>;
@@ -86,7 +87,7 @@ export function DataManagementSettings() {
       setSelectedField(null);
       mutateFields();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the field. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the field. Try again.'));
     } finally {
       setIsDeleting(false);
     }
@@ -107,7 +108,7 @@ export function DataManagementSettings() {
       setSelectedEvent(null);
       mutateEvents();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the event. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the event. Try again.'));
     } finally {
       setIsDeleting(false);
     }
@@ -302,7 +303,7 @@ function UsageDetails({loading, rows, blockers, subject}: UsageDetailsProps) {
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between px-3 py-2">
             <dt className="text-neutral-500">{label}</dt>
-            <dd className="font-medium tabular-nums text-neutral-900">{value.toLocaleString()}</dd>
+            <dd className="font-medium tabular-nums text-neutral-900">{formatCount(value)}</dd>
           </div>
         ))}
       </dl>

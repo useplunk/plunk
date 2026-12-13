@@ -1,6 +1,8 @@
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@plunk/ui';
 import {Check, Copy} from 'lucide-react';
 import {useState} from 'react';
+
+import {useCopy} from '../../lib/hooks/useCopy';
 import {CopiedSwap} from '../CopiedSwap';
 
 export interface CodeSnippet {
@@ -11,25 +13,13 @@ export interface CodeSnippet {
 
 interface CodeTabsProps {
   snippets: CodeSnippet[];
-  defaultTab?: string;
 }
 
-export function CodeTabs({snippets, defaultTab}: CodeTabsProps) {
-  const [active, setActive] = useState(defaultTab ?? snippets[0]?.id ?? '');
-  const [copied, setCopied] = useState(false);
+export function CodeTabs({snippets}: CodeTabsProps) {
+  const [active, setActive] = useState(snippets[0]?.id ?? '');
+  const {copied, copy} = useCopy();
 
   const activeSnippet = snippets.find(s => s.id === active) ?? snippets[0];
-
-  const handleCopy = async () => {
-    if (!activeSnippet) return;
-    try {
-      await navigator.clipboard.writeText(activeSnippet.code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // clipboard unavailable — silent
-    }
-  };
 
   return (
     <Tabs value={active} onValueChange={setActive} className="w-full">
@@ -47,7 +37,7 @@ export function CodeTabs({snippets, defaultTab}: CodeTabsProps) {
         </TabsList>
         <button
           type="button"
-          onClick={() => void handleCopy()}
+          onClick={() => activeSnippet && void copy(activeSnippet.code)}
           className="relative flex h-7 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-600 hover:text-neutral-900 hover:border-neutral-300 transition-colors overflow-hidden"
           aria-label={`Copy ${activeSnippet?.label ?? ''} snippet`}
         >

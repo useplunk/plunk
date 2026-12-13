@@ -10,7 +10,7 @@ import type {z} from 'zod';
 
 import {AuthFieldRow, authInputClassName, AuthLayout, switchLinkClassName} from '../../components/auth/AuthLayout';
 import {FieldMessage} from '../../components/FieldMessage';
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
 
 type ResetValues = z.infer<typeof AuthenticationSchemas.resetPassword>;
 
@@ -37,7 +37,7 @@ function NewPasswordForm({token, onDone}: {token: string; onDone: () => void}) {
       }
     } catch (error) {
       // The API's message for a spent or expired link says "token", which means nothing to people.
-      const message = error instanceof Error ? error.message : '';
+      const message = errorText(error, '');
       setErrorMessage(
         /token/i.test(message)
           ? 'This link has expired. Request a new one from the log in page.'

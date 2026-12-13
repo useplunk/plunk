@@ -9,7 +9,7 @@ import {useForm} from 'react-hook-form';
 import type {z} from 'zod';
 
 import {AuthFieldRow, authInputClassName, AuthLayout, switchLinkClassName} from '../../components/auth/AuthLayout';
-import {OAuthButtons} from '../../components/auth/OAuthButtons';
+import {OAuthButtons, rememberAuthMethod} from '../../components/auth/OAuthButtons';
 import {FieldMessage} from '../../components/FieldMessage';
 import {LegalConsent} from '../../components/LegalConsent';
 import type {TurnstileHandle} from '../../components/Turnstile';
@@ -17,7 +17,7 @@ import {Turnstile} from '../../components/Turnstile';
 import {useConfig} from '../../lib/hooks/useConfig';
 import {useProjects} from '../../lib/hooks/useProject';
 import {useUser} from '../../lib/hooks/useUser';
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
 
 export default function Signup() {
   const {mutate: userMutate} = useUser();
@@ -58,13 +58,14 @@ export default function Signup() {
       );
 
       setErrorMessage(null);
+      rememberAuthMethod('email');
 
       await userMutate();
       await projectsMutate();
 
       await router.push('/projects/create');
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Something went wrong');
+      setErrorMessage(errorText(error, 'Something went wrong'));
       // The captcha token was spent on this attempt, so the next one needs a fresh challenge
       turnstileRef.current?.reset();
     }

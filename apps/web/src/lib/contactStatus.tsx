@@ -2,7 +2,8 @@ import type {Contact} from '@plunk/db';
 import type {ContactSubscriptionStatus} from '@plunk/types';
 import {Badge} from '@plunk/ui';
 import {Clock, MailCheck, MailX} from 'lucide-react';
-import React from 'react';
+
+import {formatDate} from './format';
 
 /**
  * How the dashboard reads a contact's subscription state.
@@ -19,28 +20,6 @@ export function contactStatus(contact: Pick<Contact, 'subscribed' | 'snoozedUnti
   }
 
   return contact.snoozedUntil ? 'snoozed' : 'unsubscribed';
-}
-
-/**
- * Absolute date for a snooze end, in the operator's locale.
- *
- * Deliberately not a relative time like the neighbouring `createdAt` column. "In 5 months" is
- * fine for something that already happened, but the one question an operator has about a
- * snoozed contact is *when do they come back*, and that answer has to be a date they can put in
- * a calendar.
- */
-export function formatSnoozedUntil(value: Date | string | null): string {
-  if (!value) {
-    return '';
-  }
-
-  const date = value instanceof Date ? value : new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-
-  return new Intl.DateTimeFormat(undefined, {year: 'numeric', month: 'short', day: 'numeric'}).format(date);
 }
 
 const STATUS_LABEL: Record<ContactSubscriptionStatus, string> = {
@@ -60,7 +39,7 @@ export function ContactStatusBadge({contact}: {contact: Pick<Contact, 'subscribe
   return (
     <Badge
       variant={status === 'subscribed' ? 'success' : status === 'snoozed' ? 'neutral' : 'destructive'}
-      title={status === 'snoozed' ? `Resumes on ${formatSnoozedUntil(contact.snoozedUntil)}` : undefined}
+      title={contact.snoozedUntil && status === 'snoozed' ? `Resumes on ${formatDate(contact.snoozedUntil)}` : undefined}
     >
       {STATUS_LABEL[status]}
     </Badge>

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type {ReactNode} from 'react';
 import {useState} from 'react';
 import {toast} from 'sonner';
+import {formatPercent} from '../lib/format';
 import {network} from '../lib/network';
 
 type Tone = 'critical' | 'warning' | 'neutral';
@@ -119,7 +120,7 @@ function securityNotice(metrics: ProjectSecurityMetrics): Notice | null {
     tone: isCritical ? 'critical' : 'warning',
     icon: AlertTriangle,
     title: worst
-      ? `${worst.metric === 'bounce' ? 'Bounce' : 'Complaint'} rate is ${worst.rate.toFixed(worst.metric === 'bounce' ? 2 : 3)}%`
+      ? `${worst.metric === 'bounce' ? 'Bounce' : 'Complaint'} rate is ${formatPercent(worst.rate, worst.metric === 'bounce' ? 2 : 3)}`
       : 'Unusually many bounces or complaints',
     body: worst
       ? `That’s ${worst.window}. ${consequence} ${METRIC_ADVICE[worst.metric]}`

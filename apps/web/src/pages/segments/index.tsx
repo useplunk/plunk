@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   CardContent,
+  cn,
   ConfirmDialog,
   EmptyState,
   LoadingState,
@@ -17,6 +18,7 @@ import {
   type VisibilityState,
 } from '@tanstack/react-table';
 import {DashboardLayout} from '../../components/DashboardLayout';
+import {DateTooltip} from '../../components/DateTooltip';
 import {SegmentRuleSummary, segmentRuleText} from '../../components/SegmentRuleSummary';
 import {
   DataTable,
@@ -30,8 +32,8 @@ import {
   type DataTableColumnMeta,
   type DataTableView,
 } from '../../components/data-table';
-import {network} from '../../lib/network';
-import {formatRelativeTime} from '../../lib/dateUtils';
+import {formatCount, formatRelativeTime} from '../../lib/format';
+import {errorText, network} from '../../lib/network';
 import {useColumnVisibility} from '../../lib/hooks/useColumnVisibility';
 import {usePersistentState} from '../../lib/hooks/usePersistentState';
 import {Filter, Plus, RefreshCw, Trash2} from 'lucide-react';
@@ -40,7 +42,6 @@ import Link from 'next/link';
 import {useMemo, useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
-import dayjs from 'dayjs';
 
 type TypeFilter = 'ALL' | 'DYNAMIC' | 'STATIC';
 
@@ -63,15 +64,16 @@ const TYPE_OPTIONS = [
 
 // The count job rewrites every segment's memberCount on a schedule, which bumps `updatedAt`.
 // So `updatedAt` is effectively "last recalculated" and is labelled that way.
-function RefreshedAt({date, className = ''}: {date: Date | string; className?: string}) {
+function RefreshedAt({date, className}: {date: Date | string; className?: string}) {
   return (
-    <div className={'group relative inline-flex items-center gap-1.5 cursor-help whitespace-nowrap ' + className}>
+    <DateTooltip
+      date={date}
+      note="Member count recalculated"
+      className={cn('inline-flex items-center gap-1.5', className)}
+    >
       <RefreshCw className="h-3 w-3 shrink-0" />
-      <span>Refreshed {formatRelativeTime(date)}</span>
-      <div className="hidden group-hover:block absolute z-10 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
-        Member count recalculated {dayjs(date).format('DD MMMM YYYY, HH:mm')}
-      </div>
-    </div>
+      Refreshed {formatRelativeTime(date)}
+    </DateTooltip>
   );
 }
 
@@ -114,7 +116,7 @@ export default function SegmentsPage() {
       toast.success('Segment deleted');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the segment. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the segment. Try again.'));
     } finally {
       setSegmentToDelete(null);
     }
@@ -192,7 +194,7 @@ export default function SegmentsPage() {
         ),
         cell: ({row}) => (
           <span className="text-sm font-semibold tabular-nums text-neutral-900">
-            {row.original.memberCount.toLocaleString()}
+            {formatCount(row.original.memberCount)}
           </span>
         ),
       },
@@ -338,7 +340,7 @@ export default function SegmentsPage() {
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="text-lg font-semibold leading-tight tabular-nums text-neutral-900">
-                          {segment.memberCount.toLocaleString()}
+                          {formatCount(segment.memberCount)}
                         </p>
                         <p className="text-xs text-neutral-400">members</p>
                       </div>

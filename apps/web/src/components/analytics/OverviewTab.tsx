@@ -2,18 +2,10 @@ import type {AnalyticsOverview, AnalyticsStreamRow, AnalyticsTimeseries} from '@
 import {Skeleton, cn} from '@plunk/ui';
 import {useState} from 'react';
 
+import {formatCount, formatRate} from '../../lib/format';
 import {type AnalyticsFilters, STREAM_OPTIONS, useAnalyticsData} from '../../lib/hooks/useAnalytics';
 import {MetricChart} from './MetricChart';
-import {
-  computeDelta,
-  formatCount,
-  formatRate,
-  formatValue,
-  METRICS,
-  metric,
-  type MetricKey,
-  thresholdTone,
-} from './metrics';
+import {computeDelta, formatValue, METRICS, metric, type MetricKey, thresholdTone} from './metrics';
 import {ChartSkeleton, DeltaLabel, Panel, PanelEmpty, PanelError, RowsSkeleton} from './primitives';
 import {type Column, RateTable} from './RateTable';
 

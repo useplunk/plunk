@@ -1,9 +1,10 @@
 import {Button, cn} from '@plunk/ui';
-import React, {useSyncExternalStore} from 'react';
 
 import {API_URI} from '../../lib/constants';
+import {useStoredString} from '../../lib/hooks/useStoredString';
 
-export type AuthMethod = 'email' | 'google' | 'github' | 'authentik';
+const AUTH_METHODS = ['email', 'google', 'github', 'authentik'] as const;
+export type AuthMethod = (typeof AUTH_METHODS)[number];
 
 const STORAGE_KEY = 'plunk_last_auth_method';
 
@@ -11,19 +12,10 @@ export function rememberAuthMethod(method: AuthMethod) {
   localStorage.setItem(STORAGE_KEY, method);
 }
 
-function readAuthMethod(): AuthMethod | null {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  return stored === 'email' || stored === 'google' || stored === 'github' || stored === 'authentik' ? stored : null;
-}
-
-const noSubscription = () => () => {};
-
-/**
- * How this browser last signed in. The server snapshot is null because the server render has no
- * localStorage; React then swaps in the stored value after hydration without a mismatch.
- */
-export function useLastAuthMethod() {
-  return useSyncExternalStore(noSubscription, readAuthMethod, () => null);
+/** How this browser last signed in. */
+export function useLastAuthMethod(): AuthMethod | null {
+  const [stored] = useStoredString(STORAGE_KEY);
+  return AUTH_METHODS.find(method => method === stored) ?? null;
 }
 
 export function LastUsedBadge({className}: {className?: string}) {

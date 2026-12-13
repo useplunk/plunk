@@ -43,9 +43,10 @@ import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 
-import {formatRelativeTime} from '../lib/dateUtils';
+import {formatDate, formatDateTime, formatRelativeTime} from '../lib/format';
+import {useCopy} from '../lib/hooks/useCopy';
 import {usePersistentState} from '../lib/hooks/usePersistentState';
-import {network} from '../lib/network';
+import {errorText, network} from '../lib/network';
 
 import {ApiKeyFormDialog, maskedKey, RevokeApiKeyDialog, RollApiKeyDialog} from './ApiKeyDialogs';
 import {CopiedSwap} from './CopiedSwap';
@@ -54,14 +55,6 @@ type View = 'active' | 'revoked';
 
 const viewLinkClass =
   'rounded text-sm text-neutral-500 underline-offset-4 transition-colors hover:text-neutral-900 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
-}
-
-function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
-}
 
 function isExpired(key: ApiKeyMetadata): boolean {
   return apiKeyState(key) === 'expired';
@@ -95,7 +88,7 @@ function StatusBadge({apiKey}: {apiKey: ApiKeyMetadata}) {
     // Below md there's no Expires column to show it.
     return (
       <Badge variant="warning" className="md:hidden">
-        Expires {dayjs(apiKey.expiresAt).fromNow()}
+        Expires {formatRelativeTime(apiKey.expiresAt)}
       </Badge>
     );
   }
@@ -111,7 +104,7 @@ function ExpiryText({apiKey}: {apiKey: ApiKeyMetadata}) {
   }
   return (
     <span className="text-amber-700" title={formatDateTime(apiKey.expiresAt)}>
-      {dayjs(apiKey.expiresAt).fromNow()}
+      {formatRelativeTime(apiKey.expiresAt)}
     </span>
   );
 }
@@ -253,7 +246,7 @@ function History({apiKey, replacement}: {apiKey: ApiKeyMetadata; replacement?: A
             <span className={cn(endsSoon(apiKey) && !isExpired(apiKey) && 'text-amber-700')}>
               {formatDateTime(apiKey.expiresAt)}
             </span>
-            {!isExpired(apiKey) && <Quiet> · {dayjs(apiKey.expiresAt).fromNow()}</Quiet>}
+            {!isExpired(apiKey) && <Quiet> · {formatRelativeTime(apiKey.expiresAt)}</Quiet>}
           </span>
         ) : (
           'Never'
@@ -423,17 +416,7 @@ function KeyItem({
 
 /** The public key, laid out like a form field: it's meant to be public, so it's shown in full. */
 function PublicKey({project, canManage, onRoll}: {project: ProjectRecord; canManage: boolean; onRoll: () => void}) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(project.public);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error('Couldn’t copy. Select the key and copy it yourself.');
-    }
-  };
+  const {copied, copy} = useCopy();
 
   return (
     <div className="mt-8 space-y-2">
@@ -449,7 +432,7 @@ function PublicKey({project, canManage, onRoll}: {project: ProjectRecord; canMan
           type="button"
           variant="outline"
           size="icon"
-          onClick={() => void copy()}
+          onClick={() => void copy(project.public)}
           aria-label={copied ? 'Public key copied' : 'Copy public key'}
           title="Copy"
           className="h-9 w-9 shrink-0 overflow-hidden"
@@ -537,7 +520,7 @@ export function ApiKeysSection({
       onProjectChange(response.data);
       toast.success('Public key rolled');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t roll the public key. Try again.');
+      toast.error(errorText(error, 'Couldn’t roll the public key. Try again.'));
     }
   };
 

@@ -28,6 +28,8 @@ import {ArrowLeft, Calendar, Mail, Users} from 'lucide-react';
 import {useState} from 'react';
 import useSWR from 'swr';
 
+import {formatCount} from '../lib/format';
+
 interface CampaignSelectionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -112,9 +114,9 @@ export function CampaignSelectionDialog({open, onOpenChange, onSelectCampaign}: 
     if (campaign.audienceType === 'ALL') {
       return 'All Contacts';
     } else if (campaign.audienceType === 'SEGMENT') {
-      return `Segment (${campaign.totalRecipients.toLocaleString()} contacts)`;
+      return `Segment (${formatCount(campaign.totalRecipients)} contacts)`;
     } else {
-      return `Filtered (${campaign.totalRecipients.toLocaleString()} contacts)`;
+      return `Filtered (${formatCount(campaign.totalRecipients)} contacts)`;
     }
   };
 

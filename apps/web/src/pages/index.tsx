@@ -42,6 +42,7 @@ import {DashboardLayout} from '../components/DashboardLayout';
 import {HomeNotice} from '../components/HomeNotice';
 import {QuickStart} from '../components/QuickStart';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
+import {formatPercent, pluralize} from '../lib/format';
 import {useDashboardStats} from '../lib/hooks/useDashboardStats';
 import {useOnboardingPath} from '../lib/hooks/useOnboardingPath';
 import {useOnboardingStatus} from '../lib/hooks/useOnboardingStatus';
@@ -217,7 +218,7 @@ function LivePulse({count}: {count: number}) {
         />
       </span>
       <span className="tabular-nums">
-        {isLive ? `${count.toLocaleString()} ${count === 1 ? 'event' : 'events'} in the last 5 min` : 'Quiet right now'}
+        {isLive ? `${pluralize(count, 'event')} in the last 5 min` : 'Quiet right now'}
       </span>
     </div>
   );
@@ -321,10 +322,10 @@ export default function Index() {
     if (isLoading) return 'Catching up on the last 30 days.';
     if (totalEmailsSent === 0) {
       if (totalContacts === 0) return `${projectName ?? 'Your project'} is fresh. Time to send the first email.`;
-      return `${totalContacts.toLocaleString()} ${totalContacts === 1 ? 'contact' : 'contacts'} ready. Time to send something.`;
+      return `${pluralize(totalContacts, 'contact')} ready. Time to send something.`;
     }
     const projectLabel = projectName ? `${projectName} sent` : 'You sent';
-    const base = `${projectLabel} ${totalEmailsSent.toLocaleString()} ${totalEmailsSent === 1 ? 'email' : 'emails'} in the last 30 days.`;
+    const base = `${projectLabel} ${pluralize(totalEmailsSent, 'email')} in the last 30 days.`;
     if (openRate >= 40) return `${base} Open rate is well above average.`;
     if (openRate >= 25) return `${base} Open rate is healthy.`;
     return base;
@@ -352,19 +353,17 @@ export default function Index() {
       name: 'Total contacts',
       value: totalContacts,
       icon: Users,
-      format: (n: number) => n.toLocaleString(),
     },
     {
       name: 'Emails sent',
       value: totalEmailsSent,
       icon: Mail,
-      format: (n: number) => n.toLocaleString(),
     },
     {
       name: 'Open rate',
       value: openRate,
       icon: TrendingUp,
-      format: (n: number) => `${n.toFixed(1)}%`,
+      format: formatPercent,
     },
   ];
 
@@ -476,7 +475,7 @@ export default function Index() {
                     {!securityMetrics ? (
                       <Skeleton className="h-7 w-20" />
                     ) : hasDelivData ? (
-                      <AnimatedNumber value={deliveryRate} format={n => `${n.toFixed(1)}%`} />
+                      <AnimatedNumber value={deliveryRate} format={formatPercent} />
                     ) : (
                       <span className="text-neutral-400">—</span>
                     )}
@@ -491,11 +490,11 @@ export default function Index() {
                     <div className="flex items-center gap-4 text-[11px] text-neutral-500 tabular-nums">
                       <span className="inline-flex items-center gap-1.5">
                         <ShieldCheck className="h-3 w-3 text-neutral-400" />
-                        Bounce <span className="font-medium text-neutral-700">{bounceRate.toFixed(2)}%</span>
+                        Bounce <span className="font-medium text-neutral-700">{formatPercent(bounceRate, 2)}</span>
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <AlertCircle className="h-3 w-3 text-neutral-400" />
-                        Complaint <span className="font-medium text-neutral-700">{complaintRate.toFixed(3)}%</span>
+                        Complaint <span className="font-medium text-neutral-700">{formatPercent(complaintRate, 3)}</span>
                       </span>
                     </div>
                   </div>

@@ -1,8 +1,8 @@
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {useConfig} from '../lib/hooks/useConfig';
-import {useLogout} from '../lib/hooks/useLogout';
 import {useUser} from '../lib/hooks/useUser';
 import {WIKI_URI} from '../lib/constants';
+import {logout} from '../lib/session';
 import {Avatar} from './Avatar';
 import {OnboardingBanner} from './onboarding/OnboardingBanner';
 import {
@@ -88,7 +88,6 @@ function navLinkClass(isActive: boolean) {
 export function DashboardLayout({children}: DashboardLayoutProps) {
   const router = useRouter();
   const {data: user} = useUser();
-  const handleLogout = useLogout();
   const {data: config} = useConfig();
   const {activeProject, availableProjects, setActiveProject} = useActiveProject();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
@@ -247,7 +246,7 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void handleLogout()} className={menuItemClass}>
+            <DropdownMenuItem onSelect={() => void logout()} className={menuItemClass}>
               <LogOut className="h-4 w-4 text-neutral-500" />
               <span>Log out</span>
             </DropdownMenuItem>

@@ -25,7 +25,8 @@ import {memo, type ReactNode, useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 
-import {network} from '../lib/network';
+import {formatCount, formatDate} from '../lib/format';
+import {errorText, network} from '../lib/network';
 
 import {EmailPreviewModal, type EmailPreviewModalProps} from './EmailPreviewModal';
 
@@ -89,19 +90,8 @@ function getSnoozeReason(metadata: Metadata): 'snooze' | 'snooze_expired' | unde
   return reason === 'snooze' || reason === 'snooze_expired' ? reason : undefined;
 }
 
-/** Absolute date for a snooze end. See `formatSnoozedUntil` in lib/contactStatus. */
 function formatSnoozeDate(value: unknown): string | undefined {
-  if (typeof value !== 'string') {
-    return undefined;
-  }
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return undefined;
-  }
-
-  return new Intl.DateTimeFormat(undefined, {year: 'numeric', month: 'short', day: 'numeric'}).format(date);
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? formatDate(value) : undefined;
 }
 
 /**
@@ -287,7 +277,7 @@ function getActivityConfig(activity: Activity): ActivityConfig {
         tile: TILE.sky,
         title: str(metadata.campaignName) ?? 'Campaign scheduled',
         badge: {label: 'Scheduled', variant: 'outline'},
-        detail: recipients ? `${recipients.toLocaleString()} recipients` : undefined,
+        detail: recipients ? `${formatCount(recipients)} recipients` : undefined,
       };
     }
 
@@ -431,7 +421,7 @@ export const ActivityItem = memo(function ActivityItem({activity, status = 'comp
       toast.success('Scheduled email canceled');
       onChange?.();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not cancel this email');
+      toast.error(errorText(error, 'Could not cancel this email'));
       // It may have gone out meanwhile; reloading shows where it is now
       onChange?.();
       throw error;

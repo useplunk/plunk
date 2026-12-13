@@ -7,7 +7,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/router';
 import React, {useEffect, useRef, useState} from 'react';
 
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
 
 const dotGrid = {
   backgroundColor: '#fafafa',
@@ -67,7 +67,7 @@ export default function VerifyEmail() {
         }
       } catch (error) {
         setStatus('error');
-        setErrorMessage(error instanceof Error ? error.message : 'Something went wrong');
+        setErrorMessage(errorText(error, 'Something went wrong'));
       }
     }
 
@@ -124,7 +124,7 @@ export default function VerifyEmail() {
         setResendMessage('Couldn’t send the verification email. Try again in a moment.');
       }
     } catch (error) {
-      setResendMessage(error instanceof Error ? error.message : 'Couldn’t send the verification email. Try again in a moment.');
+      setResendMessage(errorText(error, 'Couldn’t send the verification email. Try again in a moment.'));
       const expiryTime = Date.now() + 60000;
       setCooldownExpiry(expiryTime);
       localStorage.setItem('plunk:email-verification-cooldown', expiryTime.toString());

@@ -35,6 +35,7 @@ import {toast} from 'sonner';
 import useSWR from 'swr';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {WIKI_URI} from '../lib/constants';
+import {useCopy} from '../lib/hooks/useCopy';
 import {addRecentPage, getRecentPages} from '../lib/recentPages';
 
 interface Action {
@@ -206,10 +207,10 @@ export function CommandPalette() {
     setOpen(false);
   };
 
+  const {copy} = useCopy();
   const copyPublicKey = () => {
     if (!activeProject?.public) return;
-    void navigator.clipboard.writeText(activeProject.public);
-    toast.success('Public key copied');
+    void copy(activeProject.public).then(ok => ok && toast.success('Public key copied'));
     setOpen(false);
   };
 

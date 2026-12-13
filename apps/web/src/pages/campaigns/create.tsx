@@ -21,7 +21,8 @@ import {NextSeo} from 'next-seo';
 import {DashboardLayout} from '../../components/DashboardLayout';
 import {EmailSettings} from '../../components/EmailSettings';
 import {EmailEditor} from '../../components/EmailEditor';
-import {network} from '../../lib/network';
+import {formatCount} from '../../lib/format';
+import {errorText, network} from '../../lib/network';
 import {EmailFormValidator} from '../../lib/validation';
 import {ArrowLeft, TriangleAlert} from 'lucide-react';
 import Link from 'next/link';
@@ -147,7 +148,7 @@ export default function CreateCampaignPage() {
       toast.success('Campaign created');
       void router.push(`/campaigns/${response.data.id}`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t create the campaign. Try again.');
+      toast.error(errorText(error, 'Couldn’t create the campaign. Try again.'));
       setSaving(false);
     }
   };
@@ -362,7 +363,7 @@ export default function CreateCampaignPage() {
                               key={segment.id}
                               value={segment.id}
                               title={segment.name}
-                              description={`${segment.memberCount.toLocaleString()} contacts`}
+                              description={`${formatCount(segment.memberCount)} contacts`}
                             />
                           ))}
                         </SelectContent>
@@ -377,7 +378,7 @@ export default function CreateCampaignPage() {
                       )}
                       {estimatedRecipients > 0 && (
                         <p className="text-sm text-neutral-500">
-                          <span className="font-medium text-neutral-900">{estimatedRecipients.toLocaleString()} recipients</span> in this segment
+                          <span className="font-medium text-neutral-900">{formatCount(estimatedRecipients)} recipients</span> in this segment
                         </p>
                       )}
                     </div>

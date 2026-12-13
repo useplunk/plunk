@@ -11,20 +11,23 @@ import {
   Switch,
 } from '@plunk/ui';
 import type {Contact} from '@plunk/db';
-import {ArrowLeft, Check, Copy, Database, ExternalLink, Save, Settings, Trash2} from 'lucide-react';
+import {ArrowLeft, Check, Copy, Database, Save, Trash2} from 'lucide-react';
 import Link from 'next/link';
 import {NextSeo} from 'next-seo';
 import {useRouter} from 'next/router';
 import {useEffect, useState} from 'react';
 import {DashboardLayout} from '../../components/DashboardLayout';
+import {DateTooltip} from '../../components/DateTooltip';
 import {KeyValueEditor} from '../../components/KeyValueEditor';
 import {ActivityFeed} from '../../components/ActivityFeed';
-import {network} from '../../lib/network';
-import {contactStatus, formatSnoozedUntil} from '../../lib/contactStatus';
+import {PublicLinks} from '../../components/contacts/PublicLinks';
+import {formatDate} from '../../lib/format';
+import {useCopy} from '../../lib/hooks/useCopy';
+import {errorText, network} from '../../lib/network';
+import {contactStatus} from '../../lib/contactStatus';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 import {ContactSchemas} from '@plunk/shared';
-import dayjs from 'dayjs';
 import {CopiedSwap} from '../../components/CopiedSwap';
 
 export default function ContactDetailPage() {
@@ -37,7 +40,7 @@ export default function ContactDetailPage() {
   const [customData, setCustomData] = useState<Record<string, string | number | boolean> | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const {copied, copy} = useCopy();
 
   useEffect(() => {
     if (contact) {
@@ -61,7 +64,7 @@ export default function ContactDetailPage() {
       toast.success('Contact updated');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t save the contact. Try again.');
+      toast.error(errorText(error, 'Couldn’t save the contact. Try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -73,18 +76,7 @@ export default function ContactDetailPage() {
       toast.success('Contact deleted');
       void router.push('/contacts');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the contact. Try again.');
-    }
-  };
-
-  const copyToClipboard = async (text: string, label: string, copyId: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(copyId);
-      setTimeout(() => setCopiedId(null), 2000);
-      toast.success(`${label} copied to clipboard`);
-    } catch {
-      toast.error('Couldn’t copy to your clipboard.');
+      toast.error(errorText(error, 'Couldn’t delete the contact. Try again.'));
     }
   };
 
@@ -146,7 +138,7 @@ export default function ContactDetailPage() {
                     }`}
                   >
                     {status === 'snoozed'
-                      ? `Snoozed until ${formatSnoozedUntil(contact.snoozedUntil)}`
+                      ? `Snoozed until ${formatDate(contact.snoozedUntil!)}`
                       : status === 'subscribed'
                         ? 'Subscribed'
                         : 'Unsubscribed'}
@@ -192,7 +184,7 @@ export default function ContactDetailPage() {
                               ? // Saying only "will not receive emails" would hide the fact that
                                 // this reverses itself, and that turning the switch on here is
                                 // what ends it early.
-                                `Snoozed — resumes automatically on ${formatSnoozedUntil(contact.snoozedUntil)}`
+                                `Snoozed — resumes automatically on ${formatDate(contact.snoozedUntil!)}`
                               : 'Will not receive emails'}
                         </p>
                       </div>
@@ -242,12 +234,14 @@ export default function ContactDetailPage() {
                         <p className="text-xs text-neutral-500 font-mono break-all flex-1">{contact.id}</p>
                         <button
                           type="button"
-                          onClick={() => copyToClipboard(contact.id, 'Contact ID', 'contact-id')}
+                          onClick={() =>
+                            void copy(contact.id).then(ok => ok && toast.success('Contact ID copied to clipboard'))
+                          }
                           className="flex-shrink-0 text-neutral-400 hover:text-neutral-700 transition-colors"
                           aria-label="Copy contact ID"
                         >
                           <CopiedSwap
-                            copied={copiedId === 'contact-id'}
+                            copied={copied}
                             idle={<Copy className="h-3 w-3" />}
                             done={<Check className="h-3 w-3 text-green-600" />}
                           />
@@ -258,131 +252,17 @@ export default function ContactDetailPage() {
 
                   <div>
                     <p className="text-sm font-medium text-neutral-900">Created</p>
-                    <div className="group relative inline-block cursor-help">
-                      <p className="text-sm text-neutral-500">{dayjs(contact.createdAt).fromNow()}</p>
-                      <div className="hidden group-hover:block absolute z-10 w-48 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
-                        {dayjs(contact.createdAt).format('DD MMMM YYYY, hh:mm')}
-                      </div>
-                    </div>
+                    <DateTooltip date={contact.createdAt} className="text-sm text-neutral-500" />
                   </div>
 
                   <div>
                     <p className="text-sm font-medium text-neutral-900">Last updated</p>
-                    <div className="group relative inline-block cursor-help">
-                      <p className="text-sm text-neutral-500">{dayjs(contact.updatedAt).fromNow()}</p>
-                      <div className="hidden group-hover:block absolute z-10 w-48 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
-                        {dayjs(contact.updatedAt).format('DD MMMM YYYY, hh:mm')}
-                      </div>
-                    </div>
+                    <DateTooltip date={contact.updatedAt} className="text-sm text-neutral-500" />
                   </div>
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Public links</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="space-y-2">
-                    <p className="text-xs font-medium text-neutral-700">Subscribe page</p>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 justify-start text-xs"
-                        onClick={() => window.open(`${window.location.origin}/subscribe/${contact.id}`, '_blank')}
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        Open
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="overflow-hidden"
-                        onClick={() =>
-                          copyToClipboard(
-                            `${window.location.origin}/subscribe/${contact.id}`,
-                            'Subscribe link',
-                            'subscribe',
-                          )
-                        }
-                      >
-                        <CopiedSwap
-                          copied={copiedId === 'subscribe'}
-                          idle={<Copy className="h-3 w-3" />}
-                          done={<Check className="h-3 w-3 text-green-600" />}
-                        />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <p className="text-xs font-medium text-neutral-700">Unsubscribe page</p>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 justify-start text-xs"
-                        onClick={() => window.open(`${window.location.origin}/unsubscribe/${contact.id}`, '_blank')}
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        Open
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="overflow-hidden"
-                        onClick={() =>
-                          copyToClipboard(
-                            `${window.location.origin}/unsubscribe/${contact.id}`,
-                            'Unsubscribe link',
-                            'unsubscribe',
-                          )
-                        }
-                      >
-                        <CopiedSwap
-                          copied={copiedId === 'unsubscribe'}
-                          idle={<Copy className="h-3 w-3" />}
-                          done={<Check className="h-3 w-3 text-green-600" />}
-                        />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <p className="text-xs font-medium text-neutral-700">Manage preferences</p>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 justify-start text-xs"
-                        onClick={() => window.open(`${window.location.origin}/manage/${contact.id}`, '_blank')}
-                      >
-                        <Settings className="h-3 w-3" />
-                        Open
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="overflow-hidden"
-                        onClick={() =>
-                          copyToClipboard(
-                            `${window.location.origin}/manage/${contact.id}`,
-                            'Manage preferences link',
-                            'manage',
-                          )
-                        }
-                      >
-                        <CopiedSwap
-                          copied={copiedId === 'manage'}
-                          idle={<Copy className="h-3 w-3" />}
-                          done={<Check className="h-3 w-3 text-green-600" />}
-                        />
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <PublicLinks contactId={contact.id} />
             </div>
           </div>
         </div>

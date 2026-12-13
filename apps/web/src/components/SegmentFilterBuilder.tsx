@@ -17,6 +17,7 @@ import {Check, ChevronsUpDown, GripVertical, Plus, Search, Trash2} from 'lucide-
 import {memo, useCallback, useMemo, useState} from 'react';
 import useSWR from 'swr';
 
+import {pluralize} from '../lib/format';
 import {useContactFields} from '../lib/hooks/useContacts';
 
 const STANDARD_OPERATORS: {value: SegmentFilterOperator; label: string; description: string}[] = [
@@ -127,7 +128,7 @@ function useAvailableOptions(currentSegmentId?: string) {
       .map(s => ({
         value: `segment.${s.id}`,
         label: s.name,
-        description: `${s.memberCount.toLocaleString()} ${s.memberCount === 1 ? 'person' : 'people'}`,
+        description: pluralize(s.memberCount, 'person', 'people'),
         type: 'segment' as const,
         category: 'Segments' as const,
       }));

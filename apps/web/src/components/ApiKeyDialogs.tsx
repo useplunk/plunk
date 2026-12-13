@@ -32,9 +32,10 @@ import type {ReactNode} from 'react';
 import {useEffect, useId, useState} from 'react';
 import {toast} from 'sonner';
 
-import {formatRelativeTime} from '../lib/dateUtils';
+import {formatRelativeTime} from '../lib/format';
+import {useCopy} from '../lib/hooks/useCopy';
 import {useDomains} from '../lib/hooks/useDomains';
-import {network} from '../lib/network';
+import {errorText, network} from '../lib/network';
 
 import {AccountDialogShell, accountDialogClass, accountFieldClass} from './AccountSection';
 import {CopiedSwap} from './CopiedSwap';
@@ -48,10 +49,6 @@ export function maskedKey(key: Pick<ApiKeyMetadata, 'format' | 'lastFour'>): str
 
 export function lastUsedText(key: Pick<ApiKeyMetadata, 'lastUsedAt'>): string {
   return key.lastUsedAt ? `Last used ${formatRelativeTime(key.lastUsedAt)}` : 'Never used';
-}
-
-function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
 }
 
 /** A field label with an optional quiet line under it, the way every field in these dialogs starts. */
@@ -76,17 +73,7 @@ function KeyRevealStep({
   description: ReactNode;
   onDone: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(apiKey.key);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error('Couldn’t copy. Select the key and copy it yourself.');
-    }
-  };
+  const {copied, copy} = useCopy();
 
   return (
     <AccountDialogShell
@@ -110,7 +97,7 @@ function KeyRevealStep({
           variant="outline"
           size="sm"
           autoFocus
-          onClick={() => void copy()}
+          onClick={() => void copy(apiKey.key)}
           className="shrink-0 bg-white"
         >
           <CopiedSwap copied={copied} idle={<Copy />} done={<Check className="text-green-600" />} />

@@ -27,6 +27,7 @@ import {
   type VisibilityState,
 } from '@tanstack/react-table';
 import {DashboardLayout} from '../../components/DashboardLayout';
+import {DateTooltip} from '../../components/DateTooltip';
 import {
   BulkActionBar,
   DataTable,
@@ -42,9 +43,9 @@ import {
   type FacetedFilterOption,
 } from '../../components/data-table';
 import {KeyValueEditor} from '../../components/KeyValueEditor';
-import {network} from '../../lib/network';
+import {formatCount, formatRelativeTime, pluralize} from '../../lib/format';
+import {errorText, network} from '../../lib/network';
 import {ContactStatusBadge, ContactStatusIcon} from '../../lib/contactStatus';
-import {formatRelativeTime} from '../../lib/dateUtils';
 import {useColumnVisibility} from '../../lib/hooks/useColumnVisibility';
 import {usePersistentState} from '../../lib/hooks/usePersistentState';
 import {
@@ -71,7 +72,6 @@ import Link from 'next/link';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
-import dayjs from 'dayjs';
 
 type StatusFilter = 'ALL' | ContactSubscriptionStatus;
 
@@ -309,7 +309,7 @@ export default function ContactsPage() {
       toast.success('Contact deleted');
       void mutate();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t delete the contact. Try again.');
+      toast.error(errorText(error, 'Couldn’t delete the contact. Try again.'));
     } finally {
       setContactToDelete(null);
     }
@@ -395,12 +395,7 @@ export default function ContactsPage() {
         meta: {label: 'Created'} satisfies DataTableColumnMeta,
         header: ({column}) => <DataTableColumnHeader column={column}>Created</DataTableColumnHeader>,
         cell: ({row}) => (
-          <div className="group relative inline-block cursor-help text-sm text-neutral-500 whitespace-nowrap">
-            {formatRelativeTime(row.original.createdAt)}
-            <div className="hidden group-hover:block absolute z-10 w-48 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-1/2 transform -translate-x-1/2 mb-1 whitespace-nowrap">
-              {dayjs(row.original.createdAt).format('DD MMMM YYYY, hh:mm')}
-            </div>
-          </div>
+          <DateTooltip date={row.original.createdAt} className="text-sm text-neutral-500" />
         ),
       },
       {
@@ -470,7 +465,7 @@ export default function ContactsPage() {
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Contacts</h1>
               <p className="text-neutral-500 mt-2 text-sm sm:text-base">
                 Everyone you can send to.{' '}
-                {totalCount > 0 ? `${totalCount.toLocaleString()} ${hasActiveFilters ? 'matching' : 'total'}` : ''}
+                {totalCount > 0 ? `${formatCount(totalCount)} ${hasActiveFilters ? 'matching' : 'total'}` : ''}
               </p>
             </div>
             <div className="flex gap-2">
@@ -535,7 +530,7 @@ export default function ContactsPage() {
                     onClick={handleSelectAllMatching}
                     className="text-sm font-medium text-neutral-600 underline-offset-4 transition-colors hover:text-neutral-900 hover:underline focus-visible:outline-none focus-visible:underline focus-visible:text-neutral-900 whitespace-nowrap rounded-sm tabular-nums"
                   >
-                    Select all {totalCount.toLocaleString()}
+                    Select all {formatCount(totalCount)}
                     {hasActiveFilters ? ' matching' : ''}
                   </button>
                 ) : selectAllMatching ? (
@@ -625,14 +620,9 @@ export default function ContactsPage() {
                               </div>
                             </div>
                             <div className="mt-3 flex items-center justify-between">
-                              <div className="group relative inline-block cursor-help">
-                                <span className="text-xs text-neutral-400">
-                                  Added {formatRelativeTime(contact.createdAt)}
-                                </span>
-                                <div className="hidden group-hover:block absolute z-10 w-48 p-2 bg-neutral-900 text-white text-xs rounded shadow-md bottom-full left-0 mb-1 whitespace-nowrap">
-                                  {dayjs(contact.createdAt).format('DD MMMM YYYY, hh:mm')}
-                                </div>
-                              </div>
+                              <DateTooltip date={contact.createdAt} className="text-xs text-neutral-400">
+                                Added {formatRelativeTime(contact.createdAt)}
+                              </DateTooltip>
                               <div className="flex items-center gap-1">
                                 <Button asChild variant="ghost" size="sm" title="Edit contact">
                                   <Link href={`/contacts/${contact.id}`} aria-label="Edit contact">
@@ -660,9 +650,9 @@ export default function ContactsPage() {
                 {(currentPage > 0 || data?.hasMore) && (
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-6">
                     <p className="text-sm text-neutral-500 tabular-nums">
-                      Showing {(currentPage * pageSize + 1).toLocaleString()} to{' '}
-                      {(currentPage * pageSize + contacts.length).toLocaleString()}
-                      {totalCount > 0 ? ` of ${totalCount.toLocaleString()}` : ''}
+                      Showing {formatCount(currentPage * pageSize + 1)} to{' '}
+                      {formatCount(currentPage * pageSize + contacts.length)}
+                      {totalCount > 0 ? ` of ${formatCount(totalCount)}` : ''}
                     </p>
                     <div className="flex items-center gap-2 justify-center sm:justify-end">
                       <Button
@@ -698,9 +688,9 @@ export default function ContactsPage() {
                 {(currentPage > 0 || data?.hasMore) && (
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-6">
                     <p className="text-sm text-neutral-500 tabular-nums">
-                      Showing {(currentPage * pageSize + 1).toLocaleString()} to{' '}
-                      {(currentPage * pageSize + contacts.length).toLocaleString()}
-                      {totalCount > 0 ? ` of ${totalCount.toLocaleString()}` : ''}
+                      Showing {formatCount(currentPage * pageSize + 1)} to{' '}
+                      {formatCount(currentPage * pageSize + contacts.length)}
+                      {totalCount > 0 ? ` of ${formatCount(totalCount)}` : ''}
                     </p>
                     <div className="flex items-center gap-2 justify-center sm:justify-end">
                       <Button
@@ -796,7 +786,7 @@ function CreateContactDialog({open, onOpenChange, onSuccess}: CreateContactDialo
       onOpenChange(false);
       onSuccess();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Couldn’t save the contact. Try again.');
+      toast.error(errorText(error, 'Couldn’t save the contact. Try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -1004,7 +994,7 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
         void pollJobStatus(data.jobId);
       }, 1000); // Poll every second
     } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : 'Couldn’t upload the file. Try again.';
+      const errorMsg = errorText(error, 'Couldn’t upload the file. Try again.');
       setErrorMessage(errorMsg);
       toast.error(errorMsg);
       setStatus('failed');
@@ -1275,7 +1265,7 @@ function BulkActionsDialog({open, onOpenChange, operation, selector, targetCount
         void pollJobStatus(data.jobId);
       }, 1000);
     } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : 'Couldn’t start the job. Try again.';
+      const errorMsg = errorText(error, 'Couldn’t start the job. Try again.');
       setErrorMessage(errorMsg);
       toast.error(errorMsg);
       setStatus('failed');
@@ -1328,7 +1318,7 @@ function BulkActionsDialog({open, onOpenChange, operation, selector, targetCount
                 <p className="text-sm text-neutral-700 leading-relaxed">
                   {copy.confirmVerb}{' '}
                   <span className="font-medium text-neutral-900 tabular-nums">
-                    {targetCount.toLocaleString()} contact{targetCount !== 1 ? 's' : ''}
+                    {pluralize(targetCount, 'contact')}
                   </span>
                   ?
                   {copy.skipNote && <span className="text-neutral-500"> {copy.skipNote}</span>}
@@ -1357,7 +1347,7 @@ function BulkActionsDialog({open, onOpenChange, operation, selector, targetCount
                     <span>
                       {isQueueing
                         ? 'Queued — starting up…'
-                        : `${copy.processingLabel} ${targetCount.toLocaleString()} contact${targetCount !== 1 ? 's' : ''}`}
+                        : `${copy.processingLabel} ${pluralize(targetCount, 'contact')}`}
                     </span>
                   </span>
                   <span
@@ -1524,11 +1514,11 @@ function getOperationCopy(operation: 'subscribe' | 'unsubscribe' | 'delete' | nu
 function buildToastSummary(result: BulkActionResult): string {
   const copy = getOperationCopy(result.operation);
   const parts: string[] = [];
-  if (result.successCount > 0) parts.push(`${result.successCount.toLocaleString()} ${copy.changedVerb}`);
+  if (result.successCount > 0) parts.push(`${formatCount(result.successCount)} ${copy.changedVerb}`);
   if (result.unchangedCount > 0 && copy.alreadyState) {
-    parts.push(`${result.unchangedCount.toLocaleString()} ${copy.alreadyState}`);
+    parts.push(`${formatCount(result.unchangedCount)} ${copy.alreadyState}`);
   }
-  if (result.failureCount > 0) parts.push(`${result.failureCount.toLocaleString()} failed`);
+  if (result.failureCount > 0) parts.push(`${formatCount(result.failureCount)} failed`);
   if (parts.length === 0) return 'No contacts to update';
   return parts.join(' · ');
 }
@@ -1611,7 +1601,7 @@ function BulkResultSummary({result}: {result: BulkActionResult}) {
                     : 'text-sm font-medium text-neutral-700'
                 }`}
               >
-                {row.count.toLocaleString()}
+                {formatCount(row.count)}
               </div>
             </div>
           );
@@ -1621,14 +1611,14 @@ function BulkResultSummary({result}: {result: BulkActionResult}) {
       {total > 1 && rows.length > 1 && (
         <div className="px-4 flex items-baseline justify-between text-xs text-neutral-500">
           <span>Total processed</span>
-          <span className="tabular-nums font-medium text-neutral-700">{total.toLocaleString()}</span>
+          <span className="tabular-nums font-medium text-neutral-700">{formatCount(total)}</span>
         </div>
       )}
 
       {result.errors && result.errors.length > 0 && (
         <details className="group">
           <summary className="cursor-pointer text-xs text-neutral-500 hover:text-neutral-700 select-none px-4">
-            Show error details ({result.errors.length.toLocaleString()})
+            Show error details ({formatCount(result.errors.length)})
           </summary>
           <div className="mt-2 max-h-40 overflow-y-auto rounded-md border border-neutral-200 divide-y divide-neutral-100 text-xs">
             {result.errors.slice(0, 10).map((error, idx) => (
@@ -1638,7 +1628,7 @@ function BulkResultSummary({result}: {result: BulkActionResult}) {
             ))}
             {result.errors.length > 10 && (
               <div className="px-3 py-2 text-neutral-500">
-                +{(result.errors.length - 10).toLocaleString()} more
+                +{formatCount(result.errors.length - 10)} more
               </div>
             )}
           </div>

@@ -5,26 +5,27 @@ import Link from 'next/link';
 import {useState} from 'react';
 import useSWR from 'swr';
 
-import {formatFullDateTime, formatRelativeTime} from '../lib/dateUtils';
+import {formatFullDateTime, formatRelativeTime, pluralize} from '../lib/format';
+
 
 const COPY: Record<CampaignRecipientType, {title: string; empty: string; describe: (total: number) => string}> = {
   bounced: {
     title: 'Bounced',
     empty: 'No address bounced on this campaign.',
     describe: total =>
-      `${total.toLocaleString()} ${total === 1 ? 'address' : 'addresses'} could not be delivered to. Each one is now unsubscribed.`,
+      `${pluralize(total, 'address', 'addresses')} could not be delivered to. Each one is now unsubscribed.`,
   },
   complained: {
     title: 'Spam reports',
     empty: 'Nobody reported this campaign as spam.',
     describe: total =>
-      `${total.toLocaleString()} ${total === 1 ? 'recipient' : 'recipients'} moved this to spam. Each one is now unsubscribed.`,
+      `${pluralize(total, 'recipient')} moved this to spam. Each one is now unsubscribed.`,
   },
   unsubscribed: {
     title: 'Unsubscribed',
     empty: 'Nobody unsubscribed from this campaign.',
     describe: total =>
-      `${total.toLocaleString()} ${total === 1 ? 'recipient' : 'recipients'} opted out from this campaign, including any who snoozed.`,
+      `${pluralize(total, 'recipient')} opted out from this campaign, including any who snoozed.`,
   },
 };
 
