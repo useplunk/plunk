@@ -59,11 +59,19 @@ const ruleOf = (saved: {operator?: unknown; value?: unknown}): Rule => ({
 
 /**
  * A condition compares by type: 5 doesn't equal "5". So the value is stored as the field's type,
- * and read from what was typed for event data, whose type isn't known.
+ * and read from what was typed for event data, whose type isn't known. A value left as it was keeps
+ * its stored form: re-typing it, before the field types have even loaded, would count as a change,
+ * which the API refuses while contacts are in the workflow.
  */
-const ruleValue = (rule: Rule, field: WorkflowField | undefined) => ({
+const ruleValue = (rule: Rule, field: WorkflowField | undefined, saved: {value?: unknown} | undefined) => ({
   operator: rule.operator,
-  value: field?.type === 'string' && !field.field.startsWith('event.') ? rule.value : parseCustomValue(rule.value),
+  value:
+    saved?.value !== undefined && String(saved.value) === rule.value
+      ? // Stored by this dialog, so one of the values parseCustomValue gives.
+        (saved.value as ReturnType<typeof parseCustomValue>)
+      : field?.type === 'string' && !field.field.startsWith('event.')
+        ? rule.value
+        : parseCustomValue(rule.value),
 });
 
 export function ConditionStepDialog(props: StepDialogProps) {
@@ -100,6 +108,7 @@ export function ConditionStepDialog(props: StepDialogProps) {
   };
 
   const namedBranches = branches.filter(branch => branch.name.trim());
+  const unchangedField = fieldName === conditionField(saved);
   const isConnected = step.outgoingTransitions.some(transition => transitionBranch(transition) !== null);
 
   return (
@@ -113,10 +122,14 @@ export function ConditionStepDialog(props: StepDialogProps) {
               branches: namedBranches.map(branch => ({
                 id: branch.id,
                 name: branch.name.trim(),
-                ...ruleValue(branch, field),
+                ...ruleValue(
+                  branch,
+                  field,
+                  unchangedField ? savedBranches?.find(({id}) => id === branch.id) : undefined,
+                ),
               })),
             }
-          : {field: fieldName, ...ruleValue(rule, field)}
+          : {field: fieldName, ...ruleValue(rule, field, unchangedField ? saved : undefined)}
       }
       problem={
         !fieldName

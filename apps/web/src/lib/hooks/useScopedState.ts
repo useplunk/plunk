@@ -6,6 +6,8 @@ import {useCallback, useState} from 'react';
  */
 export function useScopedState<T>(scope: string, initial: T) {
   const [state, setState] = useState({scope, value: initial});
+  // Forget the old scope's value now, or returning to that scope would bring it back.
+  if (state.scope !== scope) setState({scope, value: initial});
 
   const setValue = useCallback(
     (updater: T | ((current: T) => T)) =>

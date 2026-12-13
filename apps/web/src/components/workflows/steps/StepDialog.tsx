@@ -6,7 +6,7 @@ import {type FormEvent, type ReactNode, useState} from 'react';
 import {toast} from 'sonner';
 
 import {errorText, network} from '../../../lib/network';
-import {configProblems, type WorkflowStepDetails} from '../../../lib/workflowGraph';
+import {configProblems, stepConfig, type WorkflowStepDetails} from '../../../lib/workflowGraph';
 import {STEP_TYPES} from '../stepTypes';
 
 export interface StepDialogProps {
@@ -47,8 +47,12 @@ export function StepDialog({
     }
 
     // While contacts are in the workflow the API refuses new settings but still allows a rename, so
-    // settings are only sent when they changed. A step without settings saves the proposed ones.
-    const configChanged = !jsonEqual(config, initialConfig) || configProblems(step).length > 0;
+    // settings are only sent when they changed. A step without settings saves the proposed ones, even
+    // when those need nothing filled in (an exit's reason).
+    const configChanged =
+      !jsonEqual(config, initialConfig) ||
+      configProblems(step).length > 0 ||
+      Object.keys(stepConfig(step)).length === 0;
 
     setIsSubmitting(true);
     try {
