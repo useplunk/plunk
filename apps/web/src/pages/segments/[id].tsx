@@ -218,7 +218,7 @@ function SegmentMembers({segment, refresh}: {segment: Segment; refresh: () => Pr
     change(
       {removing: email},
       async () => {
-        await network.fetch<unknown, typeof SegmentSchemas.members>('DELETE', `/segments/${segment.id}/members`, {
+        await network.fetch<unknown, typeof SegmentSchemas.removeMembers>('DELETE', `/segments/${segment.id}/members`, {
           emails: [email],
         });
         return `Removed ${email} from segment`;

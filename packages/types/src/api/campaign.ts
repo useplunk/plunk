@@ -1,37 +1,8 @@
-import type {Campaign, CampaignAudienceType, Segment, TemplateType} from '@plunk/db';
+import type {Campaign, Segment} from '@plunk/db';
 import type {PaginatedResponse} from '../common/pagination.js';
-import type {FilterCondition} from '../segments/index.js';
 
 /** A campaign as the list endpoint returns it: with its segment, so the list can name the audience. */
 export type CampaignListItem = Campaign & {segment: Segment | null};
-
-export interface CreateCampaignData {
-  name: string;
-  description?: string;
-  subject: string;
-  body: string;
-  from: string;
-  fromName?: string | null;
-  replyTo?: string | null;
-  type?: TemplateType;
-  audienceType: CampaignAudienceType;
-  audienceCondition?: FilterCondition;
-  segmentId?: string;
-}
-
-export interface UpdateCampaignData {
-  name?: string;
-  description?: string;
-  subject?: string;
-  body?: string;
-  from?: string;
-  fromName?: string | null;
-  replyTo?: string | null;
-  type?: TemplateType;
-  audienceType?: CampaignAudienceType;
-  audienceCondition?: FilterCondition;
-  segmentId?: string;
-}
 
 /**
  * Response shape of GET /campaigns.

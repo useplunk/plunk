@@ -151,17 +151,18 @@ export class Contacts {
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {email, data, subscribed} = req.body;
-
-    if (!email) {
-      throw new HttpException(400, 'Email is required');
-    }
+    const {email, data, subscribed} = ContactSchemas.create.parse(req.body ?? {});
 
     // Check if contact exists before upserting
     const existingContact = await ContactService.findByEmail(auth.projectId!, email);
     const isUpdate = !!existingContact;
 
-    const contact = await ContactService.upsert(auth.projectId!, email, data, subscribed);
+    const contact = await ContactService.upsert(
+      auth.projectId!,
+      email,
+      (data ?? undefined) as Record<string, unknown> | undefined,
+      subscribed,
+    );
 
     return res.status(isUpdate ? 200 : 201).json({
       ...contact,
@@ -182,13 +183,16 @@ export class Contacts {
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const contactId = req.params.id;
-    const {email, data, subscribed} = req.body;
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');
     }
 
-    const contact = await ContactService.update(auth.projectId!, contactId, {email, data, subscribed});
+    const contact = await ContactService.update(
+      auth.projectId!,
+      contactId,
+      ContactSchemas.update.parse(req.body ?? {}),
+    );
 
     return res.status(200).json(contact);
   }
@@ -355,15 +359,7 @@ export class Contacts {
   @CatchAsync
   public async lookup(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {emails} = req.body as {emails: string[]};
-
-    if (!Array.isArray(emails) || emails.length === 0) {
-      throw new HttpException(400, 'emails must be a non-empty array');
-    }
-
-    if (emails.length > 500) {
-      throw new HttpException(400, 'Maximum 500 emails per lookup');
-    }
+    const {emails} = ContactSchemas.lookup.parse(req.body ?? {});
 
     const result = await ContactService.lookup(auth.projectId!, emails);
 

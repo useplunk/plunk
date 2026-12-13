@@ -1,5 +1,5 @@
 import {ErrorCode} from '@plunk/types';
-import type {infer as ZodInfer, ZodSchema} from 'zod';
+import type {input as ZodInput, ZodType, ZodTypeDef} from 'zod';
 
 import {getActiveProjectId} from './activeProject';
 import {API_URI} from './constants';
@@ -10,9 +10,7 @@ interface Json {
 
 type JsonArray = (string | number | boolean | Date | Json | JsonArray)[];
 
-interface TypedSchema extends ZodSchema {
-  _type: unknown;
-}
+type TypedSchema = ZodType<unknown, ZodTypeDef, unknown>;
 
 interface ApiResponse {
   message?: string;
@@ -92,7 +90,7 @@ export const network = {
   fetch<T, Schema extends TypedSchema | void = void>(
     method: Method,
     path: string,
-    body?: Schema extends TypedSchema ? ZodInfer<Schema> : never,
+    body?: Schema extends TypedSchema ? ZodInput<Schema> : never,
   ): Promise<T> {
     return body ? request(method, path, JSON.stringify(body), 'application/json') : request(method, path);
   },

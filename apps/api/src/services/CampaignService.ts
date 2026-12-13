@@ -1,6 +1,6 @@
 import type {Campaign, Contact} from '@plunk/db';
 import {CampaignAudienceType, CampaignStatus, EmailSourceType, EmailStatus, Prisma, TemplateType} from '@plunk/db';
-import {ARCHIVABLE_CAMPAIGN_STATUSES, compileTemplate} from '@plunk/shared';
+import {ARCHIVABLE_CAMPAIGN_STATUSES, type CampaignSchemas, compileTemplate} from '@plunk/shared';
 import type {
   ApiKeyDomainRestriction,
   CampaignBatchJobData,
@@ -8,13 +8,12 @@ import type {
   CampaignRecipient,
   CampaignRecipientType,
   CampaignStats,
-  CreateCampaignData,
   CursorPaginatedResponse,
   FilterCondition,
-  UpdateCampaignData,
 } from '@plunk/types';
 import {fromPrismaJson, toPrismaJson} from '@plunk/types';
 import signale from 'signale';
+import type {z} from 'zod';
 
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
@@ -38,7 +37,7 @@ import {sendRawEmail} from './SESService.js';
 const BATCH_SIZE = 500; // Number of emails to process per batch
 
 export class CampaignService {
-  public static async create(projectId: string, data: CreateCampaignData): Promise<Campaign> {
+  public static async create(projectId: string, data: z.input<typeof CampaignSchemas.create>): Promise<Campaign> {
     if (data.audienceType === CampaignAudienceType.SEGMENT) {
       if (!data.segmentId) {
         throw new HttpException(400, 'Segment ID is required for SEGMENT audience type');
@@ -56,8 +55,7 @@ export class CampaignService {
       }
     }
 
-    if (data.audienceType === CampaignAudienceType.FILTERED && data.audienceCondition) {
-      // This will throw if condition is invalid
+    if (data.audienceCondition) {
       SegmentService.validateCondition(data.audienceCondition);
     }
 
@@ -96,7 +94,7 @@ export class CampaignService {
     return updatedCampaign;
   }
 
-  public static async update(projectId: string, campaignId: string, data: UpdateCampaignData): Promise<Campaign> {
+  public static async update(projectId: string, campaignId: string, data: z.infer<typeof CampaignSchemas.update>): Promise<Campaign> {
     const campaign = await this.get(projectId, campaignId);
 
     if (campaign.status !== CampaignStatus.DRAFT && campaign.status !== CampaignStatus.SCHEDULED) {

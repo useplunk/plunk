@@ -1,5 +1,5 @@
 import type {Segment} from '@plunk/db';
-import {SegmentSchemas} from '@plunk/shared';
+import type {SegmentSchemas} from '@plunk/shared';
 import type {FilterCondition, SegmentFilter} from '@plunk/types';
 
 import {pluralize} from './format';
@@ -29,8 +29,8 @@ export function segmentToForm(segment: Segment): SegmentForm {
   };
 }
 
-/** The most addresses the API takes in one request. */
-export const MEMBERS_PER_REQUEST = SegmentSchemas.members.shape.emails._def.maxLength!.value;
+/** Addresses sent in one request, so a large selection doesn't become one slow call. */
+export const MEMBERS_PER_REQUEST = 500;
 
 export function inBatches<T>(items: T[], size: number): T[][] {
   const batches: T[][] = [];
@@ -53,7 +53,7 @@ export async function addSegmentMembers(segmentId: string, members: NewMember[])
   for (const subscribed of [true, false]) {
     const emails = members.filter(member => member.subscribed === subscribed).map(member => member.email);
     for (const batch of inBatches(emails, MEMBERS_PER_REQUEST)) {
-      const result = await network.fetch<{added: number; created: number}, typeof SegmentSchemas.members>(
+      const result = await network.fetch<{added: number; created: number}, typeof SegmentSchemas.addMembers>(
         'POST',
         `/segments/${segmentId}/members`,
         {emails: batch, createMissing: true, subscribed},

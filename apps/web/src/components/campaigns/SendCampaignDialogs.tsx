@@ -234,7 +234,7 @@ function ScheduleForm({campaign, onClose, onSent}: {campaign: CampaignListItem; 
     }
 
     try {
-      await network.fetch<void, typeof CampaignSchemas.schedule>('POST', `/campaigns/${campaign.id}/send`, {
+      await network.fetch<void, typeof CampaignSchemas.send>('POST', `/campaigns/${campaign.id}/send`, {
         scheduledFor: date.toISOString(),
       });
       toast.success(`Campaign scheduled for ${formatFullDateTime(date)}`);

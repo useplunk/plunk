@@ -69,38 +69,13 @@ export class Templates {
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {name, description, subject, body, from, fromName, replyTo, type} = req.body;
+    const data = TemplateSchemas.create.parse(req.body ?? {});
 
-    if (!name) {
-      throw new HttpException(400, 'Name is required');
-    }
+    assertValidTemplateSyntax({subject: data.subject, body: data.body});
 
-    if (!subject) {
-      throw new HttpException(400, 'Subject is required');
-    }
+    await DomainService.verifyEmailDomain(data.from, auth.projectId!, auth.domainRestriction);
 
-    if (!body) {
-      throw new HttpException(400, 'Body is required');
-    }
-
-    if (!from) {
-      throw new HttpException(400, 'From address is required');
-    }
-
-    assertValidTemplateSyntax({subject, body});
-
-    await DomainService.verifyEmailDomain(from, auth.projectId!, auth.domainRestriction);
-
-    const template = await TemplateService.create(auth.projectId!, {
-      name,
-      description,
-      subject,
-      body,
-      from,
-      fromName,
-      replyTo,
-      type,
-    });
+    const template = await TemplateService.create(auth.projectId!, data);
 
     return res.status(201).json(template);
   }
@@ -115,28 +90,19 @@ export class Templates {
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const templateId = req.params.id;
-    const {name, description, subject, body, from, fromName, replyTo, type} = req.body;
+    const data = TemplateSchemas.update.parse(req.body ?? {});
 
     if (!templateId) {
       throw new HttpException(400, 'Template ID is required');
     }
 
-    assertValidTemplateSyntax({subject, body});
+    assertValidTemplateSyntax({subject: data.subject, body: data.body});
 
-    if (from) {
-      await DomainService.verifyEmailDomain(from, auth.projectId!, auth.domainRestriction);
+    if (data.from) {
+      await DomainService.verifyEmailDomain(data.from, auth.projectId!, auth.domainRestriction);
     }
 
-    const template = await TemplateService.update(auth.projectId!, templateId, {
-      name,
-      description,
-      subject,
-      body,
-      from,
-      fromName,
-      replyTo,
-      type,
-    });
+    const template = await TemplateService.update(auth.projectId!, templateId, data);
 
     return res.status(200).json(template);
   }

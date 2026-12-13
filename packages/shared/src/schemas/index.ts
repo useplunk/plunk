@@ -1,5 +1,5 @@
 import {CampaignAudienceType, TemplateType, TrackingMode, WorkflowStepType, WorkflowTriggerType} from '@plunk/db';
-import type {FilterCondition, FilterGroup} from '@plunk/types';
+import type {FilterCondition, WorkflowThrottleOptions} from '@plunk/types';
 import {CONTACT_SUBSCRIPTION_STATUSES, SNOOZE_DURATIONS} from '@plunk/types';
 import {z} from 'zod';
 
@@ -13,15 +13,32 @@ import {
   parseDuration,
 } from '../delivery.js';
 import {normalizeDomain} from '../domain.js';
-import {DURATION_UNITS, durationToMs, SEGMENT_OPERATORS, WORKFLOW_CONDITION_OPERATORS} from '../operators.js';
+import {DURATION_UNITS, durationToMs, WORKFLOW_CONDITION_OPERATORS} from '../operators.js';
 
-const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null(), z.date()]);
+const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 type Literal = z.infer<typeof literalSchema>;
 export type Json = Literal | {[key: string]: Json} | Json[];
 const jsonSchema: z.ZodType<Json> = z.lazy(() => z.union([literalSchema, z.array(jsonSchema), z.record(jsonSchema)]));
 
 const uuid = z.string().uuid();
 const email = z.string().email();
+const required = z.string().min(1);
+
+/** An optional setting; null means the same as leaving it out. */
+const optionalFlag = z
+  .boolean()
+  .nullish()
+  .transform(value => value ?? undefined);
+
+/** A switch that takes any value callers send for "yes", such as the string "true". */
+const lenientFlag = z.preprocess(value => (value == null ? undefined : Boolean(value)), z.boolean().optional()) as z.ZodType<
+  boolean | undefined,
+  z.ZodTypeDef,
+  boolean | null | undefined
+>;
+
+/** A filter tree. SegmentService.validateCondition in the API checks what is in it, for every caller. */
+const filterCondition = z.custom<FilterCondition>();
 
 export const UtilitySchemas = {
   id: z.object({
@@ -29,27 +46,6 @@ export const UtilitySchemas = {
   }),
   email: z.object({
     email,
-  }),
-  pagination: z.object({
-    page: z
-      .union([z.number(), z.string()])
-      .transform(value => parseInt(value as string, 10))
-      .nullish()
-      .transform(value => value ?? 1),
-    limit: z
-      .union([z.number(), z.string()])
-      .transform(value => parseInt(value as string, 10))
-      .nullish()
-      .transform(value => value ?? 20),
-    sort: z.enum(['alphabetical', 'latest']).default('latest'),
-  }),
-  query: z.object({
-    query: z.string().min(3),
-    filters: z
-      .union([z.array(z.string()), z.string()])
-      .transform(value => (Array.isArray(value) ? value : value.split('_').filter(Boolean)))
-      .optional()
-      .default([]),
   }),
 } as const;
 
@@ -143,13 +139,14 @@ export const ProjectSchemas = {
 } as const;
 
 export const ContactSchemas = {
+  /** An upsert: without `subscribed`, an existing contact keeps its state and a new one is subscribed. */
   create: z.object({
-    email,
-    subscribed: z.boolean().default(true),
+    email: z.string().trim().min(1),
+    subscribed: optionalFlag,
     data: jsonSchema.optional(),
   }),
   update: z.object({
-    email: email.optional(),
+    email: z.string().trim().min(1).optional(),
     subscribed: z.boolean().optional(),
     data: jsonSchema.optional(),
   }),
@@ -171,7 +168,7 @@ export const ContactSchemas = {
     }),
   ]),
   lookup: z.object({
-    emails: z.array(z.string().email()).min(1).max(500),
+    emails: z.array(z.string()).min(1).max(500),
   }),
   /**
    * Body of the recipient-facing snooze endpoint. A closed enum rather than a date: the
@@ -183,71 +180,49 @@ export const ContactSchemas = {
   }),
 } as const;
 
-const segmentFilterSchema = z.object({
-  field: z.string().min(1),
-  operator: z.enum(SEGMENT_OPERATORS),
-  value: z.any().optional(),
-  unit: z.enum(DURATION_UNITS).optional(),
-});
-
-const filterGroupSchema: z.ZodType<FilterGroup> = z.lazy(() =>
-  z.object({
-    filters: z.array(segmentFilterSchema),
-    conditions: filterConditionSchema.optional(),
-  }),
-);
-
-const filterConditionSchema: z.ZodType<FilterCondition> = z.lazy(() =>
-  z.object({
-    logic: z.enum(['AND', 'OR']),
-    groups: z.array(filterGroupSchema).min(1),
-  }),
-);
-
 export const SegmentSchemas = {
-  filter: segmentFilterSchema,
-  filterGroup: filterGroupSchema,
-  filterCondition: filterConditionSchema,
   create: z.object({
-    name: z.string().min(1).max(100),
-    description: z.string().max(500).optional(),
-    type: z.enum(['DYNAMIC', 'STATIC']).default('DYNAMIC'),
-    condition: filterConditionSchema.optional(),
-    trackMembership: z.boolean().default(false),
+    name: required,
+    description: z.string().nullish(),
+    type: z.enum(['DYNAMIC', 'STATIC']).nullish(),
+    condition: filterCondition.nullish(),
+    trackMembership: optionalFlag,
   }),
   update: z.object({
-    name: z.string().min(1).max(100).optional(),
-    description: z.string().max(500).optional(),
-    type: z.enum(['DYNAMIC', 'STATIC']).optional(),
-    condition: filterConditionSchema.optional(),
+    name: z.string().optional(),
+    description: z.string().nullish(),
+    condition: filterCondition.optional(),
     trackMembership: z.boolean().optional(),
   }),
-  members: z.object({
-    emails: z.array(z.string().email()).min(1).max(500),
-    createMissing: z.boolean().optional(),
-    subscribed: z.boolean().optional(),
+  addMembers: z.object({
+    emails: z.array(z.string()).min(1),
+    createMissing: lenientFlag,
+    subscribed: optionalFlag,
+  }),
+  removeMembers: z.object({
+    emails: z.array(z.string()).min(1),
   }),
 };
 
 export const TemplateSchemas = {
   create: z.object({
-    name: z.string().min(1).max(100),
-    description: z.string().max(500).optional(),
-    subject: z.string().min(1),
-    body: z.string().min(1),
-    from: email,
-    fromName: z.string().max(100).nullish(),
-    replyTo: email.nullish(),
-    type: z.nativeEnum(TemplateType).default('MARKETING'),
+    name: required,
+    description: z.string().nullish(),
+    subject: required,
+    body: required,
+    from: required,
+    fromName: z.string().nullish(),
+    replyTo: z.string().nullish(),
+    type: z.nativeEnum(TemplateType).nullish(),
   }),
   update: z.object({
-    name: z.string().min(1).max(100).optional(),
-    description: z.string().max(500).optional(),
-    subject: z.string().min(1).optional(),
-    body: z.string().min(1).optional(),
-    from: email.optional(),
-    fromName: z.string().max(100).nullish(),
-    replyTo: email.nullish(),
+    name: z.string().optional(),
+    description: z.string().nullish(),
+    subject: z.string().optional(),
+    body: z.string().optional(),
+    from: z.string().optional(),
+    fromName: z.string().nullish(),
+    replyTo: z.string().nullish(),
     type: z.nativeEnum(TemplateType).optional(),
   }),
   // Bulk operation payload for POST /templates/bulk-update. The only supported
@@ -260,46 +235,88 @@ export const TemplateSchemas = {
   }),
 };
 
+const throttleWindow = z.string().transform((value, ctx) => {
+  const seconds = parseDuration(value);
+
+  if (seconds === null) {
+    ctx.addIssue({code: z.ZodIssueCode.custom, message: 'Use a duration like "30m", "24h" or "7d"'});
+    return z.NEVER;
+  }
+
+  if (seconds < MIN_THROTTLE_WINDOW_SECONDS || seconds > MAX_THROTTLE_WINDOW_SECONDS) {
+    ctx.addIssue({code: z.ZodIssueCode.custom, message: 'The throttle window must be between 1 minute and 365 days'});
+    return z.NEVER;
+  }
+
+  return seconds;
+});
+
 /**
- * `throttle` on a workflow create or update, as clients send it. The API validates and
- * normalises it with WorkflowThrottleSchemas.throttle.
+ * A field a workflow throttle counts by, resolved per execution like a condition's field:
+ * event data, contact data or a contact property.
  */
-const workflowThrottleInput = z
-  .union([z.string(), z.object({window: z.string().optional(), key: z.string().optional()})])
-  .nullable()
-  .optional();
+const workflowThrottleKey = z
+  .string()
+  .max(255)
+  .regex(/^(event|data|contact)\.[\w.-]+$/, 'Use a field such as "event.orgId" or "data.plan"');
+
+/**
+ * `throttle` on a workflow: the same value as `delivery.throttle` on POST /v1/send, except
+ * that `key` is a field path and there is no `scope`. Normalised to `{windowSeconds, key}`;
+ * `null` turns the throttle off.
+ */
+const workflowThrottle = z
+  // The "24h" shorthand is read as {window: "24h"}, so a bad value reports which field is wrong
+  .preprocess(
+    value => (typeof value === 'string' ? {window: value} : value),
+    z
+      .object({
+        window: throttleWindow.optional(),
+        key: workflowThrottleKey.optional(),
+      })
+      .strict()
+      .refine(value => value.window !== undefined || value.key !== undefined, {
+        message: 'Set a window, a key or both',
+      })
+      .transform(({window, key}) => ({windowSeconds: window ?? null, key: key ?? null}))
+      .nullable(),
+  ) as z.ZodType<WorkflowThrottleOptions | null, z.ZodTypeDef, string | {window?: string; key?: string} | null>;
+
+/** A step's position or config: any JSON value but an empty one. */
+const stepJson = jsonSchema.refine(Boolean, 'Required');
 
 export const WorkflowSchemas = {
   create: z.object({
-    name: z.string().min(1).max(100),
-    description: z.string().max(500).optional(),
-    eventName: z.string().min(1),
-    allowReentry: z.boolean().optional(),
-    throttle: workflowThrottleInput,
-    enabled: z.boolean().default(false),
+    name: required,
+    description: z.string().nullish(),
+    eventName: required,
+    allowReentry: optionalFlag,
+    throttle: workflowThrottle.optional(),
+    enabled: optionalFlag,
   }),
   update: z.object({
-    name: z.string().min(1).max(100).optional(),
-    description: z.string().max(500).optional(),
-    triggerType: z.nativeEnum(WorkflowTriggerType).optional(),
+    name: z.string().optional(),
+    description: z.string().nullish(),
+    // SCHEDULE exists in the database but nothing runs such a workflow, so it can't be chosen
+    triggerType: z.enum([WorkflowTriggerType.EVENT, WorkflowTriggerType.MANUAL]).optional(),
     triggerConfig: jsonSchema.optional(),
     enabled: z.boolean().optional(),
     allowReentry: z.boolean().optional(),
-    throttle: workflowThrottleInput,
+    throttle: workflowThrottle.optional(),
   }),
   addStep: z.object({
     type: z.nativeEnum(WorkflowStepType),
-    name: z.string().min(1).max(100),
-    position: jsonSchema,
-    config: jsonSchema,
-    templateId: uuid.optional(),
-    autoConnect: z.boolean().optional(),
+    name: required,
+    position: stepJson,
+    config: stepJson,
+    templateId: z.string().nullish(),
+    autoConnect: lenientFlag,
   }),
   updateStep: z.object({
-    name: z.string().min(1).max(100).optional(),
+    name: z.string().optional(),
     position: jsonSchema.optional(),
     config: jsonSchema.optional(),
-    templateId: uuid.optional().nullable(),
+    templateId: z.string().nullish(),
   }),
   // Payload for POST /workflows/:id/transitions/:transitionId/insert-step.
   // Mirrors `addStep` minus `autoConnect` (the transition being split already
@@ -307,19 +324,19 @@ export const WorkflowSchemas = {
   // the builder lays the graph out with dagre anyway.
   insertStep: z.object({
     type: z.nativeEnum(WorkflowStepType),
-    name: z.string().min(1).max(100),
+    name: required,
     position: jsonSchema.optional(),
-    config: jsonSchema,
-    templateId: uuid.optional(),
+    config: stepJson,
+    templateId: z.string().nullish(),
   }),
   createTransition: z.object({
-    fromStepId: uuid,
-    toStepId: uuid,
+    fromStepId: required,
+    toStepId: required,
     condition: jsonSchema.optional(),
-    priority: z.number().int().min(0).default(0),
+    priority: z.number().int().nullish(),
   }),
   startExecution: z.object({
-    contactId: uuid,
+    contactId: required,
     context: jsonSchema.optional(),
   }),
   // Bulk operation payload for POST /workflows/bulk-update. The only supported
@@ -424,9 +441,6 @@ export const DomainSchemas = {
         },
       ),
   }),
-  projectId: z.object({
-    projectId: uuid,
-  }),
 };
 
 export const CampaignSchemas = {
@@ -440,24 +454,25 @@ export const CampaignSchemas = {
     replyTo: email.nullish(),
     type: z.nativeEnum(TemplateType).default(TemplateType.MARKETING),
     audienceType: z.nativeEnum(CampaignAudienceType),
-    audienceCondition: filterConditionSchema.optional(),
+    audienceCondition: filterCondition.optional(),
     segmentId: uuid.optional(),
   }),
-  schedule: z.object({
-    scheduledFor: z.string(),
+  /** Body of POST /campaigns/:id/send. Without a time the campaign goes out now. */
+  send: z.object({
+    scheduledFor: z.union([z.string(), z.number()]).nullish(),
   }),
   update: z.object({
     name: z.string().optional(),
-    description: z.string().optional(),
+    description: z.string().nullish(),
     subject: z.string().optional(),
     body: z.string().optional(),
     from: z.string().optional(),
-    fromName: z.string().max(100).nullish(),
+    fromName: z.string().nullish(),
     replyTo: z.string().nullish(),
     type: z.nativeEnum(TemplateType).optional(),
     audienceType: z.nativeEnum(CampaignAudienceType).optional(),
-    audienceCondition: filterConditionSchema.optional(),
-    segmentId: z.string().optional(),
+    audienceCondition: filterCondition.nullish(),
+    segmentId: z.string().nullish(),
   }),
   sendTest: z.object({
     email,
@@ -478,22 +493,6 @@ export const CampaignSchemas = {
     archived: z.boolean().optional(),
   }),
 } as const;
-
-const throttleWindow = z.string().transform((value, ctx) => {
-  const seconds = parseDuration(value);
-
-  if (seconds === null) {
-    ctx.addIssue({code: z.ZodIssueCode.custom, message: 'Use a duration like "30m", "24h" or "7d"'});
-    return z.NEVER;
-  }
-
-  if (seconds < MIN_THROTTLE_WINDOW_SECONDS || seconds > MAX_THROTTLE_WINDOW_SECONDS) {
-    ctx.addIssue({code: z.ZodIssueCode.custom, message: 'The throttle window must be between 1 minute and 365 days'});
-    return z.NEVER;
-  }
-
-  return seconds;
-});
 
 /**
  * `delivery.at`: an ISO 8601 date with a timezone, at most MAX_SCHEDULE_DAYS ahead. Parses to
@@ -546,39 +545,6 @@ export const DeliverySchemas = {
         .optional(),
     })
     .strict(),
-} as const;
-
-/**
- * A field a workflow throttle counts by, resolved per execution like a condition's field:
- * event data, contact data or a contact property.
- */
-const workflowThrottleKey = z
-  .string()
-  .max(255)
-  .regex(/^(event|data|contact)\.[\w.-]+$/, 'Use a field such as "event.orgId" or "data.plan"');
-
-export const WorkflowThrottleSchemas = {
-  /**
-   * `throttle` on a workflow: the same value as `delivery.throttle` on POST /v1/send, except
-   * that `key` is a field path and there is no `scope`. Normalised to `{windowSeconds, key}`;
-   * `null` turns the throttle off.
-   */
-  throttle: z
-    // The "24h" shorthand is read as {window: "24h"}, so a bad value reports which field is wrong
-    .preprocess(
-      value => (typeof value === 'string' ? {window: value} : value),
-      z
-        .object({
-          window: throttleWindow.optional(),
-          key: workflowThrottleKey.optional(),
-        })
-        .strict()
-        .refine(value => value.window !== undefined || value.key !== undefined, {
-          message: 'Set a window, a key or both',
-        })
-        .transform(({window, key}) => ({windowSeconds: window ?? null, key: key ?? null}))
-        .nullable(),
-    ),
 } as const;
 
 export const EmailSchemas = {

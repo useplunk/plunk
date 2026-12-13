@@ -13,9 +13,11 @@ import {
   MEMBERSHIP_OPERATORS,
   ORDERING_OPERATORS,
   SEGMENT_OPERATORS,
+  type SegmentSchemas,
   VALUELESS_OPERATORS,
 } from '@plunk/shared';
 import signale from 'signale';
+import type {z} from 'zod';
 
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
@@ -119,13 +121,7 @@ export class SegmentService {
 
   public static async create(
     projectId: string,
-    data: {
-      name: string;
-      description?: string;
-      type?: SegmentType;
-      condition?: FilterCondition;
-      trackMembership?: boolean;
-    },
+    data: z.infer<typeof SegmentSchemas.create>,
   ): Promise<Segment> {
     const segmentType = data.type ?? 'DYNAMIC';
     let memberCount = 0;
@@ -167,12 +163,7 @@ export class SegmentService {
   public static async update(
     projectId: string,
     segmentId: string,
-    data: {
-      name?: string;
-      description?: string;
-      condition?: FilterCondition;
-      trackMembership?: boolean;
-    },
+    data: z.infer<typeof SegmentSchemas.update>,
   ): Promise<Segment> {
     const existing = await this.get(projectId, segmentId);
 
