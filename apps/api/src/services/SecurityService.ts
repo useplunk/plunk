@@ -8,7 +8,14 @@ import signale from 'signale';
 
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
-import {extractVisibleEmailText, truncateForAnalysis} from '../utils/emailContent.js';
+import {
+  askPhishingModel,
+  confirmationEffort,
+  type ContentCategory,
+  contentFingerprint,
+  isInstitutionalDomain,
+  senderDomainOf,
+} from '../utils/phishingModel.js';
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
@@ -19,17 +26,22 @@ import {
   LANDING_URI,
   OPENROUTER_API_KEY,
   OPENROUTER_MODEL,
+  OPENROUTER_REASONING_EFFORT,
   PHISHING_CONFIDENCE_THRESHOLD,
   PHISHING_CUMULATIVE_THRESHOLD,
   PHISHING_CUMULATIVE_WINDOW_MS,
   PHISHING_DETECTION_ENABLED,
   PHISHING_DETECTION_SAMPLE_RATE,
+  PHISHING_NEW_PROJECT_SAMPLE_RATE,
 } from '../app/constants.js';
 
 /**
  * Security thresholds for bounce and complaint rates
  * These limits protect AWS SES reputation and prevent account suspension
  */
+/** Content checks a new project gets per hour for content it has not sent before (see shouldCheckContent) */
+const CONTENT_CHECK_FIRST_SIGHTING_BUDGET = 30;
+
 const SECURITY_THRESHOLDS = {
   // Minimum emails required before enforcing rate-based limits (prevents false positives)
   MIN_EMAILS_FOR_ENFORCEMENT: SENDING_LIMITS.minEmails,
@@ -71,27 +83,13 @@ const SECURITY_THRESHOLDS = {
   NEW_PROJECT_COMPLAINT_7DAY_CEILING_CRITICAL: 20,
 } as const;
 
-/**
- * Characters of visible email text sent to the LLM. Applies to text that has already
- * been stripped of markup, so nearly every real email fits; longer ones keep both their
- * start and their end (see truncateForAnalysis).
- */
-const PHISHING_BODY_MAX_LENGTH = 4000;
-
-interface PhishingDetection {
-  timestamp: number;
-  confidence: number;
-  subject: string;
-}
-
-async function trackPhishingDetection(projectId: string, confidence: number, subject: string): Promise<void> {
+async function trackPhishingDetection(projectId: string, fingerprint: string): Promise<void> {
   const now = Date.now();
   const key = `phishing:detections:${projectId}`;
 
-  // Store detection as sorted set member (score = timestamp)
-  // Value is JSON with confidence and subject
-  const detection: PhishingDetection = {timestamp: now, confidence, subject};
-  await redis.zadd(key, now, JSON.stringify(detection));
+  // The content fingerprint is the member, so a flagged template that is sampled again
+  // (a campaign, a recurring alert) refreshes its timestamp instead of counting as new evidence.
+  await redis.zadd(key, now, fingerprint);
 
   const cutoff = now - PHISHING_CUMULATIVE_WINDOW_MS;
   await redis.zremrangebyscore(key, '-inf', cutoff);
@@ -509,6 +507,17 @@ export class SecurityService {
   }
 
   /**
+   * Whether the project is younger than NEW_PROJECT_AGE_DAYS. Abusers sign up and send
+   * straight away, so new projects get the strict rules; an unknown project counts as established.
+   */
+  private static isNewProject(createdAt: Date | null, now = new Date()): boolean {
+    if (!createdAt) {
+      return false;
+    }
+    return (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24) < SECURITY_THRESHOLDS.NEW_PROJECT_AGE_DAYS;
+  }
+
+  /**
    * Calculate security status without caching
    */
   private static async calculateSecurityStatus(projectId: string): Promise<ComputedSecurityStatus> {
@@ -520,9 +529,7 @@ export class SecurityService {
       where: {id: projectId},
       select: {createdAt: true},
     });
-
-    const projectAgeDays = project ? (now.getTime() - project.createdAt.getTime()) / (1000 * 60 * 60 * 24) : Infinity;
-    const isNewProject = projectAgeDays < SECURITY_THRESHOLDS.NEW_PROJECT_AGE_DAYS;
+    const isNewProject = this.isNewProject(project?.createdAt ?? null, now);
 
     const [rows24h, rows7d, rowsAllTime, counters] = await Promise.all([
       this.calculateRates(projectId, oneDayAgo),
@@ -722,39 +729,69 @@ export class SecurityService {
   }
 
   /**
-   * Check email content for phishing or dangerous content using LLM
-   * Uses sampling to reduce costs - only checks a percentage of emails
+   * Decides whether this email is checked by the model. New projects, where nearly all abuse
+   * comes from, get the first email of every new kind of content checked before it goes out,
+   * so a project that sends test emails and then switches to spam is checked at the switch.
+   * Everything else is sampled, far more often for new projects than for established ones.
    */
-  public static async checkPhishingContent(
+  private static async shouldCheckContent(
     projectId: string,
-    projectName: string,
-    fromEmail: string,
-    subject: string,
-    body: string,
-  ): Promise<{isPhishing: boolean; confidence: number; shouldDisable: boolean}> {
-    const safeResponse = {isPhishing: false, confidence: 0, shouldDisable: false};
+    isNew: boolean,
+    fingerprint: string,
+  ): Promise<'first' | 'sampled' | null> {
+    if (isNew) {
+      const seenKey = `content-check:seen:${projectId}:${fingerprint}`;
+      if (!(await redis.exists(seenKey))) {
+        // Caps first-sighting checks per project and hour, so personalised subjects or an abuser
+        // rotating content cannot run up the model bill; past the cap, sampling still applies
+        const budgetKey = `content-check:first-budget:${projectId}:${Math.floor(Date.now() / 3_600_000)}`;
+        const used = await redis.incr(budgetKey);
+        if (used === 1) {
+          await redis.expire(budgetKey, 3600);
+        }
+        const ttlSeconds = SECURITY_THRESHOLDS.NEW_PROJECT_AGE_DAYS * 24 * 60 * 60;
+        if (used <= CONTENT_CHECK_FIRST_SIGHTING_BUDGET && (await redis.set(seenKey, '1', 'EX', ttlSeconds, 'NX'))) {
+          return 'first';
+        }
+      }
+    }
+
+    const sampleRate = isNew ? PHISHING_NEW_PROJECT_SAMPLE_RATE : PHISHING_DETECTION_SAMPLE_RATE;
+    return Math.random() < sampleRate ? 'sampled' : null;
+  }
+
+  /**
+   * Check an email for phishing and cold outreach with an LLM, before it is sent.
+   * Never throws: a failed check lets the email through rather than blocking legitimate mail.
+   */
+  public static async checkEmailContent(email: {
+    project: {id: string; name: string; createdAt: Date};
+    fromEmail: string;
+    recipientEmail: string;
+    /** The subject as stored, before personalisation: identifies the kind of email */
+    templateSubject: string;
+    subject: string;
+    html: string;
+  }): Promise<{category: ContentCategory; confidence: number; shouldDisable: boolean; finding: string}> {
+    const safeResponse = {category: 'legitimate' as const, confidence: 0, shouldDisable: false, finding: ''};
+    const {project, fromEmail, recipientEmail, subject, html} = email;
+    const projectId = project.id;
 
     try {
       if (!PHISHING_DETECTION_ENABLED) {
         return safeResponse;
       }
 
-      if (Math.random() > PHISHING_DETECTION_SAMPLE_RATE) {
+      const isNew = this.isNewProject(project.createdAt);
+      const fingerprint = contentFingerprint(email.templateSubject, html);
+      const checkReason = await this.shouldCheckContent(projectId, isNew, fingerprint);
+      if (!checkReason) {
         return safeResponse;
       }
 
-      signale.info(`[PHISHING] Checking email for project ${projectId} (sampled)`);
+      signale.info(`[PHISHING] Checking email for project ${projectId} (${checkReason})`);
 
-      // Reduce the HTML to what the recipient actually reads. Layout, CSS and hidden
-      // elements say nothing about phishing and would push the real message out of the window.
-      const {text: visibleText, hiddenTextLength} = extractVisibleEmailText(body);
-      const analysedBody = truncateForAnalysis(visibleText, PHISHING_BODY_MAX_LENGTH);
-
-      // Extract URLs from the original HTML body for domain analysis
-      const urlMatches = body.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
-      const uniqueUrls = [...new Set(urlMatches.map(u => u.replace(/[.,;)]+$/, '')))].slice(0, 20);
-
-      const senderDomain = (fromEmail.split('@')[1] ?? fromEmail).toLowerCase();
+      const senderDomain = senderDomainOf(fromEmail);
 
       // Check whether this domain is verified by the project. A verified
       // domain means the sender proved DNS/DKIM control — strong evidence of
@@ -765,179 +802,132 @@ export class SecurityService {
       });
       const isDomainVerified = verifiedDomain !== null;
 
-      // Institutional TLDs that imply a vetted, real-world entity behind the
-      // domain (government, military, accredited education). When combined
-      // with DKIM verification these effectively cannot be phishing senders.
-      const institutionalTldPattern =
-        /\.(gov|mil|edu)(\.[a-z]{2,})?$|\.gc\.ca$|\.gouv\.fr$|\.gov\.uk$|\.ac\.[a-z]{2,}$/i;
-      const isInstitutionalDomain = institutionalTldPattern.test(senderDomain);
-
       // Skip the LLM check entirely when the sender is a verified institutional
       // domain (e.g. a .gov customer). These TLDs are gated by registries that
       // verify the real-world entity, and DKIM verification proves the project
       // controls the domain — together they make phishing effectively
       // impossible from this sender. Avoids paying for an LLM call that
       // sometimes false-positives on official government communications.
-      if (isDomainVerified && isInstitutionalDomain) {
+      if (isDomainVerified && isInstitutionalDomain(senderDomain)) {
         signale.info(
           `[PHISHING] Skipping check for project ${projectId} — verified institutional domain (${senderDomain})`,
         );
         return safeResponse;
       }
 
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://useplunk.com',
-          'X-Title': 'Plunk Email Platform',
-        },
-        body: JSON.stringify({
-          model: OPENROUTER_MODEL,
-          messages: [
-            {
-              role: 'system',
-              content: `You are a security expert analyzing emails for phishing, scams, and dangerous content. Analyze the email subject and body and respond with a JSON object in this exact format:
-{
-  "is_phishing": true/false,
-  "confidence": 0-100,
-  "reason": "brief explanation"
-}
-
-Criteria for phishing/dangerous content:
-- Credential theft attempts (fake login pages, password requests)
-- Financial scams (fake invoices, lottery scams, advance-fee fraud)
-- Unsolicited refunds, prizes, or money owed to the recipient that must be claimed or confirmed by replying, calling, or providing details. These need no links: the reply is the hook, and it is followed up with requests for bank or personal details
-- Malicious links or attachments references
-- Impersonation of banks, government, or well-known companies
-- Urgent threats or fear-based manipulation
-- Suspicious cryptocurrency or investment schemes
-- Requests for sensitive personal information
-- Large amounts of hidden text (reported separately), a known technique for evading content filters
-
-IMPORTANT - Use sender and project context when evaluating:
-- The sender project name and domain are provided, along with whether the domain has been verified (DKIM/DNS) by this project.
-- A VERIFIED sender domain only proves the sender controls that domain. It does NOT prove who the sender is: anyone can register and verify a lookalike domain (e.g. "mybank-secure.com", "paypal-support.net"). Verification never outweighs scam content.
-- The project name is chosen freely by the sender, and the unsubscribe footer is added by the sending platform to every email. Neither is evidence of legitimacy, and a project name that matches a lookalike domain is not either.
-- A domain that resembles a known company, insurer, bank, government agency or service (brand name plus extra words, hyphens, country codes or typos) without being its official domain IS impersonation, even when verified.
-- If the verified sender domain is an institutional domain (e.g. .gov, .gov.uk, .gouv.fr, .gc.ca, .mil, .edu, .ac.*), treat the email as legitimate institutional communication. Government, military, and accredited education domains cannot be obtained by phishers — do NOT flag these as impersonation of government/banks/etc. just because the content mentions official topics, taxes, benefits, court notices, etc.
-- Impersonation rules only apply when the sender domain does NOT match the brand being referenced. A verified bank domain sending a banking email is not impersonating itself.
-- Links to the sender's own domain(s) are expected and NOT suspicious.
-- URLs that match or are clearly related to the project name or sender domain add credibility.
-- Only flag a URL as suspicious if it is unrelated to or impersonates a different known brand.
-- Lack of recognizable brand does NOT make an email phishing — many legitimate businesses are not famous.
-
-Be strict but fair. Marketing emails and legitimate transactional emails are NOT phishing.
-Only flag content that is CLEARLY attempting to deceive or harm recipients.
-Set confidence to 100 only if you are absolutely certain it's phishing.`,
-            },
-            {
-              role: 'user',
-              content: `Sender project name: ${projectName}
-Sender domain: ${senderDomain}
-Sender domain verified (DKIM/DNS confirmed by project): ${isDomainVerified ? 'yes' : 'no'}
-Sender domain is an institutional TLD (gov/mil/edu/ac/etc.): ${isInstitutionalDomain ? 'yes' : 'no'}
-${uniqueUrls.length > 0 ? `URLs found in email: ${uniqueUrls.join(', ')}` : ''}
-${hiddenTextLength > 0 ? `Hidden text removed (invisible to the recipient): ${hiddenTextLength} characters` : ''}
-
-Subject: ${subject}
-
-Body (visible text only, layout and styling removed):
-${analysedBody || '(no visible text)'}`,
-            },
-          ],
-          temperature: 0.1,
-          max_tokens: 200,
-          response_format: {type: 'json_object'},
-        }),
-      });
-
-      if (!response.ok) {
-        signale.error(`[PHISHING] OpenRouter API error: ${response.status} ${response.statusText}`);
-        return safeResponse;
-      }
-
-      const data = (await response.json()) as {
-        choices?: Array<{message?: {content?: string}}>;
-      };
-
-      const content = data.choices?.[0]?.message?.content;
-      if (!content) {
-        signale.error('[PHISHING] No content in OpenRouter response');
-        return safeResponse;
-      }
-
-      // Parse the JSON response (response_format ensures clean JSON)
-      const result = JSON.parse(content) as {
-        is_phishing: boolean;
-        confidence: number;
-        reason: string;
-      };
-
-      const isPhishing = result.is_phishing === true;
-      const confidence = Math.min(100, Math.max(0, result.confidence || 0));
-
-      if (isPhishing) {
+      const projectAgeDays = Math.floor((Date.now() - project.createdAt.getTime()) / (1000 * 60 * 60 * 24));
+      const {verdict, finishReason} = await askPhishingModel(
+        {projectName: project.name, projectAgeDays, fromEmail, isDomainVerified, recipientEmail, subject, html},
+        {apiKey: OPENROUTER_API_KEY, model: OPENROUTER_MODEL, reasoningEffort: OPENROUTER_REASONING_EFFORT},
+      );
+      if (!verdict) {
+        // Usually a reply cut off by max_tokens or a model ignoring the JSON format. Logged as a
+        // warning because the email goes out unchecked, which a model change can make routine.
         signale.warn(
-          `[PHISHING] Detected phishing content for project ${projectId} - Confidence: ${confidence}% - Reason: ${result.reason}`,
+          `[PHISHING] No usable verdict from ${OPENROUTER_MODEL} for project ${projectId} (finish_reason: ${finishReason ?? 'none'}), email not checked`,
         );
-
-        await trackPhishingDetection(projectId, confidence, subject);
-
-        const recentCount = await getRecentPhishingCount(projectId);
-        signale.info(
-          `[PHISHING] Project ${projectId} has ${recentCount} phishing detection(s) in the last ${PHISHING_CUMULATIVE_WINDOW_MS / 1000 / 60} minutes`,
-        );
-      } else {
-        signale.success(`[PHISHING] Passed phishing check for project: ${projectId}`);
+        return safeResponse;
       }
 
-      const meetsConfidenceThreshold = isPhishing && confidence >= PHISHING_CONFIDENCE_THRESHOLD;
+      const {category, confidence, reason} = verdict;
+
+      if (category === 'legitimate') {
+        signale.success(`[PHISHING] Passed content check for project: ${projectId}`);
+        return safeResponse;
+      }
+
+      signale.warn(
+        `[PHISHING] Detected ${category} for project ${projectId} - Confidence: ${confidence}% - Reason: ${reason}`,
+      );
+
+      await trackPhishingDetection(projectId, fingerprint);
       const recentCount = await getRecentPhishingCount(projectId);
-      const meetsCumulativeThreshold = isPhishing && recentCount >= PHISHING_CUMULATIVE_THRESHOLD;
-      const shouldDisable = meetsConfidenceThreshold || meetsCumulativeThreshold;
+      signale.info(
+        `[PHISHING] Project ${projectId} has ${recentCount} distinct detection(s) in the last ${PHISHING_CUMULATIVE_WINDOW_MS / 1000 / 60} minutes`,
+      );
 
-      if (shouldDisable) {
-        if (meetsConfidenceThreshold) {
-          signale.error(
-            `[PHISHING] High confidence phishing detected (${confidence}% >= ${PHISHING_CONFIDENCE_THRESHOLD}%) - will disable project ${projectId}`,
-          );
-        }
-        if (meetsCumulativeThreshold) {
-          signale.error(
-            `[PHISHING] Cumulative threshold reached (${recentCount} >= ${PHISHING_CUMULATIVE_THRESHOLD} detections) - will disable project ${projectId}`,
-          );
-        }
+      const finding = `${category} per ${OPENROUTER_MODEL}, ${confidence}% confident, subject "${subject}": ${reason}`;
+      const meetsConfidenceThreshold = confidence >= PHISHING_CONFIDENCE_THRESHOLD;
+      const meetsCumulativeThreshold = recentCount >= PHISHING_CUMULATIVE_THRESHOLD;
 
-        await clearPhishingHistory(projectId);
+      if (!meetsConfidenceThreshold && !meetsCumulativeThreshold) {
+        return {category, confidence, shouldDisable: false, finding};
       }
 
-      return {
-        isPhishing,
-        confidence,
-        shouldDisable,
-      };
+      // Second opinion before acting: the same email, asked again with a little more reasoning.
+      // A verdict that only comes up now and then on a legitimate template rarely comes up twice.
+      const {verdict: confirmation} = await askPhishingModel(
+        {projectName: project.name, projectAgeDays, fromEmail, isDomainVerified, recipientEmail, subject, html},
+        {
+          apiKey: OPENROUTER_API_KEY,
+          model: OPENROUTER_MODEL,
+          reasoningEffort: confirmationEffort(OPENROUTER_REASONING_EFFORT),
+        },
+      );
+      // The cumulative rule acts on verdicts below the confidence threshold, so it needs only agreement
+      const confirmed =
+        confirmation !== null &&
+        confirmation.category !== 'legitimate' &&
+        (confirmation.confidence >= PHISHING_CONFIDENCE_THRESHOLD || meetsCumulativeThreshold);
+      if (!confirmed) {
+        signale.warn(
+          `[PHISHING] Second opinion did not confirm ${category} for project ${projectId} (${confirmation ? `${confirmation.category} ${confirmation.confidence}%` : 'no verdict'}) - not acting`,
+        );
+        return {category, confidence, shouldDisable: false, finding};
+      }
+
+      // The model's verdict alone never takes down an established project: a misread template or
+      // a model swap would disable real customers. Those go to a person instead. Abusive projects
+      // are nearly always new; established ones that turn bad also trip the bounce/complaint checks.
+      if (!isNew) {
+        signale.warn(`[PHISHING] Project ${projectId} is established - flagged for review instead of disabled`);
+
+        // One alert per project per window, so a flagged campaign doesn't page for every sample
+        const reviewKey = `phishing:review:${projectId}`;
+        const windowSeconds = Math.ceil(PHISHING_CUMULATIVE_WINDOW_MS / 1000);
+        if (await redis.set(reviewKey, '1', 'EX', windowSeconds, 'NX')) {
+          await NtfyService.notifyPhishingReview(project.name, projectId, finding);
+        }
+
+        return {category, confidence, shouldDisable: false, finding};
+      }
+
+      if (meetsConfidenceThreshold) {
+        signale.error(
+          `[PHISHING] High confidence ${category} detected (${confidence}% >= ${PHISHING_CONFIDENCE_THRESHOLD}%) - will disable project ${projectId}`,
+        );
+      }
+      if (meetsCumulativeThreshold) {
+        signale.error(
+          `[PHISHING] Cumulative threshold reached (${recentCount} >= ${PHISHING_CUMULATIVE_THRESHOLD} detections) - will disable project ${projectId}`,
+        );
+      }
+
+      await clearPhishingHistory(projectId);
+
+      return {category, confidence, shouldDisable: true, finding};
     } catch (error) {
-      // Log error but don't throw - we don't want phishing checks to break email sending
-      // Better to let a phishing email through than to break legitimate emails
+      // Log error but don't throw - we don't want content checks to break email sending
+      // Better to let an abusive email through than to break legitimate emails
       signale.error(`[PHISHING] Failed to check content for project ${projectId}:`, error);
       return safeResponse;
     }
   }
 
-  public static async disableProjectForPhishing(projectId: string): Promise<void> {
+  /**
+   * @param finding the model's verdict, for the internal alert only; the customer is not told how detection works
+   */
+  public static async disableProjectForPhishing(projectId: string, finding: string): Promise<void> {
     try {
       if ((await ProjectStatusService.pause(projectId, 'PHISHING_DETECTED')) !== 'paused') {
         return;
       }
 
       const project = await prisma.project.findUniqueOrThrow({where: {id: projectId}, select: {name: true}});
-      const violation = `A policy violation was detected. Please contact support for more details.`;
 
       signale.error(`[PHISHING] Project ${projectId} (${project.name}) has been automatically disabled due to phishing detection`);
 
-      await NtfyService.notifyProjectDisabledForSecurity(project.name, projectId, [violation]);
+      await NtfyService.notifyProjectDisabledForSecurity(project.name, projectId, [`phishing detected (${finding})`]);
 
       // Names the rule and offers a human review (Terms 5.3, DSA Art. 17), without saying how detection works
       await MembershipService.emailMembers(

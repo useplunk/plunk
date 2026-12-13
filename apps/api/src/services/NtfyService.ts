@@ -164,6 +164,14 @@ export class NtfyService {
     );
   }
 
+  public static async notifyPhishingReview(projectName: string, projectId: string, finding: string): Promise<void> {
+    await this.sendUrgent(
+      'Phishing Suspected - Review Needed',
+      `Project "${projectName}" (${projectId}) was flagged for phishing but not disabled, because it is an established project. Review it and disable it by hand if needed. ${finding}`,
+      [NtfyTag.SHIELD, NtfyTag.WARNING],
+    );
+  }
+
   public static async notifyPaymentFailed(projectName: string, projectId: string): Promise<void> {
     await this.sendHigh('Payment Failed', `Payment failed for project "${projectName}" (${projectId})`, [
       NtfyTag.WARNING,

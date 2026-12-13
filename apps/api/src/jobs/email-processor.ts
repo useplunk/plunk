@@ -272,16 +272,17 @@ async function prepare(email: LoadedEmail): Promise<PreparedMessage> {
     sourceEmailId: email.id,
   });
 
-  const phishingCheck = await SecurityService.checkPhishingContent(
-    email.projectId,
-    email.project.name,
-    email.from,
-    formatted.subject,
+  const phishingCheck = await SecurityService.checkEmailContent({
+    project: email.project,
+    fromEmail: email.from,
+    recipientEmail: email.contact.email,
+    templateSubject: email.subject,
+    subject: formatted.subject,
     html,
-  );
+  });
 
   if (phishingCheck.shouldDisable) {
-    await SecurityService.disableProjectForPhishing(email.projectId);
+    await SecurityService.disableProjectForPhishing(email.projectId, phishingCheck.finding);
     return {raw: '', recipient: '', subject: formatted.subject, blocked: true};
   }
 
