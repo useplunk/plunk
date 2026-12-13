@@ -1,5 +1,5 @@
 import {type Contact, Prisma} from '@plunk/db';
-import {conditionFilters} from '@plunk/shared';
+import {conditionFilters, isTransientValue, RESERVED_DATA_KEYS} from '@plunk/shared';
 import type {
   BulkContactActionSelector,
   ContactSubscriptionStatus,
@@ -14,7 +14,6 @@ import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 import {ContactFieldService} from './ContactFieldService.js';
 import {EventService} from './EventService.js';
-import {isTransientValue, RESERVED_DATA_KEYS} from './templateVariables.js';
 
 export class ContactService {
   /**

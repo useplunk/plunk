@@ -2,8 +2,15 @@ import {Extension} from '@tiptap/core';
 import type {Editor, Range} from '@tiptap/core';
 import Suggestion from '@tiptap/suggestion';
 
-import {createSuggestionRenderer, SuggestionMenu, type SuggestionRow} from './suggestionPopup';
-import {getSuggestionFields} from './VariableMention';
+import type {ContactField} from '../../lib/hooks/useContacts';
+
+import {
+  createSuggestionRenderer,
+  isUnfinishedTag,
+  SuggestionMenu,
+  type SuggestionMenuOptions,
+  type SuggestionRow,
+} from './suggestionPopup';
 
 /**
  * A block of Liquid offered by the `{%` menu.
@@ -120,13 +127,13 @@ export function defaultBlocks(): LogicBlock[] {
  * have" affordance the `{{` menu provides, extended to control flow. Capped per field
  * so a query matching several fields shows several fields.
  */
-function logicItems(query: string): LogicBlock[] {
+function logicItems(query: string, fields: ContactField[]): LogicBlock[] {
   if (!query) {
     return defaultBlocks();
   }
 
   const lowerQuery = query.toLowerCase();
-  const matchingFields = getSuggestionFields().filter(field => field.field.toLowerCase().includes(lowerQuery));
+  const matchingFields = fields.filter(field => field.field.toLowerCase().includes(lowerQuery));
 
   if (matchingFields.length > 0) {
     return matchingFields
@@ -154,7 +161,7 @@ function logicItems(query: string): LogicBlock[] {
  * nothing has to be remembered. This gives control flow the same: no syntax to recall, no
  * `endif` to spell, nothing left unclosed.
  */
-export const LogicMention = Extension.create({
+export const LogicMention = Extension.create<SuggestionMenuOptions>({
   name: 'logicMention',
 
   addProseMirrorPlugins() {
@@ -162,10 +169,11 @@ export const LogicMention = Extension.create({
       Suggestion({
         editor: this.editor,
         char: '{%',
+        allow: isUnfinishedTag,
         allowSpaces: false,
         startOfLine: false,
 
-        items: ({query}: {query: string}) => logicItems(query),
+        items: ({query}: {query: string}) => logicItems(query, this.options.getFields()),
 
         command: ({editor, range, props}: {editor: Editor; range: Range; props: LogicBlock}) => {
           // Was the author starting a fresh line, or writing mid-sentence? Inserting a
@@ -211,7 +219,10 @@ export const LogicMention = Extension.create({
           editor.commands.setTextSelection(editor.state.selection.from - offset);
         },
 
-        render: createSuggestionRenderer(props => new SuggestionMenu<LogicBlock>(props, 'No matching field or block')),
+        render: createSuggestionRenderer(
+          props => new SuggestionMenu<LogicBlock>(props, 'No matching field or block'),
+          this.options.onMenuToggle,
+        ),
       }),
     ];
   },

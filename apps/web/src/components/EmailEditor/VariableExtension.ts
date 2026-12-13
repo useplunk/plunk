@@ -6,14 +6,6 @@ export interface VariableOptions {
   HTMLAttributes: Record<string, unknown>;
 }
 
-declare module '@tiptap/core' {
-  interface Commands<ReturnType> {
-    variable: {
-      insertVariable: (name: string) => ReturnType;
-    };
-  }
-}
-
 export const Variable = Node.create<VariableOptions>({
   name: 'variable',
 
@@ -66,19 +58,6 @@ export const Variable = Node.create<VariableOptions>({
       }),
       `{{${node.attrs.name}}}`,
     ];
-  },
-
-  addCommands() {
-    return {
-      insertVariable:
-        (name: string) =>
-        ({commands}) => {
-          return commands.insertContent({
-            type: this.name,
-            attrs: {name},
-          });
-        },
-    };
   },
 
   addProseMirrorPlugins() {

@@ -1,5 +1,9 @@
 import tippy, {Instance as TippyInstance, sticky} from 'tippy.js';
+import type {Range} from '@tiptap/core';
+import type {EditorState} from '@tiptap/pm/state';
 import type {SuggestionProps} from '@tiptap/suggestion';
+
+import type {ContactField} from '../../lib/hooks/useContacts';
 
 /**
  * The part of a suggestion list the popup needs to drive. Both the `{{` variable list
@@ -157,47 +161,39 @@ export class SuggestionMenu<T extends SuggestionRow> implements SuggestionListVi
   }
 }
 
-/**
- * Whether any suggestion menu is currently open.
- *
- * A half-typed trigger — `{%ema` with the menu open on it — is not valid Liquid, so
- * syntax validation would report an error on markup the author is in the middle of
- * completing, using the very menu that completes it. Consumers subscribe to stay quiet
- * while a menu is up. Counted rather than boolean so two triggers can't unset each other.
- */
-let openMenus = 0;
-const openListeners = new Set<(open: boolean) => void>();
-
-function setMenuOpen(delta: number) {
-  openMenus = Math.max(0, openMenus + delta);
-  for (const listener of openListeners) {
-    listener(openMenus > 0);
-  }
+/** What the `{{` and `{%` menus need from the editor they are in. */
+export interface SuggestionMenuOptions {
+  /** The contact fields to offer. Read on every keystroke, because they load after the editor does. */
+  getFields: () => ContactField[];
+  /**
+   * A half-typed trigger — `{%ema` with the menu open on it — is not valid Liquid, so the editor
+   * stays quiet about syntax while the author is completing it with this very menu.
+   */
+  onMenuToggle: (open: boolean) => void;
 }
 
-/** Subscribe to suggestion-menu visibility. Returns an unsubscribe function. */
-export function subscribeSuggestionOpen(listener: (open: boolean) => void): () => void {
-  openListeners.add(listener);
-  return () => {
-    openListeners.delete(listener);
-  };
+/** A tag that has its closing braces is finished, so there is nothing left to suggest for it. */
+export function isUnfinishedTag({state, range}: {state: EditorState; range: Range}): boolean {
+  return !/[}%]\}/.test(state.doc.textBetween(range.from, range.to));
 }
 
 /**
  * Tippy plumbing shared by the editor's suggestion triggers: positioning, keeping the
- * popup pinned while the editor scrolls, and teardown. Only the list rendering differs
+ * popup pinned while the editor scrolls (`sticky`), and teardown. Only the list rendering differs
  * between triggers, so that is all a caller supplies.
  */
-export function createSuggestionRenderer(createList: (props: SuggestionProps) => SuggestionListView) {
+export function createSuggestionRenderer(
+  createList: (props: SuggestionProps) => SuggestionListView,
+  onMenuToggle: (open: boolean) => void,
+) {
   return () => {
     let component: SuggestionListView;
     let popup: TippyInstance[];
-    let scrollHandler: (() => void) | null = null;
 
     return {
       onStart: (props: SuggestionProps) => {
         component = createList(props);
-        setMenuOpen(1);
+        onMenuToggle(true);
 
         if (!props.clientRect) {
           return;
@@ -218,21 +214,6 @@ export function createSuggestionRenderer(createList: (props: SuggestionProps) =>
             strategy: 'fixed',
           },
         });
-
-        // Keep the popup attached to the caret while the editor scrolls under it.
-        scrollHandler = () => {
-          if (popup?.[0] && props.clientRect) {
-            popup[0].setProps({
-              getReferenceClientRect: props.clientRect as () => DOMRect,
-            });
-          }
-        };
-
-        const editorContainer = document.querySelector('.overflow-y-auto');
-        if (editorContainer) {
-          editorContainer.addEventListener('scroll', scrollHandler);
-        }
-        window.addEventListener('scroll', scrollHandler, true);
       },
 
       onUpdate(props: SuggestionProps) {
@@ -257,15 +238,7 @@ export function createSuggestionRenderer(createList: (props: SuggestionProps) =>
       },
 
       onExit() {
-        setMenuOpen(-1);
-
-        if (scrollHandler) {
-          const editorContainer = document.querySelector('.overflow-y-auto');
-          if (editorContainer) {
-            editorContainer.removeEventListener('scroll', scrollHandler);
-          }
-          window.removeEventListener('scroll', scrollHandler, true);
-        }
+        onMenuToggle(false);
 
         popup?.[0]?.destroy();
         component?.destroy();

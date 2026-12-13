@@ -1,13 +1,12 @@
 import type {Event} from '@plunk/db';
 import {Prisma} from '@plunk/db';
-import {conditionFilters} from '@plunk/shared';
+import {conditionFilters, decodePayload} from '@plunk/shared';
 import type {FilterCondition} from '@plunk/types';
 import {toPrismaJson} from '@plunk/types';
 
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 
-import {decodePayload} from './templateVariables.js';
 import {WorkflowTriggerService} from './WorkflowTriggerService.js';
 
 export class EventService {

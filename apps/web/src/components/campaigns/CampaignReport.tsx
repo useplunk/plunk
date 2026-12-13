@@ -1,7 +1,7 @@
 import type {Campaign} from '@plunk/db';
+import {SENDING_LIMITS} from '@plunk/shared';
 import type {CampaignRecipientType, CampaignStats} from '@plunk/types';
 import {Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton} from '@plunk/ui';
-import DOMPurify from 'dompurify';
 import {AlertCircle, Archive, ArchiveRestore, Calendar, Send, Users, XCircle} from 'lucide-react';
 import {useState} from 'react';
 import useSWR from 'swr';
@@ -10,6 +10,7 @@ import {formatCount, formatFullDateTime, formatPercent, formatUTCDateTime, plura
 import {useSegments} from '../../lib/hooks/useSegments';
 import {AnimatedNumber} from '../AnimatedNumber';
 import {CampaignRecipientsSheet} from '../CampaignRecipientsSheet';
+import {EmailFrame} from '../EmailFrame';
 import {PageHeader} from '../PageHeader';
 
 import {audienceLabel} from './CampaignAudience';
@@ -30,9 +31,8 @@ interface SupportingFigure {
    * Set on the figures where a number is bad news. They read grey at zero -- a healthy
    * campaign should not draw the eye to three empty columns -- and turn red once they
    * pass the rate SES enforcement acts on, but only after enough of them to mean
-   * something. `warnRate` and `minCount` mirror the 7-day warning levels in
-   * SecurityService's SECURITY_THRESHOLDS, so this panel and the deliverability
-   * warnings elsewhere in the app never disagree about what "too high" is.
+   * something. `minCount` mirrors the 7-day warning levels in SecurityService's
+   * SECURITY_THRESHOLDS.
    */
   adverse?: {warnRate: number; minCount: number};
 }
@@ -51,14 +51,14 @@ const SUPPORTING_FIGURES: SupportingFigure[] = [
     label: 'Bounced',
     count: s => s.bouncedCount,
     rate: s => s.bounceRate,
-    adverse: {warnRate: 5, minCount: 5},
+    adverse: {warnRate: SENDING_LIMITS.bounceRate.warning, minCount: 5},
     drillDown: 'bounced',
   },
   {
     label: 'Spam reports',
     count: s => s.complainedCount,
     rate: s => s.complaintRate,
-    adverse: {warnRate: 0.075, minCount: 3},
+    adverse: {warnRate: SENDING_LIMITS.complaintRate.warning, minCount: 3},
     drillDown: 'complained',
   },
   // No enforcement threshold applies to unsubscribes, so this one never turns red: it is
@@ -354,11 +354,8 @@ export function CampaignReport({
               <div>
                 <p className="text-sm font-medium text-neutral-700 mb-3">Message content</p>
                 <div className="border-2 border-neutral-200 rounded-lg overflow-hidden bg-white">
-                  <div className="p-6 max-h-96 overflow-y-auto">
-                    <div
-                      className="prose prose-sm max-w-none"
-                      dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(c.body)}}
-                    />
+                  <div className="max-h-96 overflow-y-auto">
+                    <EmailFrame html={c.body} />
                   </div>
                 </div>
               </div>
