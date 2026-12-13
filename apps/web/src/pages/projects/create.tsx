@@ -1,7 +1,7 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {Project} from '@plunk/db';
 import {ProjectSchemas} from '@plunk/shared';
-import {Button, Form, FormControl, FormField, FormItem, FormLabel, IconSpinner, Input} from '@plunk/ui';
+import {Form, FormControl, FormField, FormItem, FormLabel, Input} from '@plunk/ui';
 import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
@@ -9,7 +9,13 @@ import React, {useState} from 'react';
 import {useForm} from 'react-hook-form';
 import type {z} from 'zod';
 
-import {AuthFieldRow, authInputClassName, AuthLayout, quietLinkClassName} from '../../components/auth/AuthLayout';
+import {
+  AuthFieldRow,
+  authInputClassName,
+  AuthLayout,
+  AuthSubmit,
+  quietLinkClassName,
+} from '../../components/auth/AuthLayout';
 import {FieldMessage} from '../../components/FieldMessage';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 import {useProjects} from '../../lib/hooks/useProject';
@@ -120,16 +126,9 @@ export default function CreateProject() {
               )}
             />
 
-            <Button type="submit" className="mt-3 h-10 w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? (
-                <>
-                  <IconSpinner size="sm" />
-                  Creating…
-                </>
-              ) : (
-                'Create project'
-              )}
-            </Button>
+            <AuthSubmit busy={form.formState.isSubmitting} busyText="Creating…">
+              Create project
+            </AuthSubmit>
           </form>
         </Form>
 

@@ -1,6 +1,5 @@
 import type {TemplateSchemas} from '@plunk/shared';
 import {ConfirmDialog} from '@plunk/ui';
-import {useState} from 'react';
 import {toast} from 'sonner';
 
 import {pluralize} from '../lib/format';
@@ -40,10 +39,6 @@ export function DeleteDialog({
   onClose: () => void;
   onDeleted: () => void;
 }) {
-  // Keeps the name in the title while the dialog fades out.
-  const [shown, setShown] = useState(item);
-  if (item && item !== shown) setShown(item);
-
   const handleDelete = async () => {
     if (!item) return;
     try {
@@ -60,7 +55,7 @@ export function DeleteDialog({
       open={item !== null}
       onOpenChange={open => !open && onClose()}
       onConfirm={handleDelete}
-      title={`Delete ${shown?.label}?`}
+      title={`Delete ${item?.label}?`}
       description={CONSEQUENCES[kind]}
       confirmText={`Delete ${kind}`}
       variant="destructive"

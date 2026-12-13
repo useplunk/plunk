@@ -1,6 +1,7 @@
 import {Button, cn} from '@plunk/ui';
 
 import {API_URI} from '../../lib/constants';
+import {useConfig} from '../../lib/hooks/useConfig';
 import {useStoredString} from '../../lib/hooks/useStoredString';
 
 const AUTH_METHODS = ['email', 'google', 'github', 'authentik'] as const;
@@ -78,23 +79,18 @@ const PROVIDERS = [
   {id: 'authentik', label: 'Authentik', Icon: AuthentikIcon},
 ] as const;
 
+/** The sign-in providers this instance has set up. */
+export function useAuthProviders() {
+  const {data: config} = useConfig();
+  return PROVIDERS.filter(provider => config?.features.authProviders[provider.id]);
+}
+
 /**
  * Google, GitHub and Authentik sign-in, side by side, followed by the "or" divider before the email form.
  * Renders nothing when no provider is configured.
  */
-export function OAuthButtons({
-  google,
-  github,
-  authentik = false,
-  lastUsed,
-}: {
-  google: boolean;
-  github: boolean;
-  authentik?: boolean;
-  lastUsed?: AuthMethod | null;
-}) {
-  const configured = {google, github, authentik};
-  const enabled = PROVIDERS.filter(provider => configured[provider.id]);
+export function OAuthButtons({lastUsed}: {lastUsed?: AuthMethod | null}) {
+  const enabled = useAuthProviders();
   if (enabled.length === 0) return null;
 
   return (

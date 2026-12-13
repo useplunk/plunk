@@ -1,4 +1,10 @@
-import {API_KEY_RESOURCES, apiKeyActionBlocker, apiKeyState, matchApiKeyTemplate, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
+import {
+  API_KEY_RESOURCES,
+  apiKeyActionBlocker,
+  apiKeyState,
+  matchApiKeyTemplate,
+  MAX_ACTIVE_API_KEYS,
+} from '@plunk/shared';
 import type {ApiKeyPermissions} from '@plunk/shared';
 import type {ApiKeyMetadata, ProjectRecord} from '@plunk/types';
 import {
@@ -42,14 +48,14 @@ import type {ReactNode} from 'react';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
 
-import {formatDate, formatDateTime, formatRelativeTime} from '../lib/format';
-import {useApiKeys} from '../lib/hooks/useApiKeys';
-import {useCopy} from '../lib/hooks/useCopy';
-import {usePersistentState} from '../lib/hooks/usePersistentState';
-import {errorText, network} from '../lib/network';
+import {formatDate, formatDateTime, formatRelativeTime} from '../../lib/format';
+import {useApiKeys} from '../../lib/hooks/useApiKeys';
+import {useCopy} from '../../lib/hooks/useCopy';
+import {usePersistentState} from '../../lib/hooks/usePersistentState';
+import {errorText, network} from '../../lib/network';
 
 import {ApiKeyFormDialog, maskedKey, RevokeApiKeyDialog, RollApiKeyDialog} from './ApiKeyDialogs';
-import {CopiedSwap} from './CopiedSwap';
+import {CopiedSwap} from '../CopiedSwap';
 
 type View = 'active' | 'revoked';
 
@@ -634,21 +640,19 @@ export function ApiKeysSection({
       <ApiKeyFormDialog
         projectId={project.id}
         open={creating || editing !== null}
-        onOpenChange={open => {
-          if (!open) {
-            setCreating(false);
-            setEditing(null);
-          }
+        onClose={() => {
+          setCreating(false);
+          setEditing(null);
         }}
         existing={editing}
         onSaved={refresh}
       />
-      <RollApiKeyDialog projectId={project.id} apiKey={rolling} onClose={() => setRolling(null)} onRolled={refresh} />
+      <RollApiKeyDialog projectId={project.id} apiKey={rolling} onClose={() => setRolling(null)} onChanged={refresh} />
       <RevokeApiKeyDialog
         projectId={project.id}
         apiKey={revoking}
         onClose={() => setRevoking(null)}
-        onRevoked={refresh}
+        onChanged={refresh}
       />
       <ConfirmDialog
         open={rollingPublic}

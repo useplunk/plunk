@@ -1,30 +1,40 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {BillingLimitSchemas} from '@plunk/shared';
-import type {BillingInvoice, BillingLimitsResponse, CategoryUsage} from '@plunk/types';
+import type {
+  BillingInvoice,
+  BillingInvoices,
+  BillingLimitsResponse,
+  CategoryUsage,
+  ProjectRecord,
+  SecurityLevel,
+} from '@plunk/types';
 import {Badge, Button, cn, Input, Skeleton} from '@plunk/ui';
-import {Ban, CircleAlert, CircleCheck, CreditCard, Download, ExternalLink, Receipt, RefreshCw, TriangleAlert} from 'lucide-react';
-import type {ReactNode} from 'react';
-import {useEffect, useState} from 'react';
+import {
+  Ban,
+  CircleAlert,
+  CircleCheck,
+  CreditCard,
+  Download,
+  ExternalLink,
+  Receipt,
+  RefreshCw,
+  TriangleAlert,
+} from 'lucide-react';
+import {useRouter} from 'next/router';
+import {type ReactNode, useEffect, useState} from 'react';
 import {useForm} from 'react-hook-form';
 import {toast} from 'sonner';
+import useSWR from 'swr';
 import type {z} from 'zod';
 
-import {formatCount} from '../lib/format';
-import {useBillingConsumption} from '../lib/hooks/useBillingConsumption';
-import {useBillingInvoices} from '../lib/hooks/useBillingInvoices';
-import {useBillingLimits} from '../lib/hooks/useBillingLimits';
-import {errorText, network} from '../lib/network';
+import {formatCount} from '../../lib/format';
+import {useBillingConsumption} from '../../lib/hooks/useBillingConsumption';
+import {useBillingInvoices} from '../../lib/hooks/useBillingInvoices';
+import {useBillingLimits} from '../../lib/hooks/useBillingLimits';
+import {errorText, network} from '../../lib/network';
+import {disabledProject} from '../../lib/projectDisabled';
 
-type Tone = 'healthy' | 'neutral' | 'warning' | 'critical';
-
-const TILE: Record<Tone, string> = {
-  healthy: 'bg-green-50 text-green-600',
-  neutral: 'bg-neutral-100 text-neutral-600',
-  warning: 'bg-amber-50 text-amber-600',
-  critical: 'bg-red-50 text-red-600',
-};
-
-const FILL = {healthy: 'bg-neutral-900', warning: 'bg-amber-500', critical: 'bg-red-600'} as const;
+import {LEVEL_TEXT, LevelBar, SettingsPanel, type Verdict, VerdictHeader} from './SettingsPanel';
 
 const CATEGORIES = [
   {key: 'transactional', label: 'Transactional'},
@@ -65,105 +75,136 @@ function nextReset(): Date {
   return new Date(now.getFullYear(), now.getMonth() + 1, 1);
 }
 
-function level(usage: CategoryUsage): keyof typeof FILL {
+function level(usage: CategoryUsage): SecurityLevel {
   if (usage.isBlocked) return 'critical';
   if (usage.isWarning) return 'warning';
   return 'healthy';
 }
 
-interface BillingSettingsProps {
-  projectId: string;
-  subscribed: boolean;
-  /** Why sending is paused for billing, when it is. */
-  pausedReason?: string;
-  /** The subscription is on an outdated price; checking out again replaces it. */
-  updateRequired: boolean;
-  busy: boolean;
-  onStartSubscription: () => void;
-  onManageBilling: () => void;
-  /** Success or error from the actions above, rendered under the verdict. */
-  notice?: ReactNode;
+/** Opens Stripe's checkout or billing portal. Busy until the browser has left the page. */
+function useStripe(projectId: string) {
+  const [isOpening, setIsOpening] = useState(false);
+
+  const open = async (page: 'checkout' | 'billing-portal', failedText: string) => {
+    setIsOpening(true);
+    try {
+      const {url} = await network.fetch<{url: string}>('POST', `/users/@me/projects/${projectId}/${page}`);
+      window.location.href = url;
+    } catch (error) {
+      toast.error(errorText(error, failedText));
+      setIsOpening(false);
+    }
+  };
+
+  return {
+    isOpening,
+    openCheckout: () => void open('checkout', 'Couldn’t open checkout. Try again in a moment.'),
+    openPortal: () => void open('billing-portal', 'Couldn’t open the billing portal. Try again in a moment.'),
+  };
+}
+
+/** Says how checkout ended when Stripe sends the customer back here. */
+function useCheckoutResult() {
+  const router = useRouter();
+  const {success, canceled} = router.query;
+
+  useEffect(() => {
+    if (success !== 'true' && canceled !== 'true') return;
+    // The id keeps it to one toast when the effect runs twice.
+    if (success === 'true') {
+      toast.success('Subscription active. Billing details may take a minute to appear.', {id: 'checkout'});
+    } else {
+      toast.info('Checkout was canceled. You can try again anytime.', {id: 'checkout'});
+    }
+    void router.replace('/settings?tab=billing', undefined, {shallow: true});
+  }, [success, canceled, router]);
 }
 
 /** Settings → Billing: a verdict with the one action that matters, this month's usage, then invoices. */
-export function BillingSettings(props: BillingSettingsProps) {
-  const {projectId, subscribed, busy, onManageBilling, notice} = props;
-  const limits = useBillingLimits(projectId, true);
-  const invoices = useBillingInvoices(projectId, subscribed);
+export function BillingSettings({project}: {project: ProjectRecord}) {
+  const subscribed = !!project.subscription;
+  const limits = useBillingLimits(project.id, true);
+  const invoices = useBillingInvoices(project.id, subscribed);
+  const stripe = useStripe(project.id);
+  useCheckoutResult();
 
   return (
-    <section className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
-      <Verdict {...props} limits={limits.limitsData} unpaid={invoices.invoicesData?.unpaidInvoices ?? []} />
-      {notice && <div className="px-6 pb-5">{notice}</div>}
+    <SettingsPanel>
+      <BillingVerdict
+        project={project}
+        stripe={stripe}
+        limits={limits.limitsData}
+        unpaid={invoices.invoicesData?.unpaidInvoices ?? []}
+      />
 
       <Usage
-        projectId={projectId}
+        projectId={project.id}
         subscribed={subscribed}
         limits={limits.limitsData}
         failed={!!limits.error && !limits.limitsData}
         onSaved={() => void limits.mutate()}
       />
 
-      {subscribed && (
+      {subscribed ? (
         <Invoices
           invoices={invoices.invoicesData?.invoices}
           failed={!!invoices.error && !invoices.invoicesData}
-          busy={busy}
-          onManageBilling={onManageBilling}
+          stripe={stripe}
         />
-      )}
-
-      {!subscribed && (
+      ) : (
         <p className="border-t border-neutral-200 px-6 py-4 text-xs text-pretty text-neutral-500">
           Subscribing places a {money(200, 'eur')} charge on your card, credited back in full to your usage. It confirms
           the card accepts automatic monthly billing: prepaid, virtual and single-use cards often refuse it later.
         </p>
       )}
-
-    </section>
+    </SettingsPanel>
   );
 }
 
-function Verdict({
-  subscribed,
-  pausedReason,
-  updateRequired,
-  busy,
-  onStartSubscription,
-  onManageBilling,
+function BillingVerdict({
+  project,
+  stripe,
   limits,
   unpaid,
-}: BillingSettingsProps & {limits?: BillingLimitsResponse; unpaid: {amountDue: number; currency: string; hostedInvoiceUrl?: string | null}[]}) {
+}: {
+  project: ProjectRecord;
+  stripe: ReturnType<typeof useStripe>;
+  limits?: BillingLimitsResponse;
+  unpaid: BillingInvoices['unpaidInvoices'];
+}) {
+  const subscribed = !!project.subscription;
+  // A subscription on an outdated price; starting checkout again replaces it.
+  const {data: billingUpdate} = useSWR<{required: boolean}>(
+    subscribed ? `/users/@me/projects/${project.id}/billing-update` : null,
+    {revalidateOnFocus: false},
+  );
+  const pause = project.disabled ? disabledProject(project.disabledReason) : null;
+
   const reset = day(nextReset());
   const blocked = limits ? CATEGORIES.filter(c => limits[c.key].isBlocked) : [];
   const warned = limits ? CATEGORIES.filter(c => limits[c.key].isWarning && !limits[c.key].isBlocked) : [];
   const free = limits?.workflows;
-  const subscribe = (
-    <Button onClick={onStartSubscription} disabled={busy}>
-      {busy ? 'Opening checkout…' : 'Start subscription'}
+  const checkoutButton = (text: string) => (
+    <Button onClick={stripe.openCheckout} disabled={stripe.isOpening}>
+      {stripe.isOpening ? 'Opening checkout…' : text}
     </Button>
   );
-  const manage = (variant: 'default' | 'outline' = 'outline') => (
-    <Button variant={variant} onClick={onManageBilling} disabled={busy}>
-      {busy ? 'Opening…' : 'Manage billing'}
+  const portalButton = (text = 'Manage billing', variant: 'default' | 'outline' = 'outline') => (
+    <Button variant={variant} onClick={stripe.openPortal} disabled={stripe.isOpening}>
+      {stripe.isOpening ? 'Opening…' : text}
       <ExternalLink />
     </Button>
   );
 
-  let tone: Tone;
+  let tone: Verdict['tone'];
   let icon = CircleCheck;
   let title: string;
-  let body: ReactNode;
+  let body: string;
   let actions: ReactNode;
 
-  if (pausedReason) {
-    [tone, icon, title, body] = ['critical', Ban, 'Sending paused: update your card', pausedReason];
-    actions = (
-      <Button onClick={onManageBilling} disabled={busy}>
-        {busy ? 'Opening…' : 'Update card'}
-        <ExternalLink />
-      </Button>
-    );
+  if (pause?.settingsTab === 'billing') {
+    [tone, icon, title, body] = ['critical', Ban, 'Sending paused: update your card', pause.body];
+    actions = portalButton(pause.action, 'default');
   } else if (subscribed && unpaid.length > 0) {
     const due = unpaid.reduce((sum, invoice) => sum + invoice.amountDue, 0);
     const url = unpaid[0]?.hostedInvoiceUrl;
@@ -178,19 +219,17 @@ function Verdict({
             <ExternalLink />
           </Button>
         )}
-        {manage()}
+        {portalButton()}
       </>
     );
-  } else if (subscribed && updateRequired) {
+  } else if (billingUpdate?.required) {
     [tone, icon, title] = ['neutral', RefreshCw, 'Update your billing'];
     body =
       'Plunk now bills everyone in euros, at €0.001 per email. Your card can still pay in its own currency. Usage so far is billed on your current subscription when you switch.';
     actions = (
       <>
-        <Button onClick={onStartSubscription} disabled={busy}>
-          {busy ? 'Opening checkout…' : 'Update billing'}
-        </Button>
-        {manage()}
+        {checkoutButton('Update billing')}
+        {portalButton()}
       </>
     );
   } else if (!subscribed) {
@@ -204,36 +243,22 @@ function Verdict({
       [tone, icon, title] = ['neutral', CreditCard, 'Free plan'];
       body = '1,000 emails a month, free. Subscribe to send more at €0.001 per email, with no monthly fee.';
     }
-    actions = subscribe;
+    actions = checkoutButton('Start subscription');
   } else if (blocked.length > 0) {
     [tone, icon, title] = ['critical', Ban, 'A monthly limit was reached'];
     body = `${list(blocked.map(c => c.label))} ${blocked.length === 1 ? 'is' : 'are'} paused until ${reset}, at the limit you set. Raise it below to keep sending.`;
-    actions = manage();
+    actions = portalButton();
   } else if (warned.length > 0) {
     [tone, icon, title] = ['warning', TriangleAlert, 'Close to a monthly limit'];
     body = `${list(warned.map(c => c.label))} passed 80% of the limit you set. Sending stops at the limit until ${reset}.`;
-    actions = manage();
+    actions = portalButton();
   } else {
     [tone, icon, title] = ['healthy', CircleCheck, 'Subscription active'];
     body = '€0.001 per email, billed monthly. Change your card or billing details under Manage billing.';
-    actions = manage();
+    actions = portalButton();
   }
 
-  const Icon = icon;
-  return (
-    <header className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center">
-      <div className="flex min-w-0 flex-1 items-center gap-4">
-        <span aria-hidden className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', TILE[tone])}>
-          <Icon className="h-5 w-5" strokeWidth={2} />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-tight text-balance text-neutral-900">{title}</h2>
-          <p className="mt-0.5 max-w-prose text-sm text-pretty text-neutral-500">{body}</p>
-        </div>
-      </div>
-      <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">{actions}</div>
-    </header>
-  );
+  return <VerdictHeader verdict={{tone, icon, title, body}}>{actions}</VerdictHeader>;
 }
 
 function list(items: string[]): string {
@@ -242,16 +267,7 @@ function list(items: string[]): string {
 }
 
 function Meter({usage}: {usage: CategoryUsage}) {
-  if (usage.limit === null) return null;
-  const width = usage.usage > 0 ? `max(4px, ${Math.min(100, usage.percentage)}%)` : '0px';
-  return (
-    <div aria-hidden className="h-1.5 rounded-full bg-neutral-100">
-      <div
-        className={cn('h-full rounded-full transition-[width] duration-500 ease-out', FILL[level(usage)])}
-        style={{width}}
-      />
-    </div>
-  );
+  return usage.limit === null ? null : <LevelBar percentage={usage.percentage} level={level(usage)} />;
 }
 
 function Usage({
@@ -296,16 +312,10 @@ function Usage({
 }
 
 function FreeUsage({usage}: {usage: CategoryUsage}) {
-  const tone = level(usage);
   return (
     <div className="mt-3">
       <p className="flex flex-wrap items-baseline gap-x-2">
-        <span
-          className={cn(
-            'text-2xl font-semibold tracking-tight tabular-nums',
-            tone === 'critical' ? 'text-red-700' : tone === 'warning' ? 'text-amber-700' : 'text-neutral-900',
-          )}
-        >
+        <span className={cn('text-2xl font-semibold tracking-tight tabular-nums', LEVEL_TEXT[level(usage)])}>
           {formatCount(usage.usage)}
         </span>
         <span className="text-sm text-neutral-500 tabular-nums">of {formatCount(usage.limit ?? 0)} free emails</span>
@@ -337,17 +347,17 @@ function PaidUsage({
   const invoice = consumption?.upcomingInvoice;
   const credits = consumption?.credits?.hasCredits ? consumption.credits : null;
 
-  const values = (): LimitsFormValues => ({
-    workflows: limits.workflows.limit,
-    campaigns: limits.campaigns.limit,
-    transactional: limits.transactional.limit,
-    inbound: limits.inbound.limit,
+  // Follows the saved limits while the fields are closed.
+  const form = useForm<LimitsFormValues>({
+    resolver: zodResolver(BillingLimitSchemas.update),
+    values: {
+      workflows: limits.workflows.limit,
+      campaigns: limits.campaigns.limit,
+      transactional: limits.transactional.limit,
+      inbound: limits.inbound.limit,
+    },
+    resetOptions: {keepDirtyValues: editing},
   });
-  const form = useForm<LimitsFormValues>({resolver: zodResolver(BillingLimitSchemas.update), defaultValues: values()});
-  useEffect(() => {
-    if (!editing) form.reset(values());
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset to the saved limits whenever they change outside editing
-  }, [limits, editing]);
 
   const save = form.handleSubmit(async submitted => {
     try {
@@ -372,7 +382,11 @@ function PaidUsage({
           <Figure
             label="Estimated bill"
             value={money(invoice.amountDue, invoice.currency)}
-            detail={credits ? `After ${money(credits.creditAmount, credits.currency)} in credits` : `Charged after ${day(invoice.periodEnd, 'UTC')}`}
+            detail={
+              credits
+                ? `After ${money(credits.creditAmount, credits.currency)} in credits`
+                : `Charged after ${day(invoice.periodEnd, 'UTC')}`
+            }
           />
         )}
       </dl>
@@ -409,7 +423,15 @@ function PaidUsage({
         </p>
         {editing ? (
           <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                form.reset();
+                setEditing(false);
+              }}
+            >
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={form.formState.isSubmitting}>
@@ -455,7 +477,6 @@ function CategoryRow({
   register: ReturnType<typeof useForm<LimitsFormValues>>['register'];
   error?: string;
 }) {
-  const tone = level(usage);
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_4.5rem_5.5rem] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_5.5rem_8rem]">
       <span className="text-sm font-medium text-neutral-900">{label}</span>
@@ -463,15 +484,10 @@ function CategoryRow({
         <Meter usage={usage} />
       </span>
       <span className="text-right">
-        <span
-          className={cn(
-            'block text-sm tabular-nums',
-            tone === 'critical' ? 'text-red-700' : tone === 'warning' ? 'text-amber-700' : 'text-neutral-900',
-          )}
-        >
-          {formatCount(usage.usage)}
+        <span className={cn('block text-sm tabular-nums', LEVEL_TEXT[level(usage)])}>{formatCount(usage.usage)}</span>
+        <span className="block text-xs text-neutral-500 tabular-nums">
+          {money(usage.usage * CENTS_PER_EMAIL, currency)}
         </span>
-        <span className="block text-xs text-neutral-500 tabular-nums">{money(usage.usage * CENTS_PER_EMAIL, currency)}</span>
       </span>
       <span className="text-right">
         {editing ? (
@@ -511,13 +527,11 @@ function CategoryRow({
 function Invoices({
   invoices,
   failed,
-  busy,
-  onManageBilling,
+  stripe,
 }: {
   invoices?: BillingInvoice[];
   failed: boolean;
-  busy: boolean;
-  onManageBilling: () => void;
+  stripe: ReturnType<typeof useStripe>;
 }) {
   const recent = invoices?.slice(0, 5) ?? [];
   return (
@@ -527,8 +541,8 @@ function Invoices({
         {invoices && invoices.length > 0 && (
           <button
             type="button"
-            onClick={onManageBilling}
-            disabled={busy}
+            onClick={stripe.openPortal}
+            disabled={stripe.isOpening}
             className="cursor-pointer text-xs font-medium text-neutral-500 underline decoration-neutral-300 underline-offset-4 hover:text-neutral-900 hover:decoration-neutral-900 disabled:cursor-default disabled:opacity-50"
           >
             All invoices
@@ -581,16 +595,22 @@ function InvoiceRow({invoice}: {invoice: BillingInvoice}) {
   const paid = invoice.paid || invoice.status === 'paid';
   const amount = paid ? invoice.amountPaid : invoice.amountDue || invoice.total;
   const period =
-    invoice.periodStart && invoice.periodEnd ? stripePeriod(invoice.periodStart, invoice.periodEnd) : day(invoice.created);
+    invoice.periodStart && invoice.periodEnd
+      ? stripePeriod(invoice.periodStart, invoice.periodEnd)
+      : day(invoice.created);
 
   return (
     <li className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-neutral-50 sm:gap-4">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-neutral-900">{period}</span>
-        <span className="block truncate text-xs text-neutral-500">{invoice.number ?? `Invoice ${invoice.id.slice(-8)}`}</span>
+        <span className="block truncate text-xs text-neutral-500">
+          {invoice.number ?? `Invoice ${invoice.id.slice(-8)}`}
+        </span>
       </span>
       {invoiceStatus(invoice)}
-      <span className="text-right text-sm text-neutral-900 tabular-nums sm:w-20">{money(amount, invoice.currency)}</span>
+      <span className="text-right text-sm text-neutral-900 tabular-nums sm:w-20">
+        {money(amount, invoice.currency)}
+      </span>
       <span className="flex justify-end sm:w-16 sm:gap-1">
         {invoice.hostedInvoiceUrl && (
           <a

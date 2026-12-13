@@ -12,6 +12,7 @@ import {TooltipProvider} from '@plunk/ui';
 import {ActiveProjectProvider, useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {AppLoader} from '../components/AppLoader';
 import {CommandPalette} from '../components/CommandPalette';
+import {StepUpProvider} from '../components/StepUp';
 import {useProjects} from '../lib/hooks/useProject';
 import {useTrackRecentPages} from '../lib/hooks/useTrackRecentPages';
 import {useUser} from '../lib/hooks/useUser';
@@ -127,7 +128,9 @@ export default function WithProviders(props: AppProps) {
         <MotionConfig reducedMotion="user">
           <ActiveProjectProvider>
             <TooltipProvider delayDuration={100}>
-              <Root {...props} />
+              <StepUpProvider>
+                <Root {...props} />
+              </StepUpProvider>
             </TooltipProvider>
           </ActiveProjectProvider>
         </MotionConfig>

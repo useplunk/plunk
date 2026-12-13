@@ -1,5 +1,4 @@
-
-import {useConfig} from '../lib/hooks/useConfig';
+import {useConfig} from '../../lib/hooks/useConfig';
 
 const link =
   'text-neutral-600 underline decoration-neutral-300 underline-offset-2 transition-colors hover:text-neutral-900';

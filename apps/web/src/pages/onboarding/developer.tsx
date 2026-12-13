@@ -8,7 +8,7 @@ import {useRouter} from 'next/router';
 import {useEffect, useMemo, useState} from 'react';
 
 import {ApiKeyDisplay} from '../../components/ApiKeyDisplay';
-import {ApiKeyFormDialog} from '../../components/ApiKeyDialogs';
+import {ApiKeyFormDialog} from '../../components/settings/ApiKeyDialogs';
 import {CodeTabs, type CodeSnippet} from '../../components/onboarding/CodeTabs';
 import {OnboardingLayout} from '../../components/onboarding/OnboardingLayout';
 import {API_URI} from '../../lib/constants';
@@ -32,7 +32,7 @@ const steps: SetupStep[] = [
     id: 'domain',
     icon: ShieldCheck,
     title: 'Verify your sender domain',
-    description: 'Sending requires a verified domain. Three DNS records and you\'re set.',
+    description: "Sending requires a verified domain. Three DNS records and you're set.",
     cta: 'Verify domain',
     href: '/settings?tab=domains',
     required: true,
@@ -133,9 +133,7 @@ export default function OnboardingDeveloper() {
       <OnboardingLayout step={2}>
         <div className="flex flex-col gap-6">
           <header className="flex flex-col gap-2">
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
-              Send your first email.
-            </h1>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">Send your first email.</h1>
             <p className="text-base text-neutral-600 max-w-xl leading-relaxed">
               Three steps to your first send. Start with your domain so emails actually reach the inbox.
             </p>
@@ -245,7 +243,7 @@ export default function OnboardingDeveloper() {
         <ApiKeyFormDialog
           projectId={activeProject.id}
           open={creatingKey}
-          onOpenChange={setCreatingKey}
+          onClose={() => setCreatingKey(false)}
           onSaved={() => {}}
           onCreated={setCreatedKey}
         />

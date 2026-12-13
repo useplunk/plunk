@@ -1,4 +1,9 @@
-import type {DeliverabilityCause, DeliverabilityInsights, DeliverabilityIssue, DeliverabilitySource} from '@plunk/types';
+import type {
+  DeliverabilityCause,
+  DeliverabilityInsights,
+  DeliverabilityIssue,
+  DeliverabilitySource,
+} from '@plunk/types';
 import {Button, cn, ConfirmDialog, Skeleton} from '@plunk/ui';
 import {ChevronDown, CircleCheck, UserMinus} from 'lucide-react';
 import Link from 'next/link';
@@ -7,8 +12,8 @@ import {useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 
-import {formatCount, pluralize} from '../lib/format';
-import {errorText, network} from '../lib/network';
+import {formatCount, pluralize} from '../../lib/format';
+import {errorText, network} from '../../lib/network';
 
 interface CauseCopy {
   label: string;
@@ -30,9 +35,8 @@ const CAUSES: Record<DeliverabilityCause, CauseCopy> = {
     label: 'Marked as spam',
     fix: (
       <>
-        Recipients reported the email. Send only what people signed up for, and make unsubscribing easy. Gmail
-        doesn’t report individual complaints, so these come from Yahoo, Microsoft and smaller providers. For Gmail,
-        use{' '}
+        Recipients reported the email. Send only what people signed up for, and make unsubscribing easy. Gmail doesn’t
+        report individual complaints, so these come from Yahoo, Microsoft and smaller providers. For Gmail, use{' '}
         <a href="https://postmaster.google.com" target="_blank" rel="noreferrer" className={linkClass}>
           Google Postmaster Tools
         </a>
@@ -184,7 +188,11 @@ export function DeliveryIssues({projectId}: {projectId: string}) {
         </p>
       ) : (
         <>
-          <div aria-hidden className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full" onMouseLeave={() => setHovered(null)}>
+          <div
+            aria-hidden
+            className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full"
+            onMouseLeave={() => setHovered(null)}
+          >
             {[...toFix, ...noAction].map(issue => (
               <span
                 key={issue.cause}
@@ -312,7 +320,10 @@ function Cause({
         </span>
         <ChevronDown
           aria-hidden
-          className={cn('h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-200 ease-out', open && 'rotate-180')}
+          className={cn(
+            'h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-200 ease-out',
+            open && 'rotate-180',
+          )}
         />
       </button>
 
@@ -398,7 +409,9 @@ function BarList({title, rows}: {title: string; rows: {key: string; label: React
 function SourceName({source}: {source: DeliverabilitySource}) {
   if (!source.id) {
     const deleted = source.type !== 'subject';
-    return <span className={cn('min-w-0 truncate', deleted ? 'text-neutral-500' : 'text-neutral-900')}>{source.name}</span>;
+    return (
+      <span className={cn('min-w-0 truncate', deleted ? 'text-neutral-500' : 'text-neutral-900')}>{source.name}</span>
+    );
   }
   const href = source.type === 'campaign' ? `/campaigns/${source.id}` : `/templates/${source.id}`;
   return (

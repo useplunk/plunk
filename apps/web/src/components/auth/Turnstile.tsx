@@ -4,11 +4,11 @@ interface TurnstileApi {
   render: (
     container: HTMLElement,
     options: {
-      sitekey: string;
-      action?: string;
-      theme?: 'auto' | 'light' | 'dark';
-      size?: 'normal' | 'flexible' | 'compact';
-      callback: (token: string) => void;
+      'sitekey': string;
+      'action'?: string;
+      'theme'?: 'auto' | 'light' | 'dark';
+      'size'?: 'normal' | 'flexible' | 'compact';
+      'callback': (token: string) => void;
       'expired-callback'?: () => void;
       'error-callback'?: () => boolean;
     },
@@ -57,7 +57,10 @@ interface TurnstileProps {
   onToken: (token: string | null) => void;
 }
 
-export const Turnstile = forwardRef<TurnstileHandle, TurnstileProps>(function Turnstile({siteKey, action, onToken}, ref) {
+export const Turnstile = forwardRef<TurnstileHandle, TurnstileProps>(function Turnstile(
+  {siteKey, action, onToken},
+  ref,
+) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   // Keep the latest callback without re-rendering the widget when the parent re-renders
@@ -80,11 +83,11 @@ export const Turnstile = forwardRef<TurnstileHandle, TurnstileProps>(function Tu
       .then(turnstile => {
         if (cancelled || !containerRef.current) return;
         widgetIdRef.current = turnstile.render(containerRef.current, {
-          sitekey: siteKey,
+          'sitekey': siteKey,
           action,
-          theme: 'light',
-          size: 'flexible',
-          callback: token => onTokenRef.current(token),
+          'theme': 'light',
+          'size': 'flexible',
+          'callback': token => onTokenRef.current(token),
           'expired-callback': () => onTokenRef.current(null),
           'error-callback': () => {
             onTokenRef.current(null);

@@ -1,13 +1,14 @@
 import {Button} from '@plunk/ui';
-import type {ProjectSecurityMetrics, SecurityLevel} from '@plunk/types';
+import type {ProjectRecord, ProjectSecurityMetrics, SecurityLevel} from '@plunk/types';
 import {AlertTriangle, Ban, MailCheck, Sparkles} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
-import {useState} from 'react';
-import {toast} from 'sonner';
+
 import {formatPercent} from '../lib/format';
-import {network} from '../lib/network';
+import {disabledProject} from '../lib/projectDisabled';
+
+import {ResendVerificationButton} from './auth/ResendVerificationButton';
 
 type Tone = 'critical' | 'warning' | 'neutral';
 
@@ -44,44 +45,6 @@ const TONE_STYLES: Record<Tone, {container: string; icon: string; body: string; 
   },
 };
 
-/**
- * Reason-specific copy for a disabled project. The body names the fix, and the button names
- * the action, so the owner doesn't have to open a settings page to learn what went wrong.
- */
-const DISABLED_COPY: Record<string, {body: string; action: string; href: string}> = {
-  CARD_VERIFICATION_FAILED: {
-    body: 'Your card declined the charge we use to confirm it supports monthly billing. This is common with prepaid, virtual and single-use cards. Update your card and sending resumes as soon as it passes.',
-    action: 'Update card',
-    href: '/settings?tab=billing',
-  },
-  CARD_VERIFICATION_REQUIRED: {
-    body: 'We couldn’t confirm your card supports monthly billing. Update your card and sending resumes as soon as it passes.',
-    action: 'Update card',
-    href: '/settings?tab=billing',
-  },
-  PAYMENT_FAILED: {
-    body: 'Your last payment didn’t go through. Update your payment method and we’ll retry it straight away.',
-    action: 'Update payment method',
-    href: '/settings?tab=billing',
-  },
-  EMAIL_REPUTATION: {
-    body: 'Your bounce or complaint rate got too high. Clean your contact list, then contact support to re-enable sending.',
-    action: 'Review deliverability',
-    href: '/settings?tab=security',
-  },
-  PHISHING_DETECTED: {
-    body: 'A recent email was flagged as possible phishing. Contact support to review it and re-enable sending.',
-    action: 'View details',
-    href: '/settings?tab=security',
-  },
-};
-
-const DISABLED_FALLBACK = {
-  body: 'Contact support to find out why and to re-enable sending.',
-  action: 'View details',
-  href: '/settings?tab=security',
-};
-
 const LEVEL_RANK: Record<SecurityLevel, number> = {healthy: 0, warning: 1, critical: 2};
 
 type Metric = 'bounce' | 'complaint';
@@ -94,10 +57,30 @@ type Metric = 'bounce' | 'complaint';
 function worstMetric(metrics: ProjectSecurityMetrics) {
   const {levels, status} = metrics;
   const candidates = [
-    {metric: 'bounce' as Metric, level: levels.bounce7Day, rate: status.sevenDay.bounceRate, window: 'over the last 7 days'},
-    {metric: 'complaint' as Metric, level: levels.complaint7Day, rate: status.sevenDay.complaintRate, window: 'over the last 7 days'},
-    {metric: 'bounce' as Metric, level: levels.bounceAllTime, rate: status.allTime.bounceRate, window: 'across all your sends'},
-    {metric: 'complaint' as Metric, level: levels.complaintAllTime, rate: status.allTime.complaintRate, window: 'across all your sends'},
+    {
+      metric: 'bounce' as Metric,
+      level: levels.bounce7Day,
+      rate: status.sevenDay.bounceRate,
+      window: 'over the last 7 days',
+    },
+    {
+      metric: 'complaint' as Metric,
+      level: levels.complaint7Day,
+      rate: status.sevenDay.complaintRate,
+      window: 'over the last 7 days',
+    },
+    {
+      metric: 'bounce' as Metric,
+      level: levels.bounceAllTime,
+      rate: status.allTime.bounceRate,
+      window: 'across all your sends',
+    },
+    {
+      metric: 'complaint' as Metric,
+      level: levels.complaintAllTime,
+      rate: status.allTime.complaintRate,
+      window: 'across all your sends',
+    },
   ];
   const worst = candidates.reduce((best, c) => (LEVEL_RANK[c.level] > LEVEL_RANK[best.level] ? c : best));
   return worst.level === 'healthy' ? null : worst;
@@ -114,7 +97,9 @@ function securityNotice(metrics: ProjectSecurityMetrics): Notice | null {
   if (!isCritical && metrics.status.warnings.length === 0) return null;
 
   const worst = worstMetric(metrics);
-  const consequence = isCritical ? 'Sending may be paused if it stays this high.' : 'It’s above what we consider healthy.';
+  const consequence = isCritical
+    ? 'Sending may be paused if it stays this high.'
+    : 'It’s above what we consider healthy.';
 
   return {
     tone: isCritical ? 'critical' : 'warning',
@@ -133,8 +118,8 @@ function securityNotice(metrics: ProjectSecurityMetrics): Notice | null {
   };
 }
 
-function disabledNotice(reason: string | null | undefined): Notice {
-  const copy = (reason && DISABLED_COPY[reason]) || DISABLED_FALLBACK;
+function disabledNotice(reason: ProjectRecord['disabledReason']): Notice {
+  const copy = disabledProject(reason);
   return {
     tone: 'critical',
     icon: Ban,
@@ -143,22 +128,19 @@ function disabledNotice(reason: string | null | undefined): Notice {
     note: 'You can still view your data, but nothing can be created, changed or sent.',
     action: (
       <Button asChild size="sm" variant="outline">
-        <Link href={copy.href}>{copy.action}</Link>
+        <Link href={`/settings?tab=${copy.settingsTab}`}>{copy.action}</Link>
       </Button>
     ),
   };
 }
 
-/** Takes the resend button as the action, since it owns request state. */
-function verifyEmailNotice(action: ReactNode): Notice {
-  return {
-    tone: 'warning',
-    icon: MailCheck,
-    title: 'Verify your email address',
-    body: 'Click the link we sent to your inbox to unlock all features.',
-    action,
-  };
-}
+const VERIFY_EMAIL_NOTICE: Notice = {
+  tone: 'warning',
+  icon: MailCheck,
+  title: 'Verify your email address',
+  body: 'Click the link we sent to your inbox to unlock all features.',
+  action: <ResendVerificationButton size="sm" variant="outline" />,
+};
 
 const UPSELL_NOTICE: Notice = {
   tone: 'neutral',
@@ -173,7 +155,7 @@ const UPSELL_NOTICE: Notice = {
 };
 
 interface HomeNoticeProps {
-  project: {disabled: boolean; disabledReason?: string | null; subscription?: string | null} | null | undefined;
+  project: ProjectRecord | null;
   securityMetrics: ProjectSecurityMetrics | undefined;
   emailVerificationRequired: boolean;
   billingEnabled: boolean;
@@ -185,24 +167,6 @@ interface HomeNoticeProps {
  * disabled → critical rates → unverified email → elevated rates → branding upsell.
  */
 export function HomeNotice({project, securityMetrics, emailVerificationRequired, billingEnabled}: HomeNoticeProps) {
-  const [isResending, setIsResending] = useState(false);
-
-  async function handleResendVerification() {
-    setIsResending(true);
-    try {
-      const response = await network.fetch<{success: boolean}>('POST', '/auth/request-verification');
-      if (response.success) {
-        toast.success('Verification email sent. Check your inbox.');
-      } else {
-        toast.error('Couldn’t send the verification email. Try again in a moment.');
-      }
-    } catch {
-      toast.error('Couldn’t send the verification email. Try again in a moment.');
-    } finally {
-      setIsResending(false);
-    }
-  }
-
   if (!project) return null;
 
   const security = securityMetrics ? securityNotice(securityMetrics) : null;
@@ -213,11 +177,7 @@ export function HomeNotice({project, securityMetrics, emailVerificationRequired,
   } else if (security?.tone === 'critical') {
     notice = security;
   } else if (emailVerificationRequired) {
-    notice = verifyEmailNotice(
-      <Button size="sm" variant="outline" onClick={handleResendVerification} disabled={isResending}>
-        {isResending ? 'Sending…' : 'Resend email'}
-      </Button>,
-    );
+    notice = VERIFY_EMAIL_NOTICE;
   } else if (security) {
     notice = security;
   } else if (!project.subscription && billingEnabled) {

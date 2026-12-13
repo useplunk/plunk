@@ -8,14 +8,13 @@ import {
   Badge,
   Button,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
   Form,
   FormControl,
+  FormDialog,
+  FormDialogBody,
   FormField,
   FormItem,
   FormLabel,
-  IconSpinner,
   Input,
   LoadingState,
 } from '@plunk/ui';
@@ -25,18 +24,13 @@ import {NextSeo} from 'next-seo';
 import {toast} from 'sonner';
 import {z} from 'zod';
 
-import {
-  AccountDialogShell,
-  accountDialogClass,
-  accountFieldClass,
-  AccountRow,
-  AccountRows,
-  AccountSection,
-} from '../../components/AccountSection';
+import {AccountRow, AccountRows, AccountSection} from '../../components/account/AccountSection';
+import {TwoFactorRows} from '../../components/account/TwoFactorRows';
+import {PASSWORD_HINT} from '../../components/auth/AuthLayout';
 import {Avatar} from '../../components/Avatar';
 import {DashboardLayout} from '../../components/DashboardLayout';
-import {FieldMessage} from '../../components/FieldMessage';
-import {TwoFactorRows} from '../../components/TwoFactorSettings';
+import {FieldMessage, invalidFieldClass} from '../../components/FieldMessage';
+import {PageHeader} from '../../components/PageHeader';
 import {useProjects} from '../../lib/hooks/useProject';
 import {useUser} from '../../lib/hooks/useUser';
 import {errorText, network} from '../../lib/network';
@@ -70,7 +64,7 @@ const changePasswordForm = UserSchemas.changePassword
     path: ['newPassword'],
   });
 
-type ChangePasswordForm = z.infer<typeof changePasswordForm>;
+type ChangePasswordValues = z.infer<typeof changePasswordForm>;
 
 /**
  * What is standing between this user and account deletion, phrased for the danger zone.
@@ -117,93 +111,68 @@ function IdentityHeader({user}: {user: AccountUser}) {
 
 const PASSWORD_FIELDS = [
   {name: 'currentPassword', label: 'Current password', autoComplete: 'current-password'},
-  {name: 'newPassword', label: 'New password', autoComplete: 'new-password', hint: 'At least 6 characters.'},
+  {name: 'newPassword', label: 'New password', autoComplete: 'new-password', hint: PASSWORD_HINT},
   {name: 'confirmPassword', label: 'Confirm new password', autoComplete: 'new-password'},
 ] as const;
 
-function ChangePasswordDialog({open, onOpenChange}: {open: boolean; onOpenChange: (open: boolean) => void}) {
-  const form = useForm<ChangePasswordForm>({
+function ChangePasswordForm({onClose}: {onClose: () => void}) {
+  const form = useForm<ChangePasswordValues>({
     resolver: zodResolver(changePasswordForm),
     defaultValues: {currentPassword: '', newPassword: '', confirmPassword: ''},
   });
-  const submitting = form.formState.isSubmitting;
 
-  const close = () => {
-    form.reset();
-    onOpenChange(false);
-  };
-
-  const onSubmit = async (values: ChangePasswordForm) => {
+  const onSubmit = form.handleSubmit(async ({currentPassword, newPassword}) => {
     try {
       await network.fetch<{success: boolean}, typeof UserSchemas.changePassword>('POST', '/users/@me/password', {
-        currentPassword: values.currentPassword,
-        newPassword: values.newPassword,
+        currentPassword,
+        newPassword,
       });
       toast.success('Password changed');
-      close();
+      onClose();
     } catch (error) {
       // Almost always a wrong current password, so the answer goes under that field.
-      form.setError('currentPassword', {
-        message: errorText(error, 'Couldn’t change your password. Try again.'),
-      });
+      form.setError('currentPassword', {message: errorText(error, 'Couldn’t change your password. Try again.')});
     }
-  };
+  });
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={next => {
-        if (!next && !submitting) close();
-      }}
-    >
-      <DialogContent showCloseButton={false} className={accountDialogClass}>
-        <Form {...form}>
-          <AccountDialogShell
-            icon={LockKeyhole}
-            title="Change your password"
-            description="You stay logged in on this and your other devices."
-            onSubmit={() => void form.handleSubmit(onSubmit)()}
-            footer={
-              <>
-                <Button type="button" variant="outline" onClick={close} disabled={submitting}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={submitting}>
-                  {submitting && <IconSpinner size="sm" />}
-                  {submitting ? 'Saving…' : 'Change password'}
-                </Button>
-              </>
-            }
-          >
-            <div className="grid gap-2">
-              {PASSWORD_FIELDS.map(({name, label, autoComplete, ...rest}, index) => (
-                <FormField
-                  key={name}
-                  control={form.control}
-                  name={name}
-                  render={({field, fieldState}) => (
-                    <FormItem className="space-y-1.5">
-                      <FormLabel className="flex h-5 items-center">{label}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="password"
-                          autoComplete={autoComplete}
-                          autoFocus={index === 0}
-                          className={accountFieldClass}
-                          {...field}
-                          aria-invalid={!!fieldState.error}
-                        />
-                      </FormControl>
-                      <FieldMessage error={fieldState.error?.message} hint={'hint' in rest ? rest.hint : undefined} />
-                    </FormItem>
-                  )}
-                />
-              ))}
-            </div>
-          </AccountDialogShell>
-        </Form>
-      </DialogContent>
-    </Dialog>
+    <Form {...form}>
+      <FormDialogBody
+        icon={LockKeyhole}
+        title="Change your password"
+        description="You stay logged in on this and your other devices."
+        onSubmit={onSubmit}
+        submitText="Change password"
+        busyText="Saving…"
+        busy={form.formState.isSubmitting}
+      >
+        <div className="grid gap-2">
+          {PASSWORD_FIELDS.map(({name, label, autoComplete, ...rest}, index) => (
+            <FormField
+              key={name}
+              control={form.control}
+              name={name}
+              render={({field, fieldState}) => (
+                <FormItem className="space-y-1.5">
+                  <FormLabel className="flex h-5 items-center">{label}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="password"
+                      autoComplete={autoComplete}
+                      autoFocus={index === 0}
+                      className={invalidFieldClass}
+                      {...field}
+                      aria-invalid={!!fieldState.error}
+                    />
+                  </FormControl>
+                  <FieldMessage error={fieldState.error?.message} hint={'hint' in rest ? rest.hint : undefined} />
+                </FormItem>
+              )}
+            />
+          ))}
+        </div>
+      </FormDialogBody>
+    </Form>
   );
 }
 
@@ -212,18 +181,13 @@ export default function Account() {
   const {data: projects} = useProjects();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showPasswordDialog, setShowPasswordDialog] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   const handleDeleteAccount = async () => {
-    setIsDeleting(true);
-
     try {
       await network.fetch('DELETE', '/users/@me');
       endSession();
     } catch (error) {
       toast.error(errorText(error, 'Couldn’t delete your account. Try again.'));
-      setShowDeleteDialog(false);
-      setIsDeleting(false);
     }
   };
 
@@ -243,10 +207,7 @@ export default function Account() {
       <NextSeo title="Account" />
       <DashboardLayout>
         <div className="space-y-8">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Account</h1>
-            <p className="text-neutral-500 mt-2">Your personal account, separate from any project</p>
-          </div>
+          <PageHeader title="Account" description="Your personal account, separate from any project" />
 
           <div className="max-w-4xl">
             <IdentityHeader user={user} />
@@ -323,7 +284,9 @@ export default function Account() {
           </div>
         </div>
 
-        <ChangePasswordDialog open={showPasswordDialog} onOpenChange={setShowPasswordDialog} />
+        <FormDialog open={showPasswordDialog} onClose={() => setShowPasswordDialog(false)}>
+          <ChangePasswordForm onClose={() => setShowPasswordDialog(false)} />
+        </FormDialog>
         <ConfirmDialog
           open={showDeleteDialog}
           onOpenChange={setShowDeleteDialog}
@@ -334,7 +297,6 @@ export default function Account() {
           confirmText="Delete account"
           loadingText="Deleting…"
           variant="destructive"
-          status={isDeleting ? 'loading' : 'idle'}
         />
       </DashboardLayout>
     </>

@@ -15,3 +15,6 @@ export function FieldMessage({error, hint, className}: {error?: string | null; h
     </p>
   );
 }
+
+/** Turns an input red while its aria-invalid is true, to go with the error under it. */
+export const invalidFieldClass = 'aria-[invalid=true]:border-red-500 aria-[invalid=true]:focus-visible:ring-red-500/40';

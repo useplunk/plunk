@@ -41,6 +41,12 @@ export function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+/** As `errorText`, for a link from an email: the API calls a spent one an invalid "token", which means nothing to people. */
+export function emailLinkErrorText(error: unknown, expiredText: string): string {
+  const text = errorText(error, 'Something went wrong. Try again.');
+  return /token/i.test(text) ? expiredText : text;
+}
+
 type Method = 'GET' | 'PUT' | 'POST' | 'DELETE' | 'PATCH';
 
 async function request<T>(method: Method, path: string, body?: BodyInit, contentType?: string): Promise<T> {

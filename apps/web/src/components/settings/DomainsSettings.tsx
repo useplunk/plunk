@@ -1,27 +1,7 @@
-import {useEffect, useState} from 'react';
-import type {ReactNode} from 'react';
-import {useForm} from 'react-hook-form';
-import {toast} from 'sonner';
-import {zodResolver} from '@hookform/resolvers/zod';
 import type {Domain} from '@plunk/db';
-import type {DomainAuthentication, DomainAuthenticationResponse, DomainVerificationStatus} from '@plunk/types';
 import {DomainSchemas} from '@plunk/shared';
-import {
-  Button,
-  ConfirmDialog,
-  cn,
-  Dialog,
-  DialogContent,
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  IconSpinner,
-  Input,
-  Skeleton,
-} from '@plunk/ui';
+import type {DomainAuthentication, DomainAuthenticationResponse, DomainVerificationStatus} from '@plunk/types';
+import {Button, cn, ConfirmDialog, FormDialog, FormDialogBody, IconSpinner, Input, Label} from '@plunk/ui';
 import {
   Check,
   ChevronDown,
@@ -39,18 +19,20 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
-import {buildDnsRecordGroups, quoteTxt, toZoneFile} from '../lib/dnsRecords';
-import type {DnsRecord, DnsRecordGroup} from '../lib/dnsRecords';
-import {downloadText} from '../lib/downloadText';
-import {useConfig} from '../lib/hooks/useConfig';
-import {useCopy, useTransientFlag} from '../lib/hooks/useCopy';
-import {
-  useDomainAuthentication,
-  useDomains,
-} from '../lib/hooks/useDomains';
-import {errorText, network} from '../lib/network';
-import {AccountDialogShell, accountDialogClass} from './AccountSection';
-import {CopiedSwap} from './CopiedSwap';
+import {type ReactNode, useEffect, useId, useState} from 'react';
+import {toast} from 'sonner';
+
+import {buildDnsRecordGroups, type DnsRecord, type DnsRecordGroup, quoteTxt, toZoneFile} from '../../lib/dnsRecords';
+import {downloadText} from '../../lib/downloadText';
+import {useConfig} from '../../lib/hooks/useConfig';
+import {useCopy, useTransientFlag} from '../../lib/hooks/useCopy';
+import {useDomainAuthentication, useDomains} from '../../lib/hooks/useDomains';
+import {errorText, network} from '../../lib/network';
+import {CopiedSwap} from '../CopiedSwap';
+import {FieldMessage, invalidFieldClass} from '../FieldMessage';
+import {useRequest} from '../useRequest';
+
+import {SettingsPanel, type Verdict, VerdictHeader} from './SettingsPanel';
 
 const CHECK_COOLDOWN_SECONDS = 10;
 
@@ -134,7 +116,9 @@ function OptionalRecords({title, description, children}: {title: string; descrip
         onClick={() => setOpen(value => !value)}
         className="cursor-pointer flex w-full items-center gap-1.5 py-2.5 text-left text-xs font-medium text-neutral-700 transition-colors hover:text-neutral-900"
       >
-        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform ${open ? '' : '-rotate-90'}`} />
+        <ChevronDown
+          className={cn('h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform', !open && '-rotate-90')}
+        />
         {title}
         <span className="ml-auto font-normal text-neutral-500">Optional</span>
       </button>
@@ -188,7 +172,15 @@ function ZoneFileDownload({domain, groups}: {domain: string; groups: DnsRecordGr
   );
 }
 
-function DnsRecordsPanel({domain, groups, mailFromHost}: {domain: string; groups: DnsRecordGroup[]; mailFromHost: string}) {
+function DnsRecordsPanel({
+  domain,
+  groups,
+  mailFromHost,
+}: {
+  domain: string;
+  groups: DnsRecordGroup[];
+  mailFromHost: string;
+}) {
   const sending = groups.find(group => group.key === 'sending');
   const mailFrom = groups.find(group => group.key === 'mail-from');
   const inbound = groups.find(group => group.key === 'inbound');
@@ -236,15 +228,6 @@ function Step({number, title, last, children}: {number: number; title: string; l
     </li>
   );
 }
-
-type Tone = 'healthy' | 'neutral' | 'warning' | 'critical';
-
-const TILE: Record<Tone, string> = {
-  healthy: 'bg-green-50 text-green-600',
-  neutral: 'bg-neutral-100 text-neutral-600',
-  warning: 'bg-amber-50 text-amber-600',
-  critical: 'bg-red-50 text-red-600',
-};
 
 type Severity = 'pass' | 'warning' | 'critical' | 'unknown';
 
@@ -301,7 +284,17 @@ function CheckChips({checks}: {checks: Check[]}) {
 
 const DMARC_STARTER: DnsRecord = {key: 'dmarc', type: 'TXT', name: '_dmarc', value: 'v=DMARC1; p=none'};
 
-function Issue({title, children, records, domain}: {title: string; children: ReactNode; records?: DnsRecord[]; domain: string}) {
+function Issue({
+  title,
+  children,
+  records,
+  domain,
+}: {
+  title: string;
+  children: ReactNode;
+  records?: DnsRecord[];
+  domain: string;
+}) {
   return (
     <li className="py-3 first:pt-0">
       <h4 className="text-sm font-medium text-neutral-900">{title}</h4>
@@ -344,16 +337,15 @@ function VerifiedDetails({
   if (auth && (auth.mailFrom === 'pending' || auth.mailFrom === 'fail')) {
     issues.push(
       <Issue key="mail-from" title="Return path not set up" records={records('mail-from')} domain={domain}>
-        Bounces return through amazonses.com instead of {mailFromHost}, so SPF doesn&rsquo;t match your domain.
-        These two records fix that.
+        Bounces return through amazonses.com instead of {mailFromHost}, so SPF doesn&rsquo;t match your domain. These
+        two records fix that.
       </Issue>,
     );
   }
   if (dmarc?.status === 'missing') {
     issues.push(
       <Issue key="dmarc" title="No DMARC record" records={[DMARC_STARTER]} domain={domain}>
-        Gmail and Yahoo require DMARC from bulk senders. This record only reports and changes nothing about
-        delivery.
+        Gmail and Yahoo require DMARC from bulk senders. This record only reports and changes nothing about delivery.
       </Issue>,
     );
   }
@@ -591,10 +583,7 @@ function DomainRow({
   );
 }
 
-function verdict(
-  domains: Domain[],
-  authentication: DomainAuthenticationResponse | undefined,
-): {tone: Tone; icon: typeof Globe; title: string; body: string} {
+function verdict(domains: Domain[], authentication: DomainAuthenticationResponse | undefined): Verdict {
   if (domains.length === 0) {
     return {
       tone: 'neutral',
@@ -610,8 +599,7 @@ function verdict(
     .map(domain => ({domain, checks: checksFor(authentication![domain.id]!)}));
   const broken = checked.filter(({checks}) => checks.some(check => check.severity === 'critical'));
   const improvable = checked.filter(({checks}) => checks.some(check => check.severity === 'warning'));
-  const names = (list: Domain[]) =>
-    list.length === 1 ? list[0]!.domain : `${list.length} domains`;
+  const names = (list: Domain[]) => (list.length === 1 ? list[0]!.domain : `${list.length} domains`);
 
   if (broken.length > 0) {
     return {
@@ -645,103 +633,38 @@ function verdict(
   };
 }
 
-interface DomainsSettingsProps {
-  projectId: string;
-}
-
-export function DomainsSettings({projectId}: DomainsSettingsProps) {
-  const {domains, mutate: mutateDomains, isLoading} = useDomains(projectId);
-  const anyVerified = domains?.some(domain => domain.verified) ?? false;
-  const {authentication} = useDomainAuthentication(projectId, anyVerified);
+/** Settings → Domains: whether mail is authenticated, then every domain with its DNS records. */
+export function DomainsSettings({projectId}: {projectId: string}) {
+  const {domains, mutate} = useDomains(projectId);
+  const {authentication} = useDomainAuthentication(projectId, domains?.some(domain => domain.verified) ?? false);
   const {data: config} = useConfig();
+  const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState<Domain | null>(null);
 
-  const [showAddDialog, setShowAddDialog] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
-  const [showRemoveDialog, setShowRemoveDialog] = useState(false);
-  const [domainToRemove, setDomainToRemove] = useState<{id: string; name: string} | null>(null);
-
-  const form = useForm<{domain: string}>({
-    // One field, so any schema failure means the same thing to the user.
-    resolver: zodResolver(DomainSchemas.create.omit({projectId: true}), {
-      errorMap: () => ({message: 'Enter a domain, like example.com.'}),
-    }),
-    defaultValues: {domain: ''},
-  });
-
-  const openAddDialog = () => {
-    form.reset();
-    setAddError(null);
-    setShowAddDialog(true);
-  };
-
-  const onSubmit = async (values: {domain: string}) => {
+  const handleDelete = async () => {
+    if (!deleting) return;
     try {
-      setAddError(null);
-      await network.fetch<Domain, typeof DomainSchemas.create>('POST', '/domains', {
-        projectId,
-        domain: values.domain,
-      });
-      await mutateDomains();
-      setShowAddDialog(false);
-      toast.success(`${values.domain} added. Add its DNS records to verify it.`);
-    } catch (error) {
-      setAddError(errorText(error, 'Couldn’t add the domain. Check the spelling and try again.'));
-    }
-  };
-
-  const handleRemoveDomain = async () => {
-    if (!domainToRemove) return;
-
-    try {
-      await network.fetch('DELETE', `/domains/${domainToRemove.id}`);
-      await mutateDomains();
-      toast.success(`${domainToRemove.name} deleted`);
+      await network.fetch('DELETE', `/domains/${deleting.id}`);
+      await mutate();
+      toast.success(`${deleting.domain} deleted`);
     } catch (error) {
       toast.error(errorText(error, 'Couldn’t delete the domain. Try again.'));
     }
   };
 
   // Domains that still need the customer's action come first.
-  const sortedDomains = [...(domains ?? [])].sort((a, b) => Number(a.verified) - Number(b.verified));
-  const summary = domains ? verdict(sortedDomains, authentication) : null;
-  const Icon = summary?.icon ?? Globe;
+  const sortedDomains = domains && [...domains].sort((a, b) => Number(a.verified) - Number(b.verified));
 
   return (
-    <section className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
-      <header className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 flex-1 items-center gap-4">
-          {summary ? (
-            <>
-              <span
-                aria-hidden
-                className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', TILE[summary.tone])}
-              >
-                <Icon className="h-5 w-5" strokeWidth={2} />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-base font-semibold tracking-tight text-balance text-neutral-900">
-                  {summary.title}
-                </h2>
-                <p className="mt-0.5 max-w-prose text-sm text-pretty text-neutral-500">{summary.body}</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-5 w-48" />
-                <Skeleton className="h-4 w-72 max-w-full" />
-              </div>
-            </>
-          )}
-        </div>
-        <Button onClick={openAddDialog} className="shrink-0 self-start sm:self-center">
+    <SettingsPanel>
+      <VerdictHeader verdict={sortedDomains && verdict(sortedDomains, authentication)}>
+        <Button onClick={() => setAdding(true)}>
           <Plus />
           Add domain
         </Button>
-      </header>
+      </VerdictHeader>
 
-      {!isLoading && sortedDomains.length > 0 && (
+      {!!sortedDomains?.length && (
         <div className="px-6 pb-6">
           <ul className="divide-y divide-neutral-200 overflow-hidden rounded-lg border border-neutral-200">
             {sortedDomains.map(domain => (
@@ -751,84 +674,86 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
                 auth={authentication?.[domain.id]}
                 mailFromSubdomain={config?.aws?.mailFromSubdomain ?? 'plunk'}
                 sesRegion={config?.aws?.sesRegion}
-                refresh={mutateDomains}
-                onDelete={() => {
-                  setDomainToRemove({id: domain.id, name: domain.domain});
-                  setShowRemoveDialog(true);
-                }}
+                refresh={mutate}
+                onDelete={() => setDeleting(domain)}
               />
             ))}
           </ul>
         </div>
       )}
 
-      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent showCloseButton={false} className={accountDialogClass}>
-          <Form {...form}>
-            <AccountDialogShell
-              icon={Globe}
-              title="Add a domain"
-              description="The domain you send from, like example.com. You’ll get the DNS records to add next."
-              onSubmit={() => void form.handleSubmit(onSubmit)()}
-              footer={
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowAddDialog(false)}
-                    disabled={form.formState.isSubmitting}
-                  >
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={form.formState.isSubmitting}>
-                    {form.formState.isSubmitting && (
-                      <IconSpinner size="sm" />
-                    )}
-                    {form.formState.isSubmitting ? 'Adding…' : 'Add domain'}
-                  </Button>
-                </>
-              }
-            >
-              <div className="grid gap-3">
-                <FormField
-                  control={form.control}
-                  name="domain"
-                  render={({field}) => (
-                    <FormItem className="space-y-1.5">
-                      <FormLabel>Domain</FormLabel>
-                      <FormControl>
-                        <Input
-                          autoFocus
-                          placeholder="example.com"
-                          autoComplete="off"
-                          spellCheck={false}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                {addError && (
-                  <p role="alert" className="text-sm text-red-600">
-                    {addError}
-                  </p>
-                )}
-              </div>
-            </AccountDialogShell>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      <FormDialog open={adding} onClose={() => setAdding(false)}>
+        <AddDomainForm
+          projectId={projectId}
+          onAdded={async () => {
+            await mutate();
+            setAdding(false);
+          }}
+        />
+      </FormDialog>
 
       <ConfirmDialog
-        open={showRemoveDialog}
-        onOpenChange={setShowRemoveDialog}
-        onConfirm={handleRemoveDomain}
-        title={`Delete ${domainToRemove?.name}?`}
+        open={deleting !== null}
+        onOpenChange={open => !open && setDeleting(null)}
+        onConfirm={handleDelete}
+        title={`Delete ${deleting?.domain}?`}
         description="You'll stop being able to send from this address until you add and verify it again."
         confirmText="Delete domain"
+        loadingText="Deleting…"
         variant="destructive"
       />
-    </section>
+    </SettingsPanel>
+  );
+}
+
+function AddDomainForm({projectId, onAdded}: {projectId: string; onAdded: () => Promise<void>}) {
+  const request = useRequest();
+  const [domain, setDomain] = useState('');
+  const [isInvalid, setIsInvalid] = useState(false);
+  const inputId = useId();
+  const error = isInvalid ? 'Enter a domain, like example.com.' : request.error;
+
+  const add = async () => {
+    const values = DomainSchemas.create.safeParse({projectId, domain});
+    setIsInvalid(!values.success);
+    if (!values.success) return;
+
+    await request.send(async () => {
+      await network.fetch<Domain, typeof DomainSchemas.create>('POST', '/domains', values.data);
+      await onAdded();
+      toast.success(`${values.data.domain} added. Add its DNS records to verify it.`);
+    }, 'Couldn’t add the domain. Check the spelling and try again.');
+  };
+
+  return (
+    <FormDialogBody
+      icon={Globe}
+      title="Add a domain"
+      description="The domain you send from, like example.com. You’ll get the DNS records to add next."
+      onSubmit={add}
+      submitText="Add domain"
+      busyText="Adding…"
+      busy={request.isBusy}
+    >
+      <div className="space-y-1.5">
+        <Label htmlFor={inputId}>Domain</Label>
+        <Input
+          id={inputId}
+          autoFocus
+          placeholder="example.com"
+          autoComplete="off"
+          spellCheck={false}
+          value={domain}
+          onChange={e => {
+            setDomain(e.target.value);
+            setIsInvalid(false);
+            request.clearError();
+          }}
+          aria-invalid={!!error}
+          className={invalidFieldClass}
+        />
+        <FieldMessage error={error} />
+      </div>
+    </FormDialogBody>
   );
 }

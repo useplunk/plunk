@@ -58,16 +58,20 @@ export const UtilitySchemas = {
  */
 const mfaCode = z.string().trim().min(6, 'Enter the code from your authenticator app').max(32, 'That code is too long');
 
+export const PASSWORD_MIN_LENGTH = 6;
+
+const password = z.string().min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`);
+
 export const AuthenticationSchemas = {
   login: z.object({
     email,
-    password: z.string().min(6),
+    password,
     // Cloudflare Turnstile token; only checked when the instance has Turnstile configured
     captchaToken: z.string().optional(),
   }),
   signup: z.object({
     email,
-    password: z.string().min(6),
+    password,
     captchaToken: z.string().optional(),
   }),
   verifyEmail: z.object({
@@ -78,7 +82,7 @@ export const AuthenticationSchemas = {
   }),
   resetPassword: z.object({
     token: z.string().length(64, 'Invalid reset token'),
-    newPassword: z.string().min(6, 'Password must be at least 6 characters'),
+    newPassword: password,
   }),
   loginMfa: z.object({
     challenge: z.string().length(64, 'Your sign-in expired. Log in again.'),
@@ -89,7 +93,7 @@ export const AuthenticationSchemas = {
 export const UserSchemas = {
   changePassword: z.object({
     currentPassword: z.string().min(1, 'Enter your current password'),
-    newPassword: z.string().min(6, 'Password must be at least 6 characters'),
+    newPassword: password,
   }),
   mfaTotpStart: z.object({
     password: z.string().min(1, 'Enter your password'),
@@ -352,9 +356,8 @@ export const WorkflowStepConfigSchemas = {
       unit: z.enum(DURATION_UNITS),
     })
     .refine(data => durationToMs(data.amount, data.unit) <= durationToMs(365, 'days'), {
-        message: 'Delay cannot exceed 365 days',
-      },
-    ),
+      message: 'Delay cannot exceed 365 days',
+    }),
   waitForEvent: z.object({
     eventName: z.string().min(1),
     // 0 or omitted waits with no time limit
@@ -475,23 +478,21 @@ export const CampaignSchemas = {
   }),
 } as const;
 
-const throttleWindow = z
-  .string()
-  .transform((value, ctx) => {
-    const seconds = parseDuration(value);
+const throttleWindow = z.string().transform((value, ctx) => {
+  const seconds = parseDuration(value);
 
-    if (seconds === null) {
-      ctx.addIssue({code: z.ZodIssueCode.custom, message: 'Use a duration like "30m", "24h" or "7d"'});
-      return z.NEVER;
-    }
+  if (seconds === null) {
+    ctx.addIssue({code: z.ZodIssueCode.custom, message: 'Use a duration like "30m", "24h" or "7d"'});
+    return z.NEVER;
+  }
 
-    if (seconds < MIN_THROTTLE_WINDOW_SECONDS || seconds > MAX_THROTTLE_WINDOW_SECONDS) {
-      ctx.addIssue({code: z.ZodIssueCode.custom, message: 'The throttle window must be between 1 minute and 365 days'});
-      return z.NEVER;
-    }
+  if (seconds < MIN_THROTTLE_WINDOW_SECONDS || seconds > MAX_THROTTLE_WINDOW_SECONDS) {
+    ctx.addIssue({code: z.ZodIssueCode.custom, message: 'The throttle window must be between 1 minute and 365 days'});
+    return z.NEVER;
+  }
 
-    return seconds;
-  });
+  return seconds;
+});
 
 /**
  * `delivery.at`: an ISO 8601 date with a timezone, at most MAX_SCHEDULE_DAYS ahead. Parses to
@@ -611,7 +612,12 @@ export const ActionSchemas = {
           ]),
         ),
       ]),
-      subject: z.string().min(1).max(998).regex(/^[^\r\n]*$/, 'Subject contains invalid characters').optional(),
+      subject: z
+        .string()
+        .min(1)
+        .max(998)
+        .regex(/^[^\r\n]*$/, 'Subject contains invalid characters')
+        .optional(),
       body: z.string().min(1).optional(),
       template: uuid.optional(),
       subscribed: z.boolean().optional(),
@@ -621,7 +627,10 @@ export const ActionSchemas = {
           [
             email, // Simple email string (backward compatible)
             z.object({
-              name: z.string().regex(/^[^\r\n]*$/, 'Name contains invalid characters').optional(),
+              name: z
+                .string()
+                .regex(/^[^\r\n]*$/, 'Name contains invalid characters')
+                .optional(),
               email: email,
             }),
           ],
@@ -643,29 +652,37 @@ export const ActionSchemas = {
         .record(
           // The field-name rule of RFC 5322 §3.6.8 (printable ASCII but the colon), which the send also enforces
           z.string().regex(/^[\x21-\x39\x3B-\x7E]+$/, 'Header key contains invalid characters'),
-          z.string().max(998).regex(/^[^\r\n]*$/, 'Header value contains invalid characters'),
+          z
+            .string()
+            .max(998)
+            .regex(/^[^\r\n]*$/, 'Header value contains invalid characters'),
         )
         .optional(),
       data: jsonSchema.optional(),
       attachments: z
         .array(
-          z.object({
-            filename: z.string().min(1).max(255).regex(/^[^\r\n"]+$/, 'Filename contains invalid characters'),
-            content: z.string().min(1), // Base64 encoded file content
-            // Goes verbatim into the part's Content-Type header, so a line break would inject headers
-            contentType: z
-              .string()
-              .min(1)
-              .max(255)
-              .regex(/^[^\x00-\x1f\x7f]+$/, 'Content type contains invalid characters'),
-            contentId: z
-              .string()
-              .min(1)
-              .max(255)
-              .regex(/^[^<>\r\n]+$/, 'Content ID cannot contain <, >, \\r, or \\n')
-              .optional(),
-            disposition: z.enum(['attachment', 'inline']).default('attachment'),
-          })
+          z
+            .object({
+              filename: z
+                .string()
+                .min(1)
+                .max(255)
+                .regex(/^[^\r\n"]+$/, 'Filename contains invalid characters'),
+              content: z.string().min(1), // Base64 encoded file content
+              // Goes verbatim into the part's Content-Type header, so a line break would inject headers
+              contentType: z
+                .string()
+                .min(1)
+                .max(255)
+                .regex(/^[^\x00-\x1f\x7f]+$/, 'Content type contains invalid characters'),
+              contentId: z
+                .string()
+                .min(1)
+                .max(255)
+                .regex(/^[^<>\r\n]+$/, 'Content ID cannot contain <, >, \\r, or \\n')
+                .optional(),
+              disposition: z.enum(['attachment', 'inline']).default('attachment'),
+            })
             .refine(data => data.disposition !== 'inline' || !!data.contentId, {
               message: 'Content ID is required when disposition is inline',
               path: ['contentId'],
@@ -761,7 +778,11 @@ const requirePermissionsWhenCustom = (
   ctx: z.RefinementCtx,
 ) => {
   if (value.fullAccess === false && (!value.permissions || Object.keys(value.permissions).length === 0)) {
-    ctx.addIssue({code: z.ZodIssueCode.custom, path: ['permissions'], message: 'Give the key access to at least one resource'});
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['permissions'],
+      message: 'Give the key access to at least one resource',
+    });
   }
 };
 
