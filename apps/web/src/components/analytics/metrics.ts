@@ -1,3 +1,4 @@
+import {SENDING_LIMITS} from '@plunk/shared';
 import type {AnalyticsGranularity, AnalyticsTimeseriesPoint} from '@plunk/types';
 import dayjs from 'dayjs';
 
@@ -19,7 +20,6 @@ export interface MetricDefinition {
   kind: 'count' | 'rate';
   /** Which direction is an improvement */
   better: 'up' | 'down';
-  /** Plunk's own 7-day enforcement levels (SecurityService), so every screen agrees on "too high" */
   thresholds?: {warning: number; critical: number};
   /** Per-bucket value, null when there is nothing to measure against */
   fromPoint: (p: AnalyticsTimeseriesPoint) => number | null;
@@ -44,7 +44,7 @@ export const METRICS: MetricDefinition[] = [
     label: 'Bounce rate',
     kind: 'rate',
     better: 'down',
-    thresholds: {warning: 5, critical: 10},
+    thresholds: SENDING_LIMITS.bounceRate,
     fromPoint: p => ratio(p.bounced, p.sent),
   },
   {
@@ -52,7 +52,7 @@ export const METRICS: MetricDefinition[] = [
     label: 'Complaint rate',
     kind: 'rate',
     better: 'down',
-    thresholds: {warning: 0.075, critical: 0.15},
+    thresholds: SENDING_LIMITS.complaintRate,
     fromPoint: p => ratio(p.complained, p.sent),
   },
   {
@@ -71,9 +71,7 @@ export function formatValue(def: Pick<MetricDefinition, 'kind'>, n: number): str
 }
 
 export function thresholdTone(def: MetricDefinition, value: number, volume: number): string {
-  // A handful of sends cannot make a rate meaningful, mirroring the minimum counts the
-  // enforcement itself requires
-  if (!def.thresholds || volume < 100) return 'text-neutral-900';
+  if (!def.thresholds || volume < SENDING_LIMITS.minEmails) return 'text-neutral-900';
   if (value >= def.thresholds.critical) return 'text-red-600';
   if (value >= def.thresholds.warning) return 'text-amber-600';
   return 'text-neutral-900';
@@ -141,4 +139,3 @@ export function formatBucketLong(bucket: string, granularity: AnalyticsGranulari
   const d = dayjs(bucket);
   return granularity === 'hour' ? d.format('ddd, MMM D · HH:mm') : d.format('ddd, MMM D, YYYY');
 }
-

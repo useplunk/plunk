@@ -4,11 +4,11 @@ import {Plus} from 'lucide-react';
 import Link from 'next/link';
 import {useState} from 'react';
 
-import {useApiKeys} from '../lib/hooks/useApiKeys';
-import {canManageProject} from '../lib/hooks/useProject';
+import {useApiKeys} from '../../lib/hooks/useApiKeys';
+import {canManageProject} from '../../lib/hooks/useProject';
 
-import {ApiKeyDisplay} from './ApiKeyDisplay';
-import {ApiKeyFormDialog, maskedKey} from './settings/ApiKeyDialogs';
+import {ApiKeyDisplay} from '../ApiKeyDisplay';
+import {ApiKeyFormDialog, maskedKey} from '../settings/ApiKeyDialogs';
 
 // The rest are one click away in settings; the home page only needs to show that keys exist.
 const SHOWN = 3;

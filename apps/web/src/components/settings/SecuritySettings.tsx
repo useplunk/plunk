@@ -1,23 +1,19 @@
-import type {ProjectSecurityMetrics, SecurityLevel} from '@plunk/types';
+import {SENDING_LIMITS} from '@plunk/shared';
+import type {SecurityLevel} from '@plunk/types';
 import {cn} from '@plunk/ui';
 import {Ban, CircleAlert, CircleCheck, TriangleAlert} from 'lucide-react';
 
-import {formatCount, formatPercent} from '../../lib/format';
+import {formatCount} from '../../lib/format';
 import {useProjectSecurity} from '../../lib/hooks/useProjectSecurity';
+import {formatBounceRate, formatComplaintRate, sendingLevel} from '../../lib/sendingHealth';
 
 import {DeliveryIssues} from './DeliveryIssues';
 import {LEVEL_TEXT, LevelBar, SettingsPanel, type Verdict, VerdictHeader} from './SettingsPanel';
 
-/**
- * The 7-day limits SecurityService enforces (BOUNCE_7DAY_* and COMPLAINT_7DAY_*): a warning at the
- * first, and the project can be disabled at the second.
- */
-const LIMITS = {
-  bounces: {warning: 5, critical: 10, digits: 2},
-  complaints: {warning: 0.075, critical: 0.15, digits: 3},
-} as const;
-
-type RateMetric = keyof typeof LIMITS;
+interface Limits {
+  warning: number;
+  critical: number;
+}
 
 const VERDICTS: Record<SecurityLevel | 'disabled', Verdict> = {
   healthy: {
@@ -46,12 +42,6 @@ const VERDICTS: Record<SecurityLevel | 'disabled', Verdict> = {
   },
 };
 
-function overallLevel(status: ProjectSecurityMetrics['status']): SecurityLevel {
-  if (status.violations.length > 0) return 'critical';
-  if (status.warnings.length > 0) return 'warning';
-  return 'healthy';
-}
-
 /** Settings → Security: a verdict, the two rates against their limits, then why emails didn't arrive. */
 export function SecuritySettings({projectId}: {projectId: string}) {
   const {securityMetrics, isLoading} = useProjectSecurity(projectId);
@@ -71,7 +61,7 @@ export function SecuritySettings({projectId}: {projectId: string}) {
   }
 
   const {status, levels, isDisabled} = securityMetrics;
-  const overall = overallLevel(status);
+  const overall = sendingLevel(status);
 
   // A rate can pass the disable limit with too few bounces or complaints to count (SecurityService's
   // MIN_* counts); then it's only a warning, and it shouldn't look worse than the verdict.
@@ -85,7 +75,8 @@ export function SecuritySettings({projectId}: {projectId: string}) {
       <dl className="grid border-t border-neutral-200 sm:grid-cols-2">
         <Rate
           label="Bounce rate"
-          metric="bounces"
+          limits={SENDING_LIMITS.bounceRate}
+          format={formatBounceRate}
           rate={status.sevenDay.bounceRate}
           count={status.sevenDay.bounces}
           total={status.sevenDay.total}
@@ -94,7 +85,8 @@ export function SecuritySettings({projectId}: {projectId: string}) {
         />
         <Rate
           label="Complaint rate"
-          metric="complaints"
+          limits={SENDING_LIMITS.complaintRate}
+          format={formatComplaintRate}
           rate={status.sevenDay.complaintRate}
           count={status.sevenDay.complaints}
           total={status.sevenDay.total}
@@ -108,13 +100,10 @@ export function SecuritySettings({projectId}: {projectId: string}) {
   );
 }
 
-function formatRate(metric: RateMetric, rate: number): string {
-  return formatPercent(rate, LIMITS[metric].digits);
-}
-
 function Rate({
   label,
-  metric,
+  limits,
+  format,
   rate,
   count,
   total,
@@ -122,7 +111,8 @@ function Rate({
   level,
 }: {
   label: string;
-  metric: RateMetric;
+  limits: Limits;
+  format: (rate: number) => string;
   rate: number;
   count: number;
   total: number;
@@ -134,13 +124,12 @@ function Rate({
       <dt className="text-sm font-medium text-neutral-900">{label}</dt>
       <dd>
         <span className={cn('mt-1 block text-2xl font-semibold tracking-tight tabular-nums', LEVEL_TEXT[level])}>
-          {formatRate(metric, rate)}
+          {format(rate)}
         </span>
         <span className="mt-0.5 block text-xs text-neutral-500 tabular-nums">
-          {formatCount(count)} of {formatCount(total)} emails in the last 7 days · all time{' '}
-          {formatRate(metric, allTime)}
+          {formatCount(count)} of {formatCount(total)} emails in the last 7 days · all time {format(allTime)}
         </span>
-        <RateMeter metric={metric} rate={rate} level={level} />
+        <RateMeter limits={limits} rate={rate} level={level} />
       </dd>
     </div>
   );
@@ -150,8 +139,8 @@ function Rate({
  * A rate drawn against its two limits. The track runs to 1.25× the disable limit so both ticks
  * sit inside it; a rate past the end fills the track.
  */
-function RateMeter({metric, rate, level}: {metric: RateMetric; rate: number; level: SecurityLevel}) {
-  const {warning, critical} = LIMITS[metric];
+function RateMeter({limits, rate, level}: {limits: Limits; rate: number; level: SecurityLevel}) {
+  const {warning, critical} = limits;
   const max = critical * 1.25;
   const position = (value: number) => `${Math.min(100, (value / max) * 100)}%`;
 

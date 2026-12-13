@@ -11,18 +11,18 @@ export interface CodeSnippet {
   code: string;
 }
 
-interface CodeTabsProps {
-  snippets: CodeSnippet[];
-}
-
-export function CodeTabs({snippets}: CodeTabsProps) {
+export function CodeTabs({snippets}: {snippets: CodeSnippet[]}) {
   const [active, setActive] = useState(snippets[0]?.id ?? '');
   const {copied, copy} = useCopy();
 
   const activeSnippet = snippets.find(s => s.id === active) ?? snippets[0];
 
   return (
-    <Tabs value={active} onValueChange={setActive} className="w-full">
+    <Tabs
+      value={active}
+      onValueChange={setActive}
+      className="w-full overflow-hidden rounded-lg border border-neutral-200"
+    >
       <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2">
         <TabsList className="bg-transparent p-0 h-auto gap-1">
           {snippets.map(s => (

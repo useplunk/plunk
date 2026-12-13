@@ -7,6 +7,7 @@ import {DeliverabilityTab} from '../../components/analytics/DeliverabilityTab';
 import {EngagementTab} from '../../components/analytics/EngagementTab';
 import {OverviewTab} from '../../components/analytics/OverviewTab';
 import {DashboardLayout} from '../../components/DashboardLayout';
+import {PageHeader} from '../../components/PageHeader';
 import {type AnalyticsTab, useAnalyticsFilters} from '../../lib/hooks/useAnalytics';
 
 const TABS: {value: AnalyticsTab; label: string}[] = [
@@ -33,10 +34,7 @@ export default function AnalyticsPage() {
       <NextSeo title="Analytics" />
       <DashboardLayout>
         <div className="space-y-6">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Analytics</h1>
-            <p className="mt-2 text-sm text-neutral-500">{period}</p>
-          </div>
+          <PageHeader title="Analytics" description={period} />
 
           <Tabs value={filters.tab} onValueChange={value => void filters.setState({tab: value as AnalyticsTab})}>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

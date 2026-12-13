@@ -4,7 +4,8 @@ import dayjs from 'dayjs';
 import {Activity as ActivityIcon, ArrowUp, ChevronRight} from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
-import {network} from '../lib/network';
+import {network} from '../../lib/network';
+
 import {ActivityItem} from './ActivityItem';
 
 export interface ActivityFeedProps {
@@ -49,14 +50,18 @@ export function ActivityFeed({typeFilter, contactId, showScheduled = !contactId,
   // Bumped on every filter change, so a slow response for old filters is ignored
   const generation = useRef(0);
 
-  const firstPageUrl = useCallback(() => {
-    const params = new URLSearchParams({limit: String(PAGE_SIZE)});
-    // A contact's history is small, so it is read without a window
-    if (!contactId) params.set('startDate', windowStart().toISOString());
-    if (typeFilter) params.set('types', typeFilter);
-    if (contactId) params.set('contactId', contactId);
-    return `/activity?${params.toString()}`;
-  }, [typeFilter, contactId]);
+  const pageUrl = useCallback(
+    (cursor?: string) => {
+      const params = new URLSearchParams({limit: String(PAGE_SIZE)});
+      if (cursor) params.set('cursor', cursor);
+      // A contact's history is small, so it is read without a window
+      else if (!contactId) params.set('startDate', windowStart().toISOString());
+      if (typeFilter) params.set('types', typeFilter);
+      if (contactId) params.set('contactId', contactId);
+      return `/activity?${params.toString()}`;
+    },
+    [typeFilter, contactId],
+  );
 
   const load = useCallback(async () => {
     const run = ++generation.current;
@@ -65,7 +70,7 @@ export function ActivityFeed({typeFilter, contactId, showScheduled = !contactId,
     setIncoming(null);
     try {
       const [page, upcoming] = await Promise.all([
-        network.fetch<CursorPaginatedResponse<Activity>>('GET', firstPageUrl()),
+        network.fetch<CursorPaginatedResponse<Activity>>('GET', pageUrl()),
         showScheduled
           ? network
               .fetch<{
@@ -93,7 +98,7 @@ export function ActivityFeed({typeFilter, contactId, showScheduled = !contactId,
     } finally {
       if (run === generation.current) setIsLoading(false);
     }
-  }, [firstPageUrl, showScheduled, contactId]);
+  }, [pageUrl, showScheduled, contactId]);
 
   useEffect(() => {
     void load();
@@ -104,10 +109,7 @@ export function ActivityFeed({typeFilter, contactId, showScheduled = !contactId,
     const run = generation.current;
     setIsLoadingMore(true);
     try {
-      const params = new URLSearchParams({limit: String(PAGE_SIZE), cursor: nextCursor});
-      if (typeFilter) params.set('types', typeFilter);
-      if (contactId) params.set('contactId', contactId);
-      const page = await network.fetch<CursorPaginatedResponse<Activity>>('GET', `/activity?${params.toString()}`);
+      const page = await network.fetch<CursorPaginatedResponse<Activity>>('GET', pageUrl(nextCursor));
       if (run !== generation.current) return;
       setActivities(prev => {
         const seen = new Set(prev.map(a => a.id));
@@ -131,7 +133,7 @@ export function ActivityFeed({typeFilter, contactId, showScheduled = !contactId,
       if (document.visibilityState !== 'visible') return;
       const run = generation.current;
       try {
-        const page = await network.fetch<CursorPaginatedResponse<Activity>>('GET', firstPageUrl());
+        const page = await network.fetch<CursorPaginatedResponse<Activity>>('GET', pageUrl());
         if (run !== generation.current) return;
         const newestShown = activities[0] ? new Date(activities[0].timestamp).getTime() : 0;
         const known = new Set(activities.map(a => a.id));
@@ -144,7 +146,7 @@ export function ActivityFeed({typeFilter, contactId, showScheduled = !contactId,
 
     const interval = setInterval(() => void check(), POLL_INTERVAL);
     return () => clearInterval(interval);
-  }, [isLoading, error, activities, firstPageUrl]);
+  }, [isLoading, error, activities, pageUrl]);
 
   const showIncoming = () => {
     if (!incoming) return;

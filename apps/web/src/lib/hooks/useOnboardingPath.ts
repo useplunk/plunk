@@ -2,7 +2,7 @@ import {useCallback} from 'react';
 
 import {useStoredString} from './useStoredString';
 
-const ONBOARDING_PATHS = ['developer', 'marketing', 'workflows'] as const;
+export const ONBOARDING_PATHS = ['developer', 'marketing', 'workflows'] as const;
 export type OnboardingPath = (typeof ONBOARDING_PATHS)[number];
 
 /**

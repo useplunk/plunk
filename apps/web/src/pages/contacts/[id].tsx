@@ -20,7 +20,7 @@ import {type FormEvent, useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 
-import {ActivityFeed} from '../../components/ActivityFeed';
+import {ActivityFeed} from '../../components/activity/ActivityFeed';
 import {CopiedSwap} from '../../components/CopiedSwap';
 import {DashboardLayout} from '../../components/DashboardLayout';
 import {DateTooltip} from '../../components/DateTooltip';

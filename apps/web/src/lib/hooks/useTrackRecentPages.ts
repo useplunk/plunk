@@ -1,7 +1,8 @@
 import {useRouter} from 'next/router';
 import {useEffect} from 'react';
 
-import {addRecentPage, getFallbackLabel} from '../recentPages';
+import {pathLabel} from '../navigation';
+import {addRecentPage} from '../recentPages';
 
 /** Long enough for a detail page to load its data and put the entity's name in the title. */
 const TITLE_SETTLE_MS = 800;
@@ -18,7 +19,7 @@ export function useTrackRecentPages() {
       const pathname = window.location.pathname;
 
       // Recorded right away under the route's own label, so a page left before it loads still counts
-      const fallback = getFallbackLabel(pathname);
+      const fallback = pathLabel(pathname);
       if (fallback) {
         addRecentPage({label: fallback, href: pathname});
       }

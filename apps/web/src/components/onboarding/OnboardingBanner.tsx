@@ -1,7 +1,8 @@
 import type {ProjectSetupState} from '@plunk/types';
 import {EASE_OUT} from '@plunk/ui';
 import {AnimatePresence, motion} from 'framer-motion';
-import {ArrowRight, Check, Code2, FileText, Mail, ShieldCheck, Users, Workflow, X, Zap} from 'lucide-react';
+import {ArrowRight, Check, X} from 'lucide-react';
+import Link from 'next/link';
 import {useRouter} from 'next/router';
 
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
@@ -10,102 +11,13 @@ import {type OnboardingPath, useOnboardingPath} from '../../lib/hooks/useOnboard
 import {useOnboardingStatus} from '../../lib/hooks/useOnboardingStatus';
 import {useProjectSetupState} from '../../lib/hooks/useProjectSetupState';
 
-interface BannerStep {
-  id: string;
-  icon: React.ElementType;
-  title: string;
-  href: string;
-  done: boolean;
-}
+import {ONBOARDING} from './paths';
 
-function buildMarketingSteps(setupState: ProjectSetupState | undefined): BannerStep[] {
-  if (!setupState) return [];
-  return [
-    {
-      id: 'domain',
-      icon: ShieldCheck,
-      title: 'Verify your domain',
-      href: '/settings?tab=domains',
-      done: setupState.hasVerifiedDomain,
-    },
-    {
-      id: 'contacts',
-      icon: Users,
-      title: 'Add contacts',
-      href: '/contacts',
-      done: setupState.contactCount > 0,
-    },
-    {
-      id: 'campaign',
-      icon: Mail,
-      title: 'Draft your first campaign',
-      href: '/campaigns/create',
-      done: setupState.lastCampaignSentAt !== null,
-    },
-  ];
-}
-
-function buildDeveloperSteps(setupState: ProjectSetupState | undefined): BannerStep[] {
-  if (!setupState) return [];
-  return [
-    {
-      id: 'domain',
-      icon: ShieldCheck,
-      title: 'Verify your domain',
-      href: '/settings?tab=domains',
-      done: setupState.hasVerifiedDomain,
-    },
-    {
-      id: 'snippets',
-      icon: Code2,
-      title: 'Send your first email',
-      href: '/onboarding/developer',
-      done: false,
-    },
-  ];
-}
-
-function buildWorkflowSteps(setupState: ProjectSetupState | undefined): BannerStep[] {
-  if (!setupState) return [];
-  return [
-    {
-      id: 'domain',
-      icon: ShieldCheck,
-      title: 'Verify your domain',
-      href: '/settings?tab=domains',
-      done: setupState.hasVerifiedDomain,
-    },
-    {
-      id: 'event',
-      icon: Zap,
-      title: 'Fire your first event',
-      href: '/onboarding/workflows',
-      done: false,
-    },
-    {
-      id: 'template',
-      icon: FileText,
-      title: 'Create a template',
-      href: '/templates/create',
-      done: false,
-    },
-    {
-      id: 'workflow',
-      icon: Workflow,
-      title: 'Build a workflow',
-      href: '/workflows',
-      done: setupState.hasEnabledWorkflow,
-    },
-  ];
-}
-
-function stepsForPath(
-  path: OnboardingPath,
-  setupState: ProjectSetupState | undefined,
-): BannerStep[] {
-  if (path === 'developer') return buildDeveloperSteps(setupState);
-  if (path === 'workflows') return buildWorkflowSteps(setupState);
-  return buildMarketingSteps(setupState);
+function bannerSteps(path: OnboardingPath, setup: ProjectSetupState) {
+  return ONBOARDING[path].steps.flatMap(({id, icon, action, banner}) => {
+    const href = banner?.href ?? action?.href;
+    return banner && href ? [{id, icon, title: banner.title, href, done: banner.isDone?.(setup) ?? false}] : [];
+  });
 }
 
 export function OnboardingBanner() {
@@ -119,13 +31,12 @@ export function OnboardingBanner() {
 }
 
 function ActiveBanner({projectId, path}: {projectId: string; path: OnboardingPath}) {
-  const router = useRouter();
   const status = useOnboardingStatus();
   const {clearPath} = useOnboardingPath(projectId);
   const {markComplete} = useOnboardingComplete(projectId);
   const {setupState} = useProjectSetupState(projectId, {poll: status === 'show'});
 
-  const steps = stepsForPath(path, setupState);
+  const steps = setupState ? bannerSteps(path, setupState) : [];
   const visible = status === 'show' && steps.length > 0;
 
   const doneCount = steps.filter(s => s.done).length;
@@ -134,10 +45,6 @@ function ActiveBanner({projectId, path}: {projectId: string; path: OnboardingPat
   const handleDismiss = () => {
     markComplete();
     clearPath();
-  };
-
-  const handleStepClick = (href: string) => {
-    void router.push(href);
   };
 
   return (
@@ -180,12 +87,7 @@ function ActiveBanner({projectId, path}: {projectId: string; path: OnboardingPat
                     ? 'border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800'
                     : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300 hover:text-neutral-900';
                 return (
-                  <button
-                    key={step.id}
-                    type="button"
-                    onClick={() => handleStepClick(step.href)}
-                    className={`${base} ${variant}`}
-                  >
+                  <Link key={step.id} href={step.href} className={`${base} ${variant}`}>
                     <span
                       className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums ${
                         step.done
@@ -202,7 +104,7 @@ function ActiveBanner({projectId, path}: {projectId: string; path: OnboardingPat
                     {isCurrent && (
                       <ArrowRight className="h-3 w-3 opacity-80 transition-transform group-hover:translate-x-0.5" />
                     )}
-                  </button>
+                  </Link>
                 );
               })}
             </div>

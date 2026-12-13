@@ -11,7 +11,7 @@ import {NuqsAdapter} from 'nuqs/adapters/next/pages';
 import {TooltipProvider} from '@plunk/ui';
 import {ActiveProjectProvider, useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {AppLoader} from '../components/AppLoader';
-import {CommandPalette} from '../components/CommandPalette';
+import {CommandPaletteProvider} from '../components/CommandPalette';
 import {StepUpProvider} from '../components/StepUp';
 import {useProjects} from '../lib/hooks/useProject';
 import {useTrackRecentPages} from '../lib/hooks/useTrackRecentPages';
@@ -155,9 +155,10 @@ function Root(props: AppProps) {
             <App {...props} />
           ) : (
             <ProjectGuard>
-              <CommandPalette />
-              {/* Pages hold state of the project they opened with: selections, drafts, filters. */}
-              <App key={activeProject?.id} {...props} />
+              <CommandPaletteProvider>
+                {/* Pages hold state of the project they opened with: selections, drafts, filters. */}
+                <App key={activeProject?.id} {...props} />
+              </CommandPaletteProvider>
             </ProjectGuard>
           )}
         </AuthGuard>

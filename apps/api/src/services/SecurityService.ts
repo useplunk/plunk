@@ -1,6 +1,7 @@
 
 import {EmailSourceType, EmailStatus} from '@plunk/db';
 import {ProjectDisabledEmail} from '@plunk/email';
+import {SENDING_LIMITS} from '@plunk/shared';
 import React from 'react';
 import signale from 'signale';
 
@@ -30,17 +31,17 @@ import {
  */
 const SECURITY_THRESHOLDS = {
   // Minimum emails required before enforcing rate-based limits (prevents false positives)
-  MIN_EMAILS_FOR_ENFORCEMENT: 100,
+  MIN_EMAILS_FOR_ENFORCEMENT: SENDING_LIMITS.minEmails,
 
   // Bounce rate thresholds (hard bounces only)
-  BOUNCE_7DAY_WARNING: 5,
-  BOUNCE_7DAY_CRITICAL: 10,
+  BOUNCE_7DAY_WARNING: SENDING_LIMITS.bounceRate.warning,
+  BOUNCE_7DAY_CRITICAL: SENDING_LIMITS.bounceRate.critical,
   BOUNCE_ALLTIME_WARNING: 4,
   BOUNCE_ALLTIME_CRITICAL: 8,
 
   // Complaint rate thresholds (spam reports)
-  COMPLAINT_7DAY_WARNING: 0.075,
-  COMPLAINT_7DAY_CRITICAL: 0.15,
+  COMPLAINT_7DAY_WARNING: SENDING_LIMITS.complaintRate.warning,
+  COMPLAINT_7DAY_CRITICAL: SENDING_LIMITS.complaintRate.critical,
   COMPLAINT_ALLTIME_WARNING: 0.03,
   COMPLAINT_ALLTIME_CRITICAL: 0.12,
 

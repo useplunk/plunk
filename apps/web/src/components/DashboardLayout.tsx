@@ -1,34 +1,3 @@
-import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
-import {useConfig} from '../lib/hooks/useConfig';
-import {useUser} from '../lib/hooks/useUser';
-import {WIKI_URI} from '../lib/constants';
-import {logout} from '../lib/session';
-import {Avatar} from './Avatar';
-import {OnboardingBanner} from './onboarding/OnboardingBanner';
-import {
-  Activity,
-  ArrowUpRight,
-  BarChart3,
-  BookOpen,
-  ChevronDown,
-  ChevronsUpDown,
-  FileText,
-  Heart,
-  Layers,
-  LayoutDashboard,
-  LogOut,
-  Megaphone,
-  Menu,
-  Plus,
-  Settings,
-  UserCog,
-  Users,
-  Workflow
-} from 'lucide-react';
-import Image from 'next/image';
-import Link from 'next/link';
-import {useRouter} from 'next/router';
-import {useMemo, useState} from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,48 +5,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@plunk/ui';
+import {ArrowUpRight, BookOpen, ChevronDown, ChevronsUpDown, Heart, LogOut, Menu, Plus, UserCog} from 'lucide-react';
+import Image from 'next/image';
+import Link from 'next/link';
+import {useRouter} from 'next/router';
+import {type ReactNode, useMemo, useState} from 'react';
+
+import {WIKI_URI} from '../lib/constants';
+import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
+import {useConfig} from '../lib/hooks/useConfig';
+import {useUser} from '../lib/hooks/useUser';
+import {NAV_SECTIONS, SETTINGS_PAGE} from '../lib/navigation';
+import {logout} from '../lib/session';
+
+import {Avatar} from './Avatar';
+import {useOpenCommandPalette} from './CommandPalette';
+import {OnboardingBanner} from './onboarding/OnboardingBanner';
 
 const menuItemClass = 'gap-2.5 px-2.5 py-2 cursor-pointer rounded-md text-neutral-700';
-
-interface DashboardLayoutProps {
-  children: React.ReactNode;
-}
-
-interface NavItem {
-  name: string;
-  href: string;
-  icon: React.ComponentType<{className?: string}>;
-}
-
-interface NavSection {
-  title?: string;
-  items: NavItem[];
-}
-
-const navigation: NavSection[] = [
-  {
-    items: [
-      {name: 'Dashboard', href: '/', icon: LayoutDashboard},
-      {name: 'Activity', href: '/activity', icon: Activity},
-      {name: 'Analytics', href: '/analytics', icon: BarChart3},
-    ],
-  },
-  {
-    title: 'Audience',
-    items: [
-      {name: 'Contacts', href: '/contacts', icon: Users},
-      {name: 'Segments', href: '/segments', icon: Layers},
-    ],
-  },
-  {
-    title: 'Messaging',
-    items: [
-      {name: 'Campaigns', href: '/campaigns', icon: Megaphone},
-      {name: 'Workflows', href: '/workflows', icon: Workflow},
-      {name: 'Templates', href: '/templates', icon: FileText},
-    ],
-  },
-];
 
 function navLinkClass(isActive: boolean) {
   return `flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
@@ -85,11 +30,12 @@ function navLinkClass(isActive: boolean) {
   }`;
 }
 
-export function DashboardLayout({children}: DashboardLayoutProps) {
+export function DashboardLayout({children}: {children: ReactNode}) {
   const router = useRouter();
   const {data: user} = useUser();
   const {data: config} = useConfig();
   const {activeProject, availableProjects, setActiveProject} = useActiveProject();
+  const openCommandPalette = useOpenCommandPalette();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
   const sortedProjects = useMemo(() => {
@@ -105,7 +51,7 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
           <h1 className="text-xl font-bold text-neutral-900">Plunk</h1>
         </div>
         <button
-          onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'k', metaKey: true, bubbles: true}))}
+          onClick={openCommandPalette}
           className="hidden lg:flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium text-neutral-400 bg-neutral-100 border border-neutral-200 rounded hover:bg-neutral-200 hover:text-neutral-600 transition-colors cursor-pointer"
         >
           <span>⌘</span>
@@ -155,7 +101,7 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
       </div>
 
       <nav className="flex-1 px-3 py-4 overflow-y-auto">
-        {navigation.map((section, sectionIndex) => (
+        {NAV_SECTIONS.map((section, sectionIndex) => (
           <div key={sectionIndex} className={sectionIndex > 0 ? 'mt-6' : ''}>
             {section.title && (
               <p className="px-3 mb-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider">
@@ -163,7 +109,7 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
               </p>
             )}
             <div className="space-y-1">
-              {section.items.map(item => {
+              {section.pages.map(item => {
                 const isActive =
                   item.href === '/' ? router.pathname === item.href : router.pathname.startsWith(item.href);
                 const Icon = item.icon;
@@ -187,12 +133,12 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
       {/* Project settings, then the account menu: everything about the signed-in person lives behind it */}
       <div className="border-t border-neutral-200 p-3 space-y-1">
         <Link
-          href="/settings"
+          href={SETTINGS_PAGE.href}
           onClick={() => setShowMobileMenu(false)}
-          className={navLinkClass(router.pathname.startsWith('/settings'))}
+          className={navLinkClass(router.pathname.startsWith(SETTINGS_PAGE.href))}
         >
-          <Settings className="h-5 w-5" />
-          Settings
+          <SETTINGS_PAGE.icon className="h-5 w-5" />
+          {SETTINGS_PAGE.name}
         </Link>
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -258,9 +204,7 @@ export function DashboardLayout({children}: DashboardLayoutProps) {
 
   return (
     <div className="flex h-screen bg-neutral-50">
-      <div className="hidden lg:flex w-64 bg-white border-r border-neutral-200 flex-col">
-        {getSidebarContent()}
-      </div>
+      <div className="hidden lg:flex w-64 bg-white border-r border-neutral-200 flex-col">{getSidebarContent()}</div>
 
       {/* Mobile Sidebar Overlay: always mounted so it can fade out with the drawer instead of vanishing. */}
       <div

@@ -5,10 +5,10 @@ import type {LucideIcon} from 'lucide-react';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
 
-import {formatPercent} from '../lib/format';
-import {disabledProject} from '../lib/projectDisabled';
+import {disabledProject} from '../../lib/projectDisabled';
+import {formatBounceRate, formatComplaintRate, sendingLevel} from '../../lib/sendingHealth';
 
-import {ResendVerificationButton} from './auth/ResendVerificationButton';
+import {ResendVerificationButton} from '../auth/ResendVerificationButton';
 
 type Tone = 'critical' | 'warning' | 'neutral';
 
@@ -92,9 +92,9 @@ const METRIC_ADVICE: Record<Metric, string> = {
 };
 
 function securityNotice(metrics: ProjectSecurityMetrics): Notice | null {
-  // Violations and warnings are what enforcement acts on; levels only tell us which rate to name.
-  const isCritical = metrics.status.violations.length > 0;
-  if (!isCritical && metrics.status.warnings.length === 0) return null;
+  const level = sendingLevel(metrics.status);
+  if (level === 'healthy') return null;
+  const isCritical = level === 'critical';
 
   const worst = worstMetric(metrics);
   const consequence = isCritical
@@ -105,7 +105,9 @@ function securityNotice(metrics: ProjectSecurityMetrics): Notice | null {
     tone: isCritical ? 'critical' : 'warning',
     icon: AlertTriangle,
     title: worst
-      ? `${worst.metric === 'bounce' ? 'Bounce' : 'Complaint'} rate is ${formatPercent(worst.rate, worst.metric === 'bounce' ? 2 : 3)}`
+      ? worst.metric === 'bounce'
+        ? `Bounce rate is ${formatBounceRate(worst.rate)}`
+        : `Complaint rate is ${formatComplaintRate(worst.rate)}`
       : 'Unusually many bounces or complaints',
     body: worst
       ? `That’s ${worst.window}. ${consequence} ${METRIC_ADVICE[worst.metric]}`
