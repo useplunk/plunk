@@ -33,15 +33,24 @@ const STATUS_LABEL: Record<ContactSubscriptionStatus, string> = {
  * disagree. Snoozed takes a neutral fill rather than a red one: the contact is coming back, and
  * colouring it like a loss would misreport the list's health.
  */
-export function ContactStatusBadge({contact}: {contact: Pick<Contact, 'subscribed' | 'snoozedUntil'>}) {
+export function ContactStatusBadge({
+  contact,
+  showSnoozeEnd = false,
+}: {
+  contact: Pick<Contact, 'subscribed' | 'snoozedUntil'>;
+  /** Puts the end of a snooze in the badge instead of its tooltip, where there is room for it. */
+  showSnoozeEnd?: boolean;
+}) {
   const status = contactStatus(contact);
+  const snoozeEnd = contact.snoozedUntil && status === 'snoozed' ? formatDate(contact.snoozedUntil) : null;
 
   return (
     <Badge
       variant={status === 'subscribed' ? 'success' : status === 'snoozed' ? 'neutral' : 'destructive'}
-      title={contact.snoozedUntil && status === 'snoozed' ? `Resumes on ${formatDate(contact.snoozedUntil)}` : undefined}
+      title={snoozeEnd ? `Resumes on ${snoozeEnd}` : undefined}
+      className="shrink-0"
     >
-      {STATUS_LABEL[status]}
+      {snoozeEnd && showSnoozeEnd ? `Snoozed until ${snoozeEnd}` : STATUS_LABEL[status]}
     </Badge>
   );
 }

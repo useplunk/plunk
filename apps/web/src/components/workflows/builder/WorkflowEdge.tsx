@@ -1,15 +1,17 @@
-import {BaseEdge, EdgeLabelRenderer, type EdgeProps, getSmoothStepPath} from '@xyflow/react';
+import {BaseEdge, type Edge, EdgeLabelRenderer, type EdgeProps, getSmoothStepPath} from '@xyflow/react';
 import {Plus, Unlink} from 'lucide-react';
 import {useState} from 'react';
 
-export interface WorkflowEdgeData extends Record<string, unknown> {
-  /** Branch label ("Yes", "No", a named branch…). Undefined for plain transitions. */
-  branchLabel?: string;
-  /** Colour used for the branch label. */
-  branchColor?: string;
-  onInsert: () => void;
-  onDisconnect: () => void;
-}
+export type WorkflowEdgeType = Edge<
+  {
+    /** The branch the connection starts from, when its step has several. */
+    label?: string;
+    color?: string;
+    onInsert: () => void;
+    onDisconnect: () => void;
+  },
+  'workflow'
+>;
 
 /**
  * Transition edge with an inline toolbar.
@@ -30,7 +32,7 @@ export function WorkflowEdge({
   style,
   markerEnd,
   data,
-}: EdgeProps) {
+}: EdgeProps<WorkflowEdgeType>) {
   const [hovered, setHovered] = useState(false);
 
   const [edgePath, labelX, labelY] = getSmoothStepPath({
@@ -41,8 +43,6 @@ export function WorkflowEdge({
     targetY,
     targetPosition,
   });
-
-  const {branchLabel, branchColor, onInsert, onDisconnect} = (data ?? {}) as WorkflowEdgeData;
 
   return (
     <>
@@ -73,7 +73,7 @@ export function WorkflowEdge({
             <div className="flex items-center gap-0.5 rounded-lg border border-neutral-200 bg-white p-0.5 shadow-md">
               <button
                 type="button"
-                onClick={onInsert}
+                onClick={data?.onInsert}
                 title="Insert a step here"
                 className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
               >
@@ -81,7 +81,7 @@ export function WorkflowEdge({
               </button>
               <button
                 type="button"
-                onClick={onDisconnect}
+                onClick={data?.onDisconnect}
                 title="Disconnect these steps"
                 className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-600 transition-colors hover:bg-red-50 hover:text-red-600"
               >
@@ -89,12 +89,9 @@ export function WorkflowEdge({
               </button>
             </div>
           ) : (
-            branchLabel && (
-              <span
-                className="rounded bg-white/95 px-2 py-1 text-xs font-semibold"
-                style={{color: branchColor}}
-              >
-                {branchLabel}
+            data?.label && (
+              <span className="rounded bg-white/95 px-2 py-1 text-xs font-semibold" style={{color: data.color}}>
+                {data.label}
               </span>
             )
           )}

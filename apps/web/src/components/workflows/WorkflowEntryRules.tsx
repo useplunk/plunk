@@ -9,8 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@plunk/ui';
-import {useMemo} from 'react';
-import useSWR from 'swr';
+
+import {fieldsByCategory, useWorkflowFields} from '../../lib/hooks/useWorkflowFields';
 
 type EntryMode = 'once' | 'always' | 'throttle';
 type WindowUnit = 'm' | 'h' | 'd' | 'none';
@@ -114,12 +114,6 @@ export function entryRuleError(rule: EntryRule): string | null {
   return null;
 }
 
-interface AvailableField {
-  field: string;
-  type: string;
-  category: string;
-}
-
 interface WorkflowEntryRulesProps {
   value: EntryRule;
   onChange: (rule: EntryRule) => void;
@@ -132,44 +126,26 @@ interface WorkflowEntryRulesProps {
  * optionally counted separately per value of a field (the same throttle as POST /v1/send).
  */
 export function WorkflowEntryRules({value, onChange, eventName}: WorkflowEntryRulesProps) {
-  const fieldsUrl =
-    value.mode === 'throttle'
-      ? eventName?.trim()
-        ? `/workflows/fields?eventName=${encodeURIComponent(eventName.trim())}`
-        : '/workflows/fields'
-      : null;
+  const {fields} = useWorkflowFields(eventName, {enabled: value.mode === 'throttle'});
 
-  const {data: fieldsData} = useSWR<{fields: string[]; typedFields?: AvailableField[]}>(fieldsUrl, {
-    revalidateOnFocus: false,
-  });
-
-  const keyFields = useMemo(() => {
-    const fields =
-      fieldsData?.typedFields ?? fieldsData?.fields.map(f => ({field: f, type: 'string', category: 'Fields'})) ?? [];
-    // Only custom data and event data can tell entries apart; built-in contact fields such as
-    // email or createdAt are one value per contact, so they would just count per contact
-    const usable = fields.filter(f => f.field.startsWith('contact.data.') || f.field.startsWith('event.'));
-    // Keep a saved key selectable even when the field list no longer has it
-    if (value.key && !usable.some(f => f.field === value.key)) {
-      usable.push({field: value.key, type: 'string', category: 'Current'});
-    }
-    return usable;
-  }, [fieldsData, value.key]);
-
-  const grouped = useMemo(() => {
-    const groups: Record<string, AvailableField[]> = {};
-    for (const field of keyFields) {
-      (groups[field.category] ??= []).push(field);
-    }
-    return groups;
-  }, [keyFields]);
+  // Only custom data and event data can tell entries apart; built-in contact fields such as
+  // email or createdAt are one value per contact, so they would just count per contact
+  const keyFields = fields.filter(f => f.field.startsWith('contact.data.') || f.field.startsWith('event.'));
+  // Keep a saved key selectable even when the field list no longer has it
+  if (value.key && !keyFields.some(f => f.field === value.key)) {
+    keyFields.push({field: value.key, type: 'string', category: 'Current'});
+  }
 
   const error = entryRuleError(value);
 
   return (
     <div className="space-y-2">
       <Label>Who can enter</Label>
-      <RadioGroup value={value.mode} onValueChange={mode => onChange({...value, mode: mode as EntryMode})} className="gap-2">
+      <RadioGroup
+        value={value.mode}
+        onValueChange={mode => onChange({...value, mode: mode as EntryMode})}
+        className="gap-2"
+      >
         {MODES.map(option => (
           <div key={option.value} className="rounded-md border border-neutral-200">
             <label
@@ -247,10 +223,10 @@ export function WorkflowEntryRules({value, onChange, eventName}: WorkflowEntryRu
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={NO_KEY}>Contact</SelectItem>
-                      {Object.entries(grouped).map(([category, fields]) => (
+                      {fieldsByCategory(keyFields).map(([category, categoryFields]) => (
                         <div key={category}>
                           <div className="px-2 py-1.5 text-xs font-semibold text-neutral-500">{category}</div>
-                          {fields.map(field => (
+                          {categoryFields.map(field => (
                             <SelectItem key={field.field} value={field.field}>
                               {field.field}
                             </SelectItem>

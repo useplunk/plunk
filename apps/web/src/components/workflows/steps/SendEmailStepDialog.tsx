@@ -1,71 +1,33 @@
-import {Label, Select, SelectContent, SelectItemWithDescription, SelectTrigger, SelectValue, Input} from '@plunk/ui';
+import {Input, Label, Select, SelectContent, SelectItemWithDescription, SelectTrigger, SelectValue} from '@plunk/ui';
 import {ExternalLink} from 'lucide-react';
 import {useState} from 'react';
-import {toast} from 'sonner';
 
-import {TemplateSearchPicker} from '../TemplateSearchPicker';
+import {stepConfig} from '../../../lib/workflowGraph';
+import {TemplateSearchPicker} from '../../TemplateSearchPicker';
 
-import {type EditStepDialogProps, getStepConfig, StepDialogShell, useStepUpdate} from './shared';
+import {StepDialog, type StepDialogProps} from './StepDialog';
 
-export function SendEmailStepDialog({step, workflowId, open, onOpenChange, onSuccess}: EditStepDialogProps) {
-  const config = getStepConfig(step);
-  const recipient = config.recipient as {type?: string; customEmail?: string} | undefined;
+export function SendEmailStepDialog(props: StepDialogProps) {
+  const recipient = stepConfig(props.step).recipient as {type?: string; customEmail?: string} | undefined;
 
-  const [name, setName] = useState(step.name);
-  const [templateId, setTemplateId] = useState(step.template?.id ?? '');
+  const [templateId, setTemplateId] = useState(props.step.templateId ?? '');
   const [recipientType, setRecipientType] = useState<'CONTACT' | 'CUSTOM'>(
     recipient?.type === 'CUSTOM' ? 'CUSTOM' : 'CONTACT',
   );
   const [customEmail, setCustomEmail] = useState(recipient?.customEmail ?? '');
 
-  const {update, isSubmitting} = useStepUpdate(workflowId, step.id);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!templateId) {
-      toast.error('Please select a template');
-      return;
-    }
-
-    if (recipientType === 'CUSTOM') {
-      if (!customEmail.trim()) {
-        toast.error('Please enter a custom email address');
-        return;
-      }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customEmail)) {
-        toast.error('Please enter a valid email address');
-        return;
-      }
-    }
-
-    const ok = await update({
-      name,
-      templateId,
-      config: {
+  return (
+    <StepDialog
+      {...props}
+      templateId={templateId}
+      config={{
         templateId,
         recipient: {
           type: recipientType,
           ...(recipientType === 'CUSTOM' && {customEmail: customEmail.trim()}),
         },
-      },
-    });
-
-    if (ok) {
-      onOpenChange(false);
-      onSuccess();
-    }
-  };
-
-  return (
-    <StepDialogShell
-      step={step}
-      open={open}
-      onOpenChange={onOpenChange}
-      name={name}
-      onNameChange={setName}
-      onSubmit={handleSubmit}
-      isSubmitting={isSubmitting}
+      }}
+      problem={!templateId && 'Select a template'}
     >
       <div className="space-y-4">
         <div>
@@ -83,7 +45,7 @@ export function SendEmailStepDialog({step, workflowId, open, onOpenChange, onSuc
               </a>
             )}
           </div>
-          <TemplateSearchPicker value={templateId} initialName={step.template?.name} onChange={setTemplateId} />
+          <TemplateSearchPicker value={templateId} initialName={props.step.template?.name} onChange={setTemplateId} />
         </div>
 
         <div>
@@ -122,6 +84,6 @@ export function SendEmailStepDialog({step, workflowId, open, onOpenChange, onSuc
           </div>
         )}
       </div>
-    </StepDialogShell>
+    </StepDialog>
   );
 }

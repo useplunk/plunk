@@ -3,6 +3,7 @@ import {Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, 
 import {useState} from 'react';
 import {toast} from 'sonner';
 
+import {type CustomData, customDataChanges} from '../../lib/customData';
 import {errorText, network} from '../../lib/network';
 import {KeyValueEditor} from '../KeyValueEditor';
 
@@ -15,7 +16,7 @@ interface CreateContactDialogProps {
 export function CreateContactDialog({open, onOpenChange, onSuccess}: CreateContactDialogProps) {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(true);
-  const [customData, setCustomData] = useState<Record<string, string | number | boolean> | null>(null);
+  const [customData, setCustomData] = useState<CustomData>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -29,7 +30,7 @@ export function CreateContactDialog({open, onOpenChange, onSuccess}: CreateConta
           email: string;
         },
         typeof ContactSchemas.create
-      >('POST', '/contacts', {email, subscribed, data: customData});
+      >('POST', '/contacts', {email, subscribed, data: customDataChanges({}, customData)});
 
       if (response._meta?.isUpdate) {
         toast.success(`Contact ${response.email} already existed and was updated with new data`);
@@ -39,7 +40,7 @@ export function CreateContactDialog({open, onOpenChange, onSuccess}: CreateConta
 
       setEmail('');
       setSubscribed(true);
-      setCustomData(null);
+      setCustomData({});
       onOpenChange(false);
       onSuccess();
     } catch (error) {
@@ -88,7 +89,7 @@ export function CreateContactDialog({open, onOpenChange, onSuccess}: CreateConta
               Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Creating…' : 'Create Contact'}
+              {isSubmitting ? 'Creating…' : 'Create contact'}
             </Button>
           </DialogFooter>
         </form>

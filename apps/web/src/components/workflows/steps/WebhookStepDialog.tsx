@@ -1,80 +1,64 @@
-import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@plunk/ui';
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@plunk/ui';
 import {ChevronDown, Plus, Trash2} from 'lucide-react';
 import Link from 'next/link';
 import {useState} from 'react';
-import {toast} from 'sonner';
 
-import {WIKI_URI} from '../../lib/constants';
+import {WIKI_URI} from '../../../lib/constants';
+import {stepConfig} from '../../../lib/workflowGraph';
 
-import {type EditStepDialogProps, getStepConfig, StepDialogShell, useStepUpdate} from './shared';
+import {StepDialog, type StepDialogProps} from './StepDialog';
 
 interface HeaderEntry {
   key: string;
   value: string;
 }
 
-export function WebhookStepDialog({step, workflowId, open, onOpenChange, onSuccess}: EditStepDialogProps) {
-  const config = getStepConfig(step);
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
-  const initialHeaders: HeaderEntry[] =
-    config.headers && typeof config.headers === 'object'
-      ? Object.entries(config.headers as Record<string, unknown>).map(([key, value]) => ({key, value: String(value)}))
-      : [];
-
-  const [name, setName] = useState(step.name);
-  const [webhookUrl, setWebhookUrl] = useState(String(config.url ?? ''));
-  const [webhookMethod, setWebhookMethod] = useState(String(config.method ?? 'POST'));
-  const [webhookHeaders, setWebhookHeaders] = useState<HeaderEntry[]>(initialHeaders);
-  const [showWebhookInfo, setShowWebhookInfo] = useState(false);
-
-  const {update, isSubmitting} = useStepUpdate(workflowId, step.id);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!webhookUrl) {
-      toast.error('Webhook URL is required');
-      return;
-    }
-
-    const headers: Record<string, string> = {};
-    webhookHeaders.forEach(header => {
-      if (header.key.trim() && header.value.trim()) {
-        headers[header.key.trim()] = header.value.trim();
-      }
-    });
-
-    const ok = await update({
-      name,
-      config: {url: webhookUrl, method: webhookMethod, headers},
-    });
-
-    if (ok) {
-      onOpenChange(false);
-      onSuccess();
-    }
-  };
+export function WebhookStepDialog(props: StepDialogProps) {
+  const saved = stepConfig(props.step);
+  const [url, setUrl] = useState(String(saved.url ?? ''));
+  const [method, setMethod] = useState(String(saved.method ?? 'POST'));
+  const [headers, setHeaders] = useState<HeaderEntry[]>(() =>
+    Object.entries(saved.headers ?? {}).map(([key, value]) => ({key, value: String(value)})),
+  );
+  const [showPayload, setShowPayload] = useState(false);
 
   const updateHeader = (index: number, patch: Partial<HeaderEntry>) => {
-    setWebhookHeaders(prev => prev.map((h, i) => (i === index ? {...h, ...patch} : h)));
+    setHeaders(prev => prev.map((h, i) => (i === index ? {...h, ...patch} : h)));
   };
 
   return (
-    <StepDialogShell
-      step={step}
-      open={open}
-      onOpenChange={onOpenChange}
-      name={name}
-      onNameChange={setName}
-      onSubmit={handleSubmit}
-      isSubmitting={isSubmitting}
+    <StepDialog
+      {...props}
+      config={{
+        // Keeps a body set through the API, which has no field here
+        ...(props.step.config as object),
+        url,
+        method,
+        headers: Object.fromEntries(
+          headers.map(({key, value}) => [key.trim(), value.trim()]).filter(([key, value]) => key && value),
+        ),
+      }}
     >
       <div className="space-y-4">
-        <Collapsible open={showWebhookInfo} onOpenChange={setShowWebhookInfo}>
+        <Collapsible open={showPayload} onOpenChange={setShowPayload}>
           <div className="flex items-center justify-between">
             <CollapsibleTrigger className="flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-700">
-              <ChevronDown className={`h-3 w-3 transition-transform ${showWebhookInfo ? 'rotate-180' : ''}`} />
-              {showWebhookInfo ? 'Hide' : 'View'} request payload
+              <ChevronDown className={`h-3 w-3 transition-transform ${showPayload ? 'rotate-180' : ''}`} />
+              {showPayload ? 'Hide' : 'View'} request payload
             </CollapsibleTrigger>
             <Link
               href={`${WIKI_URI}/webhook-events#webhook-payload`}
@@ -103,8 +87,8 @@ export function WebhookStepDialog({step, workflowId, open, onOpenChange, onSucce
             className="font-mono mt-1.5"
             id="editWebhookUrl"
             type="url"
-            value={webhookUrl}
-            onChange={e => setWebhookUrl(e.target.value)}
+            value={url}
+            onChange={e => setUrl(e.target.value)}
             required
             placeholder="https://api.example.com/webhook"
           />
@@ -112,16 +96,16 @@ export function WebhookStepDialog({step, workflowId, open, onOpenChange, onSucce
 
         <div>
           <Label htmlFor="editWebhookMethod">Method</Label>
-          <Select value={webhookMethod} onValueChange={setWebhookMethod}>
+          <Select value={method} onValueChange={setMethod}>
             <SelectTrigger id="editWebhookMethod" className="font-mono mt-1.5">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="GET">GET</SelectItem>
-              <SelectItem value="POST">POST</SelectItem>
-              <SelectItem value="PUT">PUT</SelectItem>
-              <SelectItem value="PATCH">PATCH</SelectItem>
-              <SelectItem value="DELETE">DELETE</SelectItem>
+              {METHODS.map(option => (
+                <SelectItem key={option} value={option}>
+                  {option}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -133,16 +117,16 @@ export function WebhookStepDialog({step, workflowId, open, onOpenChange, onSucce
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setWebhookHeaders(prev => [...prev, {key: '', value: ''}])}
+              onClick={() => setHeaders(prev => [...prev, {key: '', value: ''}])}
               className="h-7 text-xs"
             >
-              <Plus className="h-3 w-3 mr-1" />
+              <Plus />
               Add
             </Button>
           </div>
 
           <div className="space-y-2">
-            {webhookHeaders.map((header, index) => (
+            {headers.map((header, index) => (
               <div key={index} className="flex gap-2 items-center">
                 <Input
                   placeholder="e.g., plan"
@@ -160,7 +144,7 @@ export function WebhookStepDialog({step, workflowId, open, onOpenChange, onSucce
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setWebhookHeaders(prev => prev.filter((_, i) => i !== index))}
+                  onClick={() => setHeaders(prev => prev.filter((_, i) => i !== index))}
                   className="h-9 w-9 p-0 flex-shrink-0"
                 >
                   <Trash2 className="h-3 w-3" />
@@ -170,6 +154,6 @@ export function WebhookStepDialog({step, workflowId, open, onOpenChange, onSucce
           </div>
         </div>
       </div>
-    </StepDialogShell>
+    </StepDialog>
   );
 }

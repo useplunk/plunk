@@ -1,6 +1,6 @@
 import type {Workflow} from '@plunk/db';
 import type {WorkflowSchemas} from '@plunk/shared';
-import {Badge, Button, DropdownMenuSeparator, EmptyState} from '@plunk/ui';
+import {Button, DropdownMenuSeparator, EmptyState} from '@plunk/ui';
 import {Clock, Copy, Plus, Power, PowerOff, Trash2, Webhook, Workflow as WorkflowIcon, Zap} from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import {useRouter} from 'next/router';
@@ -24,7 +24,9 @@ import {
   RowMenuItem,
   usePagedList,
 } from '../../components/data-table';
+import {setWorkflowEnabled} from '../../components/workflows/setWorkflowEnabled';
 import {WorkflowFormDialog, type WorkflowFormValues} from '../../components/workflows/WorkflowFormDialog';
+import {WorkflowStatusBadge} from '../../components/workflows/WorkflowStatusBadge';
 import {formatCount} from '../../lib/format';
 import {errorText, network} from '../../lib/network';
 
@@ -66,14 +68,6 @@ function Trigger({workflow}: {workflow: WorkflowRow}) {
   );
 }
 
-function StatusBadge({enabled}: {enabled: boolean}) {
-  return (
-    <Badge variant={enabled ? 'success' : 'neutral'} className="shrink-0">
-      {enabled ? 'Active' : 'Disabled'}
-    </Badge>
-  );
-}
-
 function Count({value}: {value: number}) {
   return <span className="text-sm font-semibold tabular-nums text-neutral-900">{formatCount(value)}</span>;
 }
@@ -99,7 +93,7 @@ const COLUMNS: ListColumn<WorkflowRow>[] = [
   {
     id: 'status',
     header: 'Status',
-    cell: ({row}) => <StatusBadge enabled={row.original.enabled} />,
+    cell: ({row}) => <WorkflowStatusBadge enabled={row.original.enabled} />,
   },
   {
     id: 'steps',
@@ -171,13 +165,8 @@ export default function WorkflowsPage() {
   }
 
   async function setEnabled(workflowId: string, enabled: boolean) {
-    try {
-      await network.fetch<Workflow, typeof WorkflowSchemas.update>('PATCH', `/workflows/${workflowId}`, {enabled});
-      toast.success(`Workflow ${enabled ? 'enabled' : 'disabled'}`);
-      list.refresh();
-    } catch (error) {
-      toast.error(errorText(error, 'Couldn’t change the workflow. Try again.'));
-    }
+    await setWorkflowEnabled(workflowId, enabled);
+    list.refresh();
   }
 
   async function create(values: WorkflowFormValues) {
@@ -266,7 +255,7 @@ export default function WorkflowsPage() {
               >
                 <ListCardTitle
                   title={workflow.name}
-                  badge={<StatusBadge enabled={workflow.enabled} />}
+                  badge={<WorkflowStatusBadge enabled={workflow.enabled} />}
                   detail={workflow.description}
                 />
                 <div className="mt-3">

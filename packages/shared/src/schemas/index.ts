@@ -16,7 +16,7 @@ import {DURATION_UNITS, durationToMs, SEGMENT_OPERATORS, WORKFLOW_CONDITION_OPER
 
 const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null(), z.date()]);
 type Literal = z.infer<typeof literalSchema>;
-type Json = Literal | {[key: string]: Json} | Json[];
+export type Json = Literal | {[key: string]: Json} | Json[];
 const jsonSchema: z.ZodType<Json> = z.lazy(() => z.union([literalSchema, z.array(jsonSchema), z.record(jsonSchema)]));
 
 const uuid = z.string().uuid();
@@ -141,6 +141,11 @@ export const ContactSchemas = {
   create: z.object({
     email,
     subscribed: z.boolean().default(true),
+    data: jsonSchema.optional(),
+  }),
+  update: z.object({
+    email: email.optional(),
+    subscribed: z.boolean().optional(),
     data: jsonSchema.optional(),
   }),
   bulkAction: z.discriminatedUnion('mode', [

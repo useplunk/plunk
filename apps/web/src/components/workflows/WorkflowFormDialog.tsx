@@ -12,6 +12,7 @@ import {
 } from '@plunk/ui';
 import {type FormEvent, useState} from 'react';
 
+import {EventNameInput} from './EventNameInput';
 import {
   DEFAULT_ENTRY_RULE,
   entryRuleError,
@@ -19,13 +20,11 @@ import {
   entryRulePayload,
   type EntryRulePayload,
   WorkflowEntryRules,
-} from '../WorkflowEntryRules';
-
-import {EventNameInput} from './EventNameInput';
+} from './WorkflowEntryRules';
 
 export interface WorkflowFormValues extends EntryRulePayload {
   name: string;
-  description?: string;
+  description: string;
   eventName: string;
 }
 
@@ -72,7 +71,7 @@ function WorkflowForm({
     try {
       await onSubmit({
         name,
-        description: description || undefined,
+        description,
         eventName: eventName.trim(),
         ...entryRulePayload(entryRule),
       });

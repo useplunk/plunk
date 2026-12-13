@@ -1,86 +1,46 @@
+import type {Contact} from '@plunk/db';
+import type {ContactSchemas} from '@plunk/shared';
 import {
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-  ConfirmDialog,
+  EmptyState,
   Input,
   Label,
   LoadingState,
   Switch,
 } from '@plunk/ui';
-import type {Contact} from '@plunk/db';
-import {ArrowLeft, Check, Copy, Database, Save, Trash2} from 'lucide-react';
-import Link from 'next/link';
+import {Check, Copy, Database, Save, Trash2, Users} from 'lucide-react';
 import {NextSeo} from 'next-seo';
+import Link from 'next/link';
 import {useRouter} from 'next/router';
-import {useEffect, useState} from 'react';
-import {DashboardLayout} from '../../components/DashboardLayout';
-import {DateTooltip} from '../../components/DateTooltip';
-import {KeyValueEditor} from '../../components/KeyValueEditor';
-import {ActivityFeed} from '../../components/ActivityFeed';
-import {PublicLinks} from '../../components/contacts/PublicLinks';
-import {formatDate} from '../../lib/format';
-import {useCopy} from '../../lib/hooks/useCopy';
-import {errorText, network} from '../../lib/network';
-import {contactStatus} from '../../lib/contactStatus';
+import {type FormEvent, useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
-import {ContactSchemas} from '@plunk/shared';
+
+import {ActivityFeed} from '../../components/ActivityFeed';
 import {CopiedSwap} from '../../components/CopiedSwap';
+import {DashboardLayout} from '../../components/DashboardLayout';
+import {DateTooltip} from '../../components/DateTooltip';
+import {DeleteDialog} from '../../components/DeleteDialogs';
+import {KeyValueEditor} from '../../components/KeyValueEditor';
+import {PageHeader} from '../../components/PageHeader';
+import {PublicLinks} from '../../components/contacts/PublicLinks';
+import {contactStatus, ContactStatusBadge} from '../../lib/contactStatus';
+import {type CustomData, customDataChanges} from '../../lib/customData';
+import {formatDate} from '../../lib/format';
+import {useCopy} from '../../lib/hooks/useCopy';
+import {useEditForm} from '../../lib/hooks/useEditForm';
+import {network} from '../../lib/network';
 
 export default function ContactDetailPage() {
   const router = useRouter();
   const {id} = router.query;
   const {data: contact, mutate, isLoading} = useSWR<Contact>(id ? `/contacts/${id}` : null);
 
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(true);
-  const [customData, setCustomData] = useState<Record<string, string | number | boolean> | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const {copied, copy} = useCopy();
-
-  useEffect(() => {
-    if (contact) {
-      setEmail(contact.email);
-      setSubscribed(contact.subscribed);
-      setCustomData(contact.data as Record<string, string | number | boolean> | null);
-    }
-  }, [contact]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    try {
-      await network.fetch<
-        {
-          success: boolean;
-        },
-        typeof ContactSchemas.create
-      >('PATCH', `/contacts/${id}`, {email, subscribed, data: customData});
-      toast.success('Contact updated');
-      void mutate();
-    } catch (error) {
-      toast.error(errorText(error, 'Couldn’t save the contact. Try again.'));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    try {
-      await network.fetch('DELETE', `/contacts/${id}`);
-      toast.success('Contact deleted');
-      void router.push('/contacts');
-    } catch (error) {
-      toast.error(errorText(error, 'Couldn’t delete the contact. Try again.'));
-    }
-  };
-
-  if (isLoading) {
+  if (!id || isLoading) {
     return (
       <DashboardLayout>
         <LoadingState />
@@ -91,21 +51,48 @@ export default function ContactDetailPage() {
   if (!contact) {
     return (
       <DashboardLayout>
-        <div className="text-center py-12">
-          <h3 className="text-lg font-medium text-neutral-900 mb-2">Contact not found</h3>
-          <p className="text-neutral-500 mb-6">
-            The contact you&apos;re looking for doesn&apos;t exist or has been deleted.
-          </p>
-          <Button asChild>
-            <Link href="/contacts">
-              <ArrowLeft className="h-4 w-4" />
-              Back to contacts
-            </Link>
-          </Button>
-        </div>
+        <EmptyState
+          icon={Users}
+          title="Contact not found"
+          description="The contact you're looking for doesn't exist or has been deleted."
+          action={
+            <Button asChild>
+              <Link href="/contacts">Back to contacts</Link>
+            </Button>
+          }
+        />
       </DashboardLayout>
     );
   }
+
+  return <ContactDetails key={contact.id} contact={contact} refresh={() => mutate()} />;
+}
+
+function ContactDetails({contact, refresh}: {contact: Contact; refresh: () => Promise<unknown>}) {
+  const router = useRouter();
+  const [isDeleting, setIsDeleting] = useState(false);
+  const {copied, copy} = useCopy();
+
+  const savedData = (contact.data ?? {}) as CustomData;
+  const {form, set, isDirty, isSaving, submit} = useEditForm({
+    saved: {email: contact.email, subscribed: contact.subscribed, data: contact.data as CustomData | null},
+    // Only what changed: writing `subscribed` at all, even unchanged, ends a snooze
+    save: async ({email, subscribed, data}) => {
+      await network.fetch<Contact, typeof ContactSchemas.update>('PATCH', `/contacts/${contact.id}`, {
+        ...(email !== contact.email && {email}),
+        ...(subscribed !== contact.subscribed && {subscribed}),
+        data: customDataChanges(savedData, data ?? {}),
+      });
+      await refresh();
+      toast.success('Contact updated');
+    },
+    failedText: 'Couldn’t save the contact. Try again.',
+  });
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submit();
+  };
 
   const status = contactStatus(contact);
 
@@ -114,43 +101,16 @@ export default function ContactDetailPage() {
       <NextSeo title={contact.email} />
       <DashboardLayout>
         <div className="space-y-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-              <Button asChild variant="outline" size="sm">
-                <Link href="/contacts"><ArrowLeft className="h-4 w-4" /></Link>
-              </Button>
-              <div className="min-w-0">
-                <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 truncate">{contact.email}</h1>
-                {/*
-                  A snoozed contact is `subscribed = false`, so without the date this header
-                  would report a temporary pause as a lost subscriber. The return date is the
-                  one thing an operator looking at a snoozed contact wants to know, so it goes
-                  in the most prominent slot on the page rather than in the form below.
-                */}
-                <p className="mt-1">
-                  <span
-                    className={`inline-flex items-center px-2 sm:px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      status === 'subscribed'
-                        ? 'bg-green-100 text-green-800'
-                        : status === 'snoozed'
-                          ? 'bg-neutral-100 text-neutral-700'
-                          : 'bg-red-100 text-red-800'
-                    }`}
-                  >
-                    {status === 'snoozed'
-                      ? `Snoozed until ${formatDate(contact.snoozedUntil!)}`
-                      : status === 'subscribed'
-                        ? 'Subscribed'
-                        : 'Unsubscribed'}
-                  </span>
-                </p>
-              </div>
-            </div>
-            <Button variant="destructive" onClick={() => setShowDeleteDialog(true)} className="flex-shrink-0">
-              <Trash2 className="h-4 w-4" />
-              <span className="hidden sm:inline">Delete contact</span>
+          <PageHeader
+            title={contact.email}
+            badge={<ContactStatusBadge contact={contact} showSnoozeEnd />}
+            backHref="/contacts"
+          >
+            <Button variant="destructive" onClick={() => setIsDeleting(true)}>
+              <Trash2 />
+              Delete contact
             </Button>
-          </div>
+          </PageHeader>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-6">
@@ -165,8 +125,8 @@ export default function ContactDetailPage() {
                       <Input
                         id="email"
                         type="email"
-                        value={email}
-                        onChange={e => setEmail(e.target.value)}
+                        value={form.email}
+                        onChange={e => set({email: e.target.value})}
                         required
                         placeholder="contact@example.com"
                       />
@@ -178,7 +138,7 @@ export default function ContactDetailPage() {
                           Subscribed to emails
                         </Label>
                         <p className="text-xs text-neutral-500 mt-0.5">
-                          {subscribed
+                          {form.subscribed
                             ? 'Receives emails from campaigns and workflows'
                             : status === 'snoozed'
                               ? // Saying only "will not receive emails" would hide the fact that
@@ -188,22 +148,22 @@ export default function ContactDetailPage() {
                               : 'Will not receive emails'}
                         </p>
                       </div>
-                      <Switch id="subscribed" checked={subscribed} onCheckedChange={setSubscribed} />
+                      <Switch
+                        id="subscribed"
+                        checked={form.subscribed}
+                        onCheckedChange={subscribed => set({subscribed})}
+                      />
                     </div>
 
-                    <div>
-                      {contact && (
-                        <KeyValueEditor
-                          key={`${contact.id}-${JSON.stringify(contact.data)}`}
-                          initialData={contact.data as Record<string, string | number | boolean> | null}
-                          onChange={setCustomData}
-                        />
-                      )}
-                    </div>
+                    <KeyValueEditor
+                      key={JSON.stringify(contact.data)}
+                      initialData={form.data ?? {}}
+                      onChange={data => set({data})}
+                    />
 
-                    <Button type="submit" disabled={isSubmitting}>
-                      <Save className="h-4 w-4" />
-                      {isSubmitting ? 'Saving…' : 'Save Changes'}
+                    <Button type="submit" disabled={isSaving || !isDirty}>
+                      <Save />
+                      {isSaving ? 'Saving…' : 'Save changes'}
                     </Button>
                   </form>
                 </CardContent>
@@ -215,7 +175,7 @@ export default function ContactDetailPage() {
                 </CardHeader>
                 {/* The feed brings its own row padding and day headings */}
                 <CardContent className="border-t border-neutral-100 p-0">
-                  <ActivityFeed contactId={id as string} />
+                  <ActivityFeed contactId={contact.id} />
                 </CardContent>
               </Card>
             </div>
@@ -267,14 +227,11 @@ export default function ContactDetailPage() {
           </div>
         </div>
 
-        <ConfirmDialog
-          open={showDeleteDialog}
-          onOpenChange={setShowDeleteDialog}
-          onConfirm={handleDelete}
-          title={`Delete ${contact.email}?`}
-          description="Their events and email history are deleted too. This can't be undone."
-          confirmText="Delete contact"
-          variant="destructive"
+        <DeleteDialog
+          kind="contact"
+          item={isDeleting ? {id: contact.id, label: contact.email} : null}
+          onClose={() => setIsDeleting(false)}
+          onDeleted={() => void router.push('/contacts')}
         />
       </DashboardLayout>
     </>
