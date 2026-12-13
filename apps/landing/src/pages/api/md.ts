@@ -13,7 +13,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
 
   res.setHeader('Vary', 'Accept');
 
-  const content = MARKDOWN_PAGES[slug];
+  const content = (MARKDOWN_PAGES as Record<string, string | undefined>)[slug];
   if (!content) {
     res.status(404).end();
     return;

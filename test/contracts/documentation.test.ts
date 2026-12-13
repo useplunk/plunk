@@ -4,6 +4,11 @@ import path from 'node:path';
 import {ErrorCode} from '@plunk/types';
 import {describe, expect, it} from 'vitest';
 
+import {ALTERNATIVES} from '../../apps/landing/src/content/alternatives.js';
+import {FEATURES, featureHref} from '../../apps/landing/src/content/features.js';
+import {FRAMEWORKS} from '../../apps/landing/src/content/frameworks.js';
+import {hasMarkdownVariant} from '../../apps/landing/src/content/markdown-slugs.js';
+
 const root = path.resolve(__dirname, '../..');
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
 const normalize = (route: string) => route.replace(/\{(\w+)\}/g, ':$1').replace(/\/$/, '');
@@ -56,5 +61,42 @@ describe('API documentation', () => {
     const explained = [...page.matchAll(/^\| `([A-Z_]+)` \|/gm)].map(match => match[1]!);
 
     expect(explained.sort()).toEqual(Object.values(ErrorCode).sort());
+  });
+});
+
+describe('landing site', () => {
+  const directory = 'apps/landing/src/pages';
+  const pages = [
+    ...readdirSync(path.join(root, directory), {recursive: true, encoding: 'utf8'})
+      .filter(file => file.endsWith('.tsx') && !/^(_|404|api\/)|\[/.test(file))
+      .map(file => `/${file.replace(/(^|\/)index\.tsx$|\.tsx$/, '')}`),
+    ...FRAMEWORKS.map(({slug}) => `/send-email/${slug}`),
+    ...ALTERNATIVES.map(({slug}) => `/alternatives/${slug}`),
+  ].sort();
+
+  it('lists every page in llms.txt, marking the ones with a Markdown version', () => {
+    const links = [...read('apps/landing/public/llms.txt').matchAll(/\(https:\/\/www\.useplunk\.com(\/[^)]*)\)/g)]
+      .map(match => match[1]!)
+      .filter(link => link !== '/discord');
+
+    const expected = pages.map(page => (hasMarkdownVariant(page) ? `${page === '/' ? '/index' : page}.md` : page));
+    expect(links.sort()).toEqual(expected.sort());
+  });
+
+  it('links every feature page', () => {
+    expect(FEATURES.map(featureHref).sort()).toEqual(pages.filter(page => page.startsWith('/features/')));
+  });
+
+  it('shows every MCP tool on the MCP page', () => {
+    const tools = readdirSync(path.join(root, 'apps/mcp/src/tools')).flatMap(file =>
+      file.endsWith('.ts') ? [...read(`apps/mcp/src/tools/${file}`).matchAll(/^\s*'plunk_(\w+)',$/gm)].map(match => match[1]!) : [],
+    );
+    const groups = read('apps/landing/src/pages/features/mcp.tsx').split('const READ_TOOLS')[0]!;
+    const shown = [...groups.matchAll(/(?:read|write): \[([^\]]*)\]/g)].flatMap(match =>
+      [...match[1]!.matchAll(/'(\w+)'/g)].map(name => name[1]!),
+    );
+
+    expect(tools.length).toBeGreaterThan(40);
+    expect(shown.sort()).toEqual(tools.sort());
   });
 });

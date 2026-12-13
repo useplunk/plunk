@@ -1,6 +1,7 @@
 import {CHANGELOG, formatDay, groupByMonth} from './changelog';
+import type {MarkdownSlug} from './markdown-slugs';
 
-export const MARKDOWN_PAGES: Record<string, string> = {
+export const MARKDOWN_PAGES: Record<MarkdownSlug, string> = {
   index: `# Plunk — The Open-Source Email Platform
 
 Transactional emails, marketing campaigns, and workflow automation — in one platform.
@@ -254,7 +255,7 @@ Workflows are automated email sequences that trigger based on events in your app
 - **Re-engagement**: Win back inactive contacts automatically
 - **Lifecycle emails**: Upgrades, renewals, cancellations
 
-[Back to features](/features) | [Pricing](/pricing)
+[Home](/index.md) | [Pricing](/pricing)
 `,
 
   'features/segments': `# Dynamic Segments — Plunk
@@ -277,7 +278,7 @@ Segments are dynamic groups of contacts that update automatically as contact dat
 - **Combinable**: AND/OR logic for complex targeting
 - **Unlimited contacts**: No per-segment contact limits
 
-[Back to features](/features) | [Pricing](/pricing)
+[Home](/index.md) | [Pricing](/pricing)
 `,
 
   'features/inbound-email': `# Inbound Email — Plunk
@@ -299,12 +300,12 @@ Inbound email lets your application receive emails sent to your Plunk domain. Wh
 - **Custom addresses**: Route different addresses to different webhooks
 - **Workflow triggers**: Start an automation from any inbound message
 
-[Back to features](/features) | [Pricing](/pricing)
+[Home](/index.md) | [Pricing](/pricing)
 `,
 
   'features/email-editor': `# Email Editor — Plunk
 
-Design beautiful emails with a drag-and-drop builder or write in Markdown.
+Design emails visually or write the HTML yourself, in one editor.
 
 [Get started free](https://next-app.useplunk.com/auth/signup)
 
@@ -312,17 +313,17 @@ Design beautiful emails with a drag-and-drop builder or write in Markdown.
 
 ## What is the email editor?
 
-Plunk's email editor lets you build professional emails without writing HTML. Choose from the visual drag-and-drop builder or write in Markdown — both export to responsive HTML email.
+Plunk's email editor opens every template two ways: as a visual page you type in, or as the HTML behind it. Switch at any time. Markup the visual editor can't show stays in code mode, so your code is never rewritten.
 
 ## Capabilities
 
-- **Drag-and-drop builder**: Compose layouts with blocks and columns
-- **Markdown mode**: Write in plain text, render as rich email
-- **Responsive**: Emails adapt to any screen size automatically
-- **Preview**: See how your email looks on desktop and mobile
-- **Reusable templates**: Save and reuse your designs
+- **Visual and HTML**: Switch any time without losing your markup
+- **Variables**: Pick a contact field from a list, with a fallback for when it is empty
+- **Preview as any contact**: See exactly what one person will receive
+- **Three screen widths**: Check desktop, tablet and mobile before sending
+- **Reusable templates**: The same template backs an API call, a workflow step and a campaign
 
-[Back to features](/features) | [Pricing](/pricing)
+[Home](/index.md) | [Pricing](/pricing)
 `,
 
   'features/smtp': `# SMTP — Plunk
@@ -344,12 +345,12 @@ Plunk provides SMTP credentials so you can send emails from any application or f
 - **Authentication**: Username and password from your Plunk project
 - **Compatible with**: Any language, framework, or tool that supports SMTP
 
-[Back to features](/features) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com)
+[Home](/index.md) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com)
 `,
 
   'features/mcp': `# MCP Server — Plunk
 
-Connect Plunk to Claude, Cursor, and any Model Context Protocol client. Forty-five tools for transactional email, contacts, segments, campaigns, and workflows.
+Connect Plunk to Claude, Cursor, and any Model Context Protocol client. Tools for transactional email, contacts, segments, campaigns, and workflows.
 
 [Get started free](https://next-app.useplunk.com/auth/signup) | [Documentation](https://docs.useplunk.com/mcp-server)
 
@@ -395,7 +396,7 @@ Workflows are created disabled. The agent adds steps (emails, delays, yes/no and
 - **Read-only mode is structural.** With \`PLUNK_READ_ONLY=true\` the mutating tools are never registered, so they cannot be invoked at all.
 - **Account actions are out of reach.** Billing, project deletion, team members and API keys require a dashboard session, so no tool can touch them.
 
-[Back to features](/features) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com/mcp-server)
+[Home](/index.md) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com/mcp-server)
 `,
   changelog: changelogMarkdown(),
 };
@@ -419,5 +420,3 @@ ${months.join('\n\n')}
 [Pricing](/pricing) | [Documentation](https://docs.useplunk.com)
 `;
 }
-
-export {MARKDOWN_SLUGS, hasMarkdownVariant} from './markdown-slugs';
