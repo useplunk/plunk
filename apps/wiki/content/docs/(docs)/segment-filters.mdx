@@ -1,10 +1,10 @@
 ---
 title: Segment filters
-description: How to write filters for dynamic segments, campaign audiences, and workflow conditions
+description: How to write filters for dynamic segments and campaign audiences, and conditions in workflows
 icon: ListFilter
 ---
 
-The same filter format powers three things: **dynamic segments**, **campaign audiences** with `audienceType: "FILTERED"`, and **`CONDITION` steps inside workflows**. Learn it once, use it everywhere.
+The same filter format powers **dynamic segments** and **campaign audiences** with `audienceType: "FILTERED"`. `CONDITION` steps in workflows check one field with the same comparison operators; see [Workflow conditions](#workflow-conditions).
 
 For a conceptual introduction, see the [Segments concept page](/segments).
 
@@ -125,6 +125,22 @@ For `segment.<segmentId>`, where `<segmentId>` is the ID of another segment in y
 | --------------------- | --------------------------------------------------------- |
 | `memberOfSegment`     | Contact is currently in the referenced segment.           |
 | `notMemberOfSegment`  | Contact is not in the referenced segment.                 |
+
+## Workflow conditions
+
+A `CONDITION` step tests one field of the contact in the workflow. Its config is a single check, without groups:
+
+```json
+{ "field": "data.plan", "operator": "equals", "value": "pro" }
+```
+
+| Field                                  | Targets                                        |
+| -------------------------------------- | ---------------------------------------------- |
+| `contact.email`, `contact.subscribed`  | The contact's address and subscription state   |
+| `data.<path>`                          | Custom contact data                            |
+| `event.<path>`                         | Data of the event that started the workflow    |
+
+It takes `equals`, `notEquals`, `contains`, `notContains`, `greaterThan`, `lessThan`, `greaterThanOrEqual`, `lessThanOrEqual`, `exists` and `notExists`. The operators that look at time, events or segment membership only work in segment filters.
 
 ## Quick reference: what to pass with each operator
 

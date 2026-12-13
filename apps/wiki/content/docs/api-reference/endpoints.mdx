@@ -1,12 +1,11 @@
 ---
 title: All endpoints
-description: Every route the Plunk API exposes, grouped by resource
+description: Every route you can call with an API key, grouped by resource
 ---
 
-The pages in this section document the endpoints you call from your own code. This index lists every route, including the ones the dashboard uses, so you can find what exists before reaching for the request details.
+The pages in this section document the endpoints you call most from your own code. This index lists every route that accepts an API key, so you can find what exists before reaching for the request details.
 
-`POST /v1/track` is the only route that takes the public key. Every other route takes a secret key with the right [permission](/api-keys#permissions), except the account routes near the end, which the dashboard calls with a session cookie. Team members and API keys can't be managed with any key.
-
+`POST /v1/track` is the only route that takes the public key. Every other route takes a secret key with the right [permission](/api-keys#permissions). Team members, API keys, billing and project settings are managed in the dashboard, not with a key.
 
 ### Public API
 
@@ -52,6 +51,7 @@ The `/v1/*` endpoints are designed for use from your applications and accept sim
 | PATCH  | `/templates/:id`              | Update a template.                                                                           |
 | DELETE | `/templates/:id`              | Delete a template.                                                                           |
 | POST   | `/templates/:id/duplicate`    | Duplicate a template — returns the new template ID.                                          |
+| POST   | `/templates/bulk-update` | Delete up to 1,000 templates: `{ ids, delete: true }`. |
 | GET    | `/templates/:id/usage`        | List campaigns and workflow steps that reference this template.                              |
 
 ### Campaigns
@@ -61,23 +61,27 @@ The `/v1/*` endpoints are designed for use from your applications and accept sim
 | GET    | `/campaigns`                  | List all campaigns.                                                                          |
 | POST   | `/campaigns`                  | Create a campaign in `DRAFT`. `from` must be on a verified domain.                           |
 | GET    | `/campaigns/:id`              | Get a campaign.                                                                              |
-| PUT    | `/campaigns/:id`              | Update a campaign (replace).                                                                 |
-| DELETE | `/campaigns/:id`              | Delete a campaign. Returns 409 if it has active executions.                                  |
+| PUT    | `/campaigns/:id`              | Update a campaign. Only the fields you send change.                                          |
+| DELETE | `/campaigns/:id`              | Delete a campaign. Only a `DRAFT` can be deleted.                                            |
 | POST   | `/campaigns/:id/duplicate`    | Duplicate a campaign — returns the new campaign in `DRAFT`.                                  |
 | POST   | `/campaigns/:id/send`         | Send (or schedule) the campaign. Pass `scheduledFor` for delayed sends.                      |
-| POST   | `/campaigns/:id/cancel`       | Cancel a `SCHEDULED` or `SENDING` campaign.                                                  |
-| POST   | `/campaigns/:id/test`         | Send a test email to a single address (`{ email: "you@example.com" }`).                      |
+| POST   | `/campaigns/:id/cancel`       | Cancel a `SCHEDULED` or `SENDING` campaign. If nothing was sent yet it returns to `DRAFT`.   |
+| POST   | `/campaigns/:id/test`         | Send a test email to a member of the project (`{ email: "you@example.com" }`).               |
 | GET    | `/campaigns/:id/stats`        | Get current send / open / click / bounce counts.                                             |
+| GET    | `/campaigns/:id/recipients` | List the contacts behind a figure, such as those who bounced. |
+| POST   | `/campaigns/:id/archive` | Hide a campaign from the list. |
+| POST   | `/campaigns/:id/unarchive` | Bring an archived campaign back. |
+| POST   | `/campaigns/bulk-update` | Archive, unarchive or delete up to 1,000 campaigns: `{ ids, archived }` or `{ ids, delete: true }`. |
 
 ### Segments
 
 | Method | Path                          | Description                                                                                  |
 | ------ | ----------------------------- | -------------------------------------------------------------------------------------------- |
 | GET    | `/segments`                   | List all segments (no pagination — small list).                                              |
-| POST   | `/segments`                   | Create a segment. `type: "DYNAMIC"` requires `condition`; `type: "STATIC"` rejects it.       |
+| POST   | `/segments`                   | Create a segment. `type: "DYNAMIC"` requires `condition`; `type: "STATIC"` ignores it.       |
 | GET    | `/segments/:id`               | Get a segment, including cached `memberCount`.                                               |
 | PATCH  | `/segments/:id`               | Update name, description, condition (dynamic only), or `trackMembership`.                    |
-| DELETE | `/segments/:id`               | Delete a segment. Returns 409 if used by an active campaign.                                 |
+| DELETE | `/segments/:id`               | Delete a segment. Returns 409 if a campaign that isn't finished or another segment uses it.  |
 | GET    | `/segments/:id/contacts`      | Page-based list of segment members. `page`, `pageSize` (max 100). Live for dynamic segments. |
 | POST   | `/segments/:id/members`       | Add emails to a **static** segment. Body: `{ emails, createMissing?, subscribed? }`.         |
 | DELETE | `/segments/:id/members`       | Remove emails from a **static** segment. Body: `{ emails }`.                                 |
@@ -96,12 +100,15 @@ Each workflow consists of a **workflow** record, a graph of **steps**, **transit
 | GET    | `/workflows/:id`                                  | Get a workflow with its steps and transitions.                                           |
 | PATCH  | `/workflows/:id`                                  | Update workflow metadata, trigger type / config, `enabled`, `allowReentry`, `throttle`.  |
 | DELETE | `/workflows/:id`                                  | Delete a workflow. Active executions must be cancelled or completed first.               |
+| POST   | `/workflows/:id/duplicate` | Duplicate a workflow. The copy starts disabled. |
+| POST   | `/workflows/bulk-update` | Delete up to 1,000 workflows: `{ ids, delete: true }`. |
 | **Steps** |                                                |                                                                                          |
 | POST   | `/workflows/:id/steps`                            | Add a step (`SEND_EMAIL`, `DELAY`, `WAIT_FOR_EVENT`, `CONDITION`, `WEBHOOK`, `UPDATE_CONTACT`, `EXIT`). |
 | PATCH  | `/workflows/:id/steps/:stepId`                    | Update a step's config.                                                                  |
-| DELETE | `/workflows/:id/steps/:stepId?splice=true`        | Delete a step. Pass `splice=true` to auto-reconnect surrounding transitions.             |
+| DELETE | `/workflows/:id/steps/:stepId`        | Delete a step. Pass `?splice=true` to auto-reconnect surrounding transitions.             |
 | **Transitions** |                                          |                                                                                          |
-| POST   | `/workflows/:id/transitions`                      | Add a transition between two steps. For `CONDITION` steps, include `branch: "yes" \| "no"`. |
+| POST   | `/workflows/:id/transitions`                      | Add a transition between two steps. For `CONDITION` steps, include `condition: { branch: "yes" }`. |
+| POST   | `/workflows/:id/transitions/:transitionId/insert-step` | Insert a step in the middle of a transition. |
 | DELETE | `/workflows/:id/transitions/:transitionId`        | Delete a transition.                                                                     |
 | **Executions** |                                           |                                                                                          |
 | POST   | `/workflows/:id/executions`                       | Manually start an execution for a contact. Optional `context` JSON for per-execution variables. |
@@ -114,7 +121,7 @@ Each workflow consists of a **workflow** record, a graph of **steps**, **transit
 
 | Method | Path                          | Description                                                                                  |
 | ------ | ----------------------------- | -------------------------------------------------------------------------------------------- |
-| POST   | `/events/track`               | Internal alias for `/v1/track`, for dashboard use. Use `/v1/track` from your apps.           |
+| POST   | `/events/track`               | Track an event for a contact ID with a secret key. Use `/v1/track` from your apps.             |
 | GET    | `/events`                     | List recent tracked events for a project.                                                    |
 | GET    | `/events/stats`               | Aggregated event statistics.                                                                 |
 | GET    | `/events/contact/:contactId`  | All events for a single contact.                                                             |
@@ -122,11 +129,20 @@ Each workflow consists of a **workflow** record, a graph of **steps**, **transit
 | GET    | `/events/:eventName/usage`    | Where an event name is referenced (segment filters, workflow triggers, conditions).          |
 | DELETE | `/events/:eventName`          | Delete every event with the given name from the project.                                     |
 
+### Emails
+
+| Method | Path                 | Description                                                         |
+| ------ | -------------------- | ------------------------------------------------------------------- |
+| GET    | `/emails/:id`        | Get one email with its status and delivery times.                   |
+| PATCH  | `/emails/:id`        | Move a scheduled email to another time.                             |
+| POST   | `/emails/:id/cancel` | Cancel an email that hasn't been sent yet.                          |
+
 ### Domains
 
 | Method | Path                          | Description                                                                                  |
 | ------ | ----------------------------- | -------------------------------------------------------------------------------------------- |
 | GET    | `/domains/project/:projectId` | List domains configured for a project (verified and pending).                                |
+| GET    | `/domains/project/:projectId/authentication` | SPF, DKIM and DMARC state of each domain. |
 | POST   | `/domains`                    | Add a domain for verification. Returns the DNS records you need to add.                      |
 | GET    | `/domains/:id/verify`         | Force a verification check now (otherwise checked every 5 minutes in the background).        |
 | DELETE | `/domains/:id`                | Remove a domain.                                                                             |
@@ -140,70 +156,27 @@ Each workflow consists of a **workflow** record, a graph of **steps**, **transit
 | GET    | `/activity/recent-count`      | Recent event count for the dashboard's "live" indicator.                                     |
 | GET    | `/activity/types`             | Distinct activity types in the project.                                                      |
 | GET    | `/activity/upcoming`          | Upcoming scheduled sends and active executions.                                              |
-| GET    | `/analytics/timeseries`       | Email send / open / click time-series.                                                       |
-| GET    | `/analytics/top-campaigns`    | Top-performing campaigns by metric.                                                          |
-| GET    | `/analytics/campaign-stats`   | Campaign-level breakdown.                                                                    |
-| GET    | `/analytics/top-events`       | Most frequent custom event names.                                                            |
+| GET    | `/activity/emails/:id` | One email with the events that followed it. |
+| GET    | `/analytics/overview` | Headline metrics for a period and the one before it. |
+| GET    | `/analytics/timeseries` | Email counts per hour or day. |
+| GET    | `/analytics/deliverability` | Bounces and complaints, and results per recipient domain. |
+| GET    | `/analytics/leaderboard` | Results per campaign, template or workflow. |
+| GET    | `/analytics/links` | Most clicked links. |
+| GET    | `/analytics/heatmap` | First opens and clicks by weekday and hour. |
+| GET    | `/analytics/audience` | Contact totals and growth. |
+| GET    | `/analytics/events` | Most frequent custom events. |
+
+### Project health
+
+| Method | Path                                                                  | Description                                                        |
+| ------ | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| GET    | `/projects/:id/setup-state`                                           | Which onboarding steps are done.                                   |
+| GET    | `/projects/:id/security`                                              | Bounce and complaint rates against the limits.                     |
+| GET    | `/projects/:id/security/deliverability`                               | Contacts and domains behind the bounces.                           |
+| POST   | `/projects/:id/security/deliverability/unsubscribe-repeat-bounces`    | Unsubscribe contacts whose email keeps bouncing.                   |
 
 ### Uploads
 
 | Method | Path             | Description                                                                                          |
 | ------ | ---------------- | ---------------------------------------------------------------------------------------------------- |
 | POST   | `/uploads/image` | Upload an image (multipart) for use inside template bodies. Returns a public URL.                    |
-
-### Authentication & user management
-
-The dashboard authenticates with JWT cookies; these endpoints mostly aren't useful from server-to-server integrations but are documented here for completeness.
-
-| Method | Path                                                       | Description                                                  |
-| ------ | ---------------------------------------------------------- | ------------------------------------------------------------ |
-| POST   | `/auth/login`                                              | Email + password login. Sets a JWT cookie.                   |
-| POST   | `/auth/signup`                                             | Sign up a new user (subject to `DISABLE_SIGNUPS`).           |
-| POST   | `/auth/logout`                                             | Clear the auth cookie.                                       |
-| GET    | `/auth/oauth-config`                                       | Which OAuth providers are configured.                        |
-| POST   | `/auth/verify-email`                                       | Verify an email with a token from an email link.             |
-| POST   | `/auth/request-verification`                               | Resend the verification email.                               |
-| POST   | `/auth/request-password-reset`                             | Send a password reset email.                                 |
-| POST   | `/auth/reset-password`                                     | Reset a password with a token.                               |
-| GET    | `/users/@me`                                               | Get the current user.                                        |
-| GET    | `/users/@me/projects`                                      | List the user's projects.                                    |
-| POST   | `/users/@me/projects`                                      | Create a project.                                            |
-| PATCH  | `/users/@me/projects/:id`                                  | Update project settings.                                     |
-| POST   | `/users/@me/projects/:id/checkout`                         | Create a Stripe Checkout session.                            |
-| POST   | `/users/@me/projects/:id/billing-portal`                   | Open the Stripe billing portal.                              |
-| GET    | `/users/@me/projects/:id/billing-limits`                   | Read per-category billing caps.                              |
-| PUT    | `/users/@me/projects/:id/billing-limits`                   | Update per-category billing caps.                            |
-| GET    | `/users/@me/projects/:id/billing-consumption`              | Current period consumption for the project.                  |
-| GET    | `/users/@me/projects/:id/billing-invoices`                 | Stripe invoices for the project.                             |
-| GET    | `/users/@me/projects/:id/security`                         | Security info — bounce/complaint rates, recent suspensions.  |
-| POST   | `/users/@me/projects/:id/reset`                            | Wipe project data (irreversible).                            |
-| DELETE | `/users/@me/projects/:id`                                  | Delete the project entirely.                                 |
-| GET    | `/projects/:id/setup-state`                                | Onboarding setup state.                                      |
-| GET    | `/projects/:id/security`                                   | Security state for a single project.                         |
-| GET    | `/projects/:id/members`                                    | Project team members.                                        |
-| POST   | `/projects/:id/members`                                    | Invite a team member.                                        |
-| PATCH  | `/projects/:id/members/:userId`                            | Change a member's role.                                      |
-| DELETE | `/projects/:id/members/:userId`                            | Remove a member.                                             |
-| GET    | `/projects/:id/api-keys`                                   | List secret keys. `status=active` (default) or `revoked`. Never returns a key. |
-| POST   | `/projects/:id/api-keys`                                   | Create a secret key. The response holds the key, once.       |
-| PATCH  | `/projects/:id/api-keys/:keyId`                            | Change a key's name, access or domains.                      |
-| POST   | `/projects/:id/api-keys/:keyId/roll`                       | Replace a key. Body: `{ oldKeyExpiresIn: "now" \| "1h" \| "24h" \| "7d" }`. |
-| POST   | `/projects/:id/api-keys/:keyId/revoke`                     | Revoke a key now. Body: `{ reason? }`.                       |
-| POST   | `/projects/:id/public-key/roll`                            | Replace the public key now.                                  |
-| POST   | `/users/@me/step-up`                                       | Answer a two-factor code before a key or team change. Valid for 5 minutes. |
-
-### Configuration
-
-| Method | Path       | Description                                                                                              |
-| ------ | ---------- | -------------------------------------------------------------------------------------------------------- |
-| GET    | `/config`  | Public, no-auth feature flags — which integrations are enabled (OAuth providers, billing, S3, SMTP, …).  |
-
-### Internal webhook endpoints
-
-These endpoints receive events from the underlying email and billing infrastructure. You don't call them from your applications — they're listed for completeness for self-hosters.
-
-| Method | Path                          |
-| ------ | ----------------------------- |
-| POST   | `/webhooks/sns`               |
-| POST   | `/webhooks/incoming/stripe`   |
-

@@ -53,7 +53,7 @@ The `from` address must be on a domain you've verified for sending. Creating or 
 | `SCHEDULED` | Scheduled for a future time via `scheduledFor`. Cancellable.                  |
 | `SENDING`   | Send is in progress — the queue is processing recipients.                     |
 | `SENT`      | Send is complete. Stats are final.                                            |
-| `CANCELLED` | Cancelled before completion. Terminal state from `DRAFT`, `SCHEDULED`, or `SENDING`. |
+| `CANCELLED` | Cancelled after some email had already gone out. Final.                       |
 
 Once a campaign is `SENT` or `CANCELLED` it can't be edited or resent — duplicate it instead with `POST /campaigns/:id/duplicate` to create an editable copy.
 
@@ -61,7 +61,7 @@ Once a campaign is `SENT` or `CANCELLED` it can't be edited or resent — duplic
 
 Trigger a send with `POST /campaigns/:id/send`. The campaign is queued and sent in the background; depending on the audience size, this can take seconds for small lists to longer for very large ones. You can monitor progress on the campaign detail page in the dashboard.
 
-To cancel a `SCHEDULED` or `SENDING` campaign, call `POST /campaigns/:id/cancel`. Cancellation stops further sending but cannot recall emails that have already been handed off to the recipient's mail server.
+To cancel a `SCHEDULED` or `SENDING` campaign, call `POST /campaigns/:id/cancel`. If no email has gone out yet, the campaign returns to `DRAFT` and you can edit and send it again. When emails were already queued, that takes a moment: the response then has `revertPending: true` and the campaign reads `CANCELLED` until they are cleared. If some email did go out, the rest is stopped and the campaign stays `CANCELLED`.
 
 ## Stats
 
@@ -87,7 +87,7 @@ Complaint rate deserves attention out of proportion to its size: mailbox provide
 
 ## Test sends
 
-Send a single test email with `POST /campaigns/:id/test`. Body: `{ email: "you@example.com" }` — a single address, not an array. Test sends use the same template variable resolution as the real send but always send to the address you specify, so they're useful for previewing personalisation against your own contact data.
+Send a single test email with `POST /campaigns/:id/test`. Body: `{ email: "you@example.com" }` — a single address, not an array, and it must belong to a member of the project. Variables are not filled in: a test shows `{{firstName}}` as written. To see a campaign with a contact's data, use the preview in the dashboard's editor.
 
 ## Duplicating
 
