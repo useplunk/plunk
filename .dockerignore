@@ -18,9 +18,9 @@ node_modules
 **/build
 **/out
 
-# Development
-.env
-.env*.local
+# Development: every app keeps its own .env, and Next.js copies an app's .env into its standalone output
+**/.env
+**/.env*.local
 *.log
 npm-debug.log*
 pnpm-debug.log*
