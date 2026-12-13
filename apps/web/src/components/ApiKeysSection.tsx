@@ -1,6 +1,6 @@
 import {API_KEY_RESOURCES, apiKeyActionBlocker, apiKeyState, matchApiKeyTemplate, MAX_ACTIVE_API_KEYS} from '@plunk/shared';
 import type {ApiKeyPermissions} from '@plunk/shared';
-import type {ApiKeyList, ApiKeyMetadata, ProjectRecord} from '@plunk/types';
+import type {ApiKeyMetadata, ProjectRecord} from '@plunk/types';
 import {
   Badge,
   Button,
@@ -41,9 +41,9 @@ import type {LucideIcon} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
-import useSWR from 'swr';
 
 import {formatDate, formatDateTime, formatRelativeTime} from '../lib/format';
+import {useApiKeys} from '../lib/hooks/useApiKeys';
 import {useCopy} from '../lib/hooks/useCopy';
 import {usePersistentState} from '../lib/hooks/usePersistentState';
 import {errorText, network} from '../lib/network';
@@ -470,10 +470,8 @@ export function ApiKeysSection({
   onProjectChange: (project: ProjectRecord) => void;
 }) {
   const [view, setView] = useState<View>('active');
-  const {data, mutate, isLoading} = useSWR<{data: ApiKeyList}>(`/projects/${project.id}/api-keys?status=active`);
-  const {data: revokedData, mutate: mutateRevoked} = useSWR<{data: ApiKeyList}>(
-    view === 'revoked' ? `/projects/${project.id}/api-keys?status=revoked` : null,
-  );
+  const {keys: activeKeys, counts, mutate, isLoading} = useApiKeys(project.id);
+  const {keys: revokedKeys, mutate: mutateRevoked} = useApiKeys(project.id, view === 'revoked' ? 'revoked' : undefined);
 
   const [expanded, setExpanded] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -501,9 +499,7 @@ export function ApiKeysSection({
     void mutateRevoked();
   };
 
-  const activeKeys = data?.data.keys ?? [];
-  const counts = data?.data.counts;
-  const keys = view === 'active' ? activeKeys : (revokedData?.data.keys ?? []);
+  const keys = view === 'active' ? activeKeys : revokedKeys;
   const byId = new Map(activeKeys.map(key => [key.id, key]));
   const hasLegacy = activeKeys.some(key => key.format === 'LEGACY');
   const atLimit = (counts?.active ?? 0) >= MAX_ACTIVE_API_KEYS;
@@ -576,7 +572,7 @@ export function ApiKeysSection({
           </div>
         )}
 
-        {isLoading && !data ? (
+        {isLoading && !counts ? (
           <p className="rounded-lg border border-neutral-200 px-4 py-6 text-sm text-neutral-500">Loading keys…</p>
         ) : keys.length === 0 ? (
           <EmptyState

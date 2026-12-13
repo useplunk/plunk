@@ -1,11 +1,11 @@
-import type {ApiKeyList, ProjectRecord} from '@plunk/types';
+import type {ProjectWithRole} from '@plunk/types';
 import {Button, Card, CardContent, CardDescription, CardHeader, CardTitle} from '@plunk/ui';
 import {Plus} from 'lucide-react';
 import Link from 'next/link';
 import {useState} from 'react';
-import useSWR from 'swr';
 
-import {useCanManageApiKeys} from '../lib/hooks/useProject';
+import {useApiKeys} from '../lib/hooks/useApiKeys';
+import {canManageProject} from '../lib/hooks/useProject';
 
 import {ApiKeyDisplay} from './ApiKeyDisplay';
 import {ApiKeyFormDialog, maskedKey} from './ApiKeyDialogs';
@@ -17,12 +17,10 @@ const SHOWN = 3;
  * The home page's API keys band: the public key to copy, and the secret keys by count, since their
  * values are only shown once. Without any secret key, admins can create one right here.
  */
-export function ApiKeysSummary({project}: {project: ProjectRecord}) {
-  const {data, mutate} = useSWR<{data: ApiKeyList}>(`/projects/${project.id}/api-keys?status=active`);
-  const canManage = useCanManageApiKeys(project.id);
+export function ApiKeysSummary({project}: {project: ProjectWithRole}) {
+  const {keys, counts, mutate} = useApiKeys(project.id);
+  const canManage = canManageProject(project);
   const [creating, setCreating] = useState(false);
-
-  const keys = data?.data.keys ?? [];
 
   return (
     <Card>
@@ -46,7 +44,7 @@ export function ApiKeysSummary({project}: {project: ProjectRecord}) {
           />
           <div>
             <p className="mb-2 block text-sm font-medium text-neutral-700">Secret keys</p>
-            {!data ? (
+            {!counts ? (
               <div className="h-9 rounded-lg border border-neutral-200 bg-neutral-50" />
             ) : keys.length > 0 ? (
               <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">

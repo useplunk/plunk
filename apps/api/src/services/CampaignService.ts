@@ -7,6 +7,7 @@ import type {
   CampaignListResponse,
   CampaignRecipient,
   CampaignRecipientType,
+  CampaignStats,
   CreateCampaignData,
   CursorPaginatedResponse,
   FilterCondition,
@@ -1292,7 +1293,7 @@ export class CampaignService {
    *
    * `this.get` has already fetched the row, so the stats cost no further queries.
    */
-  public static async getStats(projectId: string, campaignId: string) {
+  public static async getStats(projectId: string, campaignId: string): Promise<CampaignStats> {
     const campaign = await this.get(projectId, campaignId);
 
     const {

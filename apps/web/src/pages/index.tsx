@@ -261,7 +261,7 @@ function CompactActivityRow({activity, ref}: {activity: Activity; ref?: Ref<HTML
 
 export default function Index() {
   const {activeProject} = useActiveProject();
-  const {totalContacts, totalEmailsSent, totalCampaigns, openRate, isLoading} = useDashboardStats();
+  const {totalContacts, totalEmailsSent, openRate, isLoading} = useDashboardStats();
   const {setupState, isLoading: isLoadingSetupState} = useProjectSetupState(activeProject?.id);
   const {securityMetrics} = useProjectSecurity(activeProject?.id);
   const {data: config} = useConfig();
@@ -289,11 +289,11 @@ export default function Index() {
   });
 
   const emailsTrend = useMemo(
-    () => computeTrend(totalEmailsSent, previousStats?.totalEmailsSent ?? 0),
+    () => computeTrend(totalEmailsSent ?? 0, previousStats?.totalEmailsSent ?? 0),
     [totalEmailsSent, previousStats?.totalEmailsSent],
   );
   const openRateTrend = useMemo(
-    () => computeTrend(openRate, previousStats?.openRate ?? 0),
+    () => computeTrend(openRate ?? 0, previousStats?.openRate ?? 0),
     [openRate, previousStats?.openRate],
   );
 
@@ -320,6 +320,9 @@ export default function Index() {
   const projectName = activeProject?.name;
   const subtitle = useMemo(() => {
     if (isLoading) return 'Catching up on the last 30 days.';
+    if (totalEmailsSent === undefined || totalContacts === undefined || openRate === undefined) {
+      return 'Couldn’t load the last 30 days. Refresh to try again.';
+    }
     if (totalEmailsSent === 0) {
       if (totalContacts === 0) return `${projectName ?? 'Your project'} is fresh. Time to send the first email.`;
       return `${pluralize(totalContacts, 'contact')} ready. Time to send something.`;
@@ -337,16 +340,12 @@ export default function Index() {
     const w = window as unknown as {__plunkHi?: boolean};
     if (w.__plunkHi) return;
     w.__plunkHi = true;
-    // eslint-disable-next-line no-console
     console.log(
       '%cPlunk%c  Built for developers who care about email.\nFound a rough edge? support@useplunk.com',
       'font: 600 14px ui-sans-serif, system-ui; color: #0a0a0a; background: #f5f5f5; padding: 2px 8px; border-radius: 4px;',
       'color: #525252; font: 12px ui-sans-serif, system-ui;',
     );
   }, []);
-
-  // totalCampaigns is unused: the Deliverability card below takes its slot
-  void totalCampaigns;
 
   const stats = [
     {
@@ -439,12 +438,14 @@ export default function Index() {
                       <CardTitle className="text-2xl tabular-nums">
                         {isLoading ? (
                           <Skeleton className="h-7 w-16" />
+                        ) : stat.value === undefined ? (
+                          <span className="text-neutral-400">—</span>
                         ) : (
                           <AnimatedNumber value={stat.value} format={stat.format} />
                         )}
                       </CardTitle>
-                      {isEmails && !isLoading && previousStats && <TrendChip trend={emailsTrend} />}
-                      {isOpenRate && !isLoading && previousStats && <TrendChip trend={openRateTrend} />}
+                      {isEmails && totalEmailsSent !== undefined && previousStats && <TrendChip trend={emailsTrend} />}
+                      {isOpenRate && openRate !== undefined && previousStats && <TrendChip trend={openRateTrend} />}
                     </CardHeader>
                   </Card>
                 </motion.div>

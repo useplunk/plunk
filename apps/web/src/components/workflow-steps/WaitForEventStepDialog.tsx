@@ -1,8 +1,8 @@
 import {Command, CommandGroup, CommandItem, CommandList, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@plunk/ui';
 import {useState} from 'react';
 import {toast} from 'sonner';
-import useSWR from 'swr';
 
+import {useEventNames} from '../../lib/hooks/useEventNames';
 import {type EditStepDialogProps, getStepConfig, StepDialogShell, useStepUpdate} from './shared';
 
 type TimeUnit = 'minutes' | 'hours' | 'days';
@@ -50,9 +50,7 @@ export function WaitForEventStepDialog({step, workflowId, open, onOpenChange, on
   const [timeoutAmount, setTimeoutAmount] = useState(initialTimeout.amount);
   const [timeoutUnit, setTimeoutUnit] = useState<TimeUnit>(initialUnit);
 
-  const {data: eventNamesData} = useSWR<{eventNames: string[]}>(open ? '/events/names' : null, {
-    revalidateOnFocus: false,
-  });
+  const {eventNames} = useEventNames({enabled: open});
 
   const {update, isSubmitting} = useStepUpdate(workflowId, step.id);
 
@@ -83,10 +81,10 @@ export function WaitForEventStepDialog({step, workflowId, open, onOpenChange, on
     }
   };
 
-  const filteredEventNames = eventNamesData?.eventNames?.filter(
+  const filteredEventNames = eventNames.filter(
     n => !eventName || n.toLowerCase().includes(eventName.toLowerCase()),
   );
-  const showCustomEntry = eventName.trim() && !eventNamesData?.eventNames?.some(n => n === eventName.trim());
+  const showCustomEntry = eventName.trim() && !eventNames.some(n => n === eventName.trim());
 
   return (
     <StepDialogShell
@@ -119,7 +117,7 @@ export function WaitForEventStepDialog({step, workflowId, open, onOpenChange, on
               className="mt-1.5"
               autoComplete="off"
             />
-            {eventPopoverOpen && ((eventNamesData?.eventNames?.length ?? 0) > 0 || eventName.trim()) && (
+            {eventPopoverOpen && (eventNames.length > 0 || eventName.trim()) && (
               <div className="absolute z-50 w-full mt-1 rounded-md border border-neutral-200 bg-white shadow-md">
                 <Command>
                   <CommandList>

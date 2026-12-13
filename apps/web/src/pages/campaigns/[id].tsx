@@ -30,8 +30,8 @@ import {
   Skeleton,
   StickySaveBar,
 } from '@plunk/ui';
-import type {Campaign, Segment} from '@plunk/db';
-import type {CampaignRecipientType} from '@plunk/types';
+import type {Campaign} from '@plunk/db';
+import type {CampaignRecipientType, CampaignStats} from '@plunk/types';
 import {CampaignAudienceType, CampaignStatus, TemplateType} from '@plunk/db';
 import {CampaignSchemas, detectUnsubscribeSignal} from '@plunk/shared';
 import {AnimatedNumber} from '../../components/AnimatedNumber';
@@ -40,6 +40,8 @@ import {DashboardLayout} from '../../components/DashboardLayout';
 import {EmailSettings} from '../../components/EmailSettings';
 import {EmailEditor} from '../../components/EmailEditor';
 import {formatCount, formatFullDateTime, formatPercent, formatUTCDateTime, pluralize} from '../../lib/format';
+import {useProjectMembers} from '../../lib/hooks/useProjectMembers';
+import {useSegments} from '../../lib/hooks/useSegments';
 import {errorText, network} from '../../lib/network';
 import {getUserTimezone, schedulePresets} from '../../lib/dateUtils';
 import {useChangeTracking} from '../../lib/hooks/useChangeTracking';
@@ -68,23 +70,6 @@ import {toast} from 'sonner';
 import useSWR from 'swr';
 import {NextSeo} from 'next-seo';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
-
-interface CampaignStats {
-  totalRecipients: number;
-  sentCount: number;
-  deliveredCount: number;
-  openedCount: number;
-  clickedCount: number;
-  bouncedCount: number;
-  complainedCount: number;
-  unsubscribedCount: number;
-  openRate: number;
-  clickRate: number;
-  bounceRate: number;
-  deliveryRate: number;
-  complaintRate: number;
-  unsubscribeRate: number;
-}
 
 interface SupportingFigure {
   label: string;
@@ -203,15 +188,10 @@ export default function CampaignDetailsPage() {
   );
 
   // Fetch segments for audience selection
-  const {data: segments} = useSWR<Segment[]>('/segments', {
-    revalidateOnFocus: false,
-  });
+  const {data: segments} = useSegments();
 
   // Fetch project members for test email
-  const {data: projectMembers} = useSWR<{data: Array<{userId: string; email: string; role: string}>}>(
-    id && campaign?.data.projectId ? `/projects/${campaign.data.projectId}/members` : null,
-    {revalidateOnFocus: false},
-  );
+  const {members} = useProjectMembers(campaign?.data.projectId);
 
   const [editedCampaign, setEditedCampaign] = useState<Partial<Campaign>>({});
   const [scheduledDateTime, setScheduledDateTime] = useState('');
@@ -889,7 +869,7 @@ export default function CampaignDetailsPage() {
                     <SelectValue placeholder="Choose a teammate" />
                   </SelectTrigger>
                   <SelectContent>
-                    {projectMembers?.data.map(member => (
+                    {members.map(member => (
                       <SelectItem key={member.userId} value={member.email}>
                         {member.email}
                       </SelectItem>

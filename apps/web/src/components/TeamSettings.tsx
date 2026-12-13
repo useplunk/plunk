@@ -1,5 +1,5 @@
+import type {MemberWithEmail} from '@plunk/types';
 import {useState} from 'react';
-import useSWR from 'swr';
 import {
   Badge,
   Button,
@@ -40,20 +40,15 @@ import {MoreVertical, Trash2, UserMinus, UserPlus} from 'lucide-react';
 import {useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {z} from 'zod';
+import {useProjectMembers} from '../lib/hooks/useProjectMembers';
 import {errorText, network} from '../lib/network';
 import {AccountDialogShell, accountDialogClass} from './AccountSection';
 import {StatusMessage} from './StatusMessage';
 import {isStepUpCancelled, useStepUp} from './StepUpDialog';
 
-interface Member {
-  userId: string;
-  email: string;
-  role: 'OWNER' | 'ADMIN' | 'MEMBER';
-}
-
 interface TeamSettingsProps {
   projectId: string;
-  currentUserRole: 'OWNER' | 'ADMIN' | 'MEMBER';
+  canManage: boolean;
   currentUserId: string;
 }
 
@@ -72,9 +67,9 @@ const ROLE_CHOICES = [
   },
 ] as const;
 
-export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSettingsProps) {
+export function TeamSettings({projectId, canManage, currentUserId}: TeamSettingsProps) {
   const [showAddDialog, setShowAddDialog] = useState(false);
-  const [memberToRemove, setMemberToRemove] = useState<Member | null>(null);
+  const [memberToRemove, setMemberToRemove] = useState<MemberWithEmail | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Kept apart from the page message so an add failure shows in the dialog, not behind it.
@@ -83,13 +78,7 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
   const {run, prompt, prompting} = useStepUp();
   const [success, setSuccess] = useState<string | null>(null);
 
-  const {data, mutate, isLoading} = useSWR<{success: boolean; data: Member[]}>(
-    projectId ? `/projects/${projectId}/members` : null,
-    {revalidateOnFocus: false},
-  );
-
-  const members = data?.data || [];
-  const canManageMembers = currentUserRole === 'OWNER' || currentUserRole === 'ADMIN';
+  const {members, mutate, isLoading} = useProjectMembers(projectId);
 
   const form = useForm<AddMemberForm>({
     resolver: zodResolver(MembershipSchemas.addMember),
@@ -140,11 +129,7 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
       setTimeout(() => setSuccess(null), 3000);
     } catch (err: unknown) {
       if (isStepUpCancelled(err)) return;
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Couldn’t remove that member. Try again.');
-      }
+      setError(errorText(err, 'Couldn’t remove that member. Try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -166,15 +151,11 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
       setTimeout(() => setSuccess(null), 3000);
     } catch (err: unknown) {
       if (isStepUpCancelled(err)) return;
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Couldn’t change that role. Try again.');
-      }
+      setError(errorText(err, 'Couldn’t change that role. Try again.'));
     }
   };
 
-  const getRoleBadgeVariant = (role: Member['role']) => {
+  const getRoleBadgeVariant = (role: MemberWithEmail['role']) => {
     switch (role) {
       case 'OWNER':
         return 'default';
@@ -197,7 +178,7 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
             <div>
               <CardTitle>Team members</CardTitle>
             </div>
-            {canManageMembers && (
+            {canManage && (
               <Button
                 onClick={() => {
                   setAddError(null);
@@ -231,7 +212,7 @@ export function TeamSettings({projectId, currentUserRole, currentUserId}: TeamSe
                 {members.map(member => {
                   const isCurrentUser = member.userId === currentUserId;
                   const isOwner = member.role === 'OWNER';
-                  const canModify = canManageMembers && !isOwner && !isCurrentUser;
+                  const canModify = canManage && !isOwner && !isCurrentUser;
 
                   return (
                     <TableRow key={member.userId}>

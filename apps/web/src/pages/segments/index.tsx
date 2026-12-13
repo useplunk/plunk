@@ -33,6 +33,7 @@ import {
   type DataTableView,
 } from '../../components/data-table';
 import {formatCount, formatRelativeTime} from '../../lib/format';
+import {useSegments} from '../../lib/hooks/useSegments';
 import {errorText, network} from '../../lib/network';
 import {useColumnVisibility} from '../../lib/hooks/useColumnVisibility';
 import {usePersistentState} from '../../lib/hooks/usePersistentState';
@@ -41,7 +42,6 @@ import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import {useMemo, useState} from 'react';
 import {toast} from 'sonner';
-import useSWR from 'swr';
 
 type TypeFilter = 'ALL' | 'DYNAMIC' | 'STATIC';
 
@@ -82,7 +82,7 @@ function StaticRules() {
 }
 
 export default function SegmentsPage() {
-  const {data: segments, mutate, isLoading} = useSWR<Segment[]>('/segments', {revalidateOnFocus: false});
+  const {data: segments, mutate, isLoading} = useSegments();
 
   const [segmentToDelete, setSegmentToDelete] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState('');

@@ -17,12 +17,12 @@ import {
   TableRow,
   IconSpinner,
 } from '@plunk/ui';
-import type {ContactFieldsResponse} from '@plunk/types';
 import {Database, Trash2, Zap} from 'lucide-react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
-import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {formatCount} from '../lib/format';
+import {useContactFields} from '../lib/hooks/useContacts';
+import {useEventNames} from '../lib/hooks/useEventNames';
 import {errorText, network} from '../lib/network';
 
 interface FieldUsage {
@@ -41,19 +41,13 @@ interface EventUsage {
 }
 
 export function DataManagementSettings() {
-  const {activeProject} = useActiveProject();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedField, setSelectedField] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const {data: fieldsData, mutate: mutateFields} = useSWR<ContactFieldsResponse>(
-    activeProject?.id ? `/contacts/fields` : null,
-  );
-
-  const {data: eventsData, mutate: mutateEvents} = useSWR<{eventNames: string[]}>(
-    activeProject?.id ? `/events/names` : null,
-  );
+  const {fieldDetails, mutate: mutateFields} = useContactFields();
+  const {eventNames, mutate: mutateEvents} = useEventNames();
 
   const {data: fieldUsage} = useSWR<FieldUsage>(
     selectedField ? `/contacts/fields/${encodeURIComponent(selectedField)}/usage` : null,
@@ -64,13 +58,12 @@ export function DataManagementSettings() {
   );
 
   // Filter out standard fields and only show custom data fields
-  const customFields = fieldsData?.fields.filter(f => f.field.startsWith('data.')) || [];
+  const customFields = fieldDetails.filter(f => f.field.startsWith('data.'));
 
   // Filter out system events
-  const customEvents =
-    eventsData?.eventNames.filter(
+  const customEvents = eventNames.filter(
       name => !name.startsWith('email.') && !name.startsWith('segment.') && !name.startsWith('contact.'),
-    ) || [];
+    );
 
   const handleDeleteField = async () => {
     if (!selectedField || !fieldUsage?.canDelete) return;

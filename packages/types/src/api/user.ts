@@ -31,6 +31,15 @@ export type ProjectRecord = Project;
  */
 export type ProjectWithRole = ProjectRecord & {role: Role};
 
+/** GET /projects/:id/setup-state: how far a project has come, for the onboarding steps. */
+export interface ProjectSetupState {
+  hasSubscription: boolean;
+  hasVerifiedDomain: boolean;
+  contactCount: number;
+  lastCampaignSentAt: string | null;
+  hasEnabledWorkflow: boolean;
+}
+
 /**
  * The current user's two-factor setup, as returned by GET /users/@me/mfa.
  */

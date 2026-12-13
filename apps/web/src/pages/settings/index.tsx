@@ -52,7 +52,7 @@ import {BillingSettings} from '../../components/BillingSettings';
 import {SecuritySettings} from '../../components/SecuritySettings';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 import {errorText, network} from '../../lib/network';
-import {useProjects} from '../../lib/hooks/useProject';
+import {canManageProject, useProjects} from '../../lib/hooks/useProject';
 import {useConfig} from '../../lib/hooks/useConfig';
 import {useUser} from '../../lib/hooks/useUser';
 import {useProjectSecurity} from '../../lib/hooks/useProjectSecurity';
@@ -94,7 +94,7 @@ const buildTabs = (options: {billingEnabled: boolean; smtpEnabled: boolean}): Ta
 
 export default function Settings() {
   const router = useRouter();
-  const {activeProject, updateActiveProject} = useActiveProject();
+  const {activeProject, updateProject} = useActiveProject();
   const {mutate: projectsMutate} = useProjects();
   const {data: config} = useConfig();
   const {data: user} = useUser();
@@ -104,14 +104,6 @@ export default function Settings() {
   type SettingsDialog = {type: 'none'} | {type: 'delete'} | {type: 'reset'};
   const [dialog, setDialog] = useState<SettingsDialog>({type: 'none'});
   const [isLoadingBilling, setIsLoadingBilling] = useState(false);
-
-  const {data: membershipData} = useSWR<{
-    success: boolean;
-    data: Array<{userId: string; email: string; role: 'OWNER' | 'ADMIN' | 'MEMBER'}>;
-  }>(activeProject?.id ? `/projects/${activeProject.id}/members` : null, {revalidateOnFocus: false});
-
-  const currentUserMembership = membershipData?.data.find(m => m.userId === user?.id);
-  const currentUserRole = currentUserMembership?.role || 'MEMBER';
 
   const {securityMetrics, isLoading: isLoadingSecurityMetrics} = useProjectSecurity(activeProject?.id);
 
@@ -204,10 +196,7 @@ export default function Settings() {
         values,
       );
 
-      // Update the active project in context without invalidating the full SWR cache
-      updateActiveProject(updatedProject);
-
-      await projectsMutate();
+      updateProject(updatedProject);
 
       setSuccessMessage('Project settings updated');
 
@@ -465,11 +454,8 @@ export default function Settings() {
 
               <ApiKeysSection
                 project={activeProject}
-                canManage={currentUserRole === 'OWNER' || currentUserRole === 'ADMIN'}
-                onProjectChange={project => {
-                  updateActiveProject(project);
-                  void projectsMutate();
-                }}
+                canManage={canManageProject(activeProject)}
+                onProjectChange={updateProject}
               />
 
               <section className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
@@ -528,7 +514,7 @@ export default function Settings() {
             <TabsContent value="team">
               <TeamSettings
                 projectId={activeProject.id}
-                currentUserRole={currentUserRole}
+                canManage={canManageProject(activeProject)}
                 currentUserId={user?.id || ''}
               />
             </TabsContent>

@@ -17,7 +17,7 @@ import {
 } from '@plunk/ui';
 import type {Contact} from '@plunk/db';
 import {ContactSchemas} from '@plunk/shared';
-import type {BulkContactActionSelector, ContactSubscriptionStatus, CursorPaginatedResponse} from '@plunk/types';
+import type {BulkContactActionResult, BulkContactActionSelector, ContactImportResult, ContactSubscriptionStatus, CursorPaginatedResponse} from '@plunk/types';
 import {
   getCoreRowModel,
   useReactTable,
@@ -847,22 +847,13 @@ interface ImportContactsDialogProps {
   onSuccess: () => void;
 }
 
-interface ImportResult {
-  totalRows: number;
-  successCount: number;
-  createdCount: number;
-  updatedCount: number;
-  failureCount: number;
-  errors: Array<{row: number; email: string; error: string}>;
-}
-
 function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDialogProps) {
   const [file, setFile] = useState<File | null>(null);
   const [, setJobId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState<'idle' | 'uploading' | 'processing' | 'completed' | 'failed'>('idle');
-  const [result, setResult] = useState<ImportResult | null>(null);
+  const [result, setResult] = useState<ContactImportResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -924,7 +915,7 @@ function ImportContactsDialog({open, onOpenChange, onSuccess}: ImportContactsDia
         id: string;
         state: string;
         progress: number;
-        result: ImportResult | null;
+        result: ContactImportResult | null;
         failedReason?: string;
       }>('GET', `/contacts/import/${jobId}`);
 
@@ -1158,24 +1149,12 @@ interface BulkActionsDialogProps {
   onSuccess: () => void;
 }
 
-interface BulkActionResult {
-  operation: 'subscribe' | 'unsubscribe' | 'delete';
-  totalRequested: number;
-  /** Contacts whose state was actually changed by this run. */
-  successCount: number;
-  /** Subscribe/unsubscribe only: contacts that were already in the target state. */
-  unchangedCount: number;
-  /** Contacts that errored or weren't found. */
-  failureCount: number;
-  errors: Array<{contactId: string; email: string; error: string}>;
-}
-
 function BulkActionsDialog({open, onOpenChange, operation, selector, targetCount, onSuccess}: BulkActionsDialogProps) {
   const [, setJobId] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState<'idle' | 'processing' | 'completed' | 'failed'>('idle');
-  const [result, setResult] = useState<BulkActionResult | null>(null);
+  const [result, setResult] = useState<BulkContactActionResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const [showCloseConfirmDialog, setShowCloseConfirmDialog] = useState(false);
@@ -1203,7 +1182,7 @@ function BulkActionsDialog({open, onOpenChange, operation, selector, targetCount
         id: string;
         state: string;
         progress: number;
-        result: BulkActionResult | null;
+        result: BulkContactActionResult | null;
         failedReason?: string;
       }>('GET', `/contacts/bulk/${jobId}`);
 
@@ -1511,7 +1490,7 @@ function getOperationCopy(operation: 'subscribe' | 'unsubscribe' | 'delete' | nu
   }
 }
 
-function buildToastSummary(result: BulkActionResult): string {
+function buildToastSummary(result: BulkContactActionResult): string {
   const copy = getOperationCopy(result.operation);
   const parts: string[] = [];
   if (result.successCount > 0) parts.push(`${formatCount(result.successCount)} ${copy.changedVerb}`);
@@ -1523,7 +1502,7 @@ function buildToastSummary(result: BulkActionResult): string {
   return parts.join(' · ');
 }
 
-function BulkResultSummary({result}: {result: BulkActionResult}) {
+function BulkResultSummary({result}: {result: BulkContactActionResult}) {
   const copy = getOperationCopy(result.operation);
   const {successCount, unchangedCount, failureCount} = result;
   const noChanges = successCount === 0 && failureCount === 0 && unchangedCount > 0;

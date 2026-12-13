@@ -67,3 +67,21 @@ export interface CampaignRecipient {
   /** ISO 8601. The bounce, complaint or opt-out timestamp, whichever list this is. */
   occurredAt: string;
 }
+
+/** GET /campaigns/:id/stats. Every rate is a percentage (0-100) of the emails sent. */
+export interface CampaignStats {
+  totalRecipients: number;
+  sentCount: number;
+  deliveredCount: number;
+  openedCount: number;
+  clickedCount: number;
+  bouncedCount: number;
+  complainedCount: number;
+  unsubscribedCount: number;
+  openRate: number;
+  clickRate: number;
+  bounceRate: number;
+  deliveryRate: number;
+  complaintRate: number;
+  unsubscribeRate: number;
+}

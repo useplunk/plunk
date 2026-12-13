@@ -2,6 +2,7 @@ export * from './activity.js';
 export * from './analytics.js';
 export * from './billing.js';
 export * from './campaign.js';
+export * from './config.js';
 export * from './contact.js';
 export * from './domain.js';
 export * from './email.js';

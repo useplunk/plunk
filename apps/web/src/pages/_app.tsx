@@ -9,7 +9,7 @@ import {SWRConfig} from 'swr';
 import {DefaultSeo} from 'next-seo';
 import {NuqsAdapter} from 'nuqs/adapters/next/pages';
 import {TooltipProvider} from '@plunk/ui';
-import {ActiveProjectProvider} from '../lib/contexts/ActiveProjectProvider';
+import {ActiveProjectProvider, useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {AppLoader} from '../components/AppLoader';
 import {CommandPalette} from '../components/CommandPalette';
 import {useProjects} from '../lib/hooks/useProject';
@@ -138,6 +138,7 @@ export default function WithProviders(props: AppProps) {
 
 function Root(props: AppProps) {
   const isPublicRoute = useIsPublicRoute();
+  const {activeProject} = useActiveProject();
 
   useTrackRecentPages();
 
@@ -152,7 +153,8 @@ function Root(props: AppProps) {
           ) : (
             <ProjectGuard>
               <CommandPalette />
-              <App {...props} />
+              {/* Pages hold state of the project they opened with: selections, drafts, filters. */}
+              <App key={activeProject?.id} {...props} />
             </ProjectGuard>
           )}
         </AuthGuard>

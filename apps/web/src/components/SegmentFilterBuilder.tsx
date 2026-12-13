@@ -15,10 +15,11 @@ import {
 import type {FilterCondition, FilterGroup, SegmentFilter, SegmentFilterOperator} from '@plunk/types';
 import {Check, ChevronsUpDown, GripVertical, Plus, Search, Trash2} from 'lucide-react';
 import {memo, useCallback, useMemo, useState} from 'react';
-import useSWR from 'swr';
 
 import {pluralize} from '../lib/format';
 import {useContactFields} from '../lib/hooks/useContacts';
+import {useEventNames} from '../lib/hooks/useEventNames';
+import {useSegments} from '../lib/hooks/useSegments';
 
 const STANDARD_OPERATORS: {value: SegmentFilterOperator; label: string; description: string}[] = [
   {value: 'equals', label: 'Equals', description: 'Exact match'},
@@ -73,13 +74,8 @@ interface FieldOption {
 // builder reuses what an earlier mount loaded.
 function useAvailableOptions(currentSegmentId?: string) {
   const {fieldDetails, isLoading: fieldsLoading} = useContactFields();
-  const {data: eventsData, isLoading: eventsLoading} = useSWR<{eventNames: string[]}>('/events/names', {
-    revalidateOnFocus: false,
-  });
-  const {data: segmentsData, isLoading: segmentsLoading} = useSWR<Array<{id: string; name: string; memberCount: number}>>(
-    '/segments',
-    {revalidateOnFocus: false},
-  );
+  const {eventNames, isLoading: eventsLoading} = useEventNames();
+  const {data: segments, isLoading: segmentsLoading} = useSegments();
 
   const fields = useMemo<FieldOption[]>(() => {
     // Build field options from typed fields, falling back to the standard ones if the request failed
@@ -99,7 +95,7 @@ function useAvailableOptions(currentSegmentId?: string) {
     const eventOptions: FieldOption[] = [];
     const emailOptions: FieldOption[] = [];
 
-    (eventsData?.eventNames ?? []).forEach((name: string) => {
+    eventNames.forEach(name => {
       if (name.startsWith('email.')) {
         emailOptions.push({
           value: name,
@@ -123,7 +119,7 @@ function useAvailableOptions(currentSegmentId?: string) {
     });
 
     // Build segment options, excluding the current segment to prevent self-reference
-    const segmentOptions: FieldOption[] = (segmentsData ?? [])
+    const segmentOptions: FieldOption[] = (segments ?? [])
       .filter(s => s.id !== currentSegmentId)
       .map(s => ({
         value: `segment.${s.id}`,
@@ -134,7 +130,7 @@ function useAvailableOptions(currentSegmentId?: string) {
       }));
 
     return [...typedFields, ...eventOptions, ...emailOptions, ...segmentOptions];
-  }, [fieldDetails, eventsData, segmentsData, currentSegmentId]);
+  }, [fieldDetails, eventNames, segments, currentSegmentId]);
 
   return {fields, loading: fieldsLoading || eventsLoading || segmentsLoading};
 }

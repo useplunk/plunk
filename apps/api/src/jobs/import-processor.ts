@@ -2,7 +2,7 @@
  * Imports contacts from an uploaded CSV, validating each row.
  */
 
-import type {ContactImportJobData} from '@plunk/types';
+import type {ContactImportJobData, ContactImportResult} from '@plunk/types';
 import type {Job} from 'bullmq';
 import {parse} from 'csv-parse/sync';
 import signale from 'signale';
@@ -15,15 +15,6 @@ import {defineJob} from './job.js';
 import {importQueue} from './queues.js';
 
 const BATCH_SIZE = 100;
-
-interface ImportResult {
-  totalRows: number;
-  successCount: number;
-  createdCount: number;
-  updatedCount: number;
-  failureCount: number;
-  errors: {row: number; email: string; error: string}[];
-}
 
 export const importJob = defineJob<ContactImportJobData>({
   queue: importQueue,
@@ -40,7 +31,7 @@ export const importJob = defineJob<ContactImportJobData>({
 
     const projectName = project?.name || projectId;
 
-    const result: ImportResult = {
+    const result: ContactImportResult = {
       totalRows: 0,
       successCount: 0,
       createdCount: 0,

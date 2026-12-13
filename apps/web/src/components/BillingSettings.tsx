@@ -1,6 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {BillingLimitSchemas} from '@plunk/shared';
-import type {CategoryUsage} from '@plunk/types';
+import type {BillingInvoice, BillingLimitsResponse, CategoryUsage} from '@plunk/types';
 import {Badge, Button, cn, Input, Skeleton} from '@plunk/ui';
 import {Ban, CircleAlert, CircleCheck, CreditCard, Download, ExternalLink, Receipt, RefreshCw, TriangleAlert} from 'lucide-react';
 import type {ReactNode} from 'react';
@@ -11,8 +11,8 @@ import type {z} from 'zod';
 
 import {formatCount} from '../lib/format';
 import {useBillingConsumption} from '../lib/hooks/useBillingConsumption';
-import {type Invoice, useBillingInvoices} from '../lib/hooks/useBillingInvoices';
-import {type BillingLimitsData, useBillingLimits} from '../lib/hooks/useBillingLimits';
+import {useBillingInvoices} from '../lib/hooks/useBillingInvoices';
+import {useBillingLimits} from '../lib/hooks/useBillingLimits';
 import {errorText, network} from '../lib/network';
 
 type Tone = 'healthy' | 'neutral' | 'warning' | 'critical';
@@ -133,7 +133,7 @@ function Verdict({
   onManageBilling,
   limits,
   unpaid,
-}: BillingSettingsProps & {limits?: BillingLimitsData; unpaid: {amountDue: number; currency: string; hostedInvoiceUrl: string | null}[]}) {
+}: BillingSettingsProps & {limits?: BillingLimitsResponse; unpaid: {amountDue: number; currency: string; hostedInvoiceUrl?: string | null}[]}) {
   const reset = day(nextReset());
   const blocked = limits ? CATEGORIES.filter(c => limits[c.key].isBlocked) : [];
   const warned = limits ? CATEGORIES.filter(c => limits[c.key].isWarning && !limits[c.key].isBlocked) : [];
@@ -263,7 +263,7 @@ function Usage({
 }: {
   projectId: string;
   subscribed: boolean;
-  limits?: BillingLimitsData;
+  limits?: BillingLimitsResponse;
   failed: boolean;
   onSaved: () => void;
 }) {
@@ -327,7 +327,7 @@ function PaidUsage({
   onSaved,
 }: {
   projectId: string;
-  limits: BillingLimitsData;
+  limits: BillingLimitsResponse;
   consumption: ReturnType<typeof useBillingConsumption>['consumptionData'];
   onSaved: () => void;
 }) {
@@ -351,7 +351,7 @@ function PaidUsage({
 
   const save = form.handleSubmit(async submitted => {
     try {
-      await network.fetch<BillingLimitsData, typeof BillingLimitSchemas.update>(
+      await network.fetch<BillingLimitsResponse, typeof BillingLimitSchemas.update>(
         'PUT',
         `/users/@me/projects/${projectId}/billing-limits`,
         submitted,
@@ -514,7 +514,7 @@ function Invoices({
   busy,
   onManageBilling,
 }: {
-  invoices?: Invoice[];
+  invoices?: BillingInvoice[];
   failed: boolean;
   busy: boolean;
   onManageBilling: () => void;
@@ -559,7 +559,7 @@ function Invoices({
   );
 }
 
-function invoiceStatus(invoice: Invoice): ReactNode {
+function invoiceStatus(invoice: BillingInvoice): ReactNode {
   if (invoice.paid || invoice.status === 'paid' || (invoice.amountDue === 0 && invoice.status !== 'draft')) {
     return <Badge variant="success">Paid</Badge>;
   }
@@ -577,7 +577,7 @@ function invoiceStatus(invoice: Invoice): ReactNode {
   }
 }
 
-function InvoiceRow({invoice}: {invoice: Invoice}) {
+function InvoiceRow({invoice}: {invoice: BillingInvoice}) {
   const paid = invoice.paid || invoice.status === 'paid';
   const amount = paid ? invoice.amountPaid : invoice.amountDue || invoice.total;
   const period =

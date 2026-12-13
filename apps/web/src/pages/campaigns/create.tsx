@@ -15,13 +15,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@plunk/ui';
-import type {Segment, Template} from '@plunk/db';
+import type {Template} from '@plunk/db';
 import {CampaignAudienceType, TemplateType} from '@plunk/db';
 import {NextSeo} from 'next-seo';
 import {DashboardLayout} from '../../components/DashboardLayout';
 import {EmailSettings} from '../../components/EmailSettings';
 import {EmailEditor} from '../../components/EmailEditor';
 import {formatCount} from '../../lib/format';
+import {useSegments} from '../../lib/hooks/useSegments';
 import {errorText, network} from '../../lib/network';
 import {EmailFormValidator} from '../../lib/validation';
 import {ArrowLeft, TriangleAlert} from 'lucide-react';
@@ -29,7 +30,6 @@ import Link from 'next/link';
 import {useRouter} from 'next/router';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';
-import useSWR from 'swr';
 import {detectUnsubscribeSignal} from '@plunk/shared';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 
@@ -49,7 +49,7 @@ export default function CreateCampaignPage() {
   const [saving, setSaving] = useState(false);
   const [loadingTemplate, setLoadingTemplate] = useState(false);
 
-  const {data: segments} = useSWR<Segment[]>('/segments', {revalidateOnFocus: false});
+  const {data: segments} = useSegments();
 
   useEffect(() => {
     const loadData = async () => {

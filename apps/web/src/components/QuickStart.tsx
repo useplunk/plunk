@@ -1,10 +1,10 @@
+import type {ProjectSetupState} from '@plunk/types';
 import {Button, Card, CardContent, CardHeader, CardTitle} from '@plunk/ui';
 import {BookOpen, Check, CheckCircle2, Mail, MessageCircle, Shield, Users, Zap} from 'lucide-react';
 import Link from 'next/link';
 import {useMemo} from 'react';
 import {LANDING_URI, WIKI_URI} from '../lib/constants';
 import {useCopy} from '../lib/hooks/useCopy';
-import type {ProjectSetupState} from '../lib/hooks/useProjectSetupState';
 import {useConfig} from '../lib/hooks/useConfig';
 import {CopiedSwap} from './CopiedSwap';
 

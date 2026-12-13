@@ -1,4 +1,4 @@
-import type {Campaign, Contact, Segment, Template, Workflow} from '@plunk/db';
+import type {Campaign, Contact, Template, Workflow} from '@plunk/db';
 import type {CursorPaginatedResponse, PaginatedResponse} from '@plunk/types';
 import {
   CommandDialog,
@@ -36,6 +36,7 @@ import useSWR from 'swr';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {WIKI_URI} from '../lib/constants';
 import {useCopy} from '../lib/hooks/useCopy';
+import {useSegments} from '../lib/hooks/useSegments';
 import {addRecentPage, getRecentPages} from '../lib/recentPages';
 
 interface Action {
@@ -171,9 +172,7 @@ export function CommandPalette() {
     shouldSearch ? `/workflows?search=${encodeURIComponent(debouncedQuery)}&pageSize=5` : null,
     {revalidateOnFocus: false},
   );
-  const {data: segmentsData} = useSWR<Segment[]>(shouldSearch ? '/segments' : null, {
-    revalidateOnFocus: false,
-  });
+  const {data: segmentsData} = useSegments({enabled: shouldSearch});
   const {data: campaignsData} = useSWR<PaginatedResponse<Campaign>>(shouldSearch ? '/campaigns?pageSize=20' : null, {
     revalidateOnFocus: false,
   });

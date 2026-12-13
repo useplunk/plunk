@@ -2,7 +2,7 @@
  * Runs bulk subscribe, unsubscribe and delete operations on contacts.
  */
 
-import type {BulkContactActionJobData} from '@plunk/types';
+import type {BulkContactActionJobData, BulkContactActionResult} from '@plunk/types';
 import type {Job} from 'bullmq';
 import signale from 'signale';
 
@@ -14,21 +14,9 @@ import {bulkContactQueue} from './queues.js';
 
 const BATCH_SIZE = 100;
 
-interface BulkActionResult {
-  operation: 'subscribe' | 'unsubscribe' | 'delete';
-  totalRequested: number;
-  /** Contacts whose state was actually changed by this run. */
-  successCount: number;
-  /** Subscribe/unsubscribe only: contacts already in the target state. */
-  unchangedCount: number;
-  /** Contacts that errored or weren't found (e.g. wrong project). */
-  failureCount: number;
-  errors: {contactId: string; email: string; error: string}[];
-}
-
 async function applyBatch(
   projectId: string,
-  operation: BulkActionResult['operation'],
+  operation: BulkContactActionResult['operation'],
   ids: string[],
 ): Promise<{changed: number; unchanged: number}> {
   switch (operation) {
@@ -52,7 +40,7 @@ export const bulkContactJob = defineJob<BulkContactActionJobData>({
   process: async (job: Job<BulkContactActionJobData>) => {
     const {projectId, operation, selector} = job.data;
 
-    const result: BulkActionResult = {
+    const result: BulkContactActionResult = {
       operation,
       totalRequested: 0,
       successCount: 0,

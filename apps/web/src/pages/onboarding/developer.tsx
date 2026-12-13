@@ -15,7 +15,7 @@ import {API_URI} from '../../lib/constants';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 import {useOnboardingGate} from '../../lib/hooks/useOnboardingGate';
 import {useOnboardingPath} from '../../lib/hooks/useOnboardingPath';
-import {useCanManageApiKeys} from '../../lib/hooks/useProject';
+import {canManageProject} from '../../lib/hooks/useProject';
 
 interface SetupStep {
   id: string;
@@ -106,7 +106,7 @@ export default function OnboardingDeveloper() {
   const {state} = useOnboardingGate();
   const {path, setPath} = useOnboardingPath(activeProject?.id);
 
-  const canManageKeys = useCanManageApiKeys(activeProject?.id);
+  const canManageKeys = activeProject !== null && canManageProject(activeProject);
   const [creatingKey, setCreatingKey] = useState(false);
   // Kept in memory for this page only, so the snippets below work as pasted; it's gone on reload.
   const [createdKey, setCreatedKey] = useState<ApiKeyWithSecret | null>(null);

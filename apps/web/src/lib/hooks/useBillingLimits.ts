@@ -1,9 +1,5 @@
-import type {BillingLimitsResponse, CategoryUsage} from '@plunk/types';
+import type {BillingLimitsResponse} from '@plunk/types';
 import useSWR from 'swr';
-
-// Re-export for backward compatibility
-export type CategoryLimit = CategoryUsage;
-export type BillingLimitsData = BillingLimitsResponse;
 
 /**
  * Hook to fetch billing limits for a project

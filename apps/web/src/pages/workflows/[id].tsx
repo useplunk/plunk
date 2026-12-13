@@ -35,6 +35,7 @@ import {
   type EntryRulePayload,
   WorkflowEntryRules,
 } from '../../components/WorkflowEntryRules';
+import {useEventNames} from '../../lib/hooks/useEventNames';
 import {errorText, network} from '../../lib/network';
 import {
   AlertTriangle,
@@ -741,9 +742,7 @@ function SettingsDialog({workflow, open, onOpenChange, onSave}: SettingsDialogPr
     }
   }, [open, workflow]);
 
-  const {data: eventNamesData} = useSWR<{eventNames: string[]}>(open ? '/events/names' : null, {
-    revalidateOnFocus: false,
-  });
+  const {eventNames} = useEventNames({enabled: open});
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -807,19 +806,19 @@ function SettingsDialog({workflow, open, onOpenChange, onSave}: SettingsDialogPr
                 required
                 autoComplete="off"
               />
-              {eventPopoverOpen && ((eventNamesData?.eventNames?.length ?? 0) > 0 || eventName?.trim()) && (
+              {eventPopoverOpen && (eventNames.length > 0 || eventName?.trim()) && (
                 <div className="absolute z-50 w-full mt-1 rounded-md border border-neutral-200 bg-white shadow-md">
                   <Command>
                     <CommandList>
                       <CommandGroup>
-                        {eventNamesData?.eventNames
+                        {eventNames
                           ?.filter(n => !eventName || n.toLowerCase().includes(eventName.toLowerCase()))
                           .map(n => (
                             <CommandItem key={n} value={n} onSelect={() => { setEventName(n); setEventPopoverOpen(false); }}>
                               {n}
                             </CommandItem>
                           ))}
-                        {eventName?.trim() && !eventNamesData?.eventNames?.some(n => n === eventName.trim()) && (
+                        {eventName?.trim() && !eventNames.some(n => n === eventName.trim()) && (
                           <CommandItem
                             key="__custom__"
                             value={eventName.trim()}

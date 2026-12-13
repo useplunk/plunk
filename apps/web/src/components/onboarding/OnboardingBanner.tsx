@@ -1,20 +1,14 @@
+import type {ProjectSetupState} from '@plunk/types';
 import {EASE_OUT} from '@plunk/ui';
 import {AnimatePresence, motion} from 'framer-motion';
 import {ArrowRight, Check, Code2, FileText, Mail, ShieldCheck, Users, Workflow, X, Zap} from 'lucide-react';
 import {useRouter} from 'next/router';
-import {useEffect, useMemo} from 'react';
-import {useSWRConfig} from 'swr';
 
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 import {useOnboardingComplete} from '../../lib/hooks/useOnboardingComplete';
 import {type OnboardingPath, useOnboardingPath} from '../../lib/hooks/useOnboardingPath';
 import {useOnboardingStatus} from '../../lib/hooks/useOnboardingStatus';
 import {useProjectSetupState} from '../../lib/hooks/useProjectSetupState';
-
-// Keys the banner derives state from. Revalidated on every route change so
-// progress reflects the latest state as soon as the user moves between pages.
-const LIVE_KEY_FRAGMENTS = ['/setup-state', '/activity/stats', '/contacts?limit=1', '/campaigns?page=1&limit=1'];
-const BANNER_POLL_MS = 5_000;
 
 interface BannerStep {
   id: string;
@@ -24,7 +18,7 @@ interface BannerStep {
   done: boolean;
 }
 
-function buildMarketingSteps(setupState: ReturnType<typeof useProjectSetupState>['setupState']): BannerStep[] {
+function buildMarketingSteps(setupState: ProjectSetupState | undefined): BannerStep[] {
   if (!setupState) return [];
   return [
     {
@@ -51,7 +45,7 @@ function buildMarketingSteps(setupState: ReturnType<typeof useProjectSetupState>
   ];
 }
 
-function buildDeveloperSteps(setupState: ReturnType<typeof useProjectSetupState>['setupState']): BannerStep[] {
+function buildDeveloperSteps(setupState: ProjectSetupState | undefined): BannerStep[] {
   if (!setupState) return [];
   return [
     {
@@ -71,7 +65,7 @@ function buildDeveloperSteps(setupState: ReturnType<typeof useProjectSetupState>
   ];
 }
 
-function buildWorkflowSteps(setupState: ReturnType<typeof useProjectSetupState>['setupState']): BannerStep[] {
+function buildWorkflowSteps(setupState: ProjectSetupState | undefined): BannerStep[] {
   if (!setupState) return [];
   return [
     {
@@ -107,7 +101,7 @@ function buildWorkflowSteps(setupState: ReturnType<typeof useProjectSetupState>[
 
 function stepsForPath(
   path: OnboardingPath,
-  setupState: ReturnType<typeof useProjectSetupState>['setupState'],
+  setupState: ProjectSetupState | undefined,
 ): BannerStep[] {
   if (path === 'developer') return buildDeveloperSteps(setupState);
   if (path === 'workflows') return buildWorkflowSteps(setupState);
@@ -117,40 +111,22 @@ function stepsForPath(
 export function OnboardingBanner() {
   const router = useRouter();
   const {activeProject} = useActiveProject();
+  const {path} = useOnboardingPath(activeProject?.id);
+
+  if (!activeProject || !path || router.pathname.startsWith('/onboarding')) return null;
+
+  return <ActiveBanner projectId={activeProject.id} path={path} />;
+}
+
+function ActiveBanner({projectId, path}: {projectId: string; path: OnboardingPath}) {
+  const router = useRouter();
   const status = useOnboardingStatus();
-  const {path, clearPath} = useOnboardingPath(activeProject?.id);
-  const {markComplete} = useOnboardingComplete(activeProject?.id);
+  const {clearPath} = useOnboardingPath(projectId);
+  const {markComplete} = useOnboardingComplete(projectId);
+  const {setupState} = useProjectSetupState(projectId, {poll: status === 'show'});
 
-  const onOnboardingRoute = router.pathname.startsWith('/onboarding');
-  const bannerCandidate = !onOnboardingRoute && status === 'show' && Boolean(path);
-
-  const {setupState} = useProjectSetupState(activeProject?.id);
-
-  const {mutate} = useSWRConfig();
-  useEffect(() => {
-    if (!bannerCandidate) return;
-
-    const revalidate = () => {
-      void mutate(
-        key => typeof key === 'string' && LIVE_KEY_FRAGMENTS.some(fragment => key.includes(fragment)),
-      );
-    };
-
-    const interval = window.setInterval(revalidate, BANNER_POLL_MS);
-    router.events.on('routeChangeComplete', revalidate);
-
-    return () => {
-      window.clearInterval(interval);
-      router.events.off('routeChangeComplete', revalidate);
-    };
-  }, [bannerCandidate, mutate, router.events]);
-
-  const steps = useMemo<BannerStep[]>(() => {
-    if (!path) return [];
-    return stepsForPath(path, setupState);
-  }, [path, setupState]);
-
-  const visible = bannerCandidate && steps.length > 0;
+  const steps = stepsForPath(path, setupState);
+  const visible = status === 'show' && steps.length > 0;
 
   const doneCount = steps.filter(s => s.done).length;
   const currentStepId = steps.find(s => !s.done)?.id;

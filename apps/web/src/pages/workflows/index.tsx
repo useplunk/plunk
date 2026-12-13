@@ -56,6 +56,7 @@ import {
   type DataTableView,
 } from '../../components/data-table';
 import {formatCount, formatRelativeTime} from '../../lib/format';
+import {useEventNames} from '../../lib/hooks/useEventNames';
 import {errorText, network} from '../../lib/network';
 import {useColumnVisibility} from '../../lib/hooks/useColumnVisibility';
 import {usePersistentState} from '../../lib/hooks/usePersistentState';
@@ -670,9 +671,7 @@ function CreateWorkflowDialog({open, onOpenChange, onSuccess}: CreateWorkflowDia
   const [entryRule, setEntryRule] = useState(DEFAULT_ENTRY_RULE);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const {data: eventNamesData} = useSWR<{eventNames: string[]}>(open ? '/events/names' : null, {
-    revalidateOnFocus: false,
-  });
+  const {eventNames} = useEventNames({enabled: open});
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -759,12 +758,12 @@ function CreateWorkflowDialog({open, onOpenChange, onSuccess}: CreateWorkflowDia
                 required
                 autoComplete="off"
               />
-              {eventPopoverOpen && ((eventNamesData?.eventNames?.length ?? 0) > 0 || eventName?.trim()) && (
+              {eventPopoverOpen && (eventNames.length > 0 || eventName?.trim()) && (
                 <div className="absolute z-50 w-full mt-1 rounded-md border border-neutral-200 bg-white shadow-md">
                   <Command>
                     <CommandList>
                       <CommandGroup>
-                        {eventNamesData?.eventNames
+                        {eventNames
                           ?.filter(n => !eventName || n.toLowerCase().includes(eventName.toLowerCase()))
                           .map(n => (
                             <CommandItem
@@ -778,7 +777,7 @@ function CreateWorkflowDialog({open, onOpenChange, onSuccess}: CreateWorkflowDia
                               {n}
                             </CommandItem>
                           ))}
-                        {eventName?.trim() && !eventNamesData?.eventNames?.some(n => n === eventName.trim()) && (
+                        {eventName?.trim() && !eventNames.some(n => n === eventName.trim()) && (
                           <CommandItem
                             key="__custom__"
                             value={eventName.trim()}

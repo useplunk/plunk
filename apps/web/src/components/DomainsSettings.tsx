@@ -4,7 +4,7 @@ import {useForm} from 'react-hook-form';
 import {toast} from 'sonner';
 import {zodResolver} from '@hookform/resolvers/zod';
 import type {Domain} from '@plunk/db';
-import type {DomainAuthentication, DomainAuthenticationResponse} from '@plunk/types';
+import type {DomainAuthentication, DomainAuthenticationResponse, DomainVerificationStatus} from '@plunk/types';
 import {DomainSchemas} from '@plunk/shared';
 import {
   Button,
@@ -45,13 +45,10 @@ import {downloadText} from '../lib/downloadText';
 import {useConfig} from '../lib/hooks/useConfig';
 import {useCopy, useTransientFlag} from '../lib/hooks/useCopy';
 import {
-  useAddDomain,
-  useCheckDomainVerification,
   useDomainAuthentication,
   useDomains,
-  useRemoveDomain,
 } from '../lib/hooks/useDomains';
-import {errorText} from '../lib/network';
+import {errorText, network} from '../lib/network';
 import {AccountDialogShell, accountDialogClass} from './AccountSection';
 import {CopiedSwap} from './CopiedSwap';
 
@@ -426,7 +423,6 @@ function DomainRow({
   onDelete: () => void;
   refresh: () => Promise<unknown>;
 }) {
-  const {checkVerification} = useCheckDomainVerification();
   // SES's own answer from the last manual check. Its tokens can be newer than the stored ones
   // when SES restarted a failed verification.
   const [live, setLive] = useState<{tokens: string[]; verified: boolean} | null>(null);
@@ -461,7 +457,7 @@ function DomainRow({
     setChecking(true);
     setCooldown(CHECK_COOLDOWN_SECONDS);
     try {
-      const status = await checkVerification(domain.id);
+      const status = await network.fetch<DomainVerificationStatus>('GET', `/domains/${domain.id}/verify`);
       setLive({tokens: status.tokens, verified: status.verified});
       await refresh();
       if (status.verified) {
@@ -657,8 +653,6 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
   const {domains, mutate: mutateDomains, isLoading} = useDomains(projectId);
   const anyVerified = domains?.some(domain => domain.verified) ?? false;
   const {authentication} = useDomainAuthentication(projectId, anyVerified);
-  const {addDomain} = useAddDomain();
-  const {removeDomain} = useRemoveDomain();
   const {data: config} = useConfig();
 
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -683,7 +677,10 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
   const onSubmit = async (values: {domain: string}) => {
     try {
       setAddError(null);
-      await addDomain(projectId, values.domain);
+      await network.fetch<Domain, typeof DomainSchemas.create>('POST', '/domains', {
+        projectId,
+        domain: values.domain,
+      });
       await mutateDomains();
       setShowAddDialog(false);
       toast.success(`${values.domain} added. Add its DNS records to verify it.`);
@@ -696,7 +693,7 @@ export function DomainsSettings({projectId}: DomainsSettingsProps) {
     if (!domainToRemove) return;
 
     try {
-      await removeDomain(domainToRemove.id);
+      await network.fetch('DELETE', `/domains/${domainToRemove.id}`);
       await mutateDomains();
       toast.success(`${domainToRemove.name} deleted`);
     } catch (error) {
