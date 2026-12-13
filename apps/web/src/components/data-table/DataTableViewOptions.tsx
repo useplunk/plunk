@@ -25,9 +25,9 @@ export function DataTableViewOptions<TData>({table}: {table: Table<TData>}) {
           title="Columns"
           className="gap-1.5"
         >
-          <Columns3 className="h-4 w-4 text-neutral-500" />
+          <Columns3 className="text-neutral-500" />
           <span className="hidden sm:inline">Columns</span>
-          <ChevronDown className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />
+          <ChevronDown className="text-neutral-400" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

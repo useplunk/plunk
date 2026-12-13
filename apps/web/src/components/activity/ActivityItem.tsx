@@ -277,13 +277,13 @@ export const ActivityItem = memo(function ActivityItem({activity, status = 'comp
             <div className="mt-3 flex flex-wrap gap-2">
               {canPreview && (
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setShowPreview(true)}>
-                  <Eye className="h-3 w-3" />
+                  <Eye />
                   Preview email
                 </Button>
               )}
               {canCancel && (
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setConfirmCancel(true)}>
-                  <CalendarX className="h-3 w-3" />
+                  <CalendarX />
                   Cancel send
                 </Button>
               )}

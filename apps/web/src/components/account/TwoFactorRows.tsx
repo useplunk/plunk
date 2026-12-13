@@ -258,7 +258,7 @@ function ConnectAppForm({setup, onConnected}: {setup: MfaTotpSetup; onConnected:
             onClick={() => void copy(setup.secret)}
             aria-label={copied ? 'Key copied' : 'Copy key'}
           >
-            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? <Check /> : <Copy />}
           </Button>
         </div>
       </div>

@@ -26,7 +26,7 @@ export function NoResultsState({icon, itemNoun, onClear}: NoResultsStateProps) {
       description={`No ${itemNoun} match the current search and filters. Try adjusting or clearing them.`}
       action={
         <Button type="button" variant="outline" onClick={onClear}>
-          <FilterX className="h-4 w-4" />
+          <FilterX />
           Clear filters
         </Button>
       }

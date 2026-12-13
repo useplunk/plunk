@@ -445,8 +445,8 @@ function PublicKey({project, canManage, onRoll}: {project: ProjectRecord; canMan
         >
           <CopiedSwap
             copied={copied}
-            idle={<Copy className="h-4 w-4" />}
-            done={<Check className="h-4 w-4 text-green-600" />}
+            idle={<Copy />}
+            done={<Check className="text-green-600" />}
           />
         </Button>
         {canManage && (

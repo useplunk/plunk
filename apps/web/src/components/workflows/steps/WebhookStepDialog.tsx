@@ -147,7 +147,7 @@ export function WebhookStepDialog(props: StepDialogProps) {
                   onClick={() => setHeaders(prev => prev.filter((_, i) => i !== index))}
                   className="h-9 w-9 p-0 flex-shrink-0"
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <Trash2 />
                 </Button>
               </div>
             ))}

@@ -41,7 +41,7 @@ export function ApiKeyDisplay({
               title={showKey ? 'Hide key' : 'Show key'}
               className="h-9 w-9"
             >
-              {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showKey ? <EyeOff /> : <Eye />}
             </Button>
           )}
           <Button
@@ -54,8 +54,8 @@ export function ApiKeyDisplay({
           >
             <CopiedSwap
               copied={copied}
-              idle={<Copy className="h-4 w-4" />}
-              done={<Check className="h-4 w-4 text-green-600" />}
+              idle={<Copy />}
+              done={<Check className="text-green-600" />}
             />
           </Button>
         </div>

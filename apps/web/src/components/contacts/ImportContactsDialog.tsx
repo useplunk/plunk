@@ -125,7 +125,7 @@ function ImportSteps({
                 className="hidden"
               />
               <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()} type="button">
-                <FileUp className="h-4 w-4 mr-2" />
+                <FileUp />
                 {file ? truncateFileName(file.name) : 'Choose CSV File'}
               </Button>
             </div>

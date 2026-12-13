@@ -194,7 +194,7 @@ function FilterRow({filter, onChange, onRemove, availableFields}: FilterRowProps
                 className="w-full justify-between text-sm font-normal"
               >
                 <span className="truncate">{selectedField?.label ?? filter.field}</span>
-                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                <ChevronsUpDown className="opacity-50" />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-[350px] p-0" align="start">

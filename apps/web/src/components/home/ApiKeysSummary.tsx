@@ -67,7 +67,7 @@ export function ApiKeysSummary({project}: {project: ProjectWithRole}) {
               </ul>
             ) : canManage ? (
               <Button type="button" size="sm" className="h-9" onClick={() => setCreating(true)}>
-                <Plus className="h-4 w-4" />
+                <Plus />
                 Create API key
               </Button>
             ) : (
