@@ -13,14 +13,16 @@ import {
 import fs from 'fs';
 import path from 'path';
 
-import {authenticateSmtpKey, checkSmtpSender, SmtpAuthError} from './auth.js';
+import {maxAttachmentSizeMb, maxMessageBytes} from '@plunk/shared';
+
+import {authenticateSmtpKey, checkSmtpSender} from './auth.js';
 import type {SmtpKey} from './auth.js';
+import {fromApiError, REJECTED, SmtpError, TOO_LARGE, TOO_MANY_RECIPIENTS, TRY_AGAIN} from './errors.js';
 import {extractCustomHeaders, toApiAttachments} from './message.js';
 
-const API_URI = process.env.API_URI ?? 'http://localhost:3000';
+const API_URI = process.env.API_URI ?? 'http://localhost:8080';
 const SMTP_DOMAIN = process.env.SMTP_DOMAIN ?? '';
 const MAX_RECIPIENTS = parseInt(process.env.MAX_RECIPIENTS ?? '5', 10);
-const MAX_ATTACHMENT_SIZE_MB = parseInt(process.env.MAX_ATTACHMENT_SIZE_MB ?? '10', 10);
 const PORT_SECURE = parseInt(process.env.PORT_SECURE ?? '465', 10);
 const PORT_SUBMISSION = parseInt(process.env.PORT_SUBMISSION ?? '587', 10);
 const CERT_PATH = process.env.CERT_PATH ?? '/certs';
@@ -277,7 +279,7 @@ async function handleAuth(
 ): Promise<void> {
   try {
     if (auth.username?.toLowerCase() !== 'plunk') {
-      return callback(withResponseCode(new Error('Invalid username'), 535));
+      return callback(new SmtpError('Invalid username', 535));
     }
 
     const key = await authenticateSmtpKey(auth.password ?? '');
@@ -285,8 +287,8 @@ async function handleAuth(
     session.apiKey = key;
     callback(null, {user: key.apiKeyId});
   } catch (error) {
-    if (error instanceof SmtpAuthError) {
-      return callback(withResponseCode(new Error(error.message), error.responseCode));
+    if (error instanceof SmtpError) {
+      return callback(error);
     }
     signale.error('Authentication error:', error);
     callback(new Error('Authentication failed'));
@@ -304,7 +306,7 @@ async function handleMailFrom(
 ): Promise<void> {
   try {
     if (!session.apiKey) {
-      return callback(withResponseCode(new Error('Invalid session'), 530));
+      return callback(new SmtpError('Invalid session', 530));
     }
 
     await checkSmtpSender(session.apiKey, address.address);
@@ -312,17 +314,12 @@ async function handleMailFrom(
     session.address = address.address;
     callback();
   } catch (error) {
-    if (error instanceof SmtpAuthError) {
-      return callback(withResponseCode(new Error(error.message), error.responseCode));
+    if (error instanceof SmtpError) {
+      return callback(error);
     }
     signale.error('MAIL FROM error:', error);
     callback(new Error('Failed to validate sender'));
   }
-}
-
-/** smtp-server sends `responseCode` from the error as the SMTP reply code. */
-function withResponseCode(error: Error, responseCode: number): Error {
-  return Object.assign(error, {responseCode});
 }
 
 /**
@@ -335,7 +332,7 @@ function handleRcptTo(
   callback: (err?: Error | null) => void,
 ): void {
   if (session.envelope.rcptTo.length >= MAX_RECIPIENTS) {
-    return callback(new Error(`Maximum ${MAX_RECIPIENTS} recipients allowed`));
+    return callback(new SmtpError(`Maximum ${MAX_RECIPIENTS} recipients allowed`, TOO_MANY_RECIPIENTS));
   }
   callback();
 }
@@ -351,31 +348,36 @@ function handleData(
 ): void {
   // keepCidLinks: leave cid: image links in the HTML so inline images can be sent inline
   simpleParser(stream, {keepCidLinks: true}, async (err, parsed) => {
+    // smtp-server flags a message over `size` but still hands it over
+    if (stream.sizeExceeded) {
+      return callback(new SmtpError(`Message too large: attachments may total ${maxAttachmentSizeMb()} MB`, TOO_LARGE));
+    }
+
     if (err) {
       signale.error('Email parsing error:', err);
-      return callback(new Error('Failed to parse email'));
+      return callback(new SmtpError('Failed to parse email', REJECTED));
     }
 
     if (!parsed.from && !session.address) {
-      return callback(new Error('Email must have a sender'));
+      return callback(new SmtpError('Email must have a sender', REJECTED));
     }
 
     if (!session.envelope.rcptTo || session.envelope.rcptTo.length === 0) {
-      return callback(new Error('Email must have at least one recipient'));
+      return callback(new SmtpError('Email must have at least one recipient', REJECTED));
     }
 
     if (!parsed.subject || parsed.subject.trim() === '') {
-      return callback(new Error('Email must have a subject'));
+      return callback(new SmtpError('Email must have a subject', REJECTED));
     }
 
     // Validate subject length (RFC 5322 recommends < 78 chars per line, but max is 998)
     if (parsed.subject.length > 998) {
-      return callback(new Error('Subject line is too long (max 998 characters)'));
+      return callback(new SmtpError('Subject line is too long (max 998 characters)', REJECTED));
     }
 
     const bodyContent = parsed.html || parsed.text;
     if (!bodyContent || (typeof bodyContent === 'string' && bodyContent.trim() === '')) {
-      return callback(new Error('Email must have a body (HTML or text content)'));
+      return callback(new SmtpError('Email must have a body (HTML or text content)', REJECTED));
     }
 
     const fromAddress = parsed.from?.value[0]?.address ?? session.address;
@@ -450,7 +452,7 @@ function handleData(
       if (!response.ok) {
         const errorText = await response.text();
         signale.error(`API error (${response.status}):`, errorText);
-        return callback(new Error(`Failed to send email: ${response.statusText}`));
+        return callback(fromApiError(response.status, errorText));
       }
 
       const recipientList = session.envelope.rcptTo
@@ -464,7 +466,7 @@ function handleData(
       callback();
     } catch (error) {
       signale.error('Relay error:', error);
-      callback(new Error('Failed to relay email to API'));
+      callback(new SmtpError('Failed to relay email to API', TRY_AGAIN));
     }
   });
 }
@@ -481,7 +483,7 @@ function createSMTPServer(options: {secure: boolean; port: number; key?: Buffer;
     onRcptTo: handleRcptTo,
     onData: handleData,
     banner: 'Plunk SMTP Relay',
-    size: MAX_ATTACHMENT_SIZE_MB * 1024 * 1024,
+    size: maxMessageBytes(),
     authOptional: false,
   };
 

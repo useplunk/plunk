@@ -5,6 +5,7 @@ import {z} from 'zod';
 
 import {API_KEY_RESOURCES, API_KEY_ROLL_WINDOWS} from '../api-key-permissions.js';
 import type {ApiKeyPermissions} from '../api-key-permissions.js';
+import {maxAttachmentBase64Length, maxAttachmentCount, maxAttachmentSizeMb} from '../attachments.js';
 import {
   MAX_SCHEDULE_DAYS,
   MAX_THROTTLE_WINDOW_SECONDS,
@@ -688,7 +689,6 @@ export const ActionSchemas = {
               path: ['contentId'],
             }),
         )
-        .max(Number(process.env['MAX_ATTACHMENTS_COUNT'] ?? 10))
         .optional(),
       delivery: DeliverySchemas.delivery.optional(),
     })
@@ -713,13 +713,23 @@ export const ActionSchemas = {
       }
 
       if (data.attachments && data.attachments.length > 0) {
-        const maxSizeMb = Number(process.env['MAX_ATTACHMENT_SIZE_MB'] ?? 10);
-        const maxBase64Length = Math.floor((maxSizeMb * 1024 * 1024 * 4) / 3);
+        const maxCount = maxAttachmentCount();
+        if (data.attachments.length > maxCount) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.too_big,
+            type: 'array',
+            maximum: maxCount,
+            inclusive: true,
+            message: `Array must contain at most ${maxCount} element(s)`,
+            path: ['attachments'],
+          });
+        }
+
         const totalBase64Length = data.attachments.reduce((sum, att) => sum + att.content.length, 0);
-        if (totalBase64Length > maxBase64Length) {
+        if (totalBase64Length > maxAttachmentBase64Length()) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `Total attachment size must not exceed ${maxSizeMb}MB`,
+            message: `Total attachment size must not exceed ${maxAttachmentSizeMb()}MB`,
             path: ['attachments'],
           });
         }

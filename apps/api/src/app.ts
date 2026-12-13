@@ -1,4 +1,5 @@
 import {Server} from '@overnightjs/core';
+import {maxMessageBytes} from '@plunk/shared';
 import cookies from 'cookie-parser';
 import cors from 'cors';
 import type {NextFunction, Request, Response} from 'express';
@@ -56,6 +57,12 @@ import {requestIdMiddleware} from './middleware/requestId.js';
 import {databaseRequestLogger} from './middleware/requestLogger.js';
 import {logger, requestLogger} from './utils/logger.js';
 
+/** Response headers a browser may read from the public endpoints. */
+const EXPOSED_HEADERS = 'X-Request-ID, Retry-After, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset';
+
+/** Requests without attachments, such as a campaign's HTML, may be this large whatever the attachment limit. */
+const MIN_BODY_LIMIT = 50 * 1024 * 1024;
+
 const server = new (class extends Server {
   public constructor() {
     super();
@@ -71,7 +78,7 @@ const server = new (class extends Server {
       next();
     });
 
-    this.app.use(json({limit: '50mb'}));
+    this.app.use(json({limit: Math.max(MIN_BODY_LIMIT, maxMessageBytes())}));
     this.app.use(cookies());
     this.app.use(helmet());
 
@@ -101,7 +108,8 @@ const server = new (class extends Server {
         res.set({
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key',
+          'Access-Control-Expose-Headers': EXPOSED_HEADERS,
         });
         if (req.method === 'OPTIONS') {
           return res.sendStatus(200);

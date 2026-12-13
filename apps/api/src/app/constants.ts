@@ -155,12 +155,6 @@ export const VERIFY_EMAIL_ON_SIGNUP = process.env.VERIFY_EMAIL_ON_SIGNUP === 'tr
 // Disable this on hosted instances where sponsorship prompts are not relevant
 export const SHOW_SPONSOR = validateEnv('SHOW_SPONSOR', 'true') === 'true';
 
-// Attachment Limits (optional)
-// Maximum total attachment size in MB (default: 10). AWS SES supports up to 40 MB.
-export const MAX_ATTACHMENT_SIZE_MB = Number(validateEnv('MAX_ATTACHMENT_SIZE_MB', '10'));
-// Maximum number of attachments per email (default: 10)
-export const MAX_ATTACHMENTS_COUNT = Number(validateEnv('MAX_ATTACHMENTS_COUNT', '10'));
-
 // Idempotency (optional)
 // How long a used Idempotency-Key stays claimed before it can be reused (default: 24 hours)
 export const IDEMPOTENCY_KEY_TTL_HOURS = Number(validateEnv('IDEMPOTENCY_KEY_TTL_HOURS', '24'));
