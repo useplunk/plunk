@@ -152,44 +152,6 @@ class TestDatabase {
       this.prisma = null;
     }
   }
-
-  /**
-   * Execute raw SQL (useful for advanced test setup)
-   */
-  async executeRaw(sql: string) {
-    if (!this.prisma) {
-      throw new Error('Database not initialized');
-    }
-    return this.prisma.$executeRawUnsafe(sql);
-  }
-
-  /**
-   * Reset database sequences (useful for predictable IDs in tests)
-   */
-  async resetSequences() {
-    if (!this.prisma) return;
-
-    // Get all tables with sequences
-    const tables = [
-      'User',
-      'Project',
-      'Contact',
-      'Campaign',
-      'Email',
-      'Workflow',
-      'WorkflowExecution',
-      'Template',
-      'Segment',
-    ];
-
-    for (const table of tables) {
-      try {
-        await this.prisma.$executeRawUnsafe(`ALTER SEQUENCE "${table}_id_seq" RESTART WITH 1`);
-      } catch (error) {
-        // Sequence might not exist, ignore
-      }
-    }
-  }
 }
 
 export const testDatabase = new TestDatabase();

@@ -9,7 +9,6 @@ import type {ComponentProps} from 'react';
 
 import {GitHubMark} from '@/components/layout/github-mark';
 import {Logo} from '@/components/layout/logo';
-import {dashboardUrl} from '@/components/api-url';
 import {cn} from '@/lib/cn';
 import {REPO_URL} from '@/lib/layout.shared';
 
@@ -66,7 +65,7 @@ export function Header(props: ComponentProps<'header'>) {
             <span className="tabular-nums">5k</span>
           </a>
           <a
-            href={dashboardUrl()}
+            href={process.env.NEXT_PUBLIC_DASHBOARD_URI || 'https://next-app.useplunk.com'}
             className="rounded-full bg-ink px-4 py-1.5 text-[14px] font-semibold text-white transition-colors hover:bg-neutral-800"
           >
             Dashboard

@@ -28,11 +28,6 @@ export function GuideSection({id, title, children}: {id: string; title: string; 
   );
 }
 
-/** The opening paragraph, a step up from body text. Optional; most guides start with one. */
-export function GuideIntro({children}: {children: ReactNode}) {
-  return <div className={'pb-16 text-lead text-pretty text-neutral-700 sm:pb-20 [&>p+p]:mt-5'}>{children}</div>;
-}
-
 /**
  * A graphic in the body: one SnippetTile with a short caption under it. The
  * caption says what to notice, so a scanner gets the point without the
