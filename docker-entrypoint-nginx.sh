@@ -9,8 +9,7 @@ echo "📦 Service: ${SERVICE:-all}"
 
 # Only run with SERVICE=all for nginx setup
 if [ "$SERVICE" != "all" ]; then
-    echo "⚠️  This nginx-enabled image only supports SERVICE=all"
-    echo "   For individual services, use the standard Plunk image"
+    echo "⚠️  This image runs every service together and only supports SERVICE=all"
     exit 1
 fi
 
