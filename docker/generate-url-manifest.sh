@@ -52,6 +52,14 @@ if [ -d "$STANDALONE_DIR/.next" ]; then
     2>/dev/null | sed "s|$STANDALONE_DIR/||g" >> "$MANIFEST_FILE" || true
 fi
 
+# 3. Static files served as they are, such as llms.txt (sitemaps have their own manifest)
+if [ -d "$APP_DIR/public" ]; then
+  echo "   Scanning public directory..."
+  find "$APP_DIR/public" -type f \( -name "*.txt" -o -name "*.md" -o -name "*.json" \) \
+    -exec grep -l -E "$PLACEHOLDER_API|$PLACEHOLDER_DASHBOARD|$PLACEHOLDER_LANDING|$PLACEHOLDER_WIKI" {} \; \
+    2>/dev/null | sed "s|$APP_DIR/||g" >> "$MANIFEST_FILE" || true
+fi
+
 # Count files
 FILE_COUNT=$(wc -l < "$MANIFEST_FILE" | tr -d ' ')
 
