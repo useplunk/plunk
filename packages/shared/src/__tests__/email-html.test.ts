@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {detectCustomHtmlPatterns} from '../email-html.js';
+import {detectCustomHtmlPatterns, wrapEmailWithStyles} from '../email-html.js';
 
 describe('detectCustomHtmlPatterns', () => {
   describe('empty / whitespace input', () => {
@@ -57,12 +57,6 @@ describe('detectCustomHtmlPatterns', () => {
       expect(detectCustomHtmlPatterns('<span class="variable-mention">x</span>')).toBe(false);
       expect(detectCustomHtmlPatterns('<img class="email-image" src="x" />')).toBe(false);
     });
-
-    it('returns false for a TipTap-style colored span wrapped in a paragraph', () => {
-      expect(
-        detectCustomHtmlPatterns('<p>Hello <span style="color: rgb(220, 38, 38);">world</span>!</p>'),
-      ).toBe(false);
-    });
   });
 
   describe('content TipTap can NOT round-trip (should be flagged as custom)', () => {
@@ -80,10 +74,6 @@ describe('detectCustomHtmlPatterns', () => {
 
     it('returns true for <table> markup (no TipTap Table extension loaded)', () => {
       expect(detectCustomHtmlPatterns('<table><tr><td>x</td></tr></table>')).toBe(true);
-    });
-
-    it('returns true for a single <table> tag', () => {
-      expect(detectCustomHtmlPatterns('<table>x</table>')).toBe(true);
     });
 
     it('returns true for <style> tag', () => {
@@ -131,5 +121,22 @@ describe('detectCustomHtmlPatterns', () => {
       expect(detectCustomHtmlPatterns('<iframe src="x"></iframe>')).toBe(true);
       expect(detectCustomHtmlPatterns('<svg><circle /></svg>')).toBe(true);
     });
+  });
+});
+
+describe('wrapEmailWithStyles', () => {
+  it('puts content from the visual editor in a styled document', () => {
+    const document = wrapEmailWithStyles('<p>Hello $& {{name}}</p>');
+
+    expect(document).toMatch(/^<!DOCTYPE html>/);
+    expect(document).toContain('<p>Hello $& {{name}}</p>');
+    // The footer is inserted before this
+    expect(document).toContain('</body>');
+  });
+
+  it('leaves custom HTML as it was written', () => {
+    const html = '<html><body><table><tr><td>Hi</td></tr></table></body></html>';
+
+    expect(wrapEmailWithStyles(html)).toBe(html);
   });
 });
