@@ -14,9 +14,8 @@ A workflow has a single **trigger** that decides how contacts enter:
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | `EVENT`      | Any time a matching event is tracked on a contact (custom event via `/v1/track`, system events such as `email.received` or `contact.subscribed`, or segment entry/exit events). |
 | `MANUAL`     | Only when you explicitly start an execution via `POST /workflows/:id/executions`.                      |
-| `SCHEDULE`   | On a recurring schedule defined by `triggerConfig` (e.g. cron expression).                             |
 
-When you create a workflow via the API, the trigger defaults to `EVENT` with the event name you provide. To use `MANUAL` or `SCHEDULE`, change `triggerType` and `triggerConfig` with `PATCH /workflows/:id` after creation.
+When you create a workflow via the API, the trigger defaults to `EVENT` with the event name you provide. To use `MANUAL`, change `triggerType` with `PATCH /workflows/:id` after creation.
 
 A workflow's trigger event name **cannot be changed after the first execution** — pick it carefully. Other trigger configuration (delays, conditions inside steps) remains editable.
 

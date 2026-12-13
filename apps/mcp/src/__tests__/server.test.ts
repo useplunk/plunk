@@ -250,9 +250,11 @@ describe('tool behaviour', () => {
 
   it('tracks an event via the contact upsert when no public key is configured', async () => {
     const calls: string[] = [];
+    const bodies: unknown[] = [];
 
-    mockApi((url) => {
+    mockApi((url, init) => {
       calls.push(url);
+      bodies.push(JSON.parse(String(init?.body)));
       return url.endsWith('/contacts') ? json({id: 'contact-1'}) : json({ok: true});
     });
 
@@ -266,6 +268,44 @@ describe('tool behaviour', () => {
     expect(result.isError).toBeFalsy();
     // /v1/track needs a public key, so the secret-key path must go the long way.
     expect(calls).toEqual(['https://api.example.com/contacts', 'https://api.example.com/events/track']);
+    // A `subscribed` nobody asked for would opt an unsubscribed contact back in.
+    expect(bodies[0]).toEqual({email: 'ada@example.com'});
+
+    await close();
+  });
+
+  it('creates a contact without choosing a subscription state', async () => {
+    let body: unknown;
+
+    mockApi((_url, init) => {
+      body = JSON.parse(String(init?.body));
+      return json({id: 'contact-1'});
+    });
+
+    const {client, close} = await connect(baseConfig);
+
+    await client.callTool({name: 'plunk_create_contact', arguments: {email: 'ada@example.com'}});
+
+    expect(body).toEqual({email: 'ada@example.com'});
+
+    await close();
+  });
+
+  it('reports whether a cancelled campaign went back to draft', async () => {
+    mockApi(() =>
+      json({
+        success: true,
+        data: {id: 'c-1', status: 'DRAFT'},
+        revertPending: false,
+        message: 'Campaign stopped before any email was sent and returned to draft',
+      }),
+    );
+
+    const {client, close} = await connect(baseConfig);
+
+    const result = await client.callTool({name: 'plunk_cancel_campaign', arguments: {id: 'c-1'}});
+
+    expect(JSON.stringify(result.content)).toContain('returned to draft');
 
     await close();
   });
