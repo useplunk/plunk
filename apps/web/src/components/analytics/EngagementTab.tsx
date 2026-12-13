@@ -9,8 +9,9 @@ import dayjs from 'dayjs';
 import Link from 'next/link';
 import {useMemo, useState} from 'react';
 
+import {formatCount, formatRate} from '../../lib/format';
 import {type AnalyticsFilters, useAnalyticsData} from '../../lib/hooks/useAnalytics';
-import {formatCount, formatRate, metric, type MetricKey, thresholdTone} from './metrics';
+import {metric, type MetricKey, thresholdTone} from './metrics';
 import {Segmented} from '../Segmented';
 import {Panel, PanelEmpty, PanelError, RowsSkeleton} from './primitives';
 import {type Column, RateTable} from './RateTable';

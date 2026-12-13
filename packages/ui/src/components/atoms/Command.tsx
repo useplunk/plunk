@@ -109,11 +109,6 @@ function CommandItem({className, ref, ...props}: React.ComponentProps<typeof Com
 }
 CommandItem.displayName = CommandPrimitive.Item.displayName;
 
-const CommandShortcut = ({className, ...props}: React.HTMLAttributes<HTMLSpanElement>) => {
-  return <span className={cn('ml-auto text-xs tracking-widest text-neutral-500', className)} {...props} />;
-};
-CommandShortcut.displayName = 'CommandShortcut';
-
 export {
   Command,
   CommandDialog,
@@ -123,5 +118,4 @@ export {
   CommandGroup,
   CommandItem,
   CommandSeparator,
-  CommandShortcut,
 };

@@ -1,4 +1,3 @@
-import React from 'react';
 
 // Ink and its pale tint. A short, hand-picked list rather than any hue on the wheel, so no account
 // ends up neon or muddy.

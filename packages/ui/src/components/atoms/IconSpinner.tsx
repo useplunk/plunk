@@ -1,6 +1,6 @@
 import {cn} from '../../lib';
 
-export interface IconSpinnerProps {
+interface IconSpinnerProps {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
@@ -15,7 +15,7 @@ export function IconSpinner({size = 'md', className}: IconSpinnerProps) {
   return (
     <div
       className={cn(
-        'rounded-full border-neutral-200 border-t-neutral-800 animate-spin flex-shrink-0',
+        'rounded-full border-current/25 border-t-current animate-spin flex-shrink-0',
         sizeConfig[size],
         className,
       )}

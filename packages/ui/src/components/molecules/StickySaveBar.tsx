@@ -3,15 +3,14 @@ import * as React from 'react';
 import {Loader2, Save, X} from 'lucide-react';
 
 import {Button} from '../atoms/Button';
-import {cn, EASE_OUT} from '../../lib';
+import {EASE_OUT} from '../../lib';
 
-export interface StickySaveBarProps {
+interface StickySaveBarProps {
   status: 'idle' | 'dirty' | 'saving';
   onSave: (e: React.FormEvent) => void | Promise<void>;
-  className?: string;
 }
 
-export function StickySaveBar({status, onSave, className}: StickySaveBarProps) {
+export function StickySaveBar({status, onSave}: StickySaveBarProps) {
   const [dismissedForStatus, setDismissedForStatus] = React.useState<string | null>(null);
 
   const isVisible = status !== 'idle' && dismissedForStatus !== status;
@@ -30,10 +29,7 @@ export function StickySaveBar({status, onSave, className}: StickySaveBarProps) {
             transition: {duration: 0.15, ease: EASE_OUT},
           }}
           transition={{duration: 0.25, ease: EASE_OUT}}
-          className={cn(
-            'fixed bottom-6 right-6 z-50 w-72 rounded-md border border-neutral-200 bg-white shadow-lg',
-            className,
-          )}
+          className="fixed bottom-6 right-6 z-50 w-72 rounded-md border border-neutral-200 bg-white shadow-lg"
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <div className="flex items-center gap-2">
@@ -50,13 +46,7 @@ export function StickySaveBar({status, onSave, className}: StickySaveBarProps) {
             </button>
           </div>
           <div className="border-t border-neutral-100 px-4 py-3">
-            <Button
-              type="button"
-              onClick={onSave}
-              disabled={isSaving}
-              size="sm"
-              className="w-full"
-            >
+            <Button type="button" onClick={onSave} disabled={isSaving} size="sm" className="w-full">
               {isSaving ? (
                 <>
                   <Loader2 className="h-3 w-3 animate-spin" />

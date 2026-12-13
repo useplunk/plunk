@@ -3,13 +3,8 @@ import {type ChartConfig, ChartContainer, ChartTooltip} from '@plunk/ui';
 import {useId, useMemo} from 'react';
 import {Area, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis} from 'recharts';
 
-import {
-  formatBucket,
-  formatBucketLong,
-  formatCompact,
-  formatValue,
-  type MetricDefinition,
-} from './metrics';
+import {formatCompact} from '../../lib/format';
+import {formatBucket, formatBucketLong, formatValue, type MetricDefinition} from './metrics';
 
 const config = {
   current: {label: 'This period', color: '#171717'},

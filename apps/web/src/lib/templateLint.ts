@@ -1,4 +1,7 @@
+import {RESERVED_DATA_KEYS} from '@plunk/shared';
+
 import type {ContactField} from './hooks/useContacts';
+import {customTemplateFields} from './templateFields';
 
 /**
  * A reference that parses but probably will not do what the author meant.
@@ -78,17 +81,7 @@ const KEYWORDS = new Set([
  * `event` is the workflow trigger's payload: templates used as workflow steps are edited
  * on the same screen and legitimately read keys that no contact carries.
  */
-const RUNTIME_NAMES = [
-  'id',
-  'email',
-  'subscribed',
-  'unsubscribeUrl',
-  'subscribeUrl',
-  'manageUrl',
-  'locale',
-  'data',
-  'event',
-];
+const RUNTIME_NAMES = [...RESERVED_DATA_KEYS, 'locale', 'data', 'event'];
 
 const IDENTIFIER = /[A-Za-z_][A-Za-z0-9_.]*/g;
 
@@ -258,7 +251,7 @@ export function lintTemplateFields(source: string, fields: ContactField[]): Temp
   const {referenced, bound} = collectReferences(source);
   // The endpoint names custom fields by their path (`data.plan`), while references are
   // reduced to their root (`plan`) by `rootOf`. Key by the same root so the two meet.
-  const byName = new Map(fields.map(field => [rootOf(field.field) ?? field.field, field]));
+  const byName = new Map(customTemplateFields(fields).map(field => [rootOf(field.field) ?? field.field, field]));
   const known = [...RUNTIME_NAMES, ...byName.keys()];
   const knownSet = new Set(known);
 
@@ -277,8 +270,8 @@ export function lintTemplateFields(source: string, fields: ContactField[]): Temp
         kind: 'unknown',
         field: name,
         message: suggestion
-          ? `No contact has a field called ${name}. Did you mean ${suggestion}?`
-          : `No contact has a field called ${name}, so this will always be empty.`,
+          ? `There is no field called ${name}. Did you mean ${suggestion}?`
+          : `There is no field called ${name}, so this will always be empty.`,
       });
       continue;
     }

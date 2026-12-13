@@ -2,8 +2,9 @@ import type {AnalyticsAudience, AnalyticsTopEvents} from '@plunk/types';
 import {type ChartConfig, ChartContainer, ChartTooltip} from '@plunk/ui';
 import {Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis} from 'recharts';
 
+import {formatCompact, formatCount} from '../../lib/format';
 import {type AnalyticsFilters, useAnalyticsData} from '../../lib/hooks/useAnalytics';
-import {computeDelta, formatBucket, formatBucketLong, formatCompact, formatCount} from './metrics';
+import {computeDelta, formatBucket, formatBucketLong} from './metrics';
 import {ChartSkeleton, DeltaLabel, FigureBand, Panel, PanelEmpty, PanelError, RowsSkeleton} from './primitives';
 
 const config = {

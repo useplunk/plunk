@@ -139,7 +139,8 @@ interface ConditionTree<F> {
   groups: Array<{filters: F[]; conditions?: ConditionTree<F>}>;
 }
 
-function jsonEqual(a: unknown, b: unknown): boolean {
+/** Equality of JSON values, whatever the order of their keys */
+export function jsonEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;

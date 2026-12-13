@@ -31,7 +31,7 @@ const buttonVariants = cva(
   },
 );
 
-export interface ButtonProps extends React.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
+interface ButtonProps extends React.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 
@@ -41,4 +41,4 @@ function Button({className, variant, size, asChild = false, ref, ...props}: Butt
 }
 Button.displayName = 'Button';
 
-export {Button, buttonVariants};
+export {Button};

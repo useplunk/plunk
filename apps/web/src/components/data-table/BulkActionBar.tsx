@@ -2,6 +2,8 @@ import {Button} from '@plunk/ui';
 import {X} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import {formatCount} from '../../lib/format';
+
 interface BulkActionBarProps {
   /** Number of currently-selected rows. The bar renders only when this is > 0. */
   selectedCount: number;
@@ -55,7 +57,7 @@ export function BulkActionBar({selectedCount, itemNoun, onClear, note, children}
           <X className="h-4 w-4" />
         </Button>
         <span className="text-sm font-medium text-neutral-900 tabular-nums whitespace-nowrap">
-          {selectedCount.toLocaleString()} {noun} selected
+          {formatCount(selectedCount)} {noun} selected
         </span>
         {note ? (
           <>

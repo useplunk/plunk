@@ -1,7 +1,8 @@
+import {decodePayload} from '@plunk/shared';
 import {describe, expect, it} from 'vitest';
 
 import {DASHBOARD_URI} from '../../app/constants';
-import {decodePayload, templateVariables} from '../templateVariables';
+import {templateVariables} from '../templateVariables';
 
 const contact = {id: 'c1', email: 'real@example.com', data: {firstName: 'John', name: 'Stored Name'}};
 

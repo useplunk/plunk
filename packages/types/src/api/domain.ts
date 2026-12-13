@@ -22,3 +22,11 @@ export interface DomainAuthentication {
 
 /** Keyed by domain id. */
 export type DomainAuthenticationResponse = Record<string, DomainAuthentication>;
+
+/** GET /domains/:id/verify */
+export interface DomainVerificationStatus {
+  domain: string;
+  tokens: string[];
+  status: string;
+  verified: boolean;
+}

@@ -6,11 +6,7 @@ import {cn} from '../../lib';
 
 const Dialog = DialogPrimitive.Root;
 
-const DialogTrigger = DialogPrimitive.Trigger;
-
 const DialogPortal = DialogPrimitive.Portal;
-
-const DialogClose = DialogPrimitive.Close;
 
 function DialogOverlay({className, ref, ...props}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
@@ -85,4 +81,4 @@ function DialogDescription({className, ref, ...props}: React.ComponentProps<type
 }
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
-export {Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger};
+export {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle};

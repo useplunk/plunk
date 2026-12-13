@@ -1,12 +1,13 @@
 import type {Campaign, Contact} from '@plunk/db';
 import {CampaignAudienceType, CampaignStatus, EmailSourceType, EmailStatus, Prisma, TemplateType} from '@plunk/db';
-import {compileTemplate} from '@plunk/shared';
+import {ARCHIVABLE_CAMPAIGN_STATUSES, compileTemplate} from '@plunk/shared';
 import type {
   ApiKeyDomainRestriction,
   CampaignBatchJobData,
   CampaignListResponse,
   CampaignRecipient,
   CampaignRecipientType,
+  CampaignStats,
   CreateCampaignData,
   CursorPaginatedResponse,
   FilterCondition,
@@ -35,20 +36,6 @@ import {STRIPE_ENABLED} from '../app/constants.js';
 import {sendRawEmail} from './SESService.js';
 
 const BATCH_SIZE = 500; // Number of emails to process per batch
-
-/**
- * Statuses a campaign may be archived from.
- *
- * SCHEDULED and SENDING are excluded deliberately: archiving hides a campaign from the
- * default list, and both of those still need the operator's attention -- one is about to
- * send, the other is mid-flight -- so hiding them would let a campaign change state, and
- * potentially fail, out of sight. Restoring is unrestricted; it only ever reveals.
- */
-const ARCHIVABLE_STATUSES: readonly CampaignStatus[] = [
-  CampaignStatus.DRAFT,
-  CampaignStatus.SENT,
-  CampaignStatus.CANCELLED,
-];
 
 export class CampaignService {
   public static async create(projectId: string, data: CreateCampaignData): Promise<Campaign> {
@@ -280,7 +267,7 @@ export class CampaignService {
       throw new HttpException(404, 'Campaign not found');
     }
 
-    if (archived && !ARCHIVABLE_STATUSES.includes(campaign.status)) {
+    if (archived && !ARCHIVABLE_CAMPAIGN_STATUSES.includes(campaign.status)) {
       throw new HttpException(
         400,
         `Can only archive draft, sent or cancelled campaigns. This one is ${campaign.status.toLowerCase()}.`,
@@ -417,7 +404,7 @@ export class CampaignService {
         //    so reject the whole batch if any selected campaign is not archivable rather than
         //    quietly skipping it. Restoring has no such constraint -- it only ever reveals.
         if (archived) {
-          const notArchivable = owned.filter(c => !ARCHIVABLE_STATUSES.includes(c.status));
+          const notArchivable = owned.filter(c => !ARCHIVABLE_CAMPAIGN_STATUSES.includes(c.status));
 
           if (notArchivable.length > 0) {
             const count = notArchivable.length;
@@ -1292,7 +1279,7 @@ export class CampaignService {
    *
    * `this.get` has already fetched the row, so the stats cost no further queries.
    */
-  public static async getStats(projectId: string, campaignId: string) {
+  public static async getStats(projectId: string, campaignId: string): Promise<CampaignStats> {
     const campaign = await this.get(projectId, campaignId);
 
     const {

@@ -38,3 +38,26 @@ export interface BulkContactActionJobData {
   operation: 'subscribe' | 'unsubscribe' | 'delete';
   selector: BulkContactActionSelector;
 }
+
+/** What an import job returns: GET /contacts/import/:jobId once it completed. */
+export interface ContactImportResult {
+  totalRows: number;
+  successCount: number;
+  createdCount: number;
+  updatedCount: number;
+  failureCount: number;
+  errors: {row: number; email: string; error: string}[];
+}
+
+/** What a bulk action job returns: GET /contacts/bulk/:jobId once it completed. */
+export interface BulkContactActionResult {
+  operation: BulkContactActionJobData['operation'];
+  totalRequested: number;
+  /** Contacts whose state was actually changed by this run. */
+  successCount: number;
+  /** Subscribe/unsubscribe only: contacts already in the target state. */
+  unchangedCount: number;
+  /** Contacts that errored or weren't found (e.g. wrong project). */
+  failureCount: number;
+  errors: {contactId: string; email: string; error: string}[];
+}

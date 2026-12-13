@@ -13,8 +13,6 @@ import {cn} from '../../lib';
  * anything the reader has to answer before continuing.
  */
 const Sheet = DialogPrimitive.Root;
-const SheetTrigger = DialogPrimitive.Trigger;
-const SheetClose = DialogPrimitive.Close;
 
 function SheetOverlay({className, ref, ...props}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
@@ -80,4 +78,4 @@ function SheetDescription({className, ref, ...props}: React.ComponentProps<typeo
 }
 SheetDescription.displayName = DialogPrimitive.Description.displayName;
 
-export {Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger};
+export {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle};

@@ -1,5 +1,9 @@
+import {PASSWORD_MIN_LENGTH} from '@plunk/shared';
+import {Button, cn, IconSpinner} from '@plunk/ui';
 import Image from 'next/image';
 import React from 'react';
+
+import {invalidFieldClass} from '../FieldMessage';
 
 // The dot grid fades out behind the form: texture at the edges, a calm field where people type.
 const DOT_GRID: React.CSSProperties = {
@@ -46,12 +50,8 @@ export function AuthLayout({
   );
 }
 
-/**
- * Inputs on the auth pages sit on the off-white page, so they need their own white fill. Pass
- * aria-invalid from the field state: FormControl's own value is always true.
- */
-export const authInputClassName =
-  'h-10 bg-white aria-[invalid=true]:border-red-500 aria-[invalid=true]:focus-visible:ring-red-500/40';
+/** Inputs on the auth pages sit on the off-white page, so they need their own white fill. */
+export const authInputClassName = cn('h-10 bg-white', invalidFieldClass);
 
 // Text links in the auth and account flows, with the kit's focus ring so they look focused the
 // same way as the fields and buttons around them. The padding gives the ring room around the text;
@@ -62,6 +62,28 @@ export const quietLinkClassName =
 /** The link to the other auth page, such as "Sign up" under the login form. */
 export const switchLinkClassName =
   'font-medium text-neutral-900 underline decoration-neutral-300 underline-offset-4 transition-colors hover:decoration-neutral-900 -mx-1 rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+export const PASSWORD_HINT = `At least ${PASSWORD_MIN_LENGTH} characters.`;
+
+/** The full-width button under an auth form. */
+export function AuthSubmit({
+  busy,
+  busyText,
+  disabled = false,
+  children,
+}: {
+  busy: boolean;
+  busyText: string;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button type="submit" className="mt-3 h-10 w-full" disabled={busy || disabled}>
+      {busy && <IconSpinner size="sm" />}
+      {busy ? busyText : children}
+    </Button>
+  );
+}
 
 export function AuthFieldRow({label, accessory}: {label: React.ReactNode; accessory?: React.ReactNode}) {
   return (

@@ -1,33 +1,35 @@
-import {zodResolver} from '@hookform/resolvers/zod';
 import {AuthenticationSchemas} from '@plunk/shared';
 import {ErrorCode, type LoginMfaRequired} from '@plunk/types';
-import {Button, Form, FormControl, FormField, FormItem, FormLabel, IconSpinner, Input, Label} from '@plunk/ui';
+import {Input, Label} from '@plunk/ui';
 import {ArrowLeft} from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
-import React, {useEffect, useRef, useState} from 'react';
-import {useForm} from 'react-hook-form';
-import type {z} from 'zod';
+import React, {useState} from 'react';
 
 import {
-  AuthFieldRow,
   authInputClassName,
   AuthLayout,
+  AuthSubmit,
   quietLinkClassName,
   switchLinkClassName,
 } from '../../components/auth/AuthLayout';
-import {LastUsedBadge, OAuthButtons, rememberAuthMethod, useLastAuthMethod} from '../../components/auth/OAuthButtons';
+import {CredentialsForm} from '../../components/auth/CredentialsForm';
+import {LegalConsent} from '../../components/auth/LegalConsent';
+import {
+  LastUsedBadge,
+  OAuthButtons,
+  rememberAuthMethod,
+  useAuthProviders,
+  useLastAuthMethod,
+} from '../../components/auth/OAuthButtons';
+import {OneTimeCodeInput} from '../../components/auth/OneTimeCodeInput';
+import {useOneTimeCode} from '../../components/auth/useOneTimeCode';
 import {FieldMessage} from '../../components/FieldMessage';
-import {LegalConsent} from '../../components/LegalConsent';
-import type {OneTimeCodeMode} from '../../components/OneTimeCodeInput';
-import {OneTimeCodeInput, oneTimeCodeLength} from '../../components/OneTimeCodeInput';
-import type {TurnstileHandle} from '../../components/Turnstile';
-import {Turnstile} from '../../components/Turnstile';
 import {useConfig} from '../../lib/hooks/useConfig';
 import {useProjects} from '../../lib/hooks/useProject';
 import {useUser} from '../../lib/hooks/useUser';
-import {ApiError, network} from '../../lib/network';
+import {ApiError, errorText, network} from '../../lib/network';
 
 type LoginResponse = {success: true; data: {id: string; email: string}} | LoginMfaRequired;
 
@@ -45,23 +47,12 @@ function TwoFactorStep({
   /** Back to the password step, optionally explaining why. */
   onRestart: (message?: string) => void;
 }) {
-  const [mode, setMode] = useState<OneTimeCodeMode>('totp');
-  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const code = useOneTimeCode(submitting);
+  const isTotp = code.mode === 'totp';
 
-  const complete = code.length === oneTimeCodeLength(mode);
-
-  // The field is disabled while a code is checked, so refocus it once it is usable again: a wrong
-  // code can then be retyped straight away.
-  useEffect(() => {
-    if (!submitting) inputRef.current?.focus();
-  }, [submitting]);
-
-  async function submit(value = code) {
-    if (submitting) return;
-
+  async function submit(value = code.code) {
     setSubmitting(true);
     setError(null);
     try {
@@ -73,11 +64,11 @@ function TwoFactorStep({
     } catch (err) {
       if (err instanceof ApiError && err.code === ErrorCode.INVALID_CREDENTIALS) {
         setError(err.message);
-        setCode('');
+        code.clear();
         return;
       }
       // Expired, or too many wrong codes for this attempt: the password has to be entered again.
-      onRestart(err instanceof Error ? err.message : 'Something went wrong. Log in again.');
+      onRestart(errorText(err, 'Something went wrong. Log in again.'));
     } finally {
       setSubmitting(false);
     }
@@ -85,9 +76,9 @@ function TwoFactorStep({
 
   return (
     <AuthLayout
-      title={mode === 'totp' ? 'Two-factor authentication' : 'Use a recovery code'}
+      title={isTotp ? 'Two-factor authentication' : 'Use a recovery code'}
       description={
-        mode === 'totp'
+        isTotp
           ? 'Enter the 6-digit code from your authenticator app.'
           : 'Enter one of the recovery codes you saved when you set up two-factor authentication. Each code works once.'
       }
@@ -95,37 +86,27 @@ function TwoFactorStep({
       <form
         onSubmit={e => {
           e.preventDefault();
-          if (complete) void submit();
+          if (code.isComplete && !submitting) void submit();
         }}
       >
         <Label htmlFor="mfa-code" className="sr-only">
-          {mode === 'totp' ? 'Authentication code' : 'Recovery code'}
+          {isTotp ? 'Authentication code' : 'Recovery code'}
         </Label>
         <OneTimeCodeInput
-          ref={inputRef}
+          {...code.inputProps}
           id="mfa-code"
-          mode={mode}
-          value={code}
           onChange={value => {
-            setCode(value);
+            code.inputProps.onChange(value);
             setError(null);
           }}
           onComplete={value => void submit(value)}
-          disabled={submitting}
           aria-invalid={error !== null}
           autoFocus
         />
         <FieldMessage error={error} className="mt-2 text-center" />
-        <Button type="submit" className="mt-3 h-10 w-full" disabled={!complete || submitting}>
-          {submitting ? (
-            <>
-              <IconSpinner size="sm" />
-              Checking code…
-            </>
-          ) : (
-            'Log in'
-          )}
-        </Button>
+        <AuthSubmit busy={submitting} busyText="Checking code…" disabled={!code.isComplete}>
+          Log in
+        </AuthSubmit>
 
         <div className="mt-6 flex items-center justify-between text-sm">
           <button
@@ -139,14 +120,12 @@ function TwoFactorStep({
           <button
             type="button"
             onClick={() => {
-              setMode(mode === 'totp' ? 'recovery' : 'totp');
-              setCode('');
+              code.switchMode();
               setError(null);
-              inputRef.current?.focus();
             }}
             className={quietLinkClassName}
           >
-            {mode === 'totp' ? 'Use a recovery code' : 'Use your authenticator app'}
+            {isTotp ? 'Use a recovery code' : 'Use your authenticator app'}
           </button>
         </div>
       </form>
@@ -238,16 +217,9 @@ function ResetPasswordStep({initialEmail, onBack}: {initialEmail: string; onBack
             }
           />
         </div>
-        <Button type="submit" className="mt-3 h-10 w-full" disabled={status === 'loading'}>
-          {status === 'loading' ? (
-            <>
-              <IconSpinner size="sm" />
-              Sending...
-            </>
-          ) : (
-            'Send reset link'
-          )}
-        </Button>
+        <AuthSubmit busy={status === 'loading'} busyText="Sending…">
+          Send reset link
+        </AuthSubmit>
         {back}
       </form>
     </AuthLayout>
@@ -257,95 +229,47 @@ function ResetPasswordStep({initialEmail, onBack}: {initialEmail: string; onBack
 export default function Login() {
   const {mutate: userMutate} = useUser();
   const {mutate: projectsMutate} = useProjects();
-  const router = useRouter();
-
-  const form = useForm<z.infer<typeof AuthenticationSchemas.login>>({
-    resolver: zodResolver(AuthenticationSchemas.login),
-    defaultValues: {
-      email: '',
-      password: '',
-    },
-  });
-
-  const lastUsed = useLastAuthMethod();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [resetting, setResetting] = useState(false);
   const {data: config} = useConfig();
-  const oauthConfig = {
-    github: config?.features.authProviders.github ?? false,
-    google: config?.features.authProviders.google ?? false,
-    authentik: config?.features.authProviders.authentik ?? false,
-  };
-  const signupsDisabled = config?.features.signup.signupsDisabled ?? false;
-  const turnstileSiteKey = config?.features.captcha.turnstileSiteKey ?? null;
-  const turnstileRef = useRef<TurnstileHandle>(null);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
+  const router = useRouter();
+  const lastUsed = useLastAuthMethod();
+  const hasProviders = useAuthProviders().length > 0;
+
+  const [step, setStep] = useState<'credentials' | 'reset' | {challenge: string}>('credentials');
+  // Both outlive the credentials step, which the others replace.
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
 
   // A provider sign-in that failed comes back here with the reason in the address
-  const providerMessage =
-    typeof router.query.message === 'string' && router.query.message ? router.query.message : null;
-  const shownError = errorMessage ?? providerMessage;
+  const providerMessage = typeof router.query.message === 'string' ? router.query.message : null;
 
   async function completeLogin() {
-    setErrorMessage(null);
     rememberAuthMethod('email');
-
     await userMutate();
     await projectsMutate();
-
     await router.push('/');
   }
 
-  async function onSubmit(values: z.infer<typeof AuthenticationSchemas.login>) {
-    if (turnstileSiteKey && !captchaToken) {
-      setErrorMessage('Please complete the captcha check');
-      return;
-    }
-
-    try {
-      const response = await network.fetch<LoginResponse, typeof AuthenticationSchemas.login>('POST', '/auth/login', {
-        ...values,
-        captchaToken: captchaToken ?? undefined,
-      });
-
-      if (response.success === 'mfa') {
-        setErrorMessage(null);
-        setMfaChallenge(response.data.challenge);
-      } else {
-        await completeLogin();
-      }
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Something went wrong');
-      // The captcha token was spent on this attempt, so the next one needs a fresh challenge
-      turnstileRef.current?.reset();
-    }
-  }
-
-  if (mfaChallenge) {
+  if (typeof step === 'object') {
     return (
       <>
         <NextSeo title="Log in" />
         <TwoFactorStep
-          challenge={mfaChallenge}
+          challenge={step.challenge}
           onSuccess={completeLogin}
-          onRestart={message => {
-            setMfaChallenge(null);
-            setErrorMessage(message ?? null);
-            form.resetField('password');
-            // The captcha token was spent on the password step
-            setCaptchaToken(null);
+          onRestart={reason => {
+            setMessage(reason ?? null);
+            setStep('credentials');
           }}
         />
       </>
     );
   }
 
-  if (resetting) {
+  if (step === 'reset') {
     return (
       <>
         <NextSeo title="Reset password" />
-        <ResetPasswordStep initialEmail={form.getValues('email')} onBack={() => setResetting(false)} />
+        <ResetPasswordStep initialEmail={email} onBack={() => setStep('credentials')} />
       </>
     );
   }
@@ -358,116 +282,38 @@ export default function Login() {
         footer={
           // Continuing with Google, GitHub or Authentik here creates an account for a new user, who
           // never sees the signup page.
-          (oauthConfig.github || oauthConfig.google || oauthConfig.authentik) && (
+          hasProviders && (
             <LegalConsent lead="New here? Continuing with Google, GitHub or Authentik creates an account, and" />
           )
         }
       >
-        <OAuthButtons
-          google={oauthConfig.google}
-          github={oauthConfig.github}
-          authentik={oauthConfig.authentik}
-          lastUsed={lastUsed}
+        <OAuthButtons lastUsed={lastUsed} />
+        <CredentialsForm
+          action="login"
+          initialEmail={email}
+          message={message ?? providerMessage}
+          emailAccessory={lastUsed === 'email' && <LastUsedBadge />}
+          onForgotPassword={typed => {
+            setEmail(typed);
+            setMessage(null);
+            setStep('reset');
+          }}
+          onSubmit={async values => {
+            const response = await network.fetch<LoginResponse, typeof AuthenticationSchemas.login>(
+              'POST',
+              '/auth/login',
+              values,
+            );
+            if (response.success === 'mfa') {
+              setEmail(values.email);
+              setStep({challenge: response.data.challenge});
+            } else {
+              await completeLogin();
+            }
+          }}
         />
 
-        <Form {...form}>
-          <form
-            noValidate
-            onSubmit={e => {
-              e.preventDefault();
-              void form.handleSubmit(onSubmit)(e);
-            }}
-          >
-            <div className="grid gap-2">
-              <FormField
-                control={form.control}
-                name="email"
-                render={({field, fieldState}) => (
-                  <FormItem className="space-y-1.5">
-                    <AuthFieldRow
-                      label={<FormLabel>Email</FormLabel>}
-                      accessory={lastUsed === 'email' && <LastUsedBadge />}
-                    />
-                    <FormControl>
-                      <Input
-                        type="email"
-                        autoComplete="email"
-                        placeholder="you@company.com"
-                        className={authInputClassName}
-                        autoFocus
-                        {...field}
-                        onChange={e => {
-                          field.onChange(e);
-                          setErrorMessage(null);
-                        }}
-                        aria-invalid={!!fieldState.error}
-                      />
-                    </FormControl>
-                    <FieldMessage error={fieldState.error && 'Enter a valid email address'} />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="password"
-                render={({field, fieldState}) => (
-                  <FormItem className="relative space-y-1.5">
-                    <AuthFieldRow label={<FormLabel>Password</FormLabel>} />
-                    <FormControl>
-                      <Input
-                        type="password"
-                        autoComplete="current-password"
-                        className={authInputClassName}
-                        {...field}
-                        onChange={e => {
-                          field.onChange(e);
-                          setErrorMessage(null);
-                        }}
-                        aria-invalid={!!fieldState.error || errorMessage !== null}
-                      />
-                    </FormControl>
-                    {/* Sits in the label row but comes after the field in the markup, so Tab goes from
-                        the email straight to the password and only then to this link. */}
-                    <button
-                      type="button"
-                      className={`absolute top-0 right-0 inline-flex h-5 items-center text-[13px] ${quietLinkClassName}`}
-                      onClick={() => setResetting(true)}
-                    >
-                      Forgot password?
-                    </button>
-                    {/* Also carries the server's answer (wrong password, captcha), so every error
-                        on this page appears under a field. */}
-                    <FieldMessage
-                      error={
-                        fieldState.error ? (field.value ? 'At least 6 characters' : 'Enter your password') : shownError
-                      }
-                    />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            {turnstileSiteKey && (
-              <div className="mt-3">
-                <Turnstile ref={turnstileRef} siteKey={turnstileSiteKey} action="login" onToken={setCaptchaToken} />
-              </div>
-            )}
-
-            <Button type="submit" className="mt-3 h-10 w-full" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? (
-                <>
-                  <IconSpinner size="sm" />
-                  Logging in...
-                </>
-              ) : (
-                'Log in'
-              )}
-            </Button>
-          </form>
-        </Form>
-
-        {!signupsDisabled && (
+        {!config?.features.signup.signupsDisabled && (
           <p className="mt-6 text-center text-sm text-neutral-500">
             No account yet?{' '}
             <Link href="/auth/signup" className={switchLinkClassName}>

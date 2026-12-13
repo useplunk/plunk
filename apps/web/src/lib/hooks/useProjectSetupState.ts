@@ -1,27 +1,11 @@
+import type {ProjectSetupState} from '@plunk/types';
 import useSWR from 'swr';
 
-export interface ProjectSetupState {
-  hasSubscription: boolean;
-  hasVerifiedDomain: boolean;
-  contactCount: number;
-  lastCampaignSentAt: string | null;
-  hasEnabledWorkflow: boolean;
-}
+/** How far the project has come, for the onboarding steps. `poll` keeps it current while they show. */
+export function useProjectSetupState(projectId: string | undefined, {poll = false}: {poll?: boolean} = {}) {
+  const {data} = useSWR<{data: ProjectSetupState}>(projectId ? `/projects/${projectId}/setup-state` : null, {
+    refreshInterval: poll ? 5_000 : 0,
+  });
 
-export interface SetupStateResponse {
-  success: boolean;
-  data: ProjectSetupState;
-}
-
-/**
- * Hook to fetch project setup state for dashboard quick start
- */
-export function useProjectSetupState(projectId: string | undefined) {
-  const {data, error, isLoading} = useSWR<SetupStateResponse>(projectId ? `/projects/${projectId}/setup-state` : null);
-
-  return {
-    setupState: data?.data,
-    isLoading,
-    error,
-  };
+  return {setupState: data?.data};
 }

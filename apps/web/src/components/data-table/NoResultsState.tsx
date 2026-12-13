@@ -3,11 +3,11 @@ import {FilterX} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 
 interface NoResultsStateProps {
-  /** Icon for the empty state — usually the same icon the page uses elsewhere. */
-  icon?: LucideIcon;
-  /** Optional override for the noun shown in the default copy (e.g. "templates"). */
-  itemNoun?: string;
-  /** Resets the page's search + all active facet/tag/type/status filters + pagination. */
+  /** The page's own icon. */
+  icon: LucideIcon;
+  /** Plural, e.g. "templates". */
+  itemNoun: string;
+  /** Resets the search and every filter. */
   onClear: () => void;
 }
 
@@ -18,19 +18,15 @@ interface NoResultsStateProps {
  * offers a one-click "Clear filters" recovery so the user is never stuck behind
  * a filter that emptied the list.
  */
-export function NoResultsState({icon = FilterX, itemNoun, onClear}: NoResultsStateProps) {
+export function NoResultsState({icon, itemNoun, onClear}: NoResultsStateProps) {
   return (
     <EmptyState
       icon={icon}
       title="No results match your filters"
-      description={
-        itemNoun
-          ? `No ${itemNoun} match the current search and filters. Try adjusting or clearing them.`
-          : 'No items match the current search and filters. Try adjusting or clearing them.'
-      }
+      description={`No ${itemNoun} match the current search and filters. Try adjusting or clearing them.`}
       action={
         <Button type="button" variant="outline" onClick={onClear}>
-          <FilterX className="h-4 w-4" />
+          <FilterX />
           Clear filters
         </Button>
       }

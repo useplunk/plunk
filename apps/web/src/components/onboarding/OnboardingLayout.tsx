@@ -3,18 +3,12 @@ import {motion} from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
-import {type CSSProperties, type ReactNode, useCallback} from 'react';
+import {type CSSProperties, type ReactNode} from 'react';
 
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 import {useOnboardingComplete} from '../../lib/hooks/useOnboardingComplete';
 
-interface OnboardingLayoutProps {
-  step: 1 | 2;
-  totalSteps?: 1 | 2;
-  /** Tailwind max-width class for the content column. Defaults to max-w-2xl. */
-  maxWidthClass?: string;
-  children: ReactNode;
-}
+const STEPS = [1, 2] as const;
 
 const backgroundStyle: CSSProperties = {
   backgroundColor: '#fafafa',
@@ -22,17 +16,28 @@ const backgroundStyle: CSSProperties = {
   backgroundSize: '20px 20px',
 };
 
-export function OnboardingLayout({step, totalSteps = 2, maxWidthClass = 'max-w-2xl', children}: OnboardingLayoutProps) {
+/** The shell of every onboarding page: progress, a way out, and the page's heading. */
+export function OnboardingLayout({
+  step,
+  title,
+  intro,
+  wide = false,
+  children,
+}: {
+  step: (typeof STEPS)[number];
+  title: string;
+  intro: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const {activeProject} = useActiveProject();
   const {markComplete} = useOnboardingComplete(activeProject?.id);
 
-  const handleSkip = useCallback(() => {
+  const skip = () => {
     markComplete();
     void router.push('/');
-  }, [markComplete, router]);
-
-  const dots = Array.from({length: totalSteps}, (_, i) => i + 1);
+  };
 
   return (
     <div className="h-screen flex flex-col overflow-y-auto" style={backgroundStyle}>
@@ -46,10 +51,10 @@ export function OnboardingLayout({step, totalSteps = 2, maxWidthClass = 'max-w-2
 
         <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-neutral-500">
           <span className="tabular-nums">
-            Step {step} of {totalSteps}
+            Step {step} of {STEPS.length}
           </span>
           <div className="flex items-center gap-1.5 ml-1">
-            {dots.map(d => (
+            {STEPS.map(d => (
               <span
                 key={d}
                 className={`h-1.5 w-1.5 rounded-full transition-colors ${
@@ -62,7 +67,7 @@ export function OnboardingLayout({step, totalSteps = 2, maxWidthClass = 'max-w-2
 
         <button
           type="button"
-          onClick={handleSkip}
+          onClick={skip}
           className="text-sm text-neutral-500 hover:text-neutral-900 transition-colors"
         >
           Skip setup
@@ -74,8 +79,12 @@ export function OnboardingLayout({step, totalSteps = 2, maxWidthClass = 'max-w-2
           initial={{opacity: 0, y: 8}}
           animate={{opacity: 1, y: 0}}
           transition={{duration: 0.35, ease: EASE_OUT}}
-          className={`w-full ${maxWidthClass}`}
+          className={`flex w-full flex-col gap-6 ${wide ? 'max-w-5xl' : 'max-w-2xl'}`}
         >
+          <header className="flex flex-col gap-2">
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">{title}</h1>
+            <p className="text-base text-neutral-600 max-w-xl leading-relaxed">{intro}</p>
+          </header>
           {children}
         </motion.div>
       </main>

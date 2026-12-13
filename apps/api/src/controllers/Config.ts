@@ -1,4 +1,5 @@
 import {Controller, Get} from '@overnightjs/core';
+import type {ConfigResponse} from '@plunk/types';
 import type {Request, Response} from 'express';
 
 import {
@@ -35,7 +36,7 @@ export class Config {
    */
   @Get('')
   @CatchAsync
-  public getConfig(req: Request, res: Response) {
+  public getConfig(req: Request, res: Response<ConfigResponse>) {
     return res.status(200).json({
       environment: NODE_ENV,
       urls: {

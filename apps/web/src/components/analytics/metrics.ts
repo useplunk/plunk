@@ -1,5 +1,8 @@
+import {SENDING_LIMITS} from '@plunk/shared';
 import type {AnalyticsGranularity, AnalyticsTimeseriesPoint} from '@plunk/types';
 import dayjs from 'dayjs';
+
+import {formatCount, formatRate} from '../../lib/format';
 
 export type MetricKey =
   | 'sent'
@@ -17,7 +20,6 @@ export interface MetricDefinition {
   kind: 'count' | 'rate';
   /** Which direction is an improvement */
   better: 'up' | 'down';
-  /** Plunk's own 7-day enforcement levels (SecurityService), so every screen agrees on "too high" */
   thresholds?: {warning: number; critical: number};
   /** Per-bucket value, null when there is nothing to measure against */
   fromPoint: (p: AnalyticsTimeseriesPoint) => number | null;
@@ -42,7 +44,7 @@ export const METRICS: MetricDefinition[] = [
     label: 'Bounce rate',
     kind: 'rate',
     better: 'down',
-    thresholds: {warning: 5, critical: 10},
+    thresholds: SENDING_LIMITS.bounceRate,
     fromPoint: p => ratio(p.bounced, p.sent),
   },
   {
@@ -50,7 +52,7 @@ export const METRICS: MetricDefinition[] = [
     label: 'Complaint rate',
     kind: 'rate',
     better: 'down',
-    thresholds: {warning: 0.075, critical: 0.15},
+    thresholds: SENDING_LIMITS.complaintRate,
     fromPoint: p => ratio(p.complained, p.sent),
   },
   {
@@ -64,33 +66,12 @@ export const METRICS: MetricDefinition[] = [
 
 export const metric = (key: MetricKey) => METRICS.find(m => m.key === key)!;
 
-export function formatCount(n: number): string {
-  return n.toLocaleString('en-US');
-}
-
-/** Compact for axes: 12.4k */
-export function formatCompact(n: number): string {
-  return new Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits: 1}).format(n);
-}
-
-/**
- * Percentages keep enough precision to be told apart: complaint rates live in the
- * hundredths of a percent, open rates do not need them.
- */
-export function formatRate(n: number): string {
-  const abs = Math.abs(n);
-  const digits = abs === 0 ? 0 : abs < 0.1 ? 3 : abs < 1 ? 2 : 1;
-  return `${n.toFixed(digits)}%`;
-}
-
 export function formatValue(def: Pick<MetricDefinition, 'kind'>, n: number): string {
   return def.kind === 'count' ? formatCount(n) : formatRate(n);
 }
 
 export function thresholdTone(def: MetricDefinition, value: number, volume: number): string {
-  // A handful of sends cannot make a rate meaningful, mirroring the minimum counts the
-  // enforcement itself requires
-  if (!def.thresholds || volume < 100) return 'text-neutral-900';
+  if (!def.thresholds || volume < SENDING_LIMITS.minEmails) return 'text-neutral-900';
   if (value >= def.thresholds.critical) return 'text-red-600';
   if (value >= def.thresholds.warning) return 'text-amber-600';
   return 'text-neutral-900';
@@ -158,4 +139,3 @@ export function formatBucketLong(bucket: string, granularity: AnalyticsGranulari
   const d = dayjs(bucket);
   return granularity === 'hour' ? d.format('ddd, MMM D · HH:mm') : d.format('ddd, MMM D, YYYY');
 }
-

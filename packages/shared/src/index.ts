@@ -1,6 +1,7 @@
 export * from './schemas/index.js';
 export * from './operators.js';
 export * from './template/index.js';
+export * from './template/variables.js';
 export * from './i18n/index.js';
 export * from './mailbox-simulator.js';
 export * from './unsubscribe.js';
@@ -9,3 +10,5 @@ export * from './legal.js';
 export * from './email-html.js';
 export * from './domain.js';
 export * from './api-key-permissions.js';
+export * from './campaign.js';
+export * from './sending-limits.js';

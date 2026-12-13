@@ -1,3 +1,4 @@
+import {templateVariables} from '@plunk/shared';
 import {describe, expect, it} from 'vitest';
 
 import type {ContactField} from '../hooks/useContacts';
@@ -48,6 +49,12 @@ describe('lintTemplateFields', () => {
     });
   });
 
+  it("flags a contact's own columns, which conditions can read but sending does not fill in", () => {
+    const [warning] = lintTemplateFields('{% if subscribed %}Hi{% endif %}', FIELDS);
+
+    expect(warning).toMatchObject({kind: 'unknown', field: 'subscribed'});
+  });
+
   describe('sparse fields', () => {
     it('reports how few contacts carry a field', () => {
       const [warning] = lintTemplateFields('{% if trialEndsAt %}Your trial ends soon{% endif %}', FIELDS);
@@ -72,8 +79,14 @@ describe('lintTemplateFields', () => {
       expect(lintTemplateFields('{{ anything }}', [])).toEqual([]);
     });
 
-    it('accepts variables the renderer always provides', () => {
-      expect(lintTemplateFields('{{email}} {{unsubscribeUrl}} {{id}} {{locale}}', FIELDS)).toEqual([]);
+    it('accepts every variable that sending provides', () => {
+      const contact = {id: 'c1', email: 'a@example.com', data: {}};
+      const urls = {unsubscribeUrl: '', subscribeUrl: '', manageUrl: ''};
+      const source = Object.keys(templateVariables(contact, urls, {event: {}}))
+        .map(name => `{{${name}}}`)
+        .join(' ');
+
+      expect(lintTemplateFields(source, FIELDS)).toEqual([]);
     });
 
     it('accepts the workflow event payload', () => {
@@ -143,7 +156,6 @@ describe('lintTemplateFields', () => {
     const source = '{{a1}} {{a1}} {{b2}} {{c3}} {{d4}} {{e5}}';
     const warnings = lintTemplateFields(source, FIELDS);
 
-    expect(warnings.length).toBeLessThanOrEqual(3);
-    expect(new Set(warnings.map(w => w.field)).size).toBe(warnings.length);
+    expect(warnings.map(w => w.field)).toEqual(['a1', 'b2', 'c3']);
   });
 });

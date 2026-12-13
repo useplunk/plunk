@@ -5,9 +5,10 @@ import type {
   AnalyticsTimeseries,
 } from '@plunk/types';
 
+import {formatCount, formatRate} from '../../lib/format';
 import {type AnalyticsFilters, useAnalyticsData} from '../../lib/hooks/useAnalytics';
 import {MetricChart} from './MetricChart';
-import {computeDelta, formatCount, formatRate, metric, thresholdTone} from './metrics';
+import {computeDelta, metric, thresholdTone} from './metrics';
 import {ChartSkeleton, DeltaLabel, FigureBand, Panel, PanelEmpty, PanelError, RowsSkeleton} from './primitives';
 import {type Column, RateTable} from './RateTable';
 

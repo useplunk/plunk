@@ -30,19 +30,9 @@ export function EmailDomainInput({value, onChange, id, placeholder, required, la
 
   const verifiedDomains = useMemo(() => domains?.filter(d => d.verified) || [], [domains]);
 
-  // Derive local state directly from the value prop
-  const parsedEmail = useMemo(() => {
-    if (value && value.includes('@')) {
-      const [local, domain] = value.split('@');
-      return {localPart: local ?? '', domain: domain ?? ''};
-    } else if (value) {
-      return {localPart: value, domain: ''};
-    }
-    return {localPart: '', domain: ''};
-  }, [value]);
-
-  const displayDomain = parsedEmail.domain || (verifiedDomains.length > 0 ? verifiedDomains[0]!.domain : '');
-  const displayLocalPart = parsedEmail.localPart;
+  const [localPart = '', domain = ''] = value.split('@');
+  const displayDomain = domain || (verifiedDomains[0]?.domain ?? '');
+  const noDomains = !isLoading && verifiedDomains.length === 0;
 
   const handleLocalPartChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newLocal = e.target.value;
@@ -54,98 +44,74 @@ export function EmailDomainInput({value, onChange, id, placeholder, required, la
   };
 
   const handleDomainChange = (newDomain: string) => {
-    if (displayLocalPart && newDomain) {
-      onChange(`${displayLocalPart}@${newDomain}`);
-    } else if (displayLocalPart) {
-      onChange(displayLocalPart);
-    }
-    // If no local part, don't call onChange - wait for user to type something
+    // Without a local part there is no address yet to change
+    if (localPart) onChange(`${localPart}@${newDomain}`);
   };
-
-  if (isLoading) {
-    return (
-      <div>
-        {label && (
-          <Label htmlFor={id}>
-            {label}
-            {required && <span className="text-red-500"> *</span>}
-          </Label>
-        )}
-        <div className="flex items-center gap-2">
-          <Input id={id} type="text" placeholder="Loading…" disabled className="flex-1" />
-        </div>
-      </div>
-    );
-  }
-
-  if (verifiedDomains.length === 0) {
-    return (
-      <div>
-        {label && (
-          <Label htmlFor={id}>
-            {label}
-            {required && <span className="text-red-500"> *</span>}
-          </Label>
-        )}
-        <Alert variant="destructive" className="mt-2">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            <p className="font-medium text-sm">No verified domains</p>
-            <p className="text-xs mt-1">
-              Please add and verify a domain in{' '}
-              <Link href="/settings?tab=domains" className="underline hover:text-red-800">
-                Settings → Domains
-              </Link>{' '}
-              before creating templates.
-            </p>
-          </AlertDescription>
-        </Alert>
-        {/* Fallback to regular email input */}
-        <Input
-          id={id}
-          type="email"
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          placeholder={placeholder || 'email@example.com'}
-          required={required}
-          className="mt-2"
-        />
-      </div>
-    );
-  }
 
   return (
     <div>
       {label && (
-          <Label htmlFor={id}>
-            {label}
-            {required && <span className="text-red-500"> *</span>}
-          </Label>
-        )}
-      <div className="flex items-center gap-2">
-        <Input
-          id={id}
-          type="text"
-          value={displayLocalPart}
-          onChange={handleLocalPartChange}
-          placeholder={placeholder || 'hello'}
-          required={required}
-          className="flex-1"
-        />
-        <span className="text-neutral-500">@</span>
-        <Select value={displayDomain} onValueChange={handleDomainChange} required={required}>
-          <SelectTrigger className="w-[200px] shrink-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {verifiedDomains.map(domain => (
-              <SelectItem key={domain.id} value={domain.domain}>
-                {domain.domain}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+        <Label htmlFor={id}>
+          {label}
+          {required && <span className="text-red-500"> *</span>}
+        </Label>
+      )}
+      {noDomains ? (
+        <>
+          <Alert variant="destructive" className="mt-2">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>
+              <p className="font-medium text-sm">No verified domains</p>
+              <p className="text-xs mt-1">
+                Please add and verify a domain in{' '}
+                <Link href="/settings?tab=domains" className="underline hover:text-red-800">
+                  Settings → Domains
+                </Link>{' '}
+                before creating templates.
+              </p>
+            </AlertDescription>
+          </Alert>
+          <Input
+            id={id}
+            type="email"
+            value={value}
+            onChange={e => onChange(e.target.value)}
+            placeholder={placeholder || 'email@example.com'}
+            required={required}
+            className="mt-2"
+          />
+        </>
+      ) : (
+        <div className="flex items-center gap-2">
+          <Input
+            id={id}
+            type="text"
+            value={isLoading ? '' : localPart}
+            onChange={handleLocalPartChange}
+            placeholder={isLoading ? 'Loading…' : placeholder || 'hello'}
+            disabled={isLoading}
+            required={required}
+            className="flex-1"
+          />
+          {!isLoading && (
+            <>
+              <span className="text-neutral-500">@</span>
+              <Select value={displayDomain} onValueChange={handleDomainChange} required={required}>
+                <SelectTrigger className="w-[200px] shrink-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {verifiedDomains.map(domain => (
+                    <SelectItem key={domain.id} value={domain.domain}>
+                      {domain.domain}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

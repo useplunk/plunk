@@ -9,7 +9,7 @@ import type {ParsedUrlQuery} from 'querystring';
  * The parameter is absent on mail sent before it existed, and on links a sender
  * built by hand, so everything here treats it as optional.
  */
-export function getSourceEmailId(query: ParsedUrlQuery): string | undefined {
+function getSourceEmailId(query: ParsedUrlQuery): string | undefined {
   const value = query.e;
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }

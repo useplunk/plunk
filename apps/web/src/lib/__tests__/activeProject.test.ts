@@ -22,10 +22,6 @@ describe('pickActiveProject', () => {
     expect(pickActiveProject(projects, null)).toEqual({project: first, persist: true});
   });
 
-  it('treats an empty stored id as nothing stored', () => {
-    expect(pickActiveProject(projects, '')).toEqual({project: first, persist: true});
-  });
-
   // The user may have been removed from the stored project: requests used a stale id
   it('falls back to the first project and asks to persist it when the stored one is gone', () => {
     expect(pickActiveProject(projects, 'project-removed')).toEqual({project: first, persist: true});

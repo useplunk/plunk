@@ -1,6 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {AuthenticationSchemas} from '@plunk/shared';
-import {Button, Form, FormControl, FormField, FormItem, FormLabel, IconSpinner, Input} from '@plunk/ui';
+import {Button, Form, FormControl, FormField, FormItem, FormLabel, Input} from '@plunk/ui';
 import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
@@ -8,9 +8,16 @@ import React, {useState, useSyncExternalStore} from 'react';
 import {useForm} from 'react-hook-form';
 import type {z} from 'zod';
 
-import {AuthFieldRow, authInputClassName, AuthLayout, switchLinkClassName} from '../../components/auth/AuthLayout';
+import {
+  AuthFieldRow,
+  authInputClassName,
+  AuthLayout,
+  AuthSubmit,
+  PASSWORD_HINT,
+  switchLinkClassName,
+} from '../../components/auth/AuthLayout';
 import {FieldMessage} from '../../components/FieldMessage';
-import {network} from '../../lib/network';
+import {emailLinkErrorText, network} from '../../lib/network';
 
 type ResetValues = z.infer<typeof AuthenticationSchemas.resetPassword>;
 
@@ -25,24 +32,14 @@ function NewPasswordForm({token, onDone}: {token: string; onDone: () => void}) {
 
   async function onSubmit(values: ResetValues) {
     try {
-      const response = await network.fetch<{success: boolean}, typeof AuthenticationSchemas.resetPassword>(
+      await network.fetch<{success: boolean}, typeof AuthenticationSchemas.resetPassword>(
         'POST',
         '/auth/reset-password',
         values,
       );
-      if (response.success) {
-        onDone();
-      } else {
-        setErrorMessage('This link has expired. Request a new one from the log in page.');
-      }
+      onDone();
     } catch (error) {
-      // The API's message for a spent or expired link says "token", which means nothing to people.
-      const message = error instanceof Error ? error.message : '';
-      setErrorMessage(
-        /token/i.test(message)
-          ? 'This link has expired. Request a new one from the log in page.'
-          : message || 'Something went wrong. Try again.',
-      );
+      setErrorMessage(emailLinkErrorText(error, 'This link has expired. Request a new one from the log in page.'));
     }
   }
 
@@ -76,24 +73,14 @@ function NewPasswordForm({token, onDone}: {token: string; onDone: () => void}) {
                     aria-invalid={!!fieldState.error || errorMessage !== null}
                   />
                 </FormControl>
-                <FieldMessage
-                  error={fieldState.error ? 'Use at least 6 characters' : errorMessage}
-                  hint="At least 6 characters."
-                />
+                <FieldMessage error={fieldState.error?.message ?? errorMessage} hint={PASSWORD_HINT} />
               </FormItem>
             )}
           />
 
-          <Button type="submit" className="mt-3 h-10 w-full" disabled={form.formState.isSubmitting}>
-            {form.formState.isSubmitting ? (
-              <>
-                <IconSpinner size="sm" />
-                Saving…
-              </>
-            ) : (
-              'Save new password'
-            )}
-          </Button>
+          <AuthSubmit busy={form.formState.isSubmitting} busyText="Saving…">
+            Save new password
+          </AuthSubmit>
         </form>
       </Form>
 

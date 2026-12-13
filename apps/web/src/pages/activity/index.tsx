@@ -1,10 +1,11 @@
 import {NextSeo} from 'next-seo';
 import {parseAsArrayOf, parseAsString, parseAsStringLiteral, useQueryStates} from 'nuqs';
 
-import {ActivityFeed} from '../../components/ActivityFeed';
+import {ActivityFeed} from '../../components/activity/ActivityFeed';
 import {ContactFilter} from '../../components/ContactFilter';
 import {DashboardLayout} from '../../components/DashboardLayout';
 import {FilterPill} from '../../components/data-table';
+import {PageHeader} from '../../components/PageHeader';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 
 const CATEGORIES = [
@@ -81,12 +82,10 @@ export default function ActivityPage() {
       <NextSeo title="Activity" />
       <DashboardLayout>
         <div className="space-y-6">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">Activity</h1>
-            <p className="mt-2 text-sm text-neutral-500">
-              Every email, event and workflow run in this project, newest first. Open a row for the details.
-            </p>
-          </div>
+          <PageHeader
+            title="Activity"
+            description="Every email, event and workflow run in this project, newest first. Open a row for the details."
+          />
 
           <div className="flex flex-wrap items-center gap-2">
             <FilterPill

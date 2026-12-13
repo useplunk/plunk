@@ -1,4 +1,4 @@
-import type {CardVerificationJobData} from '@plunk/types';
+import type {BillingConsumption, BillingInvoices, CardVerificationJobData} from '@plunk/types';
 import signale from 'signale';
 import type Stripe from 'stripe';
 
@@ -153,7 +153,7 @@ export class BillingService {
   }
 
   /** Usage, credits and the upcoming invoice for the billing page. */
-  public static async consumption(customerId: string, subscriptionId: string) {
+  public static async consumption(customerId: string, subscriptionId: string): Promise<BillingConsumption> {
     const client = billing();
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -203,7 +203,7 @@ export class BillingService {
   }
 
   /** A customer's invoices for the billing page, with the ones still owed picked out. */
-  public static async invoices(customerId: string) {
+  public static async invoices(customerId: string): Promise<BillingInvoices> {
     const invoices = await billing().invoices.list({customer: customerId, limit: 100});
     const unpaid = invoices.data.filter(isOutstandingInvoice);
     const iso = (seconds: number | null | undefined) => (seconds ? new Date(seconds * 1000).toISOString() : null);
