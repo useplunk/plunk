@@ -1,17 +1,7 @@
 import type {ActivityStats, ProjectSecurityMetrics, SecurityLevel} from '@plunk/types';
 import {Card, CardDescription, CardHeader, CardTitle, cn, Skeleton, transitionBase} from '@plunk/ui';
 import {motion} from 'framer-motion';
-import {
-  AlertCircle,
-  ArrowDownRight,
-  ArrowUpRight,
-  type LucideIcon,
-  Mail,
-  Minus,
-  ShieldCheck,
-  TrendingUp,
-  Users,
-} from 'lucide-react';
+import {ArrowDownRight, ArrowUpRight, type LucideIcon, Mail, Minus, TrendingUp, Users} from 'lucide-react';
 import {type ReactNode, useMemo} from 'react';
 import useSWR from 'swr';
 
@@ -204,11 +194,9 @@ function DeliverabilityCard({index, metrics}: {index: number; metrics: ProjectSe
       {sent && (
         <div className="mt-1 flex items-center gap-4 text-[11px] text-neutral-500 tabular-nums">
           <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3 w-3 text-neutral-400" />
             Bounce <span className="font-medium text-neutral-700">{formatBounceRate(sent.bounceRate)}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <AlertCircle className="h-3 w-3 text-neutral-400" />
             Complaint <span className="font-medium text-neutral-700">{formatComplaintRate(sent.complaintRate)}</span>
           </span>
         </div>

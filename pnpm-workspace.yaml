@@ -8,6 +8,12 @@ nodeLinker: hoisted
 
 overrides:
   fumadocs-core: 16.19.9
+  # The email preview tool pins its own React. With a flat node_modules that second copy can end up
+  # under the Radix packages the apps use, and every page then fails with "Invalid hook call".
+  '@react-email/preview-server>react': ^19.2.3
+  '@react-email/preview-server>react-dom': ^19.2.3
+  '@react-email/preview-server>@types/react': ^19.2.7
+  '@react-email/preview-server>@types/react-dom': ^19.2.3
 
 # Download pre-built binaries for every platform we build on or for
 supportedArchitectures:

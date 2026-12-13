@@ -12,8 +12,7 @@ export function RowMenu({label, children}: {label: string; children: ReactNode})
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        {/* Fragments here and below: Radix resolves another @types/react, whose ReactNode ours doesn't fit. */}
-        <>{children}</>
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -36,7 +35,7 @@ export function RowMenuItem({
       onSelect={onSelect}
     >
       <Icon className="h-4 w-4" />
-      <>{children}</>
+      {children}
     </DropdownMenuItem>
   );
 }
