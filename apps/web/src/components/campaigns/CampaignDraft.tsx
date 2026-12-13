@@ -1,4 +1,5 @@
 import type {Campaign} from '@plunk/db';
+import type {CampaignListItem} from '@plunk/types';
 import type {CampaignSchemas} from '@plunk/shared';
 import {
   Button,
@@ -35,7 +36,7 @@ export function CampaignDraft({
   refresh,
   onSetArchived,
 }: {
-  campaign: Campaign;
+  campaign: CampaignListItem;
   refresh: () => Promise<unknown>;
   onSetArchived: (archived: boolean) => void;
 }) {

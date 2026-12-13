@@ -1,4 +1,4 @@
-import type {Campaign} from '@plunk/db';
+import type {CampaignListItem} from '@plunk/types';
 import {Card, CardContent, LoadingState} from '@plunk/ui';
 import {NextSeo} from 'next-seo';
 import {useRouter} from 'next/router';
@@ -26,7 +26,7 @@ export default function CampaignDetailsPage() {
     data: campaign,
     mutate,
     isLoading,
-  } = useSWR<{data: Campaign}>(id ? `/campaigns/${id}` : null, {
+  } = useSWR<{data: CampaignListItem}>(id ? `/campaigns/${id}` : null, {
     revalidateOnFocus: false,
     refreshInterval: revertPending ? 5000 : 0,
     onSuccess: ({data}) => {

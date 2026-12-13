@@ -1,13 +1,11 @@
-import type {Campaign} from '@plunk/db';
 import {SENDING_LIMITS} from '@plunk/shared';
-import type {CampaignRecipientType, CampaignStats} from '@plunk/types';
+import type {CampaignListItem, CampaignRecipientType, CampaignStats} from '@plunk/types';
 import {Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton} from '@plunk/ui';
 import {AlertCircle, Archive, ArchiveRestore, Calendar, Send, Users, XCircle} from 'lucide-react';
 import {useState} from 'react';
 import useSWR from 'swr';
 
 import {formatCount, formatFullDateTime, formatPercent, formatUTCDateTime, pluralize} from '../../lib/format';
-import {useSegments} from '../../lib/hooks/useSegments';
 import {AnimatedNumber} from '../AnimatedNumber';
 import {CampaignRecipientsSheet} from '../CampaignRecipientsSheet';
 import {EmailFrame} from '../EmailFrame';
@@ -88,7 +86,7 @@ export function CampaignReport({
   onSetArchived,
   onCancelled,
 }: {
-  campaign: Campaign;
+  campaign: CampaignListItem;
   onSetArchived: (archived: boolean) => void;
   /** `revertPending`: the unsent emails are still being cleared before it becomes a draft. */
   onCancelled: (revertPending: boolean) => void;
@@ -101,8 +99,6 @@ export function CampaignReport({
     revalidateOnFocus: false,
     refreshInterval: c.status === 'SENDING' ? 15000 : 0,
   });
-  const {data: segments} = useSegments();
-  const segment = segments?.find(({id}) => id === c.segmentId);
 
   // Which drill-down list is open, or null for none.
   const [recipientList, setRecipientList] = useState<CampaignRecipientType | null>(null);
@@ -373,9 +369,9 @@ export function CampaignReport({
                 <div className="flex items-center gap-2">
                   <Users className="h-4 w-4 text-neutral-400" />
                   <div>
-                    <p className="text-sm font-medium text-neutral-900">{audienceLabel(c, segment)}</p>
-                    {c.audienceType === 'SEGMENT' && segment && (
-                      <p className="text-xs text-neutral-500">{formatCount(segment.memberCount)} contacts</p>
+                    <p className="text-sm font-medium text-neutral-900">{audienceLabel(c, c.segment)}</p>
+                    {c.audienceType === 'SEGMENT' && c.segment && (
+                      <p className="text-xs text-neutral-500">{formatCount(c.segment.memberCount)} contacts</p>
                     )}
                   </div>
                 </div>

@@ -63,7 +63,7 @@ function CreateCampaignForm({source}: {source: Partial<CampaignForm> | null}) {
       const {data} = await network.fetch<{data: {id: string}}, typeof CampaignSchemas.create>(
         'POST',
         '/campaigns',
-        campaignPayload(form),
+        {...campaignPayload(form), description: form.description || undefined},
       );
       toast.success('Campaign created');
       void router.push(`/campaigns/${data.id}`);

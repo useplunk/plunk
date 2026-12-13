@@ -479,8 +479,9 @@ export default function CampaignsPage() {
 
         <CancelCampaignDialog
           campaign={cancelling}
-          // The list's own count is as old as the last load, so the dialog doesn't quote it.
-          sentCount={0}
+          // As old as the last load, so only ever too low: a campaign that had sent shows the
+          // permanent-cancel warning, the one this dialog must not leave out.
+          sentCount={cancelling?.sentCount ?? 0}
           onClose={() => setCancelling(null)}
           onCancelled={list.refresh}
         />

@@ -13,6 +13,7 @@ const REQUIRED = <span className="text-red-500"> *</span>;
 /** Who the campaign goes to: everyone, or one segment. */
 export function CampaignAudienceFields({form, set}: {form: CampaignForm; set: (patch: Partial<CampaignForm>) => void}) {
   const {data: segments} = useSegments();
+  const selected = segments?.find(({id}) => id === form.segmentId);
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -82,6 +83,12 @@ export function CampaignAudienceFields({form, set}: {form: CampaignForm; set: (p
               <Link href="/segments/new" className="underline">
                 Create one first
               </Link>
+            </p>
+          )}
+          {selected && (
+            <p className="text-sm text-neutral-500">
+              <span className="font-medium text-neutral-900">{formatCount(selected.memberCount)} recipients</span> in
+              this segment
             </p>
           )}
         </div>

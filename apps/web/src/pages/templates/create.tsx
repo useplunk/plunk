@@ -31,7 +31,7 @@ export default function CreateTemplatePage() {
       const template = await network.fetch<{id: string}, typeof TemplateSchemas.create>(
         'POST',
         '/templates',
-        emailPayload(form),
+        {...emailPayload(form), description: form.description || undefined},
       );
       toast.success('Template created');
       void router.push(`/templates/${template.id}`);

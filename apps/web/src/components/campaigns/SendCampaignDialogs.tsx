@@ -1,4 +1,4 @@
-import type {Campaign} from '@plunk/db';
+import type {CampaignListItem} from '@plunk/types';
 import type {CampaignSchemas} from '@plunk/shared';
 import {
   Button,
@@ -23,25 +23,17 @@ import {toast} from 'sonner';
 
 import {formatCount, formatFullDateTime, pluralize} from '../../lib/format';
 import {useProjectMembers} from '../../lib/hooks/useProjectMembers';
-import {useSegments} from '../../lib/hooks/useSegments';
 import {errorText, network} from '../../lib/network';
 
 import {audienceLabel} from './CampaignAudience';
 
 /** These send what is saved, so save the draft before opening one. */
 interface SendDialogProps {
-  campaign: Campaign;
+  campaign: CampaignListItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-function useAudienceLabel(campaign: Campaign) {
-  const {data: segments} = useSegments();
-  return audienceLabel(
-    campaign,
-    segments?.find(({id}) => id === campaign.segmentId),
-  );
-}
 
 function Detail({label, children}: {label: string; children: React.ReactNode}) {
   return (
@@ -66,7 +58,7 @@ export function TestEmailDialog({campaign, open, onOpenChange}: SendDialogProps)
   );
 }
 
-function TestEmailForm({campaign, onClose}: {campaign: Campaign; onClose: () => void}) {
+function TestEmailForm({campaign, onClose}: {campaign: CampaignListItem; onClose: () => void}) {
   const {members} = useProjectMembers(campaign.projectId);
   const [email, setEmail] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -129,7 +121,7 @@ function TestEmailForm({campaign, onClose}: {campaign: Campaign; onClose: () => 
 }
 
 export function SendNowDialog({campaign, open, onOpenChange, onSent}: SendDialogProps & {onSent: () => void}) {
-  const audience = useAudienceLabel(campaign);
+  const audience = audienceLabel(campaign, campaign.segment);
   const [isSending, setIsSending] = useState(false);
 
   const handleSend = async () => {
@@ -229,8 +221,8 @@ export function ScheduleDialog({campaign, open, onOpenChange, onSent}: SendDialo
   );
 }
 
-function ScheduleForm({campaign, onClose, onSent}: {campaign: Campaign; onClose: () => void; onSent: () => void}) {
-  const audience = useAudienceLabel(campaign);
+function ScheduleForm({campaign, onClose, onSent}: {campaign: CampaignListItem; onClose: () => void; onSent: () => void}) {
+  const audience = audienceLabel(campaign, campaign.segment);
   const [time, setTime] = useState('');
   const [preset, setPreset] = useState<string | null>(null);
 

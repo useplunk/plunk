@@ -1,3 +1,5 @@
+import type {CampaignStatus} from '@plunk/db';
+
 /**
  * Statuses a campaign may be archived from.
  *
@@ -6,4 +8,4 @@
  * send, the other is mid-flight -- so hiding them would let a campaign change state, and
  * potentially fail, out of sight. Restoring is unrestricted; it only ever reveals.
  */
-export const ARCHIVABLE_CAMPAIGN_STATUSES: readonly string[] = ['DRAFT', 'SENT', 'CANCELLED'];
+export const ARCHIVABLE_CAMPAIGN_STATUSES: readonly CampaignStatus[] = ['DRAFT', 'SENT', 'CANCELLED'];

@@ -3,7 +3,7 @@ import {Image, Upload, X} from 'lucide-react';
 import {useRef, useState} from 'react';
 import {toast} from 'sonner';
 
-import {network} from '../../lib/network';
+import {errorText, network} from '../../lib/network';
 
 /** Inserts an image by its address, or uploads one first. */
 export function ImageDialog({onInsert}: {onInsert: (src: string) => void}) {
@@ -24,8 +24,8 @@ export function ImageDialog({onInsert}: {onInsert: (src: string) => void}) {
       formData.append('image', file);
       const uploaded = await network.upload<{url: string}>('POST', '/uploads/image', formData);
       onInsert(uploaded.url);
-    } catch {
-      toast.error('Couldn’t upload the image. Try again.');
+    } catch (error) {
+      toast.error(errorText(error, 'Couldn’t upload the image. Try again.'));
       setUploading(false);
     }
   };
