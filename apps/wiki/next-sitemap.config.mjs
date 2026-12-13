@@ -31,14 +31,13 @@ function findMdxFiles(dir, fileList = []) {
 function filePathToUrl(filePath) {
   const contentDocsPath = path.join(__dirname, 'content', 'docs');
   const relativePath = path.relative(contentDocsPath, filePath);
-  const withoutExt = relativePath.replace(/\.mdx$/, '');
+  // Folders in parentheses group pages without being part of their URL
+  const segments = relativePath
+    .replace(/\.mdx$/, '')
+    .split(path.sep)
+    .filter(segment => !segment.startsWith('(') && segment !== 'index');
 
-  // Convert index.mdx to root path
-  if (withoutExt === 'index') {
-    return '/';
-  }
-
-  return '/' + withoutExt.split(path.sep).join('/');
+  return '/' + segments.join('/');
 }
 
 const config = {
