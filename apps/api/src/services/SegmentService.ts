@@ -1,4 +1,4 @@
-import {type Contact, Prisma, type Segment} from '@plunk/db';
+import {type Contact, type Email, Prisma, type Segment} from '@plunk/db';
 import type {FilterCondition, FilterGroup, PaginatedResponse, SegmentFilter, SegmentType} from '@plunk/types';
 import {fromPrismaJson, fromPrismaJsonOptional, toPrismaJson} from '@plunk/types';
 import {
@@ -6,8 +6,10 @@ import {
   dayRange,
   DURATION_OPERATORS,
   DURATION_UNITS,
-  type DurationUnit,
   durationToMs,
+  type DurationUnit,
+  type EmailActivity,
+  isEmailActivity,
   MEMBERSHIP_OPERATORS,
   ORDERING_OPERATORS,
   SEGMENT_OPERATORS,
@@ -994,8 +996,7 @@ export class SegmentService {
     value: unknown,
     unit?: DurationUnit,
   ): Prisma.ContactWhereInput {
-    // Map activity names to Email model fields (accept both verb and past-tense forms)
-    const fieldMap: Record<string, string> = {
+    const fieldMap: Record<EmailActivity, keyof Email> = {
       open: 'openedAt',
       opened: 'openedAt',
       click: 'clickedAt',
@@ -1009,10 +1010,11 @@ export class SegmentService {
       delivered: 'deliveredAt',
     };
 
-    const field = fieldMap[activity];
-    if (!field) {
+    if (!isEmailActivity(activity)) {
       throw new HttpException(400, `Unsupported email activity: ${activity}`);
     }
+
+    const field = fieldMap[activity];
 
     return this.buildOccurrenceCondition(
       'emails',

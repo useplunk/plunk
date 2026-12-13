@@ -1,3 +1,4 @@
+import {isReservedEvent} from '@plunk/shared';
 import {
   Badge,
   Button,
@@ -51,7 +52,6 @@ interface Usage {
 }
 
 const DATA_FIELD = 'data.';
-const SYSTEM_EVENTS = ['email.', 'segment.', 'contact.'];
 
 const KINDS = {
   field: {
@@ -96,7 +96,7 @@ export function DataSettings() {
   const {eventNames, mutate: mutateEvents} = useEventNames();
 
   const customFields = fieldDetails.filter(field => field.field.startsWith(DATA_FIELD));
-  const customEvents = eventNames.filter(name => !SYSTEM_EVENTS.some(prefix => name.startsWith(prefix)));
+  const customEvents = eventNames.filter(name => !isReservedEvent(name));
 
   return (
     <div className="space-y-6">

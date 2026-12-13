@@ -1,4 +1,4 @@
-import type {DurationUnit} from '@plunk/shared';
+import {type DurationUnit, isEmailActivity} from '@plunk/shared';
 import {
   Button,
   Input,
@@ -72,6 +72,7 @@ function useAvailableOptions(currentSegmentId?: string) {
 
     eventNames.forEach(name => {
       if (name.startsWith('email.')) {
+        if (!isEmailActivity(name.slice('email.'.length))) return;
         emailOptions.push({
           value: name,
           label: name

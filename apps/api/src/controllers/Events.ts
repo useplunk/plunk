@@ -25,6 +25,8 @@ export class Events {
       throw new HttpException(400, 'Event name is required');
     }
 
+    EventService.assertNotReserved(String(name), 'name');
+
     // Both IDs are client-supplied: they must belong to the authenticated project
     // before they are recorded or used to start workflows (cross-tenant IDOR)
     if (contactId) {
