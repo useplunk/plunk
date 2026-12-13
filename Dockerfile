@@ -268,6 +268,10 @@ RUN chmod +x /usr/local/bin/docker-entrypoint-nginx.sh
 
 USER plunk
 
+# The builder's Prisma engines are for Debian. Fetch Alpine's migration engine now, so a container
+# can start without reaching Prisma's servers.
+RUN /app/node_modules/.bin/prisma version
+
 # Expose nginx port (default 80), SMTP ports (465, 587)
 # Port 80 is also used for ACME HTTP-01 challenges
 EXPOSE 80 465 587

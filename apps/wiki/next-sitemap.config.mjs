@@ -43,6 +43,8 @@ function filePathToUrl(filePath) {
 const config = {
   siteUrl: process.env.NEXT_PUBLIC_WIKI_URI || 'https://docs.useplunk.com',
   generateRobotsTxt: true,
+  // The Markdown copies of the pages, for agents
+  exclude: ['/llms.mdx', '/llms.mdx/*'],
   additionalPaths: async () => {
     const contentDocsPath = path.join(__dirname, 'content', 'docs');
 

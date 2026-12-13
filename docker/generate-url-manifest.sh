@@ -47,7 +47,7 @@ fi
 STANDALONE_DIR="$APP_DIR/.next/standalone/apps/$APP_NAME"
 if [ -d "$STANDALONE_DIR/.next" ]; then
   echo "   Scanning standalone directory..."
-  find "$STANDALONE_DIR/.next" -type f \( -name "*.js" -o -name "*.json" -o -name "*.html" -o -name "*.rsc" \) \
+  find "$STANDALONE_DIR/.next" -type f \( -name "*.js" -o -name "*.json" -o -name "*.html" -o -name "*.rsc" -o -name "*.body" \) \
     -exec grep -l -E "$PLACEHOLDER_API|$PLACEHOLDER_DASHBOARD|$PLACEHOLDER_LANDING|$PLACEHOLDER_WIKI" {} \; \
     2>/dev/null | sed "s|$STANDALONE_DIR/||g" >> "$MANIFEST_FILE" || true
 fi
