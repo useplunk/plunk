@@ -9,3 +9,4 @@ export * from './legal.js';
 export * from './email-html.js';
 export * from './domain.js';
 export * from './api-key-permissions.js';
+export * from './campaign.js';

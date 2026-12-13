@@ -10,24 +10,8 @@ import {
 import type {Table} from '@tanstack/react-table';
 import {ChevronDown, Columns3} from 'lucide-react';
 
-interface DataTableViewOptionsProps<TData> {
-  table: Table<TData>;
-  /**
-   * Column IDs pinned visible (their checkbox is disabled). A column declared
-   * with `enableHiding: false` is treated as locked even if not listed here.
-   */
-  lockedColumnIds?: ReadonlyArray<string>;
-}
-
-/**
- * "Columns" selector (shadcn `DataTableViewOptions` convention) built on
- * Plunk's `@plunk/ui` DropdownMenu. Lists every leaf column with a checkbox,
- * honouring each column's `enableHiding` flag and the optional `lockedColumnIds`
- * (Name + Actions stay locked-visible on the templates table). Reads each
- * column's display label from `columnDef.meta.label`, falling back to its id.
- */
-export function DataTableViewOptions<TData>({table, lockedColumnIds = []}: DataTableViewOptionsProps<TData>) {
-  const lockedSet = new Set(lockedColumnIds);
+/** The "Columns" menu. Columns with `enableHiding: false` are listed but stay on. */
+export function DataTableViewOptions<TData>({table}: {table: Table<TData>}) {
   const columns = table.getAllLeafColumns();
 
   return (
@@ -51,8 +35,9 @@ export function DataTableViewOptions<TData>({table, lockedColumnIds = []}: DataT
         <DropdownMenuSeparator />
         {columns.map(column => {
           const id = column.id;
-          const locked = lockedSet.has(id) || !column.getCanHide();
-          const label = (column.columnDef.meta as {label?: string} | undefined)?.label ?? id;
+          const locked = !column.getCanHide();
+          const {header, meta} = column.columnDef;
+          const label = meta?.label ?? (typeof header === 'string' ? header : id);
           return (
             <DropdownMenuCheckboxItem
               key={id}

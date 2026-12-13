@@ -1,8 +1,8 @@
-import {Command, CommandGroup, CommandItem, CommandList, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@plunk/ui';
+import {Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@plunk/ui';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
-import {useEventNames} from '../../lib/hooks/useEventNames';
+import {EventNameInput} from '../workflows/EventNameInput';
 import {type EditStepDialogProps, getStepConfig, StepDialogShell, useStepUpdate} from './shared';
 
 type TimeUnit = 'minutes' | 'hours' | 'days';
@@ -46,11 +46,8 @@ export function WaitForEventStepDialog({step, workflowId, open, onOpenChange, on
 
   const [name, setName] = useState(step.name);
   const [eventName, setEventName] = useState(String(config.eventName ?? ''));
-  const [eventPopoverOpen, setEventPopoverOpen] = useState(false);
   const [timeoutAmount, setTimeoutAmount] = useState(initialTimeout.amount);
   const [timeoutUnit, setTimeoutUnit] = useState<TimeUnit>(initialUnit);
-
-  const {eventNames} = useEventNames({enabled: open});
 
   const {update, isSubmitting} = useStepUpdate(workflowId, step.id);
 
@@ -81,11 +78,6 @@ export function WaitForEventStepDialog({step, workflowId, open, onOpenChange, on
     }
   };
 
-  const filteredEventNames = eventNames.filter(
-    n => !eventName || n.toLowerCase().includes(eventName.toLowerCase()),
-  );
-  const showCustomEntry = eventName.trim() && !eventNames.some(n => n === eventName.trim());
-
   return (
     <StepDialogShell
       step={step}
@@ -99,58 +91,13 @@ export function WaitForEventStepDialog({step, workflowId, open, onOpenChange, on
       <div className="space-y-4">
         <div>
           <Label htmlFor="editEventName">Event name</Label>
-          <div className="relative">
-            <Input
+          <div className="mt-1.5">
+            <EventNameInput
               id="editEventName"
-              type="text"
               value={eventName}
-              onChange={e => {
-                setEventName(e.target.value);
-                setEventPopoverOpen(true);
-              }}
-              onFocus={() => setEventPopoverOpen(true)}
-              onBlur={() => {
-                setTimeout(() => setEventPopoverOpen(false), 150);
-              }}
-              required
+              onChange={setEventName}
               placeholder="e.g., email.click, user.upgraded"
-              className="mt-1.5"
-              autoComplete="off"
             />
-            {eventPopoverOpen && (eventNames.length > 0 || eventName.trim()) && (
-              <div className="absolute z-50 w-full mt-1 rounded-md border border-neutral-200 bg-white shadow-md">
-                <Command>
-                  <CommandList>
-                    <CommandGroup>
-                      {filteredEventNames?.map(n => (
-                        <CommandItem
-                          key={n}
-                          value={n}
-                          onSelect={() => {
-                            setEventName(n);
-                            setEventPopoverOpen(false);
-                          }}
-                        >
-                          {n}
-                        </CommandItem>
-                      ))}
-                      {showCustomEntry && (
-                        <CommandItem
-                          key="__custom__"
-                          value={eventName.trim()}
-                          onSelect={() => {
-                            setEventName(eventName.trim());
-                            setEventPopoverOpen(false);
-                          }}
-                        >
-                          Use &ldquo;{eventName.trim()}&rdquo;
-                        </CommandItem>
-                      )}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </div>
-            )}
           </div>
         </div>
 

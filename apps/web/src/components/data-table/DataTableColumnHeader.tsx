@@ -5,12 +5,8 @@ import type {ReactNode} from 'react';
 interface DataTableColumnHeaderProps<TData, TValue> {
   column: Column<TData, TValue>;
   children: ReactNode;
-  /** Align the header content (defaults to `left`). */
-  align?: 'left' | 'right' | 'center';
+  align?: 'right';
 }
-
-const alignClass = (align: 'left' | 'right' | 'center') =>
-  align === 'right' ? 'justify-end' : align === 'center' ? 'justify-center' : 'justify-start';
 
 /**
  * Sortable column header for the tanstack-driven `DataTable`, following the
@@ -22,7 +18,7 @@ const alignClass = (align: 'left' | 'right' | 'center') =>
 export function DataTableColumnHeader<TData, TValue>({
   column,
   children,
-  align = 'left',
+  align,
 }: DataTableColumnHeaderProps<TData, TValue>) {
   const canSort = column.getCanSort();
   const sorted = column.getIsSorted();
@@ -61,5 +57,5 @@ export function DataTableColumnHeader<TData, TValue>({
     <span className={labelTypeClass}>{children}</span>
   );
 
-  return <span className={`inline-flex items-center gap-1.5 ${alignClass(align)}`}>{label}</span>;
+  return <span className={`inline-flex items-center gap-1.5 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>{label}</span>;
 }

@@ -11,31 +11,13 @@ import {
   CardHeader,
   CardTitle,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   EmptyState,
-  Input,
-  Label,
-  Command,
-  CommandGroup,
-  CommandItem,
-  CommandList,
   LoadingState,
 } from '@plunk/ui';
 import type {Workflow, WorkflowExecution, WorkflowStep, WorkflowTransition} from '@plunk/db';
 import {DashboardLayout} from '../../components/DashboardLayout';
+import {WorkflowFormDialog, type WorkflowFormValues} from '../../components/workflows/WorkflowFormDialog';
 import {DateTooltip} from '../../components/DateTooltip';
-import {
-  entryRuleError,
-  entryRuleOf,
-  entryRulePayload,
-  type EntryRulePayload,
-  WorkflowEntryRules,
-} from '../../components/WorkflowEntryRules';
-import {useEventNames} from '../../lib/hooks/useEventNames';
 import {errorText, network} from '../../lib/network';
 import {
   AlertTriangle,
@@ -312,13 +294,12 @@ export default function WorkflowEditorPage() {
     }
   };
 
-  const handleUpdateSettings = async (data: {
-    name: string;
-    description?: string;
-    triggerConfig?: {eventName: string};
-  } & EntryRulePayload) => {
+  const handleUpdateSettings = async ({eventName, ...values}: WorkflowFormValues) => {
     try {
-      await network.fetch<Workflow, typeof WorkflowSchemas.update>('PATCH', `/workflows/${id}`, data);
+      await network.fetch<Workflow, typeof WorkflowSchemas.update>('PATCH', `/workflows/${id}`, {
+        ...values,
+        triggerConfig: eventName ? {eventName} : undefined,
+      });
       toast.success('Workflow updated');
       void mutate();
       setDialog({type: 'none'});
@@ -632,11 +613,11 @@ export default function WorkflowEditorPage() {
 
       {workflow && (
         <>
-          <SettingsDialog
+          <WorkflowFormDialog
             workflow={workflow}
             open={dialog.type === 'settings'}
             onOpenChange={open => !open && setDialog({type: 'none'})}
-            onSave={handleUpdateSettings}
+            onSubmit={handleUpdateSettings}
           />
           {dialog.type === 'editStep' && (
             <EditStepDialog
@@ -708,149 +689,6 @@ export default function WorkflowEditorPage() {
         </>
       )}
     </DashboardLayout>
-  );
-}
-
-interface SettingsDialogProps {
-  workflow: Workflow;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSave: (data: {
-    name: string;
-    description?: string;
-    triggerConfig?: {eventName: string};
-  } & EntryRulePayload) => Promise<void>;
-}
-
-function SettingsDialog({workflow, open, onOpenChange, onSave}: SettingsDialogProps) {
-  const triggerConfig = workflow.triggerConfig as {eventName?: string} | null;
-  const [name, setName] = useState(workflow.name);
-  const [description, setDescription] = useState(workflow.description ?? '');
-  const [entryRule, setEntryRule] = useState(() => entryRuleOf(workflow));
-  const [eventName, setEventName] = useState(triggerConfig?.eventName ?? '');
-  const [eventPopoverOpen, setEventPopoverOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Sync state when workflow changes or dialog opens
-  useEffect(() => {
-    if (open) {
-      setName(workflow.name);
-      setDescription(workflow.description ?? '');
-      setEntryRule(entryRuleOf(workflow));
-      const config = workflow.triggerConfig as {eventName?: string} | null;
-      setEventName(config?.eventName ?? '');
-    }
-  }, [open, workflow]);
-
-  const {eventNames} = useEventNames({enabled: open});
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    try {
-      await onSave({
-        name,
-        description: description || undefined,
-        ...entryRulePayload(entryRule),
-        triggerConfig: eventName.trim() ? {eventName: eventName.trim()} : undefined,
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Workflow settings</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="name">Name
-            <span className="text-red-500"> *</span>
-          </Label>
-            <Input id="name" type="text" value={name} onChange={e => setName(e.target.value)} required />
-          </div>
-
-          <div>
-            <Label htmlFor="description">Description</Label>
-            <textarea
-              id="description"
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-200 rounded-lg text-sm"
-              rows={3}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="eventName">Trigger event
-            <span className="text-red-500"> *</span>
-          </Label>
-            <div className="relative">
-              <Input
-                id="eventName"
-                type="text"
-                value={eventName}
-                onChange={e => {
-                  setEventName(e.target.value);
-                  setEventPopoverOpen(true);
-                }}
-                onFocus={() => setEventPopoverOpen(true)}
-                onBlur={() => {
-                  setTimeout(() => setEventPopoverOpen(false), 150);
-                }}
-                placeholder="e.g., user.signup, email.open"
-                required
-                autoComplete="off"
-              />
-              {eventPopoverOpen && (eventNames.length > 0 || eventName?.trim()) && (
-                <div className="absolute z-50 w-full mt-1 rounded-md border border-neutral-200 bg-white shadow-md">
-                  <Command>
-                    <CommandList>
-                      <CommandGroup>
-                        {eventNames
-                          ?.filter(n => !eventName || n.toLowerCase().includes(eventName.toLowerCase()))
-                          .map(n => (
-                            <CommandItem key={n} value={n} onSelect={() => { setEventName(n); setEventPopoverOpen(false); }}>
-                              {n}
-                            </CommandItem>
-                          ))}
-                        {eventName?.trim() && !eventNames.some(n => n === eventName.trim()) && (
-                          <CommandItem
-                            key="__custom__"
-                            value={eventName.trim()}
-                            onSelect={() => { setEventName(eventName.trim()); setEventPopoverOpen(false); }}
-                          >
-                            Use &ldquo;{eventName.trim()}&rdquo;
-                          </CommandItem>
-                        )}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </div>
-              )}
-            </div>
-            <p className="text-xs text-neutral-500 mt-1">
-              The event that triggers this workflow to start for a contact
-            </p>
-          </div>
-
-          <WorkflowEntryRules value={entryRule} onChange={setEntryRule} eventName={eventName} />
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting || entryRuleError(entryRule) !== null}>
-              {isSubmitting ? 'Saving…' : 'Save Changes'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 

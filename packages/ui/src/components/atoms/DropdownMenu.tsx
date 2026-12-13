@@ -1,7 +1,7 @@
 'use client';
 
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
-import {Check} from 'lucide-react';
+import {Check, type LucideIcon} from 'lucide-react';
 import * as React from 'react';
 
 import {cn} from '../../lib';
@@ -51,6 +51,29 @@ function DropdownMenuItem({
   );
 }
 DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName;
+
+/** A menu item that explains itself, for menus that start something. */
+function DropdownMenuItemWithDescription({
+  icon: Icon,
+  title,
+  description,
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof DropdownMenuPrimitive.Item>, 'title'> & {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+}) {
+  return (
+    <DropdownMenuItem className={cn('cursor-pointer items-start gap-3 py-3', className)} {...props}>
+      <Icon className="mt-0.5 h-4 w-4 text-neutral-700" />
+      <span className="flex flex-1 flex-col gap-0.5">
+        <span className="text-sm font-medium">{title}</span>
+        <span className="text-xs leading-snug text-neutral-500">{description}</span>
+      </span>
+    </DropdownMenuItem>
+  );
+}
 
 function DropdownMenuCheckboxItem({
   className,
@@ -112,6 +135,7 @@ export {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuItemWithDescription,
   DropdownMenuCheckboxItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
