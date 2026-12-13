@@ -13,7 +13,10 @@ interface ConfirmDialogProps {
   onConfirm: () => void | Promise<void>;
   title: string;
   description: React.ReactNode;
-  /** Shown under the description: an alert, a list of consequences, a choice between options. */
+  /**
+   * Shown under the description: an alert, a list of consequences, a choice between options. It sits
+   * inside the dialog's form, so a button here needs type="button" or it confirms the action.
+   */
   details?: React.ReactNode;
   /**
    * Require the exact phrase to be typed before confirming, e.g. 'DELETE'. Use it for

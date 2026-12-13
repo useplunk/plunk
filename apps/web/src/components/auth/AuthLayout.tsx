@@ -50,10 +50,7 @@ export function AuthLayout({
   );
 }
 
-/**
- * Inputs on the auth pages sit on the off-white page, so they need their own white fill. Pass
- * aria-invalid from the field state: FormControl's own value is always true.
- */
+/** Inputs on the auth pages sit on the off-white page, so they need their own white fill. */
 export const authInputClassName = cn('h-10 bg-white', invalidFieldClass);
 
 // Text links in the auth and account flows, with the kit's focus ring so they look focused the

@@ -1,11 +1,11 @@
 import {IconSpinner} from '@plunk/ui';
 import Image from 'next/image';
-import {useRouter} from 'next/router';
 import {useEffect, useState} from 'react';
+
+import {endSession} from '../lib/session';
 
 export function AppLoader({message}: {message: string}) {
   const [showClearCache, setShowClearCache] = useState(false);
-  const router = useRouter();
 
   useEffect(() => {
     const timer = setTimeout(() => setShowClearCache(true), 5000);
@@ -18,7 +18,7 @@ export function AppLoader({message}: {message: string}) {
     });
     localStorage.clear();
     sessionStorage.clear();
-    void router.push('/auth/login');
+    endSession();
   };
 
   return (

@@ -9,7 +9,7 @@ import {isStepUpCancelled, useStepUp} from './StepUp';
  * recent second-factor code first, the code prompt opens and the request is then sent again.
  */
 export function useRequest() {
-  const {confirmIdentity, isPrompting} = useStepUp();
+  const {confirmIdentity} = useStepUp();
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,5 +28,5 @@ export function useRequest() {
     }
   };
 
-  return {send, isBusy, isPrompting, error, clearError: () => setError(null)};
+  return {send, isBusy, error, clearError: () => setError(null)};
 }

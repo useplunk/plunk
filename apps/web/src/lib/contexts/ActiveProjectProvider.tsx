@@ -18,8 +18,9 @@ const ActiveProjectContext = createContext<ActiveProjectContextValue | undefined
 
 const NO_PROJECTS: ProjectWithRole[] = [];
 
-// What belongs to the user or the instance stays loaded when the project changes.
-const ACCOUNT_KEYS: unknown[] = ['/users/@me', '/users/@me/projects', '/config'];
+// What belongs to the user or the instance stays loaded when the project changes. Keys under
+// /users/@me that are about one project name it, so keeping them is safe too.
+const isAccountKey = (key: unknown) => key === '/config' || (typeof key === 'string' && key.startsWith('/users/@me'));
 
 export function ActiveProjectProvider({children}: {children: ReactNode}) {
   const {data: projects = NO_PROJECTS, mutate: mutateProjects} = useProjects();
@@ -47,7 +48,7 @@ export function ActiveProjectProvider({children}: {children: ReactNode}) {
     clearRecentPages();
 
     // Project-scoped keys don't name the project, so what they hold is the previous one's.
-    void mutate(key => !ACCOUNT_KEYS.includes(key), undefined, {revalidate: true});
+    void mutate(key => !isAccountKey(key), undefined, {revalidate: true});
   };
 
   const updateProject = (project: ProjectRecord) => {

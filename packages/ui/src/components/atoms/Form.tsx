@@ -90,10 +90,16 @@ function FormLabel({
 FormLabel.displayName = 'FormLabel';
 
 function FormControl({ref, ...props}: React.ComponentProps<typeof Slot>) {
-  const {formItemId, formDescriptionId, formMessageId} = useFormField();
+  const {formItemId, formMessageId, error} = useFormField();
 
   return (
-    <Slot ref={ref} id={formItemId} aria-describedby={formDescriptionId} aria-invalid={!!formMessageId} {...props} />
+    <Slot
+      ref={ref}
+      id={formItemId}
+      aria-describedby={error ? formMessageId : undefined}
+      aria-invalid={!!error}
+      {...props}
+    />
   );
 }
 FormControl.displayName = 'FormControl';

@@ -2,7 +2,7 @@ import type {ApiKeySchemas} from '@plunk/shared';
 import {ErrorCode, type StepUpResult} from '@plunk/types';
 import {FormDialog, FormDialogBody} from '@plunk/ui';
 import {ShieldCheck} from 'lucide-react';
-import {createContext, type ReactNode, use, useCallback, useMemo, useState} from 'react';
+import {createContext, type ReactNode, use, useCallback, useMemo, useRef, useState} from 'react';
 
 import {ApiError, errorText, network} from '../lib/network';
 
@@ -32,13 +32,18 @@ const StepUpContext = createContext<StepUpContextValue | undefined>(undefined);
 export function StepUpProvider({children}: {children: ReactNode}) {
   const [pending, setPending] = useState<{resolve: () => void; reject: (error: unknown) => void} | null>(null);
   const isPrompting = pending !== null;
+  // One prompt answers every action waiting on it; a second would orphan the first one's promise.
+  const prompt = useRef<Promise<void> | null>(null);
 
   const confirmIdentity = useCallback(async <T,>(action: () => Promise<T>): Promise<T> => {
     try {
       return await action();
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== ErrorCode.STEP_UP_REQUIRED) throw error;
-      await new Promise<void>((resolve, reject) => setPending({resolve, reject}));
+      prompt.current ??= new Promise<void>((resolve, reject) => setPending({resolve, reject})).finally(() => {
+        prompt.current = null;
+      });
+      await prompt.current;
       return action();
     }
   }, []);
