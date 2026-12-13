@@ -3,7 +3,8 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "clean": "rimraf node_modules .turbo dist"
+    "clean": "rimraf node_modules .turbo dist",
+    "check-types": "tsc --noEmit"
   },
   "devDependencies": {
     "@plunk/typescript-config": "workspace:*",

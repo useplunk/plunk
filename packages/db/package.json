@@ -9,7 +9,7 @@
     "migrate:dev": "prisma migrate dev",
     "migrate:prod": "prisma migrate deploy",
     "clean": "rimraf node_modules .turbo dist",
-    "build": "tsc && prisma generate"
+    "build": "prisma generate && tsc"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
@@ -18,7 +18,6 @@
   "devDependencies": {
     "@plunk/typescript-config": "workspace:*",
     "@types/node": "^24.10.0",
-    "ts-node": "^10.9.2",
     "typescript": "^5.7.2"
   }
 }

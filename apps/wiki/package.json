@@ -13,7 +13,8 @@
     "postinstall": "fumadocs-mdx",
     "generate-docs": "node scripts/generate-openapi.js && node scripts/generate-docs.mjs",
     "lint": "eslint .",
-    "clean": "rimraf node_modules .next .turbo"
+    "clean": "rimraf node_modules .next .turbo",
+    "check-types": "tsc --noEmit"
   },
   "dependencies": {
     "@fuma-translate/react": "^1.0.2",
@@ -27,6 +28,7 @@
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "shiki": "^3.15.0",
+    "tailwind-merge": "^3.4.0",
     "unist-util-visit": "^5.0.0"
   },
   "devDependencies": {
@@ -36,6 +38,7 @@
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "dotenv": "^17.2.3",
     "postcss": "^8.5.23",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.7.2"

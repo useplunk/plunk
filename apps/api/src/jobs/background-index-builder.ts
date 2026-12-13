@@ -1,4 +1,4 @@
-import {PrismaClient} from '@prisma/client';
+import {PrismaClient} from '@plunk/db';
 import signale from 'signale';
 
 import {DIRECT_DATABASE_URL, NODE_ENV} from '../app/constants.js';

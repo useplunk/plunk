@@ -37,7 +37,8 @@
     "build": "tsc",
     "inspect": "npx @modelcontextprotocol/inspector node dist/index.js",
     "lint": "eslint .",
-    "clean": "rimraf node_modules dist .turbo"
+    "clean": "rimraf node_modules dist .turbo",
+    "check-types": "tsc --noEmit"
   },
   "//scripts": "No `dev` or `start` script on purpose: turbo runs those across every workspace, and an stdio MCP server is spawned by the MCP client rather than run as a long-lived dev service. Adding them would make `pnpm dev` try to start this and fail without an API key. Use `pnpm --filter @plunk/mcp inspect` to drive it locally.",
   "dependencies": {
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.3.0",
+    "@plunk/eslint-config": "workspace:*",
     "@plunk/typescript-config": "workspace:*",
     "@types/node": "^24.10.0",
     "tsx": "^4.20.6",

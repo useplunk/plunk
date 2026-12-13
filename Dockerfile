@@ -73,6 +73,7 @@ COPY packages/shared/package.json ./packages/shared/
 COPY packages/types/package.json ./packages/types/
 COPY packages/email/package.json ./packages/email/
 COPY packages/typescript-config/package.json ./packages/typescript-config/
+COPY packages/eslint-config/package.json ./packages/eslint-config/
 
 # Install ONLY production dependencies for api, smtp, and their workspace dependencies
 # This excludes devDependencies and unneeded workspaces (web, landing, wiki, ui).
@@ -90,13 +91,16 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
 FROM node:24.22.1-slim AS builder
 ARG TARGETPLATFORM
 
-# Build-time arguments for URL configuration
-# These are only used during the build process (for wiki OpenAPI generation and static assets)
-# Runtime URLs are configured via *_DOMAIN and USE_HTTPS environment variables at container startup
-ARG API_URI=https://next-api.useplunk.com
-ARG DASHBOARD_URI=https://next-app.useplunk.com
-ARG LANDING_URI=https://www.useplunk.com
-ARG WIKI_URI=https://docs.useplunk.com
+# Placeholder URLs compiled into the frontends. replace-urls-optimized.sh looks for exactly these
+# at container startup and puts the configured addresses in their place.
+ENV API_URI=https://next-api.useplunk.com \
+    DASHBOARD_URI=https://next-app.useplunk.com \
+    LANDING_URI=https://www.useplunk.com \
+    WIKI_URI=https://docs.useplunk.com \
+    NEXT_PUBLIC_API_URI=https://next-api.useplunk.com \
+    NEXT_PUBLIC_DASHBOARD_URI=https://next-app.useplunk.com \
+    NEXT_PUBLIC_LANDING_URI=https://www.useplunk.com \
+    NEXT_PUBLIC_WIKI_URI=https://docs.useplunk.com
 
 WORKDIR /app
 
@@ -129,101 +133,42 @@ RUN chmod +x /usr/local/bin/generate-url-manifest.sh
 # path below: "@plunk/*" would match it and fail. The MCP server is an stdio binary users run via
 # `npx @plunk/mcp`; it is published to npm by npm-publish.yml, not shipped here.
 COPY packages ./packages
-RUN pnpm --filter @plunk/db db:generate
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
-    API_URI=${API_URI} \
-    DASHBOARD_URI=${DASHBOARD_URI} \
-    LANDING_URI=${LANDING_URI} \
-    WIKI_URI=${WIKI_URI} \
-    NEXT_PUBLIC_API_URI=${API_URI} \
-    NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
-    NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
-    NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
     pnpm turbo build --filter="./packages/*"
 
 # Step 2: Copy and build API (backend services)
 COPY apps/api ./apps/api
 COPY apps/smtp ./apps/smtp
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
-    API_URI=${API_URI} \
-    DASHBOARD_URI=${DASHBOARD_URI} \
-    LANDING_URI=${LANDING_URI} \
-    WIKI_URI=${WIKI_URI} \
-    NEXT_PUBLIC_API_URI=${API_URI} \
-    NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
-    NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
-    NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
     pnpm turbo build --filter=api --filter=smtp
 
 # Step 3: Copy and build Wiki (includes API doc generation)
 COPY apps/wiki ./apps/wiki
-# Generate OpenAPI spec and docs (URLs will be placeholder values for runtime replacement)
-RUN cd apps/wiki && \
-    node scripts/generate-openapi.js && \
-    node scripts/generate-docs.mjs && \
-    npx fumadocs-mdx && \
-    cd ../..
-# Build wiki with placeholder URLs (replaced at container startup)
+# Its prebuild script generates the OpenAPI spec and the API reference pages
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
-    API_URI=${API_URI} \
-    DASHBOARD_URI=${DASHBOARD_URI} \
-    LANDING_URI=${LANDING_URI} \
-    WIKI_URI=${WIKI_URI} \
-    NEXT_PUBLIC_API_URI=${API_URI} \
-    NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
-    NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
-    NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
     pnpm turbo build --filter=wiki
 # Generate sitemap for wiki
-RUN NEXT_PUBLIC_WIKI_URI=${WIKI_URI} pnpm --filter wiki sitemap
+RUN pnpm --filter wiki sitemap
 # Generate URL replacement manifest for wiki (build-time optimization)
 RUN generate-url-manifest.sh wiki /app/apps/wiki
 
 # Step 4: Copy and build Web dashboard
 COPY apps/web ./apps/web
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
-    API_URI=${API_URI} \
-    DASHBOARD_URI=${DASHBOARD_URI} \
-    LANDING_URI=${LANDING_URI} \
-    WIKI_URI=${WIKI_URI} \
-    NEXT_PUBLIC_API_URI=${API_URI} \
-    NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
-    NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
-    NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
     pnpm turbo build --filter=web
 # Generate sitemap for web
-RUN NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} pnpm --filter web sitemap
+RUN pnpm --filter web sitemap
 # Generate URL replacement manifest for web (build-time optimization)
 RUN generate-url-manifest.sh web /app/apps/web
 
 # Step 5: Copy and build Landing page
 COPY apps/landing ./apps/landing
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
-    API_URI=${API_URI} \
-    DASHBOARD_URI=${DASHBOARD_URI} \
-    LANDING_URI=${LANDING_URI} \
-    WIKI_URI=${WIKI_URI} \
-    NEXT_PUBLIC_API_URI=${API_URI} \
-    NEXT_PUBLIC_DASHBOARD_URI=${DASHBOARD_URI} \
-    NEXT_PUBLIC_LANDING_URI=${LANDING_URI} \
-    NEXT_PUBLIC_WIKI_URI=${WIKI_URI} \
     pnpm turbo build --filter=landing
 # Generate sitemap for landing
-RUN NEXT_PUBLIC_LANDING_URI=${LANDING_URI} pnpm --filter landing sitemap
+RUN pnpm --filter landing sitemap
 # Generate URL replacement manifest for landing (build-time optimization)
 RUN generate-url-manifest.sh landing /app/apps/landing
-
-# Copy any remaining root files (if needed)
-COPY . .
-
-# Ensure directories exist (create empty ones if build didn't generate them)
-RUN mkdir -p \
-    apps/web/public \
-    apps/landing/public \
-    apps/wiki/public \
-    apps/web/.next/standalone \
-    apps/landing/.next/standalone \
-    apps/wiki/.next/standalone
 
 # ============================================
 # Stage 3: Production Runtime
@@ -258,33 +203,21 @@ COPY --from=builder --chown=plunk:nodejs /app/apps/api/dist ./apps/api/dist
 COPY --from=builder --chown=plunk:nodejs /app/apps/smtp/dist ./apps/smtp/dist
 
 # Copy ONLY production dependencies for API/SMTP (excludes dev deps and frontend packages),
-# including the node_modules inside each workspace
+# including each workspace's package.json and node_modules
 COPY --from=prod-deps --chown=plunk:nodejs /app ./
 
 # Copy Prisma client from builder (includes generated client with correct platform binaries)
 COPY --from=builder --chown=plunk:nodejs /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder --chown=plunk:nodejs /app/node_modules/@prisma ./node_modules/@prisma
 
-# Copy only the shared packages that are built (not source files)
-# These are needed by API/SMTP at runtime
+# Copy the built shared packages API/SMTP need at runtime
 COPY --from=builder --chown=plunk:nodejs /app/packages/db/dist ./packages/db/dist
-COPY --from=builder --chown=plunk:nodejs /app/packages/db/package.json ./packages/db/package.json
 COPY --from=builder --chown=plunk:nodejs /app/packages/shared/dist ./packages/shared/dist
-COPY --from=builder --chown=plunk:nodejs /app/packages/shared/package.json ./packages/shared/package.json
 COPY --from=builder --chown=plunk:nodejs /app/packages/email/dist ./packages/email/dist
-COPY --from=builder --chown=plunk:nodejs /app/packages/email/package.json ./packages/email/package.json
 COPY --from=builder --chown=plunk:nodejs /app/packages/types/dist ./packages/types/dist
-COPY --from=builder --chown=plunk:nodejs /app/packages/types/package.json ./packages/types/package.json
 
 # Copy Prisma schema (needed for migrations at runtime)
 COPY --from=builder --chown=plunk:nodejs /app/packages/db/prisma ./packages/db/prisma
-
-# Copy root package.json
-COPY --from=builder --chown=plunk:nodejs /app/package.json ./
-
-# Copy API/SMTP package.json files
-COPY --from=builder --chown=plunk:nodejs /app/apps/api/package.json ./apps/api/
-COPY --from=builder --chown=plunk:nodejs /app/apps/smtp/package.json ./apps/smtp/
 
 # ============================================
 # Copy Next.js apps with their standalone builds
@@ -316,13 +249,6 @@ COPY --from=builder --chown=plunk:nodejs /app/apps/wiki/openapi.local.json ./app
 # Copy URL replacement manifests to standalone directory
 COPY --from=builder --chown=plunk:nodejs /app/apps/wiki/.next/url-manifest.txt ./apps/wiki/.next/standalone/apps/wiki/.next/url-manifest.txt
 COPY --from=builder --chown=plunk:nodejs /app/apps/wiki/.next/sitemap-manifest.txt ./apps/wiki/.next/standalone/apps/wiki/.next/sitemap-manifest.txt
-
-# Copy full .next directories for the entrypoint script (URL replacement via find command)
-# These are much smaller than node_modules and needed for runtime URL replacement
-COPY --from=builder --chown=plunk:nodejs /app/apps/web/.next ./apps/web/.next
-COPY --from=builder --chown=plunk:nodejs /app/apps/landing/.next ./apps/landing/.next
-COPY --from=builder --chown=plunk:nodejs /app/apps/wiki/.next ./apps/wiki/.next
-COPY --from=builder --chown=plunk:nodejs /app/apps/wiki/openapi.local.json ./apps/wiki/openapi.local.json
 
 # ============================================
 # Copy runtime configuration

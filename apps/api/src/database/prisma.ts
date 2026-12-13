@@ -1,3 +1,3 @@
-import {PrismaClient} from '@prisma/client';
+import {PrismaClient} from '@plunk/db';
 
 export const prisma = new PrismaClient();
