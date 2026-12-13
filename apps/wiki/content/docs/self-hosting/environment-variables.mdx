@@ -239,21 +239,26 @@ Variables for unusual deployments. The defaults work for the standard Docker Com
 
 ## Phishing Detection
 
-Plunk can use AI to detect and block phishing emails before they're sent. Requires an [OpenRouter](https://openrouter.ai) API key.
+Plunk can use AI to detect and block phishing and cold outreach before it's sent. Requires an [OpenRouter](https://openrouter.ai) API key.
 
 | Variable                         | Required | Description                                                                                       | Default                    |
 | -------------------------------- | -------- | ------------------------------------------------------------------------------------------------- | -------------------------- |
 | `OPENROUTER_API_KEY`             | No       | OpenRouter API key. When set, enables AI-powered phishing detection.                              | —                          |
 | `OPENROUTER_MODEL`               | No       | LLM model to use for content analysis. See [OpenRouter models](https://openrouter.ai/models).     | `anthropic/claude-3-haiku` |
-| `PHISHING_DETECTION_SAMPLE_RATE` | No       | Percentage of emails to check (0.0-1.0). For example, `0.1` means 10% of emails are analyzed.     | `0.1` (10%)                |
+| `OPENROUTER_REASONING_EFFORT`    | No       | How much the model reasons before answering: `none`, `minimal`, `low`, `medium` or `high`. Models that cannot reason ignore it; models that must reason (such as Gemini 3.x) reject `none`. | `low`                      |
+| `PHISHING_DETECTION_SAMPLE_RATE` | No       | Share of emails from projects older than 30 days to check (0.0-1.0). For example, `0.1` means 10% of their emails are analyzed. | `0.1` (10%)                |
+| `PHISHING_NEW_PROJECT_SAMPLE_RATE` | No     | Share of emails from projects under 30 days old to check (0.0-1.0), on top of the first email of each new kind of content, which is always checked. | `0.05` (5%)                |
 | `PHISHING_CONFIDENCE_THRESHOLD`  | No       | Minimum confidence percentage (0-100) required to auto-disable a project from a single detection. | `95`                       |
 | `PHISHING_CUMULATIVE_THRESHOLD`  | No       | Number of phishing detections within the time window required to auto-disable a project.          | `3`                        |
 | `PHISHING_CUMULATIVE_WINDOW_MS`  | No       | Time window in milliseconds for cumulative phishing tracking.                                     | `3600000` (1 hour)         |
 
 **How it works:**
 
-- A random sample of emails (controlled by `PHISHING_DETECTION_SAMPLE_RATE`) are analyzed by the LLM for phishing content.
+- The LLM sorts each checked email into phishing (including scams and fraud), cold outreach, or legitimate. Both phishing and cold outreach count as detections.
+- Projects under 30 days old, where nearly all abuse comes from, have the first email of every new kind of content checked before it is sent. A kind of email is its subject with numbers masked plus the domains it links to, so a project that sends test emails and then switches to a spam run is checked at the switch. At most 30 such checks run per project per hour; `PHISHING_NEW_PROJECT_SAMPLE_RATE` of their other emails is checked as well.
+- Projects older than 30 days have `PHISHING_DETECTION_SAMPLE_RATE` of their emails checked.
 - Projects are automatically disabled if **either**:
   1. A single email is detected with confidence ≥ `PHISHING_CONFIDENCE_THRESHOLD`, **or**
-  2. `PHISHING_CUMULATIVE_THRESHOLD` or more emails are flagged within the `PHISHING_CUMULATIVE_WINDOW_MS` time window.
+  2. `PHISHING_CUMULATIVE_THRESHOLD` or more different kinds of email are flagged within the `PHISHING_CUMULATIVE_WINDOW_MS` time window. The same kind flagged again (a campaign, a recurring alert) counts once.
+- Projects older than 30 days are never disabled by the content check alone. They are flagged for review instead, with an ntfy notification (set `NTFY_URL`) that includes the model's reasoning.
 - Detection history is stored in Redis and shared across all worker instances.

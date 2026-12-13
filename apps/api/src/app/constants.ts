@@ -1,4 +1,7 @@
 import dotenv from 'dotenv';
+
+import type {ReasoningEffort} from '../utils/phishingModel.js';
+
 dotenv.config({quiet: true});
 
 /**
@@ -216,7 +219,15 @@ export const TWO_FACTOR_ATTEMPT_WINDOW = 900; // 15 minutes in seconds
 // OpenRouter API integration for content safety checks
 export const OPENROUTER_API_KEY = validateEnv('OPENROUTER_API_KEY', '');
 export const OPENROUTER_MODEL = validateEnv('OPENROUTER_MODEL', 'anthropic/claude-3-haiku');
-export const PHISHING_DETECTION_SAMPLE_RATE = Number(validateEnv('PHISHING_DETECTION_SAMPLE_RATE', '0.1')); // Default 10% of emails
+// How much the model may reason before answering, passed to OpenRouter as reasoning.effort.
+// Models that cannot reason ignore it; `none` turns reasoning off on models where that is possible.
+export const OPENROUTER_REASONING_EFFORT = validateEnv<ReasoningEffort>(
+  'OPENROUTER_REASONING_EFFORT',
+  'low',
+);
+export const PHISHING_DETECTION_SAMPLE_RATE = Number(validateEnv('PHISHING_DETECTION_SAMPLE_RATE', '0.1')); // Share of established projects' emails checked
+// Share of new projects' (under 30 days) other emails checked; their first email of each kind is always checked
+export const PHISHING_NEW_PROJECT_SAMPLE_RATE = Number(validateEnv('PHISHING_NEW_PROJECT_SAMPLE_RATE', '0.05'));
 export const PHISHING_DETECTION_ENABLED = OPENROUTER_API_KEY !== '';
 export const PHISHING_CONFIDENCE_THRESHOLD = Number(validateEnv('PHISHING_CONFIDENCE_THRESHOLD', '95')); // Confidence % required to auto-disable project from a single detection
 export const PHISHING_CUMULATIVE_THRESHOLD = Number(validateEnv('PHISHING_CUMULATIVE_THRESHOLD', '3')); // Number of phishing detections before auto-disable (default 3)

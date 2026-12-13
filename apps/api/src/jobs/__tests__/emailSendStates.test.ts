@@ -61,10 +61,11 @@ describe('email send states', () => {
   });
 
   it('keeps the policy message and sends nothing when the phishing check disables the project', async () => {
-    vi.spyOn(SecurityService, 'checkPhishingContent').mockResolvedValue({
-      isPhishing: true,
+    vi.spyOn(SecurityService, 'checkEmailContent').mockResolvedValue({
+      category: 'phishing',
       confidence: 99,
       shouldDisable: true,
+      finding: 'test',
     });
     vi.spyOn(SecurityService, 'disableProjectForPhishing').mockResolvedValue(undefined as never);
     const email = await createEmail();
