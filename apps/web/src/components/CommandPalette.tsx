@@ -36,6 +36,7 @@ import useSWR from 'swr';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {WIKI_URI} from '../lib/constants';
 import {useCopy} from '../lib/hooks/useCopy';
+import {useDebounced} from '../lib/hooks/useDebounced';
 import {useSegments} from '../lib/hooks/useSegments';
 import {addRecentPage, getRecentPages} from '../lib/recentPages';
 
@@ -95,7 +96,7 @@ export function CommandPalette() {
   const {activeProject, availableProjects, setActiveProject} = useActiveProject();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const debouncedQuery = useDebounced(query);
   const chordKeyRef = useRef<string | null>(null);
   const chordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openRef = useRef(open);
@@ -145,18 +146,10 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (!open) {
-      const timer = setTimeout(() => {
-        setQuery('');
-        setDebouncedQuery('');
-      }, 150);
+      const timer = setTimeout(() => setQuery(''), 150);
       return () => clearTimeout(timer);
     }
   }, [open]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(query), 200);
-    return () => clearTimeout(timer);
-  }, [query]);
 
   const shouldSearch = open && debouncedQuery.length > 0;
 

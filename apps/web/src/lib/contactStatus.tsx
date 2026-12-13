@@ -1,12 +1,16 @@
-import type {Contact} from '@plunk/db';
 import type {ContactSubscriptionStatus} from '@plunk/types';
 import {Badge} from '@plunk/ui';
 import {Clock, MailCheck, MailX} from 'lucide-react';
 
 import {formatDate} from './format';
 
+interface Subscription {
+  subscribed: boolean;
+  snoozedUntil: Date | string | null;
+}
+
 /**
- * How the dashboard reads a contact's subscription state.
+ * How every page reads a contact's subscription state.
  *
  * `snoozed` is derived rather than stored: a snooze is `subscribed = false` plus a date, which
  * is what lets every send path suppress a snoozed contact through the `subscribed` filter it
@@ -14,7 +18,7 @@ import {formatDate} from './format';
  * identical until you check the date, so every surface that reports status has to go through
  * here rather than branching on the boolean.
  */
-export function contactStatus(contact: Pick<Contact, 'subscribed' | 'snoozedUntil'>): ContactSubscriptionStatus {
+export function contactStatus(contact: Subscription): ContactSubscriptionStatus {
   if (contact.subscribed) {
     return 'subscribed';
   }
@@ -37,7 +41,7 @@ export function ContactStatusBadge({
   contact,
   showSnoozeEnd = false,
 }: {
-  contact: Pick<Contact, 'subscribed' | 'snoozedUntil'>;
+  contact: Subscription;
   /** Puts the end of a snooze in the badge instead of its tooltip, where there is room for it. */
   showSnoozeEnd?: boolean;
 }) {
@@ -56,7 +60,7 @@ export function ContactStatusBadge({
 }
 
 /** The matching icon shown beside the email address. */
-export function ContactStatusIcon({contact}: {contact: Pick<Contact, 'subscribed' | 'snoozedUntil'>}) {
+export function ContactStatusIcon({contact}: {contact: Subscription}) {
   const status = contactStatus(contact);
 
   if (status === 'subscribed') {

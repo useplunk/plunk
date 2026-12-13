@@ -18,17 +18,6 @@ export interface ContactInfo {
 }
 
 /**
- * Is this contact paused rather than gone?
- *
- * Both states are `subscribed: false` -- the whole point of the design is that the send paths
- * cannot tell them apart -- so the date is the only thing that distinguishes them, and every
- * piece of copy that says "unsubscribed" has to check it first.
- */
-export function isSnoozed(contact: Pick<ContactInfo, 'subscribed' | 'snoozedUntil'> | null): boolean {
-  return !!contact && !contact.subscribed && !!contact.snoozedUntil;
-}
-
-/**
  * The durations offered, in the order they are shown. Ordered shortest-first so the least
  * drastic option is the one nearest the recipient's cursor.
  */

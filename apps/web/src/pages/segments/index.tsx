@@ -1,5 +1,5 @@
 import type {Segment} from '@plunk/db';
-import {Badge, Button, cn, EmptyState} from '@plunk/ui';
+import {Button, cn, EmptyState} from '@plunk/ui';
 import type {SortingState} from '@tanstack/react-table';
 import {Filter, Plus, RefreshCw, Trash2} from 'lucide-react';
 import {NextSeo} from 'next-seo';
@@ -10,7 +10,7 @@ import {DashboardLayout} from '../../components/DashboardLayout';
 import {DateTooltip} from '../../components/DateTooltip';
 import {DeleteDialog} from '../../components/DeleteDialogs';
 import {PageHeader} from '../../components/PageHeader';
-import {SegmentRuleSummary, segmentRuleText} from '../../components/SegmentRuleSummary';
+import {SegmentRuleSummary, segmentRuleText} from '../../components/segments/SegmentRuleSummary';
 import {
   FilterPill,
   ListCard,
@@ -21,6 +21,7 @@ import {
   useListSearch,
   useListTable,
 } from '../../components/data-table';
+import {SegmentTypeBadge} from '../../components/segments/SegmentTypeBadge';
 import {formatCount, formatRelativeTime} from '../../lib/format';
 import {useSegments} from '../../lib/hooks/useSegments';
 
@@ -75,11 +76,7 @@ const COLUMNS: ListColumn<Segment>[] = [
   {
     id: 'type',
     header: 'Type',
-    cell: ({row}) => (
-      <Badge variant={row.original.type === 'STATIC' ? 'neutral' : 'default'} className="shrink-0">
-        {row.original.type === 'STATIC' ? 'Static' : 'Dynamic'}
-      </Badge>
-    ),
+    cell: ({row}) => <SegmentTypeBadge type={row.original.type} />,
   },
   {
     id: 'memberCount',
@@ -214,11 +211,7 @@ export default function SegmentsPage() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h3 className="font-semibold text-neutral-900 leading-snug truncate">{segment.name}</h3>
-                      {segment.type === 'STATIC' && (
-                        <Badge variant="neutral" className="shrink-0">
-                          Static
-                        </Badge>
-                      )}
+                      {segment.type === 'STATIC' && <SegmentTypeBadge type="STATIC" />}
                     </div>
                     {segment.description && (
                       <p className="mt-0.5 text-sm text-neutral-500 truncate">{segment.description}</p>

@@ -1,3 +1,4 @@
+import {conditionFilters} from '@plunk/shared';
 import type {FilterCondition, SegmentFilter} from '@plunk/types';
 
 /**
@@ -87,13 +88,6 @@ function describeFilter(filter: SegmentFilter, segmentNames: Map<string, string>
 
 type RuleToken = {kind: 'rule'; part: RulePart} | {kind: 'join'; logic: string} | {kind: 'nested'; count: number};
 
-function countFilters(condition: FilterCondition): number {
-  return condition.groups.reduce(
-    (total, group) => total + group.filters.length + (group.conditions ? countFilters(group.conditions) : 0),
-    0,
-  );
-}
-
 /**
  * Flattens a condition into display tokens. Filters inside a group are ANDed; groups are joined
  * by the condition's logic. A nested condition collapses into a single "+N nested" token rather
@@ -109,7 +103,7 @@ function tokenize(condition: FilterCondition, segmentNames: Map<string, string>)
     });
     if (group.conditions) {
       if (group.filters.length > 0) tokens.push({kind: 'join', logic: 'AND'});
-      tokens.push({kind: 'nested', count: countFilters(group.conditions)});
+      tokens.push({kind: 'nested', count: conditionFilters(group.conditions).length});
     }
   });
   return tokens;
@@ -120,7 +114,11 @@ export function segmentRuleText(condition: unknown, segmentNames: Map<string, st
   if (!isCondition(condition)) return '';
   return tokenize(condition, segmentNames)
     .map(t =>
-      t.kind === 'rule' ? [t.part.field, t.part.op, t.part.value].filter(Boolean).join(' ') : t.kind === 'join' ? t.logic : '',
+      t.kind === 'rule'
+        ? [t.part.field, t.part.op, t.part.value].filter(Boolean).join(' ')
+        : t.kind === 'join'
+          ? t.logic
+          : '',
     )
     .join(' ');
 }
