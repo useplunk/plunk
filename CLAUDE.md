@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 Plunk is a Turborepo monorepo containing multiple applications and shared packages for a platform service. The project
-uses pnpm workspaces with Node.js 20+ requirement.
+uses pnpm workspaces and needs Node.js 24 (see `engines` in `package.json`).
 
 ## Scale & Performance Requirements
 
@@ -37,7 +37,7 @@ When implementing features that query or process contacts, segments, or campaign
 
 ### Environment Setup
 
-- **Start services**: `pnpm services:up` - Starts PostgreSQL, Redis, Minio, and Browserless via Docker Compose
+- **Start services**: `pnpm services:up` - Starts PostgreSQL, Redis and MinIO via Docker Compose
 - **Build shared packages**: `pnpm build --filter="@plunk/shared"` - Required before running apps
 
 ### Development
@@ -85,13 +85,12 @@ The API uses BullMQ (backed by Redis) for asynchronous job processing:
 - **@plunk/db**: Prisma schema and client
 - **@plunk/ui**: ShadCN-based UI library with Radix UI + Tailwind
 - **@plunk/shared**: Common utilities and business logic
-- **@plunk/types**: TypeScript type definitions
+- **@plunk/types**: Types of the API's requests and responses, used by the API and the dashboard
 - **@plunk/email**: React-email templates
-- **@plunk/notifications**: Notification system
 
 ## Key Technologies
 
-- **Frontend**: React 19, Next.js 15.3, Tailwind CSS, Framer Motion
+- **Frontend**: React 19, Next.js 16, Tailwind CSS, Framer Motion
 - **Backend**: Express.js, Prisma, Redis (ioredis), Stripe
 - **UI Library**: Radix UI primitives, ShadCN components
 - **Authentication**: JWT with bcrypt
@@ -100,8 +99,7 @@ The API uses BullMQ (backed by Redis) for asynchronous job processing:
 
 ### Import Organization
 
-ESLint enforces import order: builtin → external → internal → parent → sibling with alphabetical sorting and newlines
-between groups.
+Order imports builtin → external → internal → parent → sibling, with newlines between groups. No lint rule checks this.
 
 ### TypeScript
 
@@ -120,11 +118,12 @@ between groups.
 
 **Configuration File Setup:**
 
-- **Development**: Copy `.env.example` to `.env` at the repository root and fill in your values
-- **All apps** (API, web, landing, wiki) load environment variables from the root `.env` file
+- **Development**: copy `.env.example` to `.env` inside `apps/api`, `apps/web`, `apps/landing`, `apps/wiki` and
+  `packages/db`, and fill in your values. Each one loads only its own file
+- **Tests** load the `.env` at the repository root (`cp apps/api/.env.example .env`)
 - **Production**: Environment variables are injected by Docker/orchestration systems (no .env file needed)
 
-Required for builds and deployment (see turbo.json and .env.example):
+Required for builds and deployment (see turbo.json and `apps/api/.env.example`):
 
 **Build Time:**
 
@@ -170,7 +169,6 @@ Required for builds and deployment (see turbo.json and .env.example):
 
 **Important Notes:**
 
-- **Development**: All environment variables are loaded from the root `.env` file (monorepo-wide)
 - **Production**: The application URLs (`API_URI`, `DASHBOARD_URI`, etc.) are injected at Docker container startup. This
   allows the same Docker image to be used across different environments by simply changing environment variables at
   runtime

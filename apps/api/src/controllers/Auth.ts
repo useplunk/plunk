@@ -47,7 +47,6 @@ async function sendVerificationEmail(user: {id: string; email: string}) {
     user.email,
     'Verify your email address',
     React.createElement(EmailVerificationEmail, {
-      email: user.email,
       verificationUrl: `${DASHBOARD_URI}/auth/verify-email?token=${token}`,
       landingUrl: LANDING_URI,
     }),
@@ -243,7 +242,6 @@ export class Auth {
         user.email,
         'Reset your password',
         React.createElement(PasswordResetEmail, {
-          email: user.email,
           resetUrl: `${DASHBOARD_URI}/auth/reset-password?token=${token}`,
           landingUrl: LANDING_URI,
         }),
