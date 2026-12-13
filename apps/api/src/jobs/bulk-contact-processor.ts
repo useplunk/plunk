@@ -2,10 +2,11 @@
  * Runs bulk subscribe, unsubscribe and delete operations on contacts.
  */
 
-import type {BulkContactActionJobData, BulkContactActionResult} from '@plunk/types';
+import type {BulkContactActionResult} from '@plunk/types';
 import type {Job} from 'bullmq';
 import signale from 'signale';
 
+import type {BulkContactActionJobData} from './jobData.js';
 import {prisma} from '../database/prisma.js';
 import {ContactService} from '../services/ContactService.js';
 

@@ -1,3 +1,4 @@
+import {MAX_THROTTLE_WINDOW_SECONDS} from '@plunk/shared';
 import {
   Input,
   Label,
@@ -107,7 +108,7 @@ export function entryRuleError(rule: EntryRule): string | null {
   }
 
   const seconds = amount * UNIT_SECONDS[rule.unit];
-  if (seconds > 365 * UNIT_SECONDS.d) {
+  if (seconds > MAX_THROTTLE_WINDOW_SECONDS) {
     return 'The period can be at most 365 days';
   }
 

@@ -1,4 +1,4 @@
-import {DURATION_UNITS, durationToMs, type DurationUnit} from '@plunk/shared';
+import {DURATION_UNITS, durationToMs, type DurationUnit, MAX_STEP_WAIT_DAYS} from '@plunk/shared';
 import {Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@plunk/ui';
 
 import {DURATION_UNIT_OPTIONS} from '../../../lib/conditionOperators';
@@ -9,9 +9,7 @@ export interface Duration {
   unit: DurationUnit;
 }
 
-/** The longest the API lets a step wait. */
-const MAX_DAYS = 365;
-const maxAmount = (unit: DurationUnit) => durationToMs(MAX_DAYS, 'days') / durationToMs(1, unit);
+const maxAmount = (unit: DurationUnit) => durationToMs(MAX_STEP_WAIT_DAYS, 'days') / durationToMs(1, unit);
 
 export const isDurationUnit = (value: unknown): value is DurationUnit =>
   (DURATION_UNITS as readonly unknown[]).includes(value);
@@ -19,7 +17,7 @@ export const isDurationUnit = (value: unknown): value is DurationUnit =>
 export const durationAmount = (duration: Duration) => parseInt(duration.amount, 10) || 0;
 
 export function durationProblem(duration: Duration): string | null {
-  return durationAmount(duration) > maxAmount(duration.unit) ? `This can't be longer than ${MAX_DAYS} days` : null;
+  return durationAmount(duration) > maxAmount(duration.unit) ? `This can't be longer than ${MAX_STEP_WAIT_DAYS} days` : null;
 }
 
 export function DurationInput({

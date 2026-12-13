@@ -5,9 +5,9 @@
  * introduces a new key.
  */
 
-import type {ContactFieldsJobData} from '@plunk/types';
 import {DelayedError, type Job} from 'bullmq';
 
+import type {ContactFieldsJobData} from './jobData.js';
 import {ContactFieldService, MIN_SCAN_INTERVAL_MS} from '../services/ContactFieldService.js';
 
 import {defineJob} from './job.js';

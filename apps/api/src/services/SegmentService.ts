@@ -1,6 +1,6 @@
 import {type Contact, type Email, Prisma, type Segment} from '@plunk/db';
-import type {FilterCondition, FilterGroup, PaginatedResponse, SegmentFilter, SegmentType} from '@plunk/types';
-import {fromPrismaJson, fromPrismaJsonOptional, toPrismaJson} from '@plunk/types';
+import type {PaginatedResponse} from '@plunk/types';
+import type {FilterCondition, FilterGroup, SegmentFilter} from '@plunk/shared';
 import {
   conditionFilters,
   dayRange,
@@ -19,6 +19,7 @@ import {
 import signale from 'signale';
 import type {z} from 'zod';
 
+import {fromPrismaJson, fromPrismaJsonOptional, toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 
@@ -26,7 +27,7 @@ import {ContactService} from './ContactService.js';
 import {EventService} from './EventService.js';
 import {NtfyService} from './NtfyService.js';
 
-export type {FilterCondition, FilterGroup, SegmentFilter} from '@plunk/types';
+export type {FilterCondition, FilterGroup, SegmentFilter} from '@plunk/shared';
 
 /**
  * Convert segment name to a URL-safe slug for event names

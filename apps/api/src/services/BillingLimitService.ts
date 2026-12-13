@@ -1,5 +1,5 @@
 import {EmailSourceType, Prisma} from '@plunk/db';
-import type {BillingLimitsResponse, CategoryUsage, LimitCheckResult} from '@plunk/types';
+import type {BillingLimitsResponse, CategoryUsage} from '@plunk/types';
 import {BillingLimitExceededEmail, BillingLimitWarningEmail, sendPlatformEmail} from '@plunk/email';
 import React from 'react';
 import signale from 'signale';
@@ -11,6 +11,15 @@ import {redis} from '../database/redis.js';
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
+
+export interface LimitCheckResult {
+  allowed: boolean;
+  warning: boolean; // true if >= 80% but < 100%
+  usage: number;
+  limit: number | null;
+  percentage: number;
+  message?: string;
+}
 
 /**
  * Handles usage tracking and enforcement of billing limits per email category

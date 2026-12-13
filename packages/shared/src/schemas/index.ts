@@ -1,8 +1,9 @@
 import {CampaignAudienceType, TemplateType, TrackingMode, WorkflowStepType, WorkflowTriggerType} from '@plunk/db';
-import type {FilterCondition, WorkflowThrottleOptions} from '@plunk/types';
+import type {WorkflowThrottleOptions} from '@plunk/types';
 import {CONTACT_SUBSCRIPTION_STATUSES, SNOOZE_DURATIONS} from '@plunk/types';
 import {z} from 'zod';
 
+import type {FilterCondition} from '../operators.js';
 import {API_KEY_RESOURCES, API_KEY_ROLL_WINDOWS} from '../api-key-permissions.js';
 import type {ApiKeyPermissions} from '../api-key-permissions.js';
 import {maxAttachmentBase64Length, maxAttachmentCount, maxAttachmentSizeMb} from '../attachments.js';
@@ -137,6 +138,9 @@ export const ProjectSchemas = {
       .optional(),
   }),
 } as const;
+
+/** The largest CSV file a contact import takes. */
+export const MAX_IMPORT_FILE_MB = 5;
 
 export const ContactSchemas = {
   /** An upsert: without `subscribed`, an existing contact keeps its state and a new one is subscribed. */
@@ -347,6 +351,11 @@ export const WorkflowSchemas = {
   }),
 };
 
+/** The longest a step can wait, for a delay or an event. */
+export const MAX_STEP_WAIT_DAYS = 365;
+export const MAX_CONDITION_BRANCHES = 20;
+export const WEBHOOK_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+
 export const WorkflowStepConfigSchemas = {
   sendEmail: z.object({
     templateId: uuid,
@@ -373,13 +382,20 @@ export const WorkflowStepConfigSchemas = {
       amount: z.number().positive(),
       unit: z.enum(DURATION_UNITS),
     })
-    .refine(data => durationToMs(data.amount, data.unit) <= durationToMs(365, 'days'), {
-      message: 'Delay cannot exceed 365 days',
+    .refine(data => durationToMs(data.amount, data.unit) <= durationToMs(MAX_STEP_WAIT_DAYS, 'days'), {
+      message: `Delay cannot exceed ${MAX_STEP_WAIT_DAYS} days`,
     }),
   waitForEvent: z.object({
     eventName: z.string().min(1),
     // 0 or omitted waits with no time limit
-    timeout: z.number().nonnegative().max(31536000, 'Timeout cannot exceed 365 days (31,536,000 seconds)').optional(),
+    timeout: z
+      .number()
+      .nonnegative()
+      .max(
+        durationToMs(MAX_STEP_WAIT_DAYS, 'days') / 1000,
+        `Timeout cannot exceed ${MAX_STEP_WAIT_DAYS} days (31,536,000 seconds)`,
+      )
+      .optional(),
   }),
   condition: z.union([
     // Legacy binary condition (if/else)
@@ -402,12 +418,12 @@ export const WorkflowStepConfigSchemas = {
           }),
         )
         .min(1)
-        .max(20),
+        .max(MAX_CONDITION_BRANCHES),
     }),
   ]),
   webhook: z.object({
     url: z.string().url(),
-    method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).default('POST'),
+    method: z.enum(WEBHOOK_METHODS).default('POST'),
     headers: z.record(z.string()).optional(),
     body: jsonSchema.optional(),
   }),

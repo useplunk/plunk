@@ -1,3 +1,4 @@
+import {MAX_IMPORT_FILE_MB} from '@plunk/shared';
 import type {ContactImportResult} from '@plunk/types';
 import {Button, DialogFooter, DialogHeader, DialogTitle, Label} from '@plunk/ui';
 import {CheckCircle, FileUp, XCircle} from 'lucide-react';
@@ -9,7 +10,7 @@ import {network} from '../../lib/network';
 
 import {JobDialog} from './JobDialog';
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_BYTES = MAX_IMPORT_FILE_MB * 1024 * 1024;
 const SHOWN_ERRORS = 10;
 
 /** Shortens a long file name in the middle, so its start and extension stay readable. */
@@ -84,7 +85,7 @@ function ImportSteps({
       return;
     }
     if (selected.size > MAX_FILE_BYTES) {
-      toast.error('File size must be less than 5MB');
+      toast.error(`File size must be less than ${MAX_IMPORT_FILE_MB}MB`);
       return;
     }
     setFile(selected);
@@ -108,7 +109,7 @@ function ImportSteps({
           <p>
             Required column: <code className="text-neutral-700 bg-neutral-100 px-1 py-0.5 rounded text-xs">email</code>.
             Optional: <code className="text-neutral-700 bg-neutral-100 px-1 py-0.5 rounded text-xs">subscribed</code>{' '}
-            (true/false) and any custom fields. Max 5MB.
+            (true/false) and any custom fields. Max {MAX_IMPORT_FILE_MB}MB.
           </p>
         </div>
 

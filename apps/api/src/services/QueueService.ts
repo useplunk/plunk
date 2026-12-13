@@ -1,18 +1,14 @@
+import type {
+  BulkContactActionResult,
+  BulkContactActionSelector,
+  ContactImportResult,
+  ContactJobStatus,
+} from '@plunk/types';
 import {EmailSourceType} from '@plunk/db';
 import type {Job, Queue} from 'bullmq';
 import signale from 'signale';
-import type {
-  BulkContactActionJobData,
-  BulkContactActionSelector,
-  CampaignBatchJobData,
-  CardVerificationJobData,
-  ContactImportJobData,
-  MeterEventJobData,
-  ScheduledCampaignJobData,
-  SendEmailJobData,
-  WorkflowStepJobData,
-} from '@plunk/types';
 
+import type {BulkContactActionJobData, CampaignBatchJobData, CardVerificationJobData, ContactImportJobData, MeterEventJobData, ScheduledCampaignJobData, SendEmailJobData, WorkflowStepJobData} from '../jobs/jobData.js';
 import {
   bulkContactQueue,
   campaignCancelCleanupQueue,
@@ -43,7 +39,11 @@ function emailPriorityFor(sourceType: EmailSourceType): number {
  * The job of a queue whose data is scoped to a project, or null when it does not exist or
  * belongs to another project.
  */
-async function ownedJobStatus<T extends {projectId: string}>(queue: Queue<T>, jobId: string, projectId: string) {
+async function ownedJobStatus<Result>(
+  queue: Queue,
+  jobId: string,
+  projectId: string,
+): Promise<(ContactJobStatus<Result> & {data: unknown}) | null> {
   const job = await queue.getJob(jobId);
 
   if (!job || job.data.projectId !== projectId) {
@@ -53,7 +53,7 @@ async function ownedJobStatus<T extends {projectId: string}>(queue: Queue<T>, jo
   return {
     id: job.id,
     state: await job.getState(),
-    progress: job.progress,
+    progress: Number(job.progress),
     result: job.returnvalue,
     data: job.data,
     failedReason: job.failedReason,
@@ -278,7 +278,7 @@ export class QueueService {
 
   /** Null when the job does not exist or belongs to another project */
   public static getImportJobStatus(jobId: string, projectId: string) {
-    return ownedJobStatus(importQueue, jobId, projectId);
+    return ownedJobStatus<ContactImportResult>(importQueue, jobId, projectId);
   }
 
   public static async queueMeterEvent(
@@ -326,6 +326,6 @@ export class QueueService {
 
   /** Null when the job does not exist or belongs to another project */
   public static getBulkActionJobStatus(jobId: string, projectId: string) {
-    return ownedJobStatus(bulkContactQueue, jobId, projectId);
+    return ownedJobStatus<BulkContactActionResult>(bulkContactQueue, jobId, projectId);
   }
 }

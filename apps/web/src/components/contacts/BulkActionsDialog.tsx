@@ -1,5 +1,5 @@
 import type {ContactSchemas} from '@plunk/shared';
-import type {BulkContactActionResult, BulkContactActionSelector} from '@plunk/types';
+import type {BulkContactActionSelector, BulkContactActionResult} from '@plunk/types';
 import {Button, DialogFooter, DialogHeader, DialogTitle} from '@plunk/ui';
 import {AlertTriangle, Check, Loader2, Minus} from 'lucide-react';
 import {toast} from 'sonner';

@@ -14,15 +14,6 @@ export interface BillingLimitsResponse {
   currency: string | null;
 }
 
-export interface LimitCheckResult {
-  allowed: boolean;
-  warning: boolean; // true if >= 80% but < 100%
-  usage: number;
-  limit: number | null;
-  percentage: number;
-  message?: string;
-}
-
 export interface UpcomingInvoice {
   amountDue: number;
   currency: string;

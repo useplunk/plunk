@@ -1,5 +1,5 @@
 import {conditionFilters} from '@plunk/shared';
-import type {FilterCondition, SegmentFilter} from '@plunk/types';
+import type {FilterCondition, SegmentFilter} from '@plunk/shared';
 
 /**
  * One readable token per filter, e.g. `plan = pro`, `user.signup in last 30d`.

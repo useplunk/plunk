@@ -1,9 +1,10 @@
 import type {Template} from '@plunk/db';
 import {Prisma} from '@plunk/db';
 import type {TemplateSchemas} from '@plunk/shared';
-import type {ApiKeyDomainRestriction, PaginatedResponse} from '@plunk/types';
+import type {PaginatedResponse} from '@plunk/types';
 import type {z} from 'zod';
 
+import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 import type {ListSort} from '../utils/listSort.js';

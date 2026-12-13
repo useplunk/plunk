@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {CampaignAudienceType} from '@plunk/db';
-import type {FilterCondition} from '@plunk/types';
+import type {FilterCondition} from '@plunk/shared';
 import {CampaignService} from '../CampaignService';
 import {SegmentService} from '../SegmentService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';

@@ -1,5 +1,6 @@
-import {VALUELESS_OPERATORS, WORKFLOW_CONDITION_OPERATORS} from '@plunk/shared';
-import type {ContactFieldType, SegmentFilterOperator} from '@plunk/types';
+import {MAX_CONDITION_BRANCHES, VALUELESS_OPERATORS, WORKFLOW_CONDITION_OPERATORS} from '@plunk/shared';
+import type {ContactFieldType, WorkflowField} from '@plunk/types';
+import type {ConditionOperator} from '@plunk/shared';
 import {
   Button,
   IconSpinner,
@@ -16,7 +17,7 @@ import {type ReactNode, useState} from 'react';
 
 import {type OperatorOption, operatorsFor} from '../../../lib/conditionOperators';
 import {parseCustomValue} from '../../../lib/customData';
-import {fieldsByCategory, useWorkflowFields, type WorkflowField} from '../../../lib/hooks/useWorkflowFields';
+import {fieldsByCategory, useWorkflowFields} from '../../../lib/hooks/useWorkflowFields';
 import {conditionBranches, conditionField, stepConfig, transitionBranch} from '../../../lib/workflowGraph';
 
 import {StepDialog, type StepDialogProps} from './StepDialog';
@@ -25,7 +26,7 @@ type ConditionMode = 'binary' | 'multi';
 
 /** A comparison being edited. The value stays text until it is saved. */
 interface Rule {
-  operator: SegmentFilterOperator;
+  operator: ConditionOperator;
   value: string;
 }
 
@@ -34,7 +35,6 @@ interface Branch extends Rule {
   name: string;
 }
 
-const MAX_BRANCHES = 20;
 const MODES: {value: ConditionMode; label: string; description: string}[] = [
   {value: 'binary', label: 'Simple (If/Else)', description: 'Evaluates a single condition with Yes/No paths'},
   {
@@ -53,7 +53,7 @@ const newBranch = (type: ContactFieldType): Branch => ({
 });
 
 const ruleOf = (saved: {operator?: unknown; value?: unknown}): Rule => ({
-  operator: (saved.operator ?? 'equals') as SegmentFilterOperator,
+  operator: (saved.operator ?? 'equals') as ConditionOperator,
   value: String(saved.value ?? ''),
 });
 
@@ -269,7 +269,7 @@ function RuleFields<R extends Rule>({
         <Label htmlFor={`${id}Operator`}>Operator</Label>
         <Select
           value={rule.operator}
-          onValueChange={(operator: SegmentFilterOperator) => onChange({...rule, operator})}
+          onValueChange={(operator: ConditionOperator) => onChange({...rule, operator})}
         >
           <SelectTrigger id={`${id}Operator`} className="mt-1.5">
             <SelectValue />
@@ -365,7 +365,7 @@ function BranchesEditor({
         </div>
       ))}
 
-      {branches.length < MAX_BRANCHES && (
+      {branches.length < MAX_CONDITION_BRANCHES && (
         <button
           type="button"
           onClick={() => onChange([...branches, newBranch(fieldType)])}

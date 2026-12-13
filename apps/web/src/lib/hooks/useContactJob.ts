@@ -1,15 +1,9 @@
+import type {ContactJobStatus} from '@plunk/types';
 import {useState} from 'react';
 import {toast} from 'sonner';
 import useSWR from 'swr';
 
 import {errorText} from '../network';
-
-interface JobResponse<R> {
-  state: string;
-  progress: number;
-  result: R | null;
-  failedReason?: string;
-}
 
 type Run = {status: 'idle' | 'starting'} | {status: 'started'; jobId: string} | {status: 'failed'; error: string};
 
@@ -40,7 +34,7 @@ export function useContactJob<R>({
     if (open) setRun({status: 'idle'});
   }
 
-  const {data: job} = useSWR<JobResponse<R>, Error>(
+  const {data: job} = useSWR<ContactJobStatus<R>, Error>(
     open && run.status === 'started' ? `${endpoint}/${run.jobId}` : null,
     {
       refreshInterval: latest => (latest?.state === 'completed' ? 0 : 1000),

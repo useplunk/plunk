@@ -9,11 +9,13 @@ import {ProjectService} from '../services/ProjectService.js';
 import {SessionService} from '../services/SessionService.js';
 import {UserService} from '../services/UserService.js';
 
+import type {AuthResponse} from './authContext.js';
+
 /**
  * Middleware requiring a dashboard session JWT; sets res.locals.auth to that user
  */
 export const isAuthenticated = (req: Request, res: Response, next: NextFunction) => {
-  res.locals.auth = {type: 'jwt', userId: parseJwt(req)};
+  res.locals.auth = {type: 'jwt', userId: parseJwt(req)} as AuthResponse;
 
   next();
 };

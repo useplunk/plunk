@@ -1,6 +1,6 @@
 import type {Segment} from '@plunk/db';
 import type {SegmentSchemas} from '@plunk/shared';
-import type {FilterCondition, SegmentFilter} from '@plunk/types';
+import type {FilterCondition, SegmentFilter} from '@plunk/shared';
 
 import {pluralize} from './format';
 import {network} from './network';

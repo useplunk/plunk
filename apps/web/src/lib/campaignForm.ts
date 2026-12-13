@@ -1,5 +1,5 @@
 import type {Campaign} from '@plunk/db';
-import type {FilterCondition} from '@plunk/types';
+import type {FilterCondition} from '@plunk/shared';
 
 import {EMPTY_EMAIL, type EmailForm, emailFormOf, emailPayload, missingEmailField} from './emailForm';
 

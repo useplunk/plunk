@@ -16,8 +16,6 @@
     "@plunk/db": "workspace:*"
   },
   "exports": {
-    "./integrations/*": "./dist/integrations/*.js",
-    "./swyp/*": "./dist/swyp/*.js",
     ".": "./dist/index.js"
   }
 }

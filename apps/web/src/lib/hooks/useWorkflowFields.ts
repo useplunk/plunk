@@ -1,19 +1,12 @@
-import type {ContactFieldType} from '@plunk/types';
+import type {WorkflowField, WorkflowFieldsResponse} from '@plunk/types';
 import useSWR from 'swr';
-
-export interface WorkflowField {
-  /** A field reference: `contact.email`, `contact.data.plan`, `event.orderId`. */
-  field: string;
-  type: ContactFieldType;
-  category: string;
-}
 
 const NO_FIELDS: WorkflowField[] = [];
 
 /** The fields a workflow started by an event can read. */
 export function useWorkflowFields(eventName: string | undefined, {enabled = true} = {}) {
   const query = eventName?.trim() ? `?eventName=${encodeURIComponent(eventName.trim())}` : '';
-  const {data, isLoading} = useSWR<{typedFields: WorkflowField[]}>(enabled ? `/workflows/fields${query}` : null, {
+  const {data, isLoading} = useSWR<WorkflowFieldsResponse>(enabled ? `/workflows/fields${query}` : null, {
     revalidateOnFocus: false,
   });
 

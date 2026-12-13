@@ -1,20 +1,14 @@
 import type {Campaign, Contact} from '@plunk/db';
 import {CampaignAudienceType, CampaignStatus, EmailSourceType, EmailStatus, Prisma, TemplateType} from '@plunk/db';
 import {ARCHIVABLE_CAMPAIGN_STATUSES, type CampaignSchemas, compileTemplate} from '@plunk/shared';
-import type {
-  ApiKeyDomainRestriction,
-  CampaignBatchJobData,
-  CampaignListResponse,
-  CampaignRecipient,
-  CampaignRecipientType,
-  CampaignStats,
-  CursorPaginatedResponse,
-  FilterCondition,
-} from '@plunk/types';
-import {fromPrismaJson, toPrismaJson} from '@plunk/types';
+import type {CampaignListResponse, CampaignRecipient, CampaignRecipientType, CampaignStats, CursorPaginatedResponse} from '@plunk/types';
+import type {FilterCondition} from '@plunk/shared';
 import signale from 'signale';
 import type {z} from 'zod';
 
+import {fromPrismaJson, toPrismaJson} from '../database/json.js';
+import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
+import type {CampaignBatchJobData} from '../jobs/jobData.js';
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
 import {ErrorCode, HttpException} from '../exceptions/index.js';

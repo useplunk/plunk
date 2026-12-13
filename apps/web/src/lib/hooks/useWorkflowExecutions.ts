@@ -1,20 +1,12 @@
-import type {WorkflowExecution, WorkflowStep} from '@plunk/db';
+import type {WorkflowExecution} from '@plunk/db';
+import type {WorkflowExecutionsResponse} from '@plunk/types';
 import useSWR, {useSWRConfig} from 'swr';
-
-interface ExecutionsPage {
-  executions: (WorkflowExecution & {
-    contact: {id: string; email: string};
-    currentStep?: Pick<WorkflowStep, 'id' | 'name' | 'type'> | null;
-  })[];
-  total: number;
-  totalPages: number;
-}
 
 const endpoint = (workflowId: string) => `/workflows/${workflowId}/executions`;
 
 /** One page of a workflow's executions, newest first. */
 export function useWorkflowExecutions(workflowId: string, page: number) {
-  return useSWR<ExecutionsPage>(`${endpoint(workflowId)}?page=${page}&pageSize=20`, {
+  return useSWR<WorkflowExecutionsResponse>(`${endpoint(workflowId)}?page=${page}&pageSize=20`, {
     revalidateOnFocus: false,
     keepPreviousData: true,
   });
@@ -26,8 +18,8 @@ export function useActiveExecutionCount(workflowId: string | undefined): number 
   const key = (status: WorkflowExecution['status']) =>
     workflowId ? `${endpoint(workflowId)}?page=1&pageSize=1&status=${status}` : null;
 
-  const {data: running} = useSWR<ExecutionsPage>(key('RUNNING'), options);
-  const {data: waiting} = useSWR<ExecutionsPage>(key('WAITING'), options);
+  const {data: running} = useSWR<WorkflowExecutionsResponse>(key('RUNNING'), options);
+  const {data: waiting} = useSWR<WorkflowExecutionsResponse>(key('WAITING'), options);
 
   return (running?.total ?? 0) + (waiting?.total ?? 0);
 }

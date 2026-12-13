@@ -84,6 +84,23 @@ export const DURATION_OPERATORS: readonly ConditionOperator[] = [
 export const DURATION_UNITS = ['minutes', 'hours', 'days'] as const;
 export type DurationUnit = (typeof DURATION_UNITS)[number];
 
+export interface SegmentFilter {
+  field: string;
+  operator: ConditionOperator;
+  value?: any;
+  unit?: DurationUnit;
+}
+
+export interface FilterGroup {
+  filters: SegmentFilter[];
+  conditions?: FilterCondition;
+}
+
+export interface FilterCondition {
+  logic: 'AND' | 'OR';
+  groups: FilterGroup[];
+}
+
 const UNIT_MS: Record<DurationUnit, number> = {
   minutes: 60 * 1000,
   hours: 60 * 60 * 1000,

@@ -1,7 +1,8 @@
-import type {BillingConsumption, BillingInvoices, CardVerificationJobData} from '@plunk/types';
+import type {BillingConsumption, BillingInvoices} from '@plunk/types';
 import signale from 'signale';
 import type Stripe from 'stripe';
 
+import type {CardVerificationJobData} from '../jobs/jobData.js';
 import {DASHBOARD_URI, STRIPE_PRICE_EMAIL_USAGE} from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
 import {prisma} from '../database/prisma.js';

@@ -31,12 +31,12 @@ export class Events {
     // before they are recorded or used to start workflows (cross-tenant IDOR)
     if (contactId) {
       // Throws a 404 when the contact belongs to another project
-      await ContactService.get(auth.projectId!, contactId);
+      await ContactService.get(auth.projectId, contactId);
     }
 
     if (emailId) {
       const email = await prisma.email.findFirst({
-        where: {id: emailId, projectId: auth.projectId!},
+        where: {id: emailId, projectId: auth.projectId},
         select: {id: true},
       });
 
@@ -45,7 +45,7 @@ export class Events {
       }
     }
 
-    const event = await EventService.trackEvent(auth.projectId!, name, contactId, emailId, data);
+    const event = await EventService.trackEvent(auth.projectId, name, contactId, emailId, data);
 
     return res.status(201).json(event);
   }
@@ -62,7 +62,7 @@ export class Events {
     const eventName = req.query.eventName as string | undefined;
     const limit = parseInt(req.query.limit as string) || 100;
 
-    const events = await EventService.getProjectEvents(auth.projectId!, eventName, limit);
+    const events = await EventService.getProjectEvents(auth.projectId, eventName, limit);
 
     return res.status(200).json({events});
   }
@@ -79,7 +79,7 @@ export class Events {
     const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
     const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
 
-    const stats = await EventService.getEventStats(auth.projectId!, startDate, endDate);
+    const stats = await EventService.getEventStats(auth.projectId, startDate, endDate);
 
     return res.status(200).json(stats);
   }
@@ -100,7 +100,7 @@ export class Events {
       throw new HttpException(400, 'Contact ID is required');
     }
 
-    const events = await EventService.getContactEvents(auth.projectId!, contactId, limit);
+    const events = await EventService.getContactEvents(auth.projectId, contactId, limit);
 
     return res.status(200).json({events});
   }
@@ -115,7 +115,7 @@ export class Events {
   public async getEventNames(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    const eventNames = await EventService.getUniqueEventNames(auth.projectId!);
+    const eventNames = await EventService.getUniqueEventNames(auth.projectId);
 
     return res.status(200).json({eventNames});
   }
@@ -136,7 +136,7 @@ export class Events {
       throw new HttpException(400, 'Event name is required');
     }
 
-    const usage = await EventService.getEventUsage(auth.projectId!, eventName);
+    const usage = await EventService.getEventUsage(auth.projectId, eventName);
     return res.status(200).json(usage);
   }
 
@@ -156,7 +156,7 @@ export class Events {
       throw new HttpException(400, 'Event name is required');
     }
 
-    const result = await EventService.deleteEvent(auth.projectId!, eventName);
+    const result = await EventService.deleteEvent(auth.projectId, eventName);
     return res.status(200).json(result);
   }
 }

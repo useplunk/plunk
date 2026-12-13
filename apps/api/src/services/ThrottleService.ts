@@ -1,6 +1,15 @@
-import type {ThrottleOptions} from '@plunk/types';
 
 import {prisma} from '../database/prisma.js';
+
+/** `delivery.throttle` as the API uses it after parsing */
+export interface ThrottleOptions {
+  /** Window length in seconds; null holds the notification forever ("once ever") */
+  windowSeconds: number | null;
+  /** Narrows the notification beyond its template, e.g. an organisation id */
+  key?: string;
+  /** Whom the notification is held for: each recipient, or the whole project */
+  scope: 'recipient' | 'project';
+}
 
 /** Which notification is held, and for whom */
 export interface ThrottleIdentity {

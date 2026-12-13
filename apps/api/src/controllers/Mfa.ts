@@ -6,6 +6,7 @@ import type {NextFunction, Request, Response} from 'express';
 import {TWO_FACTOR_ENABLED} from '../app/constants.js';
 import {BadRequest, NotAuthenticated} from '../exceptions/index.js';
 import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
+import {sessionUserId} from '../middleware/authContext.js';
 import {MfaService} from '../services/MfaService.js';
 import {UserService} from '../services/UserService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
@@ -36,7 +37,7 @@ export class Mfa {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async status(req: Request, res: Response, _next: NextFunction) {
-    return res.json(await MfaService.status(res.locals.auth.userId));
+    return res.json(await MfaService.status(sessionUserId(res)));
   }
 
   /**
@@ -54,7 +55,7 @@ export class Mfa {
     }
 
     const {password} = UserSchemas.mfaTotpStart.parse(req.body);
-    const user = await passwordUser(res.locals.auth.userId);
+    const user = await passwordUser(sessionUserId(res));
 
     // Counts towards the same limit as codes, so this can't be used to guess the password either.
     // The correct code at the next step clears the count.
@@ -77,7 +78,7 @@ export class Mfa {
     }
 
     const {code} = UserSchemas.mfaTotpVerify.parse(req.body);
-    const user = await passwordUser(res.locals.auth.userId);
+    const user = await passwordUser(sessionUserId(res));
 
     const recoveryCodes = await MfaService.confirmTotpSetup(user.id, code);
 
@@ -92,7 +93,7 @@ export class Mfa {
   @CatchAsync
   public async regenerateRecoveryCodes(req: Request, res: Response, _next: NextFunction) {
     const {password, code} = UserSchemas.mfaConfirm.parse(req.body);
-    const user = await passwordUser(res.locals.auth.userId);
+    const user = await passwordUser(sessionUserId(res));
     await MfaService.confirmIdentity(user, password, code);
 
     const recoveryCodes = await MfaService.regenerateRecoveryCodes(user.id);
@@ -109,7 +110,7 @@ export class Mfa {
   @CatchAsync
   public async disable(req: Request, res: Response, _next: NextFunction) {
     const {password, code} = UserSchemas.mfaConfirm.parse(req.body);
-    const user = await passwordUser(res.locals.auth.userId);
+    const user = await passwordUser(sessionUserId(res));
     await MfaService.confirmIdentity(user, password, code);
 
     await MfaService.disable(user.id);

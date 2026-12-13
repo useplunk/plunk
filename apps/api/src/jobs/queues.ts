@@ -3,21 +3,10 @@
  * process consumes them through the job definitions in this folder.
  */
 
-import type {
-  BulkContactActionJobData,
-  CampaignBatchJobData,
-  CampaignCancelCleanupJobData,
-  CardVerificationJobData,
-  ContactFieldsJobData,
-  ContactImportJobData,
-  MeterEventJobData,
-  ScheduledCampaignJobData,
-  SendEmailJobData,
-  WorkflowStepJobData,
-} from '@plunk/types';
 import {Queue} from 'bullmq';
 import type {RedisOptions} from 'ioredis';
 
+import type {BulkContactActionJobData, CampaignBatchJobData, CampaignCancelCleanupJobData, CardVerificationJobData, ContactFieldsJobData, ContactImportJobData, MeterEventJobData, ScheduledCampaignJobData, SendEmailJobData, WorkflowStepJobData} from './jobData.js';
 import {REDIS_URL} from '../app/constants.js';
 import {redisOptions} from '../database/redis.js';
 

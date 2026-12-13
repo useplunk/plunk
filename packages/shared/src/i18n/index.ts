@@ -24,9 +24,7 @@ import trTranslations from './locales/tr.json' with {type: 'json'};
 
 export {
   SUPPORTED_LANGUAGES,
-  DEFAULT_LANGUAGE,
   isValidLanguageCode,
-  getLanguageByCode,
   type Language,
 } from './languages.js';
 

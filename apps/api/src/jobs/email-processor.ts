@@ -12,9 +12,9 @@ import {EMAIL_EVENTS} from '@plunk/types';
 
 import {CampaignStatus, EmailStatus, type Prisma, TemplateType} from '@plunk/db';
 import {isMailboxSimulatorAddress} from '@plunk/shared';
-import type {SendEmailJobData} from '@plunk/types';
 import signale from 'signale';
 
+import type {SendEmailJobData} from './jobData.js';
 import {
   EMAIL_RATE_LIMIT_PER_SECOND,
   EMAIL_WORKER_CONCURRENCY,

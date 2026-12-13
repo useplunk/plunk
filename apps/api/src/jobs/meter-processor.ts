@@ -2,8 +2,8 @@
  * Records Stripe billing meter events, retried by the queue until Stripe accepts them.
  */
 
-import type {MeterEventJobData} from '@plunk/types';
 
+import type {MeterEventJobData} from './jobData.js';
 import {STRIPE_METER_EVENT_NAME} from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
 

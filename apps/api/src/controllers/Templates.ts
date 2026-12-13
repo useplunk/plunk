@@ -35,7 +35,7 @@ export class Templates {
     const type = req.query.type as TemplateType | undefined;
     const sort = parseListSort(req.query.sort, req.query.dir, {field: 'createdAt', direction: 'desc'});
 
-    const result = await TemplateService.list(auth.projectId!, page, pageSize, search, type, sort);
+    const result = await TemplateService.list(auth.projectId, page, pageSize, search, type, sort);
 
     return res.status(200).json(result);
   }
@@ -55,7 +55,7 @@ export class Templates {
       throw new HttpException(400, 'Template ID is required');
     }
 
-    const template = await TemplateService.get(auth.projectId!, templateId);
+    const template = await TemplateService.get(auth.projectId, templateId);
 
     return res.status(200).json(template);
   }
@@ -73,9 +73,9 @@ export class Templates {
 
     assertValidTemplateSyntax({subject: data.subject, body: data.body});
 
-    await DomainService.verifyEmailDomain(data.from, auth.projectId!, auth.domainRestriction);
+    await DomainService.verifyEmailDomain(data.from, auth.projectId, auth.domainRestriction);
 
-    const template = await TemplateService.create(auth.projectId!, data);
+    const template = await TemplateService.create(auth.projectId, data);
 
     return res.status(201).json(template);
   }
@@ -99,10 +99,10 @@ export class Templates {
     assertValidTemplateSyntax({subject: data.subject, body: data.body});
 
     if (data.from) {
-      await DomainService.verifyEmailDomain(data.from, auth.projectId!, auth.domainRestriction);
+      await DomainService.verifyEmailDomain(data.from, auth.projectId, auth.domainRestriction);
     }
 
-    const template = await TemplateService.update(auth.projectId!, templateId, data);
+    const template = await TemplateService.update(auth.projectId, templateId, data);
 
     return res.status(200).json(template);
   }
@@ -122,7 +122,7 @@ export class Templates {
       throw new HttpException(400, 'Template ID is required');
     }
 
-    await TemplateService.delete(auth.projectId!, templateId);
+    await TemplateService.delete(auth.projectId, templateId);
 
     return res.status(204).send();
   }
@@ -151,7 +151,7 @@ export class Templates {
     // envelope, matching every other endpoint in this controller.
     const data = TemplateSchemas.bulkUpdate.parse(req.body);
 
-    const result = await TemplateService.bulkUpdate(auth.projectId!, data);
+    const result = await TemplateService.bulkUpdate(auth.projectId, data);
 
     return res.status(200).json(result);
   }
@@ -171,7 +171,7 @@ export class Templates {
       throw new HttpException(400, 'Template ID is required');
     }
 
-    const template = await TemplateService.duplicate(auth.projectId!, templateId, auth.domainRestriction);
+    const template = await TemplateService.duplicate(auth.projectId, templateId, auth.domainRestriction);
 
     return res.status(201).json(template);
   }
@@ -191,7 +191,7 @@ export class Templates {
       throw new HttpException(400, 'Template ID is required');
     }
 
-    const usage = await TemplateService.getUsage(auth.projectId!, templateId);
+    const usage = await TemplateService.getUsage(auth.projectId, templateId);
 
     return res.status(200).json(usage);
   }

@@ -2,17 +2,20 @@ import type {Workflow, WorkflowExecution, WorkflowStep, WorkflowTransition} from
 import {Prisma, WorkflowExecutionStatus} from '@plunk/db';
 import {formatDuration, type WorkflowSchemas} from '@plunk/shared';
 import type {
-  ApiKeyDomainRestriction,
   PaginatedResponse,
+  WorkflowExecutionsResponse,
   WorkflowExecutionWithDetails,
+  WorkflowFieldsResponse,
+  WorkflowListItem,
   WorkflowThrottle,
   WorkflowThrottleOptions,
   WorkflowWithDetails,
 } from '@plunk/types';
-import {toPrismaJson} from '@plunk/types';
 import signale from 'signale';
 import type {z} from 'zod';
 
+import {toPrismaJson} from '../database/json.js';
+import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {prisma} from '../database/prisma.js';
 import {BadRequest, ConflictError, HttpException} from '../exceptions/index.js';
 import type {ListSort} from '../utils/listSort.js';
@@ -78,7 +81,7 @@ export class WorkflowService {
     search?: string,
     sort: ListSort = {field: 'createdAt', direction: 'desc'},
     enabled?: boolean,
-  ): Promise<PaginatedResponse<Workflow>> {
+  ): Promise<PaginatedResponse<WorkflowListItem>> {
     const skip = (page - 1) * pageSize;
 
     const where: Prisma.WorkflowWhereInput = {
@@ -123,7 +126,7 @@ export class WorkflowService {
     ]);
 
     return {
-      data: workflows as Workflow[],
+      data: workflows,
       total,
       page,
       pageSize,
@@ -1192,7 +1195,7 @@ export class WorkflowService {
     page = 1,
     pageSize = 20,
     status?: WorkflowExecutionStatus,
-  ) {
+  ): Promise<WorkflowExecutionsResponse> {
     // Verify workflow belongs to project
     await this.get(projectId, workflowId);
 
@@ -1320,7 +1323,7 @@ export class WorkflowService {
   /**
    * Get all available fields for workflow conditions (contact fields + event fields)
    */
-  public static async getAvailableFields(projectId: string, eventName?: string) {
+  public static async getAvailableFields(projectId: string, eventName?: string): Promise<WorkflowFieldsResponse> {
     const {fields: contactFieldsWithTypes} = await ContactFieldService.list(projectId);
 
     const contactFields = contactFieldsWithTypes.map(f => ({

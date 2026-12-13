@@ -1,5 +1,5 @@
 import {type ContactSchemas, createTranslator, isValidLanguageCode, type Translator} from '@plunk/shared';
-import type {SnoozeDuration} from '@plunk/types';
+import type {PublicContact, SnoozeDuration} from '@plunk/types';
 import {Button, Card, IconSpinner, Skeleton} from '@plunk/ui';
 import {AlertCircle, Clock} from 'lucide-react';
 import Image from 'next/image';
@@ -9,7 +9,7 @@ import React, {useEffect, useId, useRef, useState} from 'react';
 import {LANDING_URI} from '../../lib/constants';
 import {network} from '../../lib/network';
 import {type PublicPage, publicPagePath} from '../../lib/publicPages';
-import {type ContactInfo, SNOOZE_OPTIONS, snoozeDurationLabel} from '../../lib/snooze';
+import {SNOOZE_OPTIONS, snoozeDurationLabel} from '../../lib/snooze';
 import {sourceEmailQuery, withSourceEmail} from '../../lib/sourceEmail';
 
 /**
@@ -25,13 +25,13 @@ import {sourceEmailQuery, withSourceEmail} from '../../lib/sourceEmail';
 type RecipientState =
   | {status: 'loading'}
   | {status: 'error'; translator: Translator}
-  | {status: 'ready'; contact: ContactInfo; translator: Translator};
+  | {status: 'ready'; contact: PublicContact; translator: Translator};
 
 type SubscriptionAction = 'subscribe' | 'unsubscribe' | 'snooze';
 
 /** The recipient a page is about, and what they can do about their subscription. */
 interface Recipient {
-  contact: ContactInfo;
+  contact: PublicContact;
   translator: Translator;
   /** The change being made, if any. */
   pending: SubscriptionAction | null;
@@ -84,7 +84,7 @@ function useRecipient(id: string | undefined) {
     const load = async () => {
       let next: RecipientState;
       try {
-        const contact = await network.fetch<ContactInfo>('GET', `/contacts/public/${id}`);
+        const contact = await network.fetch<PublicContact>('GET', `/contacts/public/${id}`);
         next = {status: 'ready', contact, translator: await createTranslator(contact.language || 'en')};
       } catch {
         next = {status: 'error', translator: await createTranslator(browserLanguage())};
@@ -100,7 +100,7 @@ function useRecipient(id: string | undefined) {
   }, [id]);
 
   /** Replace the contact after an action, keeping fields the action response omits. */
-  const updateContact = (next: Partial<ContactInfo>) => {
+  const updateContact = (next: Partial<PublicContact>) => {
     setState(prev => (prev.status === 'ready' ? {...prev, contact: {...prev.contact, ...next}} : prev));
   };
 
@@ -150,7 +150,7 @@ export function RecipientPage({
     setFailed(false);
     try {
       updateContact(
-        await network.fetch<ContactInfo, typeof ContactSchemas.snooze>(
+        await network.fetch<PublicContact, typeof ContactSchemas.snooze>(
           'POST',
           `/contacts/public/${id}/${action}${sourceEmailQuery(router.query)}`,
           body,

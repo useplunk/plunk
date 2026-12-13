@@ -36,7 +36,7 @@ export interface ProjectSetupState {
   hasSubscription: boolean;
   hasVerifiedDomain: boolean;
   contactCount: number;
-  lastCampaignSentAt: string | null;
+  lastCampaignSentAt: Date | string | null;
   hasEnabledWorkflow: boolean;
 }
 

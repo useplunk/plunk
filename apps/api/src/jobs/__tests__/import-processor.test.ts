@@ -1,6 +1,6 @@
-import type {ContactImportJobData} from '@plunk/types';
 import type {Job} from 'bullmq';
 import {beforeEach, describe, expect, it} from 'vitest';
+import type {ContactImportJobData} from '../jobData.js';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {coerceCustomValue, importJob} from '../import-processor.js';
 

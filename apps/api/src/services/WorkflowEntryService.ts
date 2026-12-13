@@ -1,12 +1,17 @@
 import type {Workflow, WorkflowExecution} from '@plunk/db';
 import {Prisma, WorkflowExecutionStatus} from '@plunk/db';
-import type {WorkflowEntryRefusal} from '@plunk/types';
-import {toPrismaJson} from '@plunk/types';
 
+import {toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
 
 import {ThrottleService} from './ThrottleService.js';
 import {resolveField, workflowFieldData} from './workflowFields.js';
+
+/** Why a contact did not enter a workflow */
+export type WorkflowEntryRefusal =
+  | {reason: 'already-entered'}
+  | {reason: 'in-progress'}
+  | {reason: 'throttled'; nextAllowedAt: Date | null};
 
 type EntryWorkflow = Pick<
   Workflow,

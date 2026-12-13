@@ -19,7 +19,7 @@ export class Segments {
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    const segments = await SegmentService.list(auth.projectId!);
+    const segments = await SegmentService.list(auth.projectId);
 
     return res.status(200).json(segments);
   }
@@ -39,7 +39,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const segment = await SegmentService.get(auth.projectId!, segmentId);
+    const segment = await SegmentService.get(auth.projectId, segmentId);
 
     return res.status(200).json(segment);
   }
@@ -61,7 +61,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const result = await SegmentService.getContacts(auth.projectId!, segmentId, page, pageSize);
+    const result = await SegmentService.getContacts(auth.projectId, segmentId, page, pageSize);
 
     return res.status(200).json(result);
   }
@@ -75,7 +75,7 @@ export class Segments {
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segment = await SegmentService.create(auth.projectId!, SegmentSchemas.create.parse(req.body ?? {}));
+    const segment = await SegmentService.create(auth.projectId, SegmentSchemas.create.parse(req.body ?? {}));
 
     return res.status(201).json(segment);
   }
@@ -96,7 +96,7 @@ export class Segments {
     }
 
     const segment = await SegmentService.update(
-      auth.projectId!,
+      auth.projectId,
       segmentId,
       SegmentSchemas.update.parse(req.body ?? {}),
     );
@@ -119,7 +119,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    await SegmentService.delete(auth.projectId!, segmentId);
+    await SegmentService.delete(auth.projectId, segmentId);
 
     return res.status(204).send();
   }
@@ -140,7 +140,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const result = await SegmentService.addContacts(auth.projectId!, segmentId, emails, createMissing, subscribed);
+    const result = await SegmentService.addContacts(auth.projectId, segmentId, emails, createMissing, subscribed);
 
     return res.status(200).json(result);
   }
@@ -161,7 +161,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const result = await SegmentService.removeContacts(auth.projectId!, segmentId, emails);
+    const result = await SegmentService.removeContacts(auth.projectId, segmentId, emails);
 
     return res.status(200).json(result);
   }
@@ -181,7 +181,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const result = await SegmentService.computeMembership(auth.projectId!, segmentId);
+    const result = await SegmentService.computeMembership(auth.projectId, segmentId);
 
     return res.status(200).json(result);
   }
@@ -201,7 +201,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const memberCount = await SegmentService.refreshMemberCount(auth.projectId!, segmentId);
+    const memberCount = await SegmentService.refreshMemberCount(auth.projectId, segmentId);
 
     return res.status(200).json({memberCount});
   }

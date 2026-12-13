@@ -19,13 +19,13 @@
  * authentication no one is present to complete.
  */
 
-import type {CardVerificationJobData} from '@plunk/types';
 import React from 'react';
 import signale from 'signale';
 import type Stripe from 'stripe';
 
 import {CardVerificationFailedEmail} from '@plunk/email';
 
+import type {CardVerificationJobData} from '../jobs/jobData.js';
 import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
 import {prisma} from '../database/prisma.js';

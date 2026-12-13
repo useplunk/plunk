@@ -1,15 +1,10 @@
 import {type Contact, Prisma} from '@plunk/db';
 import {conditionFilters, isTransientValue, RESERVED_DATA_KEYS} from '@plunk/shared';
-import type {
-  BulkContactActionSelector,
-  ContactSubscriptionStatus,
-  CursorPaginatedResponse,
-  FilterCondition,
-  SnoozeDuration,
-} from '@plunk/types';
-import {toPrismaJson} from '@plunk/types';
+import type {BulkContactActionSelector, ContactFieldUsage, ContactSubscriptionStatus, CursorPaginatedResponse, SnoozeDuration} from '@plunk/types';
+import type {FilterCondition} from '@plunk/shared';
 import signale from 'signale';
 
+import {toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 import {ContactFieldService} from './ContactFieldService.js';
@@ -835,12 +830,7 @@ export class ContactService {
   public static async getFieldUsage(
     projectId: string,
     field: string,
-  ): Promise<{
-    usedInSegments: Array<{id: string; name: string}>;
-    usedInCampaigns: Array<{id: string; name: string}>;
-    contactCount: number;
-    canDelete: boolean;
-  }> {
+  ): Promise<ContactFieldUsage> {
     const segments = await prisma.segment.findMany({
       where: {projectId},
       select: {id: true, name: true, condition: true},
@@ -852,7 +842,7 @@ export class ContactService {
     });
 
     // Campaigns are not checked for field usage yet, so this is always empty
-    const usedInCampaigns: Array<{id: string; name: string}> = [];
+    const usedInCampaigns: ContactFieldUsage['usedInCampaigns'] = [];
 
     // Count contacts that have this field (for data fields)
     let contactCount = 0;

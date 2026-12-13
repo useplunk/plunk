@@ -17,25 +17,3 @@ export interface SendEmailResult {
   /** When a throttled notification may be sent again (ISO 8601); null when it never may */
   nextAllowedAt?: string | null;
 }
-
-/** `delivery.throttle` as the API uses it after parsing */
-export interface ThrottleOptions {
-  /** Window length in seconds; null holds the notification forever ("once ever") */
-  windowSeconds: number | null;
-  /** Narrows the notification beyond its template, e.g. an organisation id */
-  key?: string;
-  /** Whom the notification is held for: each recipient, or the whole project */
-  scope: 'recipient' | 'project';
-}
-
-/** GET /emails/:id */
-export interface EmailResource {
-  id: string;
-  status: string;
-  sourceType: string;
-  subject: string;
-  contact: {id: string; email: string};
-  scheduledFor: string | null;
-  sentAt: string | null;
-  createdAt: string;
-}

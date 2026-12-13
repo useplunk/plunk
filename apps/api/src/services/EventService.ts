@@ -1,9 +1,10 @@
+import type {EventUsage} from '@plunk/types';
 import type {Event} from '@plunk/db';
 import {Prisma} from '@plunk/db';
 import {conditionFilters, decodePayload, isReservedEvent} from '@plunk/shared';
-import type {FilterCondition} from '@plunk/types';
-import {toPrismaJson} from '@plunk/types';
+import type {FilterCondition} from '@plunk/shared';
 
+import {toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException, ValidationError} from '../exceptions/index.js';
 
@@ -151,13 +152,7 @@ export class EventService {
   public static async getEventUsage(
     projectId: string,
     eventName: string,
-  ): Promise<{
-    usedInSegments: Array<{id: string; name: string}>;
-    usedInWorkflows: Array<{id: string; name: string}>;
-    totalCount: number;
-    uniqueContacts: number;
-    canDelete: boolean;
-  }> {
+  ): Promise<EventUsage> {
     const segments = await prisma.segment.findMany({
       where: {projectId},
       select: {id: true, name: true, condition: true},
