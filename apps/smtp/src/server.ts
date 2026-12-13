@@ -20,13 +20,14 @@ import type {SmtpKey} from './auth.js';
 import {fromApiError, REJECTED, SmtpError, TOO_LARGE, TOO_MANY_RECIPIENTS, TRY_AGAIN} from './errors.js';
 import {extractCustomHeaders, toApiAttachments} from './message.js';
 
-const API_URI = process.env.API_URI ?? 'http://localhost:8080';
-const SMTP_DOMAIN = process.env.SMTP_DOMAIN ?? '';
-const MAX_RECIPIENTS = parseInt(process.env.MAX_RECIPIENTS ?? '5', 10);
-const PORT_SECURE = parseInt(process.env.PORT_SECURE ?? '465', 10);
-const PORT_SUBMISSION = parseInt(process.env.PORT_SUBMISSION ?? '587', 10);
-const CERT_PATH = process.env.CERT_PATH ?? '/certs';
-const ACME_JSON_PATH = process.env.ACME_JSON_PATH ?? path.join(CERT_PATH, 'acme.json');
+// `||`, not `??`: docker compose passes a setting left out of .env as an empty string
+const API_URI = process.env.API_URI || 'http://localhost:8080';
+const SMTP_DOMAIN = process.env.SMTP_DOMAIN || '';
+const MAX_RECIPIENTS = parseInt(process.env.MAX_RECIPIENTS || '5', 10);
+const PORT_SECURE = parseInt(process.env.PORT_SECURE || '465', 10);
+const PORT_SUBMISSION = parseInt(process.env.PORT_SUBMISSION || '587', 10);
+const CERT_PATH = process.env.CERT_PATH || '/certs';
+const ACME_JSON_PATH = process.env.ACME_JSON_PATH || path.join(CERT_PATH, 'acme.json');
 const PEM_KEY_PATH = path.join(CERT_PATH, 'privkey.pem');
 const PEM_CERT_PATH = path.join(CERT_PATH, 'fullchain.pem');
 const CERT_WATCH_INTERVAL_MS = 60 * 1000;
@@ -510,17 +511,17 @@ function createSMTPServer(options: {secure: boolean; port: number; key?: Buffer;
 }
 
 function validateEnvironment(): void {
-  if (MAX_RECIPIENTS < 1 || MAX_RECIPIENTS > 100) {
+  if (!(MAX_RECIPIENTS >= 1 && MAX_RECIPIENTS <= 100)) {
     signale.fatal('MAX_RECIPIENTS must be between 1 and 100');
     process.exit(1);
   }
 
-  if (PORT_SECURE < 1 || PORT_SECURE > 65535) {
+  if (!(PORT_SECURE >= 1 && PORT_SECURE <= 65535)) {
     signale.fatal('PORT_SECURE must be a valid port number (1-65535)');
     process.exit(1);
   }
 
-  if (PORT_SUBMISSION < 1 || PORT_SUBMISSION > 65535) {
+  if (!(PORT_SUBMISSION >= 1 && PORT_SUBMISSION <= 65535)) {
     signale.fatal('PORT_SUBMISSION must be a valid port number (1-65535)');
     process.exit(1);
   }
