@@ -9,12 +9,13 @@ import {
   ORDERING_OPERATORS,
   VALUELESS_OPERATORS,
 } from '@plunk/shared';
-import type {ContactFieldType, SegmentFilterOperator} from '@plunk/types';
+import type {ContactFieldType} from '@plunk/types';
+import type {ConditionOperator} from '@plunk/shared';
 
 /** What a condition can be about: a contact field, or (in segments) an event or another segment. */
 export type ConditionFieldType = ContactFieldType | 'event' | 'segment';
 
-const OPERATOR_TEXT: Record<SegmentFilterOperator, {label: string; description: string}> = {
+const OPERATOR_TEXT: Record<ConditionOperator, {label: string; description: string}> = {
   equals: {label: 'Equals', description: 'Exact match'},
   notEquals: {label: 'Not equals', description: 'Anything other than this value'},
   contains: {label: 'Contains', description: 'Value includes this text'},
@@ -42,10 +43,10 @@ const OPERATOR_TEXT: Record<SegmentFilterOperator, {label: string; description: 
   notMemberOfSegment: {label: 'Is not member of', description: 'Contact is not in this segment'},
 };
 
-const TEXT_ONLY: readonly SegmentFilterOperator[] = ['contains', 'notContains'];
-const ORDERING: readonly SegmentFilterOperator[] = ORDERING_OPERATORS;
+const TEXT_ONLY: readonly ConditionOperator[] = ['contains', 'notContains'];
+const ORDERING: readonly ConditionOperator[] = ORDERING_OPERATORS;
 
-const BY_TYPE: Record<ConditionFieldType, readonly SegmentFilterOperator[]> = {
+const BY_TYPE: Record<ConditionFieldType, readonly ConditionOperator[]> = {
   string: COMPARISON_OPERATORS.filter(operator => !ORDERING.includes(operator)),
   number: [...COMPARISON_OPERATORS.filter(operator => !TEXT_ONLY.includes(operator)), ...AGE_OPERATORS],
   boolean: COMPARISON_OPERATORS.filter(operator => !ORDERING.includes(operator) && !TEXT_ONLY.includes(operator)),
@@ -55,7 +56,7 @@ const BY_TYPE: Record<ConditionFieldType, readonly SegmentFilterOperator[]> = {
 };
 
 export interface OperatorOption {
-  value: SegmentFilterOperator;
+  value: ConditionOperator;
   label: string;
   description: string;
 }
@@ -64,17 +65,17 @@ export interface OperatorOption {
 export function operatorsFor(
   type: ConditionFieldType,
   /** The operators the place it is used in supports. */
-  supported?: readonly SegmentFilterOperator[],
+  supported?: readonly ConditionOperator[],
 ): OperatorOption[] {
   return BY_TYPE[type]
     .filter(operator => !supported || supported.includes(operator))
     .map(value => ({value, ...OPERATOR_TEXT[value]}));
 }
 
-export const operatorNeedsValue = (operator: SegmentFilterOperator) => !VALUELESS_OPERATORS.includes(operator);
+export const operatorNeedsValue = (operator: ConditionOperator) => !VALUELESS_OPERATORS.includes(operator);
 
 /** Whether an operator's value is an amount of time. */
-export const operatorNeedsUnit = (operator: SegmentFilterOperator) => DURATION_OPERATORS.includes(operator);
+export const operatorNeedsUnit = (operator: ConditionOperator) => DURATION_OPERATORS.includes(operator);
 
 export const DURATION_UNIT_OPTIONS: {value: DurationUnit; label: string}[] = DURATION_UNITS.map(value => ({
   value,

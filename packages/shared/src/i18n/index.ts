@@ -1,4 +1,3 @@
-import type {Language} from './languages.js';
 import enTranslations from './locales/en.json' with {type: 'json'};
 import nlTranslations from './locales/nl.json' with {type: 'json'};
 import frTranslations from './locales/fr.json' with {type: 'json'};
@@ -24,9 +23,7 @@ import trTranslations from './locales/tr.json' with {type: 'json'};
 
 export {
   SUPPORTED_LANGUAGES,
-  DEFAULT_LANGUAGE,
   isValidLanguageCode,
-  getLanguageByCode,
   type Language,
 } from './languages.js';
 

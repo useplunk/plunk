@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {StepExecutionStatus, WorkflowExecutionStatus, WorkflowStepType} from '@plunk/db';
-import {toPrismaJson} from '@plunk/types';
+import {toPrismaJson} from '../../database/json.js';
 import {QueueService} from '../QueueService';
 import {WorkflowExecutionService} from '../WorkflowExecutionService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';

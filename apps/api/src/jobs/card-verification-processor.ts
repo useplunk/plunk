@@ -4,8 +4,8 @@
  * Stripe's webhook timeout, and a timeout would mean a redelivery — and a second charge.
  */
 
-import type {CardVerificationJobData} from '@plunk/types';
 
+import type {CardVerificationJobData} from './jobData.js';
 import {CardVerificationService} from '../services/CardVerificationService.js';
 
 import {defineJob} from './job.js';

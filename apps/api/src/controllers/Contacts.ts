@@ -1,8 +1,8 @@
 import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import multer from 'multer';
-import {ContactSchemas} from '@plunk/shared';
-import type {BulkContactActionSelector, ContactSubscriptionStatus} from '@plunk/types';
+import {ContactSchemas, MAX_IMPORT_FILE_MB} from '@plunk/shared';
+import type {BulkContactActionSelector, PublicContact, ContactSubscriptionStatus} from '@plunk/types';
 import {CONTACT_SUBSCRIPTION_STATUSES} from '@plunk/types';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
@@ -17,7 +17,7 @@ import {CatchAsync} from '../utils/asyncHandler.js';
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB max file size
+    fileSize: MAX_IMPORT_FILE_MB * 1024 * 1024,
   },
   fileFilter: (_req, file, cb) => {
     if (file.mimetype === 'text/csv' || file.originalname.endsWith('.csv')) {
@@ -71,7 +71,7 @@ export class Contacts {
     const dirParam = req.query.dir as string | undefined;
     const dir = dirParam === 'asc' ? 'asc' : dirParam === 'desc' ? 'desc' : undefined;
 
-    const result = await ContactService.list(auth.projectId!, limit, cursor, search, {
+    const result = await ContactService.list(auth.projectId, limit, cursor, search, {
       status,
       subscribed,
       sort,
@@ -92,7 +92,7 @@ export class Contacts {
   public async getAvailableFields(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    return res.status(200).json(await ContactFieldService.list(auth.projectId!));
+    return res.status(200).json(await ContactFieldService.list(auth.projectId));
   }
 
   /**
@@ -112,7 +112,7 @@ export class Contacts {
       throw new HttpException(400, 'Field is required');
     }
 
-    const values = await ContactService.getUniqueFieldValues(auth.projectId!, field, limit);
+    const values = await ContactService.getUniqueFieldValues(auth.projectId, field, limit);
 
     return res.status(200).json({
       field,
@@ -137,7 +137,7 @@ export class Contacts {
       throw new HttpException(400, 'Contact ID is required');
     }
 
-    const contact = await ContactService.get(auth.projectId!, contactId);
+    const contact = await ContactService.get(auth.projectId, contactId);
 
     return res.status(200).json(contact);
   }
@@ -151,17 +151,18 @@ export class Contacts {
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {email, data, subscribed} = req.body;
-
-    if (!email) {
-      throw new HttpException(400, 'Email is required');
-    }
+    const {email, data, subscribed} = ContactSchemas.create.parse(req.body ?? {});
 
     // Check if contact exists before upserting
-    const existingContact = await ContactService.findByEmail(auth.projectId!, email);
+    const existingContact = await ContactService.findByEmail(auth.projectId, email);
     const isUpdate = !!existingContact;
 
-    const contact = await ContactService.upsert(auth.projectId!, email, data, subscribed);
+    const contact = await ContactService.upsert(
+      auth.projectId,
+      email,
+      (data ?? undefined) as Record<string, unknown> | undefined,
+      subscribed,
+    );
 
     return res.status(isUpdate ? 200 : 201).json({
       ...contact,
@@ -182,13 +183,16 @@ export class Contacts {
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const contactId = req.params.id;
-    const {email, data, subscribed} = req.body;
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');
     }
 
-    const contact = await ContactService.update(auth.projectId!, contactId, {email, data, subscribed});
+    const contact = await ContactService.update(
+      auth.projectId,
+      contactId,
+      ContactSchemas.update.parse(req.body ?? {}),
+    );
 
     return res.status(200).json(contact);
   }
@@ -208,7 +212,7 @@ export class Contacts {
       throw new HttpException(400, 'Contact ID is required');
     }
 
-    await ContactService.delete(auth.projectId!, contactId);
+    await ContactService.delete(auth.projectId, contactId);
 
     return res.status(204).send();
   }
@@ -260,7 +264,7 @@ export class Contacts {
       // this contact received, so it discloses nothing the link holder has not seen.
       projectName: project.name,
       language: contactLocale || project.language || 'en',
-    });
+    } satisfies PublicContact);
   }
 
   /**
@@ -355,17 +359,9 @@ export class Contacts {
   @CatchAsync
   public async lookup(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {emails} = req.body as {emails: string[]};
+    const {emails} = ContactSchemas.lookup.parse(req.body ?? {});
 
-    if (!Array.isArray(emails) || emails.length === 0) {
-      throw new HttpException(400, 'emails must be a non-empty array');
-    }
-
-    if (emails.length > 500) {
-      throw new HttpException(400, 'Maximum 500 emails per lookup');
-    }
-
-    const result = await ContactService.lookup(auth.projectId!, emails);
+    const result = await ContactService.lookup(auth.projectId, emails);
 
     return res.status(200).json(result);
   }
@@ -388,7 +384,7 @@ export class Contacts {
     const csvData = req.file.buffer.toString('base64');
     const filename = req.file.originalname;
 
-    const job = await QueueService.queueImport(auth.projectId!, csvData, filename);
+    const job = await QueueService.queueImport(auth.projectId, csvData, filename);
 
     return res.status(202).json({
       message: 'Import queued successfully',
@@ -411,7 +407,7 @@ export class Contacts {
       throw new HttpException(400, 'Job ID is required');
     }
 
-    const status = await QueueService.getImportJobStatus(jobId, auth.projectId!);
+    const status = await QueueService.getImportJobStatus(jobId, auth.projectId);
 
     if (!status) {
       throw new HttpException(404, 'Import job not found');
@@ -436,7 +432,7 @@ export class Contacts {
       throw new HttpException(400, 'Field is required');
     }
 
-    const usage = await ContactService.getFieldUsage(auth.projectId!, field);
+    const usage = await ContactService.getFieldUsage(auth.projectId, field);
     return res.status(200).json(usage);
   }
 
@@ -456,7 +452,7 @@ export class Contacts {
       throw new HttpException(400, 'Field is required');
     }
 
-    const result = await ContactService.deleteField(auth.projectId!, field);
+    const result = await ContactService.deleteField(auth.projectId, field);
     return res.status(200).json(result);
   }
 
@@ -508,7 +504,7 @@ export class Contacts {
       throw new HttpException(400, 'Job ID is required');
     }
 
-    const status = await QueueService.getBulkActionJobStatus(jobId, auth.projectId!);
+    const status = await QueueService.getBulkActionJobStatus(jobId, auth.projectId);
 
     if (!status) {
       throw new HttpException(404, 'Bulk action job not found');
@@ -535,7 +531,7 @@ async function queueBulkAction(
       ? {mode: 'ids', contactIds: parsed.data.contactIds}
       : {mode: 'query', filter: parsed.data.filter, excludeIds: parsed.data.excludeIds};
 
-  const job = await QueueService.queueBulkContactAction(auth.projectId!, selector, operation);
+  const job = await QueueService.queueBulkContactAction(auth.projectId, selector, operation);
   return res.status(202).json({
     message: `Bulk ${operation} queued successfully`,
     jobId: job.id,

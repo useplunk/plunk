@@ -6,13 +6,3 @@ export interface MemberWithEmail {
   role: Role;
   createdAt: Date;
 }
-
-export interface OwnerInfo {
-  userId: string;
-  email: string;
-}
-
-export interface DisabledProjectInfo {
-  hasDisabledProject: boolean;
-  disabledProjectNames: string[];
-}

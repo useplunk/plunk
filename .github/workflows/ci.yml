@@ -108,13 +108,7 @@ jobs:
           EOF
 
       - name: Build shared packages
-        run: pnpm build --filter="@plunk/db" --filter="@plunk/types" --filter="@plunk/shared"
-
-      - name: Generate Prisma Client
-        run: pnpm --filter @plunk/db db:generate
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/plunk_test
-          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/plunk_test
+        run: pnpm build --filter="@plunk/shared"
 
       - name: Run database migrations
         run: pnpm --filter @plunk/db migrate:prod
@@ -213,11 +207,12 @@ jobs:
           SES_CONFIGURATION_SET_NO_TRACKING=test
           EOF
 
-      - name: Build shared packages
-        run: pnpm build --filter="@plunk/db" --filter="@plunk/types" --filter="@plunk/shared"
+      # Compiling is what type checks the apps and packages
+      - name: Build
+        run: pnpm build
+
+      - name: Type check what no build covers
+        run: pnpm check-types
 
       - name: Run linter
         run: pnpm lint
-
-      - name: Type check
-        run: pnpm build --filter="api" --filter="web" --filter="landing" --filter="wiki"

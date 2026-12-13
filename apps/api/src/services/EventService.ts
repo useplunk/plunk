@@ -1,11 +1,12 @@
+import type {EventUsage} from '@plunk/types';
 import type {Event} from '@plunk/db';
 import {Prisma} from '@plunk/db';
-import {conditionFilters, decodePayload} from '@plunk/shared';
-import type {FilterCondition} from '@plunk/types';
-import {toPrismaJson} from '@plunk/types';
+import {conditionFilters, decodePayload, isReservedEvent} from '@plunk/shared';
+import type {FilterCondition} from '@plunk/shared';
 
+import {toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
-import {HttpException} from '../exceptions/index.js';
+import {HttpException, ValidationError} from '../exceptions/index.js';
 
 import {WorkflowTriggerService} from './WorkflowTriggerService.js';
 
@@ -151,13 +152,7 @@ export class EventService {
   public static async getEventUsage(
     projectId: string,
     eventName: string,
-  ): Promise<{
-    usedInSegments: Array<{id: string; name: string}>;
-    usedInWorkflows: Array<{id: string; name: string}>;
-    totalCount: number;
-    uniqueContacts: number;
-    canDelete: boolean;
-  }> {
+  ): Promise<EventUsage> {
     const segments = await prisma.segment.findMany({
       where: {projectId},
       select: {id: true, name: true, condition: true},
@@ -241,7 +236,7 @@ export class EventService {
    * Should only be called after verifying the event is not in use
    */
   public static async deleteEvent(projectId: string, eventName: string): Promise<{deletedCount: number}> {
-    if (this.isReservedEvent(eventName)) {
+    if (isReservedEvent(eventName)) {
       throw new HttpException(400, `Cannot delete reserved system event: ${eventName}`);
     }
 
@@ -263,26 +258,20 @@ export class EventService {
     return {deletedCount: result.count};
   }
 
-  /**
-   * Check if an event name is reserved for system use
-   * Reserved patterns:
-   * - email.* (email.sent, email.delivery, email.open, email.click, email.bounce, email.complaint)
-   * - contact.subscribed, contact.unsubscribed
-   * - segment.*.entry, segment.*.exit
-   */
-  public static isReservedEvent(eventName: string): boolean {
-    if (eventName.startsWith('email.')) {
-      return true;
+  /** Refuses a name Plunk records itself. `field` is what the caller's request calls the name. */
+  public static assertNotReserved(eventName: string, field: string): void {
+    if (isReservedEvent(eventName)) {
+      throw new ValidationError(
+        [
+          {
+            field,
+            message: `Event name "${eventName}" is reserved for system use and cannot be manually tracked`,
+            code: 'reserved_event',
+            received: eventName,
+          },
+        ],
+        'Cannot track reserved system event',
+      );
     }
-
-    if (eventName === 'contact.subscribed' || eventName === 'contact.unsubscribed') {
-      return true;
-    }
-
-    if (eventName.startsWith('segment.') && (eventName.endsWith('.entry') || eventName.endsWith('.exit'))) {
-      return true;
-    }
-
-    return false;
   }
 }

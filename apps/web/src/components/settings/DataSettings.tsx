@@ -1,3 +1,5 @@
+import type {ContactFieldUsage, EventUsage} from '@plunk/types';
+import {isReservedEvent} from '@plunk/shared';
 import {
   Badge,
   Button,
@@ -26,38 +28,20 @@ import {useContactFields} from '../../lib/hooks/useContacts';
 import {useEventNames} from '../../lib/hooks/useEventNames';
 import {errorText, network} from '../../lib/network';
 
-type NamedItem = {id: string; name: string};
-
-interface FieldUsage {
-  usedInSegments: NamedItem[];
-  usedInCampaigns: NamedItem[];
-  contactCount: number;
-  canDelete: boolean;
-}
-
-interface EventUsage {
-  usedInSegments: NamedItem[];
-  usedInWorkflows: NamedItem[];
-  totalCount: number;
-  uniqueContacts: number;
-  canDelete: boolean;
-}
-
 /** How much a field or event holds, and what uses it. While anything uses it, it can't be deleted. */
 interface Usage {
   figures: [label: string, value: number][];
-  users: {kind: string; items: NamedItem[]}[];
+  users: {kind: string; items: {id: string; name: string}[]}[];
   canDelete: boolean;
 }
 
 const DATA_FIELD = 'data.';
-const SYSTEM_EVENTS = ['email.', 'segment.', 'contact.'];
 
 const KINDS = {
   field: {
     path: (name: string) => `/contacts/fields/${encodeURIComponent(name)}`,
     consequence: 'The field is removed from every contact that has it. This can’t be undone.',
-    usage: (usage: FieldUsage): Usage => ({
+    usage: (usage: ContactFieldUsage): Usage => ({
       figures: [['Contacts with this field', usage.contactCount]],
       users: [
         {kind: 'Segment', items: usage.usedInSegments},
@@ -96,7 +80,7 @@ export function DataSettings() {
   const {eventNames, mutate: mutateEvents} = useEventNames();
 
   const customFields = fieldDetails.filter(field => field.field.startsWith(DATA_FIELD));
-  const customEvents = eventNames.filter(name => !SYSTEM_EVENTS.some(prefix => name.startsWith(prefix)));
+  const customEvents = eventNames.filter(name => !isReservedEvent(name));
 
   return (
     <div className="space-y-6">
@@ -217,7 +201,7 @@ function DeleteDataDialog({
 }) {
   const kind = KINDS[deletion?.kind ?? 'field'];
   const path = deletion && kind.path(deletion.name);
-  const {data} = useSWR<FieldUsage & EventUsage>(path && `${path}/usage`);
+  const {data} = useSWR<ContactFieldUsage & EventUsage>(path && `${path}/usage`);
   const usage = data && kind.usage(data);
 
   const handleDelete = async () => {

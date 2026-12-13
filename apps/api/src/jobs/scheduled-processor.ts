@@ -3,10 +3,10 @@
  */
 
 import {CampaignStatus} from '@plunk/db';
-import type {ScheduledCampaignJobData} from '@plunk/types';
 import type {Job} from 'bullmq';
 import signale from 'signale';
 
+import type {ScheduledCampaignJobData} from './jobData.js';
 import {prisma} from '../database/prisma.js';
 import {CampaignService} from '../services/CampaignService.js';
 

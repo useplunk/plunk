@@ -24,8 +24,8 @@ export class Campaigns {
   @CatchAsync
   private async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {name, description, subject, body, from, fromName, replyTo, type, audienceType, audienceCondition, segmentId} =
-      CampaignSchemas.create.parse(req.body);
+    const data = CampaignSchemas.create.parse(req.body);
+    const {subject, body, from, audienceType, audienceCondition, segmentId} = data;
 
     if (audienceType === CampaignAudienceType.SEGMENT && !segmentId) {
       throw new HttpException(400, 'Segment ID is required for SEGMENT audience type');
@@ -39,19 +39,7 @@ export class Campaigns {
 
     await DomainService.verifyEmailDomain(from, auth.projectId, auth.domainRestriction);
 
-    const campaign = await CampaignService.create(auth.projectId, {
-      name,
-      description,
-      subject,
-      body,
-      from,
-      fromName,
-      replyTo,
-      type,
-      audienceType,
-      audienceCondition,
-      segmentId,
-    });
+    const campaign = await CampaignService.create(auth.projectId, data);
 
     return res.status(201).json({
       success: true,
@@ -161,8 +149,8 @@ export class Campaigns {
   private async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-    const {name, description, subject, body, from, fromName, replyTo, type, audienceType, audienceCondition, segmentId} =
-      req.body;
+    const data = CampaignSchemas.update.parse(req.body ?? {});
+    const {subject, body, from, audienceType, audienceCondition, segmentId} = data;
 
     // Validate audience-specific fields if audienceType is being updated
     if (audienceType === CampaignAudienceType.SEGMENT && segmentId === undefined) {
@@ -179,19 +167,7 @@ export class Campaigns {
       await DomainService.verifyEmailDomain(from, auth.projectId, auth.domainRestriction);
     }
 
-    const campaign = await CampaignService.update(auth.projectId, id!, {
-      name,
-      description,
-      subject,
-      body,
-      from,
-      fromName,
-      replyTo,
-      type: type as TemplateType | undefined,
-      audienceType,
-      audienceCondition,
-      segmentId,
-    });
+    const campaign = await CampaignService.update(auth.projectId, id!, data);
 
     return res.json({
       success: true,
@@ -292,7 +268,7 @@ export class Campaigns {
   private async send(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-    const scheduledFor = req.body?.scheduledFor;
+    const {scheduledFor} = CampaignSchemas.send.parse(req.body ?? {});
 
     let scheduledDate: Date | undefined;
     if (scheduledFor) {

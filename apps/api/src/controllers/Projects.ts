@@ -1,4 +1,5 @@
 
+import type {ProjectSetupState} from '@plunk/types';
 import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import {ApiKeySchemas, isApiKeyWidening, MembershipSchemas, UtilitySchemas} from '@plunk/shared';
@@ -8,6 +9,7 @@ import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
 import {HttpException, NotAuthenticated} from '../exceptions/index.js';
 import {isAuthenticated, requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {sessionUserId} from '../middleware/authContext.js';
 import {dashboardOnly, requirePermission} from '../middleware/permissions.js';
 import type {Actor} from '../services/ApiKeyService.js';
 import {ApiKeyService} from '../services/ApiKeyService.js';
@@ -20,12 +22,22 @@ import {SecurityService} from '../services/SecurityService.js';
 import {UserService} from '../services/UserService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
-async function actor(userId: string | undefined): Promise<Actor> {
-  const user = userId ? await UserService.id(userId) : null;
+async function actor(userId: string): Promise<Actor> {
+  const user = await UserService.id(userId);
   if (!user) {
     throw new NotAuthenticated();
   }
   return {id: user.id, email: user.email};
+}
+
+/** For the routes a secret key can call too: a key reaches its own project, a member theirs. */
+async function requireProjectAccess(res: Response, projectId: string): Promise<void> {
+  const {auth} = res.locals;
+  if (auth.type === 'jwt') {
+    await MembershipService.requireAccess(sessionUserId(res), projectId);
+  } else if (auth.projectId !== projectId) {
+    throw new HttpException(404, 'Project not found or you do not have access');
+  }
 }
 
 /** Responses that carry a plaintext key must never be stored by a browser or proxy. */
@@ -43,10 +55,9 @@ export class Projects {
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   private async getSetupState(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await requireProjectAccess(res, id);
 
     const project = await prisma.project.findUnique({
       where: {id},
@@ -92,7 +103,7 @@ export class Projects {
         contactCount: project._count.contacts,
         lastCampaignSentAt: lastCampaign?.sentAt || null,
         hasEnabledWorkflow: project._count.workflows > 0,
-      },
+      } satisfies ProjectSetupState,
     });
   }
 
@@ -104,10 +115,9 @@ export class Projects {
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   private async getSecurityMetrics(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await requireProjectAccess(res, id);
 
     const metrics = await SecurityService.getProjectSecurityMetrics(id);
 
@@ -125,10 +135,9 @@ export class Projects {
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   private async getDeliverability(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await requireProjectAccess(res, id);
 
     return res.json({success: true, data: await DeliverabilityService.getInsights(id)});
   }
@@ -141,10 +150,9 @@ export class Projects {
   @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
   @CatchAsync
   private async unsubscribeRepeatBounces(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await requireProjectAccess(res, id);
 
     return res.json({success: true, data: await DeliverabilityService.unsubscribeRepeatSoftBounces(id)});
   }
@@ -157,10 +165,9 @@ export class Projects {
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async getMembers(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await MembershipService.requireAccess(sessionUserId(res), id);
 
     const members = await MembershipService.getMembers(id);
 
@@ -179,7 +186,6 @@ export class Projects {
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async addMember(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!id) {
@@ -193,8 +199,8 @@ export class Projects {
 
     const {email, role} = parseResult.data;
 
-    await MembershipService.requireAdminAccess(auth.userId!, id);
-    await MfaService.requireRecentStepUp(req, auth.userId!);
+    await MembershipService.requireAdminAccess(sessionUserId(res), id);
+    await MfaService.requireRecentStepUp(req, sessionUserId(res));
 
     const userToAdd = await UserService.email(email);
 
@@ -206,7 +212,7 @@ export class Projects {
 
     void SecurityNoticeService.notifyAdmins(id, {
       event: 'member-added',
-      actorEmail: (await actor(auth.userId)).email,
+      actorEmail: (await actor(sessionUserId(res))).email,
       subject: userToAdd.email,
     });
 
@@ -229,7 +235,6 @@ export class Projects {
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async updateMemberRole(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id, userId} = req.params;
 
     if (!id) {
@@ -246,9 +251,9 @@ export class Projects {
 
     const {role} = parseResult.data;
 
-    await MembershipService.requireAdminAccess(auth.userId!, id);
+    await MembershipService.requireAdminAccess(sessionUserId(res), id);
     if (role === 'ADMIN') {
-      await MfaService.requireRecentStepUp(req, auth.userId!);
+      await MfaService.requireRecentStepUp(req, sessionUserId(res));
     }
 
     const user = await prisma.user.findUnique({
@@ -281,7 +286,6 @@ export class Projects {
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async removeMember(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id, userId} = req.params;
 
     if (!id) {
@@ -291,10 +295,10 @@ export class Projects {
       throw new HttpException(400, 'User ID is required');
     }
 
-    await MembershipService.requireAdminAccess(auth.userId!, id);
+    await MembershipService.requireAdminAccess(sessionUserId(res), id);
 
     // Cannot remove yourself
-    if (userId === auth.userId) {
+    if (userId === sessionUserId(res)) {
       throw new HttpException(403, 'You cannot remove yourself from the project');
     }
 
@@ -321,7 +325,7 @@ export class Projects {
     const {id} = UtilitySchemas.id.parse(req.params);
     const {status} = ApiKeySchemas.list.parse(req.query);
 
-    await MembershipService.requireAccess(res.locals.auth.userId!, id);
+    await MembershipService.requireAccess(sessionUserId(res), id);
 
     return res.json({success: true, data: await ApiKeyService.list(id, status)});
   }
@@ -334,12 +338,12 @@ export class Projects {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   private async createApiKey(req: Request, res: Response, _next: NextFunction) {
-    const {userId} = res.locals.auth;
+    const userId = sessionUserId(res);
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAdminAccess(userId!, id);
+    await MembershipService.requireAdminAccess(userId, id);
     const input = ApiKeySchemas.create.parse(req.body);
-    await MfaService.requireRecentStepUp(req, userId!);
+    await MfaService.requireRecentStepUp(req, userId);
 
     const by = await actor(userId);
     const key = await ApiKeyService.create(id, by, input);
@@ -358,16 +362,16 @@ export class Projects {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   private async updateApiKey(req: Request, res: Response, _next: NextFunction) {
-    const {userId} = res.locals.auth;
+    const userId = sessionUserId(res);
     const {id, keyId} = ApiKeySchemas.keyParams.parse(req.params);
 
-    await MembershipService.requireAdminAccess(userId!, id);
+    await MembershipService.requireAdminAccess(userId, id);
     const input = ApiKeySchemas.update.parse(req.body);
 
     const current = await ApiKeyService.get(id, keyId);
     const currentScope = ApiKeyService.nextScope(current, {});
     if (isApiKeyWidening(currentScope, ApiKeyService.nextScope(current, input))) {
-      await MfaService.requireRecentStepUp(req, userId!);
+      await MfaService.requireRecentStepUp(req, userId);
     }
 
     return res.json({success: true, data: await ApiKeyService.update(id, keyId, input)});
@@ -381,12 +385,12 @@ export class Projects {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   private async rollApiKey(req: Request, res: Response, _next: NextFunction) {
-    const {userId} = res.locals.auth;
+    const userId = sessionUserId(res);
     const {id, keyId} = ApiKeySchemas.keyParams.parse(req.params);
 
-    await MembershipService.requireAdminAccess(userId!, id);
+    await MembershipService.requireAdminAccess(userId, id);
     const {oldKeyExpiresIn} = ApiKeySchemas.roll.parse(req.body ?? {});
-    await MfaService.requireRecentStepUp(req, userId!);
+    await MfaService.requireRecentStepUp(req, userId);
 
     const by = await actor(userId);
     const {replaced, key} = await ApiKeyService.roll(id, keyId, by, oldKeyExpiresIn);
@@ -405,12 +409,12 @@ export class Projects {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   private async revokeApiKey(req: Request, res: Response, _next: NextFunction) {
-    const {userId} = res.locals.auth;
+    const userId = sessionUserId(res);
     const {id, keyId} = ApiKeySchemas.keyParams.parse(req.params);
 
-    await MembershipService.requireAdminAccess(userId!, id);
+    await MembershipService.requireAdminAccess(userId, id);
     const {reason} = ApiKeySchemas.revoke.parse(req.body ?? {});
-    await MfaService.requireRecentStepUp(req, userId!);
+    await MfaService.requireRecentStepUp(req, userId);
 
     const by = await actor(userId);
     const key = await ApiKeyService.revoke(id, keyId, by, reason);
@@ -429,10 +433,10 @@ export class Projects {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   private async rollPublicKey(req: Request, res: Response, _next: NextFunction) {
-    const {userId} = res.locals.auth;
+    const userId = sessionUserId(res);
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAdminAccess(userId!, id);
+    await MembershipService.requireAdminAccess(userId, id);
 
     const before = await prisma.project.findUnique({where: {id}, select: {public: true}});
     if (!before) {

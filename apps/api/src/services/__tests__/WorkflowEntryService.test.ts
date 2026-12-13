@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {WorkflowExecutionStatus} from '@plunk/db';
-import {WorkflowThrottleSchemas} from '@plunk/shared';
+import {WorkflowSchemas} from '@plunk/shared';
 import {EventService} from '../EventService';
 import {WorkflowEntryService} from '../WorkflowEntryService';
 import {WorkflowService} from '../WorkflowService';
@@ -204,7 +204,7 @@ describe('Workflow entry throttle', () => {
       const workflow = await WorkflowService.create(projectId, {
         name: 'Usage warning',
         eventName: 'usage.high',
-        throttle: WorkflowThrottleSchemas.throttle.parse({window: '24h', key: 'event.orgId'}),
+        throttle: WorkflowSchemas.update.parse({throttle: {window: '24h', key: 'event.orgId'}}).throttle,
       });
 
       expect(workflow.allowReentry).toBe(true);
@@ -217,7 +217,7 @@ describe('Workflow entry throttle', () => {
           name: 'Conflicting',
           eventName: 'usage.high',
           allowReentry: false,
-          throttle: WorkflowThrottleSchemas.throttle.parse('24h'),
+          throttle: WorkflowSchemas.update.parse({throttle: '24h'}).throttle,
         }),
       ).rejects.toThrow(/needs re-entry/);
     });
@@ -228,7 +228,7 @@ describe('Workflow entry throttle', () => {
       const off = await WorkflowService.update(projectId, workflow.id, {allowReentry: false});
       expect([off.throttleWindowSeconds, off.throttleKey]).toEqual([null, null]);
 
-      await WorkflowService.update(projectId, workflow.id, {throttle: WorkflowThrottleSchemas.throttle.parse('1h')});
+      await WorkflowService.update(projectId, workflow.id, WorkflowSchemas.update.parse({throttle: '1h'}));
       const cleared = await WorkflowService.update(projectId, workflow.id, {throttle: null});
       expect(cleared.allowReentry).toBe(true);
       expect(WorkflowService.throttleOf(cleared)).toBeNull();

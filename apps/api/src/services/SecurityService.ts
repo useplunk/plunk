@@ -1,4 +1,5 @@
 
+import type {ProjectSecurityMetrics, SecurityLevel, SecurityRateData, SecurityStatus} from '@plunk/types';
 import {EmailSourceType, EmailStatus} from '@plunk/db';
 import {ProjectDisabledEmail} from '@plunk/email';
 import {SENDING_LIMITS} from '@plunk/shared';
@@ -116,14 +117,6 @@ async function clearPhishingHistory(projectId: string): Promise<void> {
   await redis.del(key);
 }
 
-interface RateData {
-  total: number;
-  bounces: number;
-  complaints: number;
-  bounceRate: number;
-  complaintRate: number;
-}
-
 /**
  * The two things a reputation threshold can measure, and the two events that move them.
  */
@@ -135,25 +128,17 @@ interface CounterTotals {
   complaints: number;
 }
 
-interface SecurityStatus {
-  projectId: string;
-  isHealthy: boolean;
-  shouldDisable: boolean;
-  twentyFourHour: RateData;
-  sevenDay: RateData;
-  allTime: RateData;
-  isNewProject: boolean;
-  violations: string[];
-  warnings: string[];
-  // Which metrics have at least one critical violation. Internal: enforcement uses it to
-  // act only on the metric the triggering event moved; never sent to the dashboard.
+/** The status as computed and cached. `criticalByMetric` stays in here: see getProjectSecurityMetrics. */
+interface ComputedSecurityStatus extends SecurityStatus {
+  // Which metrics have at least one critical violation: enforcement acts only on the metric the
+  // triggering event moved.
   criticalByMetric: Record<SecurityMetric, boolean>;
 }
 
 export class SecurityService {
   private static readonly CACHE_TTL = 300; // 5 minutes
 
-  public static async getSecurityStatus(projectId: string): Promise<SecurityStatus> {
+  public static async getSecurityStatus(projectId: string): Promise<ComputedSecurityStatus> {
     try {
       const cacheKey = Keys.Security.rates(projectId);
       const cached = await redis.get(cacheKey);
@@ -292,16 +277,7 @@ export class SecurityService {
    * Get a project's security metrics (for dashboard display)
    * Does NOT expose internal thresholds — only computed health levels
    */
-  public static async getProjectSecurityMetrics(projectId: string): Promise<{
-    status: Omit<SecurityStatus, 'criticalByMetric'>;
-    levels: {
-      bounce7Day: 'healthy' | 'warning' | 'critical';
-      bounceAllTime: 'healthy' | 'warning' | 'critical';
-      complaint7Day: 'healthy' | 'warning' | 'critical';
-      complaintAllTime: 'healthy' | 'warning' | 'critical';
-    };
-    isDisabled: boolean;
-  }> {
+  public static async getProjectSecurityMetrics(projectId: string): Promise<ProjectSecurityMetrics> {
     const [status, project] = await Promise.all([
       this.getSecurityStatus(projectId),
       prisma.project.findUnique({
@@ -315,7 +291,7 @@ export class SecurityService {
     // - Remove 24-hour data and new project flag (reveals enforcement windows)
     // - Drop the internal per-metric enforcement flags
     const {criticalByMetric: _criticalByMetric, ...publicStatus} = status;
-    const sanitizedStatus: Omit<SecurityStatus, 'criticalByMetric'> = {
+    const sanitizedStatus: SecurityStatus = {
       ...publicStatus,
       twentyFourHour: {total: 0, bounces: 0, complaints: 0, bounceRate: 0, complaintRate: 0},
       isNewProject: false,
@@ -462,7 +438,7 @@ export class SecurityService {
    * per window: rows written before the counters existed only show up on the row side, and
    * deleted rows only on the counter side.
    */
-  private static withCounterFloor(rows: RateData, counters: CounterTotals): RateData {
+  private static withCounterFloor(rows: SecurityRateData, counters: CounterTotals): SecurityRateData {
     const total = Math.max(rows.total, counters.sent);
     const bounces = Math.max(rows.bounces, counters.bounces);
     const complaints = Math.max(rows.complaints, counters.complaints);
@@ -476,7 +452,7 @@ export class SecurityService {
     };
   }
 
-  private static async calculateRates(projectId: string, startDate?: Date): Promise<RateData> {
+  private static async calculateRates(projectId: string, startDate?: Date): Promise<SecurityRateData> {
     const where = {
       projectId,
       // Mail to the SES mailbox simulator is excluded from both sides of every rate: it
@@ -535,7 +511,7 @@ export class SecurityService {
   /**
    * Calculate security status without caching
    */
-  private static async calculateSecurityStatus(projectId: string): Promise<SecurityStatus> {
+  private static async calculateSecurityStatus(projectId: string): Promise<ComputedSecurityStatus> {
     const now = new Date();
     const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -703,7 +679,7 @@ export class SecurityService {
     };
   }
 
-  private static async disableProject(projectId: string, status: SecurityStatus): Promise<void> {
+  private static async disableProject(projectId: string, status: ComputedSecurityStatus): Promise<void> {
     try {
       if ((await ProjectStatusService.pause(projectId, 'EMAIL_REPUTATION')) !== 'paused') {
         return;

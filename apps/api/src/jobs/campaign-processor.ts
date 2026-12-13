@@ -2,9 +2,9 @@
  * Processes campaign batches: creates and queues an email for each contact in the batch.
  */
 
-import type {CampaignBatchJobData} from '@plunk/types';
 import signale from 'signale';
 
+import type {CampaignBatchJobData} from './jobData.js';
 import {CampaignService} from '../services/CampaignService.js';
 
 import {defineJob} from './job.js';

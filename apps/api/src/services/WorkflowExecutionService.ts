@@ -8,7 +8,6 @@ import type {
   WorkflowStepExecution,
 } from '@plunk/db';
 import {StepExecutionStatus, WorkflowExecutionStatus} from '@plunk/db';
-import {toPrismaJson} from '@plunk/types';
 import {
   type ComparisonOperator,
   durationToMs,
@@ -22,6 +21,7 @@ import signale from 'signale';
 import {Agent, fetch} from 'undici';
 import type {RequestInit, Response} from 'undici';
 
+import {toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 

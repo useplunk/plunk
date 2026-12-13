@@ -1,4 +1,5 @@
 import {Prisma} from '@plunk/db';
+import {SUBSCRIPTION_EVENTS} from '@plunk/shared';
 import type {
   AnalyticsAudience,
   AnalyticsAudiencePoint,
@@ -514,10 +515,10 @@ export class AnalyticsService {
     const scoped = {...query, stream: 'ALL' as const};
     return this.cached('events', scoped, async () => {
       const previous = this.previousPeriod(scoped);
-      // Plunk's own email.* and contact.* events are covered by the rest of the page
+      // Plunk's own email and subscription events are covered by the rest of the page
       const custom: Prisma.EventWhereInput = {
         projectId: scoped.projectId,
-        NOT: [{name: {startsWith: 'email.'}}, {name: {startsWith: 'contact.'}}],
+        NOT: [{name: {startsWith: 'email.'}}, {name: {in: [...SUBSCRIPTION_EVENTS]}}],
       };
 
       const current = await prisma.event.groupBy({

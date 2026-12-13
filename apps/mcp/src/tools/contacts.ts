@@ -272,7 +272,13 @@ export function registerContactTools(ctx: ToolContext, client: PlunkClient): voi
       ].join('\n'),
       inputSchema: z.object({
         email: z.string().describe('Email address of the contact.'),
-        subscribed: z.boolean().default(true).describe('Whether the contact is subscribed to marketing email.'),
+        subscribed: z
+          .boolean()
+          .optional()
+          .describe(
+            'Whether the contact is subscribed to marketing email. Omit to subscribe a new contact and leave an ' +
+              'existing one as it is; true re-subscribes someone who opted out.',
+          ),
         data: z
           .record(z.string(), z.unknown())
           .optional()

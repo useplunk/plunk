@@ -1,4 +1,5 @@
 import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
+import {SegmentSchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 import {HttpException} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
@@ -18,7 +19,7 @@ export class Segments {
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    const segments = await SegmentService.list(auth.projectId!);
+    const segments = await SegmentService.list(auth.projectId);
 
     return res.status(200).json(segments);
   }
@@ -38,7 +39,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const segment = await SegmentService.get(auth.projectId!, segmentId);
+    const segment = await SegmentService.get(auth.projectId, segmentId);
 
     return res.status(200).json(segment);
   }
@@ -60,7 +61,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const result = await SegmentService.getContacts(auth.projectId!, segmentId, page, pageSize);
+    const result = await SegmentService.getContacts(auth.projectId, segmentId, page, pageSize);
 
     return res.status(200).json(result);
   }
@@ -74,25 +75,7 @@ export class Segments {
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {name, description, type, condition, trackMembership} = req.body;
-
-    if (!name) {
-      throw new HttpException(400, 'Name is required');
-    }
-
-    const segmentType = type ?? 'DYNAMIC';
-
-    if (segmentType === 'DYNAMIC' && (!condition || typeof condition !== 'object')) {
-      throw new HttpException(400, 'Condition is required and must be an object for DYNAMIC segments');
-    }
-
-    const segment = await SegmentService.create(auth.projectId!, {
-      name,
-      description,
-      type: segmentType,
-      condition: segmentType === 'DYNAMIC' ? condition : undefined,
-      trackMembership,
-    });
+    const segment = await SegmentService.create(auth.projectId, SegmentSchemas.create.parse(req.body ?? {}));
 
     return res.status(201).json(segment);
   }
@@ -107,22 +90,16 @@ export class Segments {
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const segmentId = req.params.id;
-    const {name, description, condition, trackMembership} = req.body;
 
     if (!segmentId) {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    if (condition !== undefined && typeof condition !== 'object') {
-      throw new HttpException(400, 'Condition must be an object');
-    }
-
-    const segment = await SegmentService.update(auth.projectId!, segmentId, {
-      name,
-      description,
-      condition,
-      trackMembership,
-    });
+    const segment = await SegmentService.update(
+      auth.projectId,
+      segmentId,
+      SegmentSchemas.update.parse(req.body ?? {}),
+    );
 
     return res.status(200).json(segment);
   }
@@ -142,7 +119,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    await SegmentService.delete(auth.projectId!, segmentId);
+    await SegmentService.delete(auth.projectId, segmentId);
 
     return res.status(204).send();
   }
@@ -157,17 +134,13 @@ export class Segments {
   public async addMembers(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const segmentId = req.params.id;
-    const {emails, createMissing, subscribed} = req.body as {emails: string[]; createMissing?: boolean; subscribed?: boolean};
+    const {emails, createMissing, subscribed} = SegmentSchemas.addMembers.parse(req.body ?? {});
 
     if (!segmentId) {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    if (!Array.isArray(emails) || emails.length === 0) {
-      throw new HttpException(400, 'emails must be a non-empty array');
-    }
-
-    const result = await SegmentService.addContacts(auth.projectId!, segmentId, emails, createMissing ?? false, subscribed ?? true);
+    const result = await SegmentService.addContacts(auth.projectId, segmentId, emails, createMissing, subscribed);
 
     return res.status(200).json(result);
   }
@@ -182,17 +155,13 @@ export class Segments {
   public async removeMembers(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const segmentId = req.params.id;
-    const {emails} = req.body;
+    const {emails} = SegmentSchemas.removeMembers.parse(req.body ?? {});
 
     if (!segmentId) {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    if (!Array.isArray(emails) || emails.length === 0) {
-      throw new HttpException(400, 'emails must be a non-empty array');
-    }
-
-    const result = await SegmentService.removeContacts(auth.projectId!, segmentId, emails);
+    const result = await SegmentService.removeContacts(auth.projectId, segmentId, emails);
 
     return res.status(200).json(result);
   }
@@ -212,7 +181,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const result = await SegmentService.computeMembership(auth.projectId!, segmentId);
+    const result = await SegmentService.computeMembership(auth.projectId, segmentId);
 
     return res.status(200).json(result);
   }
@@ -232,7 +201,7 @@ export class Segments {
       throw new HttpException(400, 'Segment ID is required');
     }
 
-    const memberCount = await SegmentService.refreshMemberCount(auth.projectId!, segmentId);
+    const memberCount = await SegmentService.refreshMemberCount(auth.projectId, segmentId);
 
     return res.status(200).json({memberCount});
   }

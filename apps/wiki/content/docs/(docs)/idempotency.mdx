@@ -23,7 +23,7 @@ import {Tab, Tabs} from 'fumadocs-ui/components/tabs';
 <Tab value="cURL">
 
 ```bash
-curl -X POST https://api.useplunk.com/v1/send \
+curl -X POST {{API_URL}}/v1/send \
   -H "Authorization: Bearer sk_your_secret_key" \
   -H "Idempotency-Key: receipt-order-1234" \
   -H "Content-Type: application/json" \
@@ -38,7 +38,7 @@ curl -X POST https://api.useplunk.com/v1/send \
 <Tab value="Node.js">
 
 ```javascript
-await fetch('https://api.useplunk.com/v1/send', {
+await fetch('{{API_URL}}/v1/send', {
   method: 'POST',
   headers: {
     Authorization: 'Bearer sk_your_secret_key',
@@ -60,7 +60,7 @@ await fetch('https://api.useplunk.com/v1/send', {
 import requests
 
 requests.post(
-    "https://api.useplunk.com/v1/send",
+    "{{API_URL}}/v1/send",
     headers={
         "Authorization": "Bearer sk_your_secret_key",
         "Idempotency-Key": "receipt-order-1234",

@@ -1,7 +1,7 @@
 import type {NextFunction, Request, Response} from 'express';
-import type {AuthResponse} from '@plunk/types';
 import {describe, expect, it, vi} from 'vitest';
 
+import type {AuthResponse} from '../authContext.js';
 import {ErrorCode, HttpException} from '../../exceptions/index.js';
 import {assertApiKeyPermission, dashboardOnly, requireAnyPermission, requirePermission} from '../permissions.js';
 

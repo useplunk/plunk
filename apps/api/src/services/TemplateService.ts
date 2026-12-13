@@ -1,7 +1,10 @@
 import type {Template} from '@plunk/db';
 import {Prisma} from '@plunk/db';
-import type {ApiKeyDomainRestriction, PaginatedResponse} from '@plunk/types';
+import type {TemplateSchemas} from '@plunk/shared';
+import type {PaginatedResponse} from '@plunk/types';
+import type {z} from 'zod';
 
+import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 import type {ListSort} from '../utils/listSort.js';
@@ -69,16 +72,7 @@ export class TemplateService {
 
   public static async create(
     projectId: string,
-    data: {
-      name: string;
-      description?: string;
-      subject: string;
-      body: string;
-      from: string;
-      fromName?: string | null;
-      replyTo?: string | null;
-      type?: Template['type'];
-    },
+    data: z.infer<typeof TemplateSchemas.create>,
   ): Promise<Template> {
     return prisma.template.create({
       data: {
@@ -98,16 +92,7 @@ export class TemplateService {
   public static async update(
     projectId: string,
     templateId: string,
-    data: {
-      name?: string;
-      description?: string;
-      subject?: string;
-      body?: string;
-      from?: string;
-      fromName?: string | null;
-      replyTo?: string | null;
-      type?: Template['type'];
-    },
+    data: z.infer<typeof TemplateSchemas.update>,
   ): Promise<Template> {
     // Verify template exists and belongs to project
     await this.get(projectId, templateId);

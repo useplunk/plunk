@@ -1,17 +1,21 @@
 import type {Workflow, WorkflowExecution, WorkflowStep, WorkflowTransition} from '@plunk/db';
 import {Prisma, WorkflowExecutionStatus} from '@plunk/db';
-import {formatDuration} from '@plunk/shared';
+import {formatDuration, type WorkflowSchemas} from '@plunk/shared';
 import type {
-  ApiKeyDomainRestriction,
   PaginatedResponse,
+  WorkflowExecutionsResponse,
   WorkflowExecutionWithDetails,
+  WorkflowFieldsResponse,
+  WorkflowListItem,
   WorkflowThrottle,
   WorkflowThrottleOptions,
   WorkflowWithDetails,
 } from '@plunk/types';
-import {toPrismaJson} from '@plunk/types';
 import signale from 'signale';
+import type {z} from 'zod';
 
+import {toPrismaJson} from '../database/json.js';
+import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {prisma} from '../database/prisma.js';
 import {BadRequest, ConflictError, HttpException} from '../exceptions/index.js';
 import type {ListSort} from '../utils/listSort.js';
@@ -77,7 +81,7 @@ export class WorkflowService {
     search?: string,
     sort: ListSort = {field: 'createdAt', direction: 'desc'},
     enabled?: boolean,
-  ): Promise<PaginatedResponse<Workflow>> {
+  ): Promise<PaginatedResponse<WorkflowListItem>> {
     const skip = (page - 1) * pageSize;
 
     const where: Prisma.WorkflowWhereInput = {
@@ -122,7 +126,7 @@ export class WorkflowService {
     ]);
 
     return {
-      data: workflows as Workflow[],
+      data: workflows,
       total,
       page,
       pageSize,
@@ -203,14 +207,7 @@ export class WorkflowService {
 
   public static async create(
     projectId: string,
-    data: {
-      name: string;
-      description?: string;
-      eventName: string;
-      enabled?: boolean;
-      allowReentry?: boolean;
-      throttle?: WorkflowThrottleOptions | null;
-    },
+    data: z.infer<typeof WorkflowSchemas.create>,
   ): Promise<Workflow> {
     if (!data.eventName?.trim()) {
       throw new HttpException(400, 'Event name is required');
@@ -263,15 +260,7 @@ export class WorkflowService {
   public static async update(
     projectId: string,
     workflowId: string,
-    data: {
-      name?: string;
-      description?: string;
-      triggerType?: Workflow['triggerType'];
-      triggerConfig?: Prisma.JsonValue;
-      enabled?: boolean;
-      allowReentry?: boolean;
-      throttle?: WorkflowThrottleOptions | null;
-    },
+    data: z.infer<typeof WorkflowSchemas.update>,
     domainRestriction?: ApiKeyDomainRestriction | null,
   ): Promise<Workflow> {
     const workflow = await this.get(projectId, workflowId);
@@ -569,14 +558,7 @@ export class WorkflowService {
   public static async addStep(
     projectId: string,
     workflowId: string,
-    data: {
-      type: WorkflowStep['type'];
-      name: string;
-      position: Prisma.JsonValue;
-      config: Prisma.JsonValue;
-      templateId?: string;
-      autoConnect?: boolean; // If true, automatically connect from the last step
-    },
+    data: z.infer<typeof WorkflowSchemas.addStep>,
     domainRestriction?: ApiKeyDomainRestriction | null,
   ): Promise<WorkflowStep> {
     const workflow = await this.get(projectId, workflowId);
@@ -632,12 +614,7 @@ export class WorkflowService {
     projectId: string,
     workflowId: string,
     stepId: string,
-    data: {
-      name?: string;
-      position?: Prisma.JsonValue;
-      config?: Prisma.JsonValue;
-      templateId?: string | null;
-    },
+    data: z.infer<typeof WorkflowSchemas.updateStep>,
     domainRestriction?: ApiKeyDomainRestriction | null,
   ): Promise<WorkflowStep> {
     const workflow = await this.get(projectId, workflowId);
@@ -894,13 +871,7 @@ export class WorkflowService {
     projectId: string,
     workflowId: string,
     transitionId: string,
-    data: {
-      type: WorkflowStep['type'];
-      name: string;
-      position?: Prisma.JsonValue;
-      config: Prisma.JsonValue;
-      templateId?: string;
-    },
+    data: z.infer<typeof WorkflowSchemas.insertStep>,
     domainRestriction?: ApiKeyDomainRestriction | null,
   ): Promise<WorkflowStep> {
     await this.get(projectId, workflowId);
@@ -1005,12 +976,7 @@ export class WorkflowService {
   public static async createTransition(
     projectId: string,
     workflowId: string,
-    data: {
-      fromStepId: string;
-      toStepId: string;
-      condition?: Prisma.JsonValue;
-      priority?: number;
-    },
+    data: z.infer<typeof WorkflowSchemas.createTransition>,
   ): Promise<WorkflowTransition> {
     if (data.fromStepId === data.toStepId) {
       throw new HttpException(400, 'A step cannot be connected to itself');
@@ -1229,7 +1195,7 @@ export class WorkflowService {
     page = 1,
     pageSize = 20,
     status?: WorkflowExecutionStatus,
-  ) {
+  ): Promise<WorkflowExecutionsResponse> {
     // Verify workflow belongs to project
     await this.get(projectId, workflowId);
 
@@ -1357,7 +1323,7 @@ export class WorkflowService {
   /**
    * Get all available fields for workflow conditions (contact fields + event fields)
    */
-  public static async getAvailableFields(projectId: string, eventName?: string) {
+  public static async getAvailableFields(projectId: string, eventName?: string): Promise<WorkflowFieldsResponse> {
     const {fields: contactFieldsWithTypes} = await ContactFieldService.list(projectId);
 
     const contactFields = contactFieldsWithTypes.map(f => ({

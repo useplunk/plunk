@@ -114,12 +114,9 @@ export const STRIPE_METER_EVENT_NAME = validateEnv('STRIPE_METER_EVENT_NAME', 'e
 
 // Email Tracking
 export const SES_CONFIGURATION_SET = validateEnv('SES_CONFIGURATION_SET', 'plunk-configuration-set');
-export const SES_CONFIGURATION_SET_NO_TRACKING = validateEnv(
-  'SES_CONFIGURATION_SET_NO_TRACKING',
-  'plunk-configuration-set-no-tracking',
-);
-// Check if no-tracking configuration set was explicitly provided (not using default)
-export const TRACKING_TOGGLE_ENABLED = process.env.SES_CONFIGURATION_SET_NO_TRACKING !== undefined;
+// Projects can only turn tracking off when there is a set without it
+export const SES_CONFIGURATION_SET_NO_TRACKING = validateEnv('SES_CONFIGURATION_SET_NO_TRACKING', '');
+export const TRACKING_TOGGLE_ENABLED = SES_CONFIGURATION_SET_NO_TRACKING !== '';
 
 // SMTP Server Configuration (optional)
 // SMTP server can run with or without a domain (runs without TLS in dev mode)
@@ -154,12 +151,6 @@ export const VERIFY_EMAIL_ON_SIGNUP = process.env.VERIFY_EMAIL_ON_SIGNUP === 'tr
 // Controls whether the sponsor link is shown in the dashboard navigation (default: true)
 // Disable this on hosted instances where sponsorship prompts are not relevant
 export const SHOW_SPONSOR = validateEnv('SHOW_SPONSOR', 'true') === 'true';
-
-// Attachment Limits (optional)
-// Maximum total attachment size in MB (default: 10). AWS SES supports up to 40 MB.
-export const MAX_ATTACHMENT_SIZE_MB = Number(validateEnv('MAX_ATTACHMENT_SIZE_MB', '10'));
-// Maximum number of attachments per email (default: 10)
-export const MAX_ATTACHMENTS_COUNT = Number(validateEnv('MAX_ATTACHMENTS_COUNT', '10'));
 
 // Idempotency (optional)
 // How long a used Idempotency-Key stays claimed before it can be reused (default: 24 hours)

@@ -31,19 +31,20 @@ function findMdxFiles(dir, fileList = []) {
 function filePathToUrl(filePath) {
   const contentDocsPath = path.join(__dirname, 'content', 'docs');
   const relativePath = path.relative(contentDocsPath, filePath);
-  const withoutExt = relativePath.replace(/\.mdx$/, '');
+  // Folders in parentheses group pages without being part of their URL
+  const segments = relativePath
+    .replace(/\.mdx$/, '')
+    .split(path.sep)
+    .filter(segment => !segment.startsWith('(') && segment !== 'index');
 
-  // Convert index.mdx to root path
-  if (withoutExt === 'index') {
-    return '/';
-  }
-
-  return '/' + withoutExt.split(path.sep).join('/');
+  return '/' + segments.join('/');
 }
 
 const config = {
   siteUrl: process.env.NEXT_PUBLIC_WIKI_URI || 'https://docs.useplunk.com',
   generateRobotsTxt: true,
+  // The Markdown copies of the pages, for agents
+  exclude: ['/llms.mdx', '/llms.mdx/*'],
   additionalPaths: async () => {
     const contentDocsPath = path.join(__dirname, 'content', 'docs');
 

@@ -6,13 +6,11 @@ import {Header} from '../common/Header';
 import {Note} from '../common/Note';
 
 interface PasswordResetEmailProps {
-  email: string;
   resetUrl: string;
   landingUrl?: string;
 }
 
 export function PasswordResetEmail({
-  email = 'user@example.com',
   resetUrl = 'https://next-app.useplunk.com/auth/reset-password?token=abc123',
   landingUrl = 'https://www.useplunk.com',
 }: PasswordResetEmailProps) {

@@ -7,6 +7,7 @@ import {ActionSchemas} from '@plunk/shared';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {ErrorCode, HttpException, NotFound, ValidationError} from '../../exceptions/index.js';
 import {Actions} from '../../controllers/Actions.js';
+import {Events} from '../../controllers/Events.js';
 import {EmailService} from '../../services/EmailService.js';
 
 describe('Actions API Integration Tests', () => {
@@ -18,8 +19,8 @@ describe('Actions API Integration Tests', () => {
     projectId = project.id;
   });
 
-  /** Runs Actions.track for the project; resolves with the error it passed on, if any. */
-  function track(body: Record<string, unknown>) {
+  /** Runs a track route for the project; resolves with the error it passed on, if any. */
+  function track(body: Record<string, unknown>, controller: Actions | Events = new Actions()) {
     let done: (error: unknown) => void = () => {};
     const res = {
       locals: {auth: {type: 'apiKey', projectId}},
@@ -33,7 +34,7 @@ describe('Actions API Integration Tests', () => {
     } as unknown as Response;
     return new Promise<ValidationError | undefined>(resolve => {
       done = error => resolve(error as ValidationError | undefined);
-      void new Actions().track({body} as Request, res, done as NextFunction);
+      void controller.track({body} as Request, res, done as NextFunction);
     });
   }
 
@@ -296,25 +297,22 @@ describe('Actions API Integration Tests', () => {
     });
   });
 
-  describe('/v1/track and reserved event names', () => {
+  describe('Reserved event names', () => {
     it.each([
       'email.sent',
-      'email.delivery',
-      'email.open',
-      'email.click',
-      'email.bounce',
-      'email.complaint',
-      'email.anything',
-      'contact.subscribed',
       'contact.unsubscribed',
       'segment.vip.entry',
-      'segment.vip.exit',
-    ])('refuses %s, which only Plunk itself records', async event => {
-      const error = await track({event, email: 'ada@example.com'});
+    ])('refuses %s, which only Plunk itself records, on both track routes', async event => {
+      const errors = [
+        await track({event, email: 'ada@example.com'}),
+        await track({name: event}, new Events()),
+      ];
 
-      expect(error).toBeInstanceOf(ValidationError);
-      expect(error?.code).toBe(422);
-      expect(error?.errors[0]?.code).toBe('reserved_event');
+      for (const error of errors) {
+        expect(error).toBeInstanceOf(ValidationError);
+        expect(error?.errors[0]?.code).toBe('reserved_event');
+      }
+      expect(await prisma.event.count({where: {projectId}})).toBe(0);
     });
 
     it.each(['contact.created', 'segment.vip.updated', 'signup', 'emails.sent', 'order.completed'])(

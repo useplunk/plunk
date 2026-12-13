@@ -273,7 +273,7 @@
         "properties": {
           "field": {
             "type": "string",
-            "description": "Contact field to test. Custom fields are addressed via the `data.` prefix (e.g. `data.plan`); standard fields are `email`, `subscribed`, `createdAt`. Event operators take an event name instead."
+            "description": "Contact field to test. Custom fields are addressed via the `data.` prefix (e.g. `data.plan`); standard fields are `email`, `subscribed`, `createdAt`. Event operators take `event.<name>` (e.g. `event.purchase`) or `email.<activity>` (e.g. `email.opened`); segment operators take `segment.<id>`."
           },
           "operator": {
             "type": "string",
@@ -341,15 +341,6 @@
             "items": {
               "$ref": "#/components/schemas/FilterGroup"
             }
-          }
-        }
-      },
-      "LegacyError": {
-        "type": "object",
-        "description": "Flat error shape returned by the hand-validated create/update endpoints (`POST /contacts`, `POST /templates`, `POST /segments`) for missing required fields. Unlike the rest of the API these return `400` with a bare `error` string rather than the standard envelope. Errors raised deeper in those same endpoints (404, 409, domain verification) still use the standard `Error` envelope.",
-        "properties": {
-          "error": {
-            "type": "string"
           }
         }
       },
@@ -1538,7 +1529,7 @@
                   },
                   "subscribed": {
                     "type": "boolean",
-                    "default": true
+                    "description": "Omit to subscribe a new contact and leave an existing one as it is. `true` resubscribes a contact who opted out."
                   },
                   "data": {
                     "type": "object",
@@ -1619,21 +1610,11 @@
               }
             }
           },
-          "400": {
-            "description": "`email` was not supplied.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LegacyError"
-                },
-                "example": {
-                  "error": "Email is required"
-                }
-              }
-            }
-          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       }
@@ -1740,6 +1721,9 @@
                 }
               }
             }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       },
@@ -1924,14 +1908,11 @@
             }
           },
           "400": {
-            "description": "A required field (`name`, `subject`, `body`, `from`) is missing.",
+            "description": "The subject or body contains invalid template syntax.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LegacyError"
-                },
-                "example": {
-                  "error": "From address is required"
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1941,6 +1922,9 @@
           },
           "403": {
             "$ref": "#/components/responses/UnverifiedDomain"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       }
@@ -2300,7 +2284,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "422": {
-            "description": "The campaign `id` in the path is not a valid UUID.",
+            "description": "The campaign `id` in the path is not a valid UUID, or `scheduledFor` is neither text nor a number.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2351,12 +2335,10 @@
                 "required": ["name"],
                 "properties": {
                   "name": {
-                    "type": "string",
-                    "maxLength": 100
+                    "type": "string"
                   },
                   "description": {
-                    "type": "string",
-                    "maxLength": 500
+                    "type": "string"
                   },
                   "type": {
                     "type": "string",
@@ -2449,7 +2431,7 @@
                         {
                           "filters": [
                             {
-                              "field": "purchase",
+                              "field": "event.purchase",
                               "operator": "triggeredWithin",
                               "value": 30,
                               "unit": "days"
@@ -2483,20 +2465,20 @@
             }
           },
           "400": {
-            "description": "`name` is missing, or `condition` is missing on a `DYNAMIC` segment.",
+            "description": "`condition` is missing for a `DYNAMIC` segment, or is not valid.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LegacyError"
-                },
-                "example": {
-                  "error": "Condition is required and must be an object for DYNAMIC segments"
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       }

@@ -87,7 +87,7 @@ def send_email(to, subject, body):
 
 ## Response format
 
-The public endpoints (`/v1/send`, `/v1/track`, `/v1/verify`) wrap their result in an envelope:
+The public endpoints (`/v1/send`, `/v1/track`, `/v1/verify`) and most campaign endpoints wrap their result in an envelope:
 
 ```json
 {
@@ -100,7 +100,7 @@ The public endpoints (`/v1/send`, `/v1/track`, `/v1/verify`) wrap their result i
 }
 ```
 
-Resource endpoints (contacts, templates, campaigns, segments, workflows) return the resource itself, with no `success` or `data` wrapper:
+The other resource endpoints (contacts, templates, segments, workflows) return the resource itself, with no `success` or `data` wrapper:
 
 ```json
 {
@@ -114,7 +114,7 @@ Errors use one shape everywhere, with a machine-readable `code`, a `requestId` t
 
 ## Pagination
 
-Most list endpoints page with a cursor:
+Contacts page with a cursor, so listing stays fast however many you have:
 
 ```http
 GET /contacts?limit=100&cursor=abc123
@@ -136,17 +136,19 @@ GET /contacts?limit=100&cursor=abc123
 
 Pass `cursor` back until `hasMore` is `false`. `total` is only counted on the first page, the one requested without a cursor; later pages return `total: 0` to keep listing fast.
 
-A few endpoints, such as `GET /segments/:id/contacts`, page by number instead, with `page` and `pageSize`. Their responses carry `total`, `page` and `pageSize`.
+Campaigns, templates, workflows, workflow executions and `GET /segments/:id/contacts` page by number instead, with `page` and `pageSize`. Their responses carry `total`, `page`, `pageSize` and `totalPages`.
 
 ## Rate limits
 
-| Limit         | Value                                                     |
-| ------------- | --------------------------------------------------------- |
-| API requests  | 1,000 requests per minute per project                     |
-| Email sending | Throttled per project to protect deliverability           |
-| Bulk work     | Queued and processed in the background                    |
+Event tracking, sending and contact changes can be limited per project, each with its own budget that leaves room for bursts. When a limit applies, every response says where you stand:
 
-Requests over the limit get `429 Too Many Requests`.
+| Header                | Meaning                                              |
+| --------------------- | ---------------------------------------------------- |
+| `RateLimit-Limit`     | Requests you can make at once.                       |
+| `RateLimit-Remaining` | Requests left right now.                             |
+| `RateLimit-Reset`     | Seconds until the budget is full again.              |
+
+A request over the limit gets `429 Too Many Requests` with a `Retry-After` header: wait that many seconds and try again. On a self-hosted instance the limits are [off until you turn them on](/self-hosting/environment-variables#api-rate-limiting).
 
 ## Where to go next
 

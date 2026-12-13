@@ -17,6 +17,7 @@ import {motion} from 'framer-motion';
 import React, {useState} from 'react';
 import {NextSeo} from 'next-seo';
 import {Button, Input} from '@plunk/ui';
+import {cleanDomain, queryDns} from '../../lib/dns';
 
 interface MxRecord {
   priority: number;
@@ -35,10 +36,6 @@ interface MxIssue {
   type: 'error' | 'warning' | 'pass';
   label: string;
   detail: string;
-}
-
-interface DnsAnswer {
-  data: string;
 }
 
 function parseMxData(data: string): MxRecord {
@@ -83,24 +80,13 @@ function analyzeMx(records: MxRecord[]): MxIssue[] {
   return issues;
 }
 
-async function lookupMx(domain: string): Promise<MxLookupResult> {
-  const clean = domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+async function lookupMx(input: string): Promise<MxLookupResult> {
+  const domain = cleanDomain(input);
   try {
-    const res = await fetch(
-      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(clean)}&type=MX`,
-      {headers: {Accept: 'application/dns-json'}},
-    );
-    if (!res.ok) return {domain: clean, found: false, records: [], issues: [], error: 'DNS lookup failed'};
-    const data = await res.json() as {Status: number; Answer?: DnsAnswer[]};
-    if (data.Status !== 0 || !Array.isArray(data.Answer) || data.Answer.length === 0) {
-      const issues = analyzeMx([]);
-      return {domain: clean, found: false, records: [], issues};
-    }
-    const records: MxRecord[] = data.Answer.map((a: DnsAnswer) => parseMxData(a.data)).sort((a, b) => a.priority - b.priority);
-    const issues = analyzeMx(records);
-    return {domain: clean, found: true, records, issues};
+    const records = (await queryDns(domain, 'MX')).map(parseMxData).sort((a, b) => a.priority - b.priority);
+    return {domain, found: records.length > 0, records, issues: analyzeMx(records)};
   } catch {
-    return {domain: clean, found: false, records: [], issues: [], error: 'DNS lookup failed'};
+    return {domain, found: false, records: [], issues: [], error: 'DNS lookup failed'};
   }
 }
 

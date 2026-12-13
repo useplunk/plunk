@@ -1,3 +1,4 @@
+import {WEBHOOK_METHODS} from '@plunk/shared';
 import {
   Button,
   Collapsible,
@@ -24,8 +25,6 @@ interface HeaderEntry {
   key: string;
   value: string;
 }
-
-const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 export function WebhookStepDialog(props: StepDialogProps) {
   const saved = stepConfig(props.step);
@@ -101,7 +100,7 @@ export function WebhookStepDialog(props: StepDialogProps) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {METHODS.map(option => (
+              {WEBHOOK_METHODS.map(option => (
                 <SelectItem key={option} value={option}>
                   {option}
                 </SelectItem>

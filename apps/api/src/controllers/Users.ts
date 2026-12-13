@@ -25,6 +25,7 @@ import {
   RateLimitError,
 } from '../exceptions/index.js';
 import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
+import {sessionUserId} from '../middleware/authContext.js';
 import {BillingLimitService} from '../services/BillingLimitService.js';
 import {BillingService, CHECKOUT} from '../services/BillingService.js';
 import {MfaService} from '../services/MfaService.js';
@@ -45,9 +46,7 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async me(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
-
-    const me = await UserService.id(auth.userId);
+    const me = await UserService.id(sessionUserId(res));
 
     if (!me) {
       throw new NotAuthenticated();
@@ -71,11 +70,9 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async changePassword(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
-
     const {currentPassword, newPassword} = UserSchemas.changePassword.parse(req.body);
 
-    const user = await UserService.withPassword({id: auth.userId});
+    const user = await UserService.withPassword({id: sessionUserId(res)});
 
     if (user === undefined) {
       throw new NotAuthenticated();
@@ -114,10 +111,8 @@ export class Users {
   @Middleware([isAuthenticated])
   @CatchAsync
   public async deleteAccount(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
-
     const user = await prisma.user.findUnique({
-      where: {id: auth.userId},
+      where: {id: sessionUserId(res)},
       select: {id: true, email: true},
     });
 
@@ -162,7 +157,7 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async stepUp(req: Request, res: Response, _next: NextFunction) {
-    const userId = res.locals.auth.userId!;
+    const userId = sessionUserId(res);
     const {code} = ApiKeySchemas.stepUp.parse(req.body);
 
     if (!(await MfaService.isEnabled(userId))) {
@@ -191,9 +186,7 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async meProjects(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
-
-    const projects = await UserService.projects(auth.userId);
+    const projects = await UserService.projects(sessionUserId(res));
 
     return res.status(200).json(projects);
   }
@@ -202,9 +195,7 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async createProject(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
-
-    const {hasDisabledProject} = await MembershipService.userHasDisabledProject(auth.userId);
+    const {hasDisabledProject} = await MembershipService.userHasDisabledProject(sessionUserId(res));
     if (hasDisabledProject) {
       throw new HttpException(
         403,
@@ -224,14 +215,14 @@ export class Users {
         public: publicKey,
         members: {
           create: {
-            userId: auth.userId,
+            userId: sessionUserId(res),
             role: 'OWNER',
           },
         },
       },
     });
 
-    await NtfyService.notifyProjectCreated(project.name, project.id, auth.userId);
+    await NtfyService.notifyProjectCreated(project.name, project.id, sessionUserId(res));
 
     return res.status(201).json(project);
   }
@@ -240,11 +231,10 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async updateProject(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
     const data = ProjectSchemas.update.parse(req.body);
 
-    await MembershipService.requireAdminAccess(auth.userId!, id);
+    await MembershipService.requireAdminAccess(sessionUserId(res), id);
 
     const project = await prisma.project.update({
       where: {id},
@@ -258,14 +248,13 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async createCheckoutSession(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
-    await MembershipService.requireAdminAccess(auth.userId!, id);
+    await MembershipService.requireAdminAccess(sessionUserId(res), id);
 
     const project = await prisma.project.findUnique({
       where: {id},
@@ -362,14 +351,13 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async createBillingPortalSession(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
-    await MembershipService.requireAdminAccess(auth.userId!, id);
+    await MembershipService.requireAdminAccess(sessionUserId(res), id);
 
     const project = await prisma.project.findUnique({
       where: {id},
@@ -391,14 +379,13 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async getBillingUpdate(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await MembershipService.requireAccess(sessionUserId(res), id);
 
     const project = await prisma.project.findUnique({where: {id}, select: {subscription: true}});
 
@@ -414,10 +401,9 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async getBillingLimits(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await MembershipService.requireAccess(sessionUserId(res), id);
 
     const limitsAndUsage = await BillingLimitService.getLimitsAndUsage(id);
 
@@ -428,12 +414,11 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async updateBillingLimits(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
     const data = BillingLimitSchemas.update.parse(req.body);
 
-    await MembershipService.requireAdminAccess(auth.userId!, id);
+    await MembershipService.requireAdminAccess(sessionUserId(res), id);
 
     const project = await prisma.project.findUnique({
       where: {id},
@@ -487,14 +472,13 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async getBillingConsumption(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await MembershipService.requireAccess(sessionUserId(res), id);
 
     const project = await prisma.project.findUnique({
       where: {id},
@@ -519,14 +503,13 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async getBillingInvoices(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
     if (!stripe) {
       throw new HttpException(404, 'Billing is not enabled');
     }
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await MembershipService.requireAccess(sessionUserId(res), id);
 
     const project = await prisma.project.findUnique({
       where: {id},
@@ -550,10 +533,9 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async getSecurityHealth(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAccess(auth.userId!, id);
+    await MembershipService.requireAccess(sessionUserId(res), id);
 
     const metrics = await SecurityService.getProjectSecurityMetrics(id);
 
@@ -564,10 +546,9 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async resetProject(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAdminAccess(auth.userId!, id);
+    await MembershipService.requireAdminAccess(sessionUserId(res), id);
 
     const project = await prisma.project.findUnique({where: {id}, select: {disabled: true}});
     if (project?.disabled) {
@@ -615,10 +596,9 @@ export class Users {
   @Middleware([isAuthenticated, requireEmailVerified])
   @CatchAsync
   public async deleteProject(req: Request, res: Response, _next: NextFunction) {
-    const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    await MembershipService.requireAdminAccess(auth.userId!, id);
+    await MembershipService.requireAdminAccess(sessionUserId(res), id);
 
     // Get project to check for active subscription and disabled status
     const project = await prisma.project.findUnique({
@@ -651,7 +631,7 @@ export class Users {
       where: {id},
     });
 
-    await NtfyService.notifyProjectDeleted(project.name, id, auth.userId);
+    await NtfyService.notifyProjectDeleted(project.name, id, sessionUserId(res));
 
     return res.status(200).json({success: true, message: 'Project deleted successfully'});
   }

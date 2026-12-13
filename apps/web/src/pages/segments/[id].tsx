@@ -1,6 +1,7 @@
 import type {Contact, Segment} from '@plunk/db';
 import {conditionFilters, type SegmentSchemas} from '@plunk/shared';
-import type {FilterCondition, PaginatedResponse} from '@plunk/types';
+import type {PaginatedResponse} from '@plunk/types';
+import type {FilterCondition} from '@plunk/shared';
 import {Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, LoadingState} from '@plunk/ui';
 import {Database, Filter, Layers, type LucideIcon, RefreshCw, Save, Trash2, UserMinus, Users} from 'lucide-react';
 import {NextSeo} from 'next-seo';
@@ -218,7 +219,7 @@ function SegmentMembers({segment, refresh}: {segment: Segment; refresh: () => Pr
     change(
       {removing: email},
       async () => {
-        await network.fetch<unknown, typeof SegmentSchemas.members>('DELETE', `/segments/${segment.id}/members`, {
+        await network.fetch<unknown, typeof SegmentSchemas.removeMembers>('DELETE', `/segments/${segment.id}/members`, {
           emails: [email],
         });
         return `Removed ${email} from segment`;

@@ -1,10 +1,9 @@
 import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import type {Workflow} from '@plunk/db';
 import {WorkflowExecutionStatus} from '@plunk/db';
-import {WorkflowSchemas, WorkflowThrottleSchemas} from '@plunk/shared';
-import type {WorkflowThrottle, WorkflowThrottleOptions} from '@plunk/types';
+import {WorkflowSchemas} from '@plunk/shared';
+import type {WorkflowThrottle} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
-import {z} from 'zod';
 import {HttpException} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
@@ -42,7 +41,7 @@ export class Workflows {
     const statusRaw = req.query.status as string | undefined;
     const enabled = statusRaw === 'active' ? true : statusRaw === 'disabled' ? false : undefined;
 
-    const result = await WorkflowService.list(auth.projectId!, page, pageSize, search, sort, enabled);
+    const result = await WorkflowService.list(auth.projectId, page, pageSize, search, sort, enabled);
 
     return res.status(200).json(result);
   }
@@ -60,7 +59,7 @@ export class Workflows {
     const auth = res.locals.auth;
     const eventName = req.query.eventName as string | undefined;
 
-    const result = await WorkflowService.getAvailableFields(auth.projectId!, eventName);
+    const result = await WorkflowService.getAvailableFields(auth.projectId, eventName);
 
     return res.status(200).json(result);
   }
@@ -90,7 +89,7 @@ export class Workflows {
     // schema-validated endpoints.
     const data = WorkflowSchemas.bulkUpdate.parse(req.body);
 
-    const result = await WorkflowService.bulkUpdate(auth.projectId!, data);
+    const result = await WorkflowService.bulkUpdate(auth.projectId, data);
 
     return res.status(200).json(result);
   }
@@ -110,7 +109,7 @@ export class Workflows {
       throw new HttpException(400, 'Workflow ID is required');
     }
 
-    const workflow = await WorkflowService.get(auth.projectId!, workflowId);
+    const workflow = await WorkflowService.get(auth.projectId, workflowId);
 
     return res.status(200).json(presentWorkflow(workflow));
   }
@@ -124,25 +123,7 @@ export class Workflows {
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {name, description, eventName, enabled, allowReentry} = req.body;
-    const throttle = parseThrottle(req.body);
-
-    if (!name) {
-      throw new HttpException(400, 'Name is required');
-    }
-
-    if (!eventName) {
-      throw new HttpException(400, 'Event name is required');
-    }
-
-    const workflow = await WorkflowService.create(auth.projectId!, {
-      name,
-      description,
-      eventName,
-      enabled,
-      allowReentry,
-      throttle,
-    });
+    const workflow = await WorkflowService.create(auth.projectId, WorkflowSchemas.create.parse(req.body ?? {}));
 
     return res.status(201).json(presentWorkflow(workflow));
   }
@@ -157,25 +138,15 @@ export class Workflows {
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const workflowId = req.params.id;
-    const {name, description, triggerType, triggerConfig, enabled, allowReentry} = req.body;
-    const throttle = parseThrottle(req.body);
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
     }
 
     const workflow = await WorkflowService.update(
-      auth.projectId!,
+      auth.projectId,
       workflowId,
-      {
-        name,
-        description,
-        triggerType,
-        triggerConfig,
-        enabled,
-        allowReentry,
-        throttle,
-      },
+      WorkflowSchemas.update.parse(req.body ?? {}),
       auth.domainRestriction,
     );
 
@@ -197,7 +168,7 @@ export class Workflows {
       throw new HttpException(400, 'Workflow ID is required');
     }
 
-    await WorkflowService.delete(auth.projectId!, workflowId);
+    await WorkflowService.delete(auth.projectId, workflowId);
 
     return res.status(204).send();
   }
@@ -217,7 +188,7 @@ export class Workflows {
       throw new HttpException(400, 'Workflow ID is required');
     }
 
-    const workflow = await WorkflowService.duplicate(auth.projectId!, workflowId, auth.domainRestriction);
+    const workflow = await WorkflowService.duplicate(auth.projectId, workflowId, auth.domainRestriction);
 
     return res.status(201).json(presentWorkflow(workflow));
   }
@@ -232,20 +203,15 @@ export class Workflows {
   public async addStep(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const workflowId = req.params.id;
-    const {type, name, position, config, templateId, autoConnect} = req.body;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
     }
 
-    if (!type || !name || !position || !config) {
-      throw new HttpException(400, 'Type, name, position, and config are required');
-    }
-
     const step = await WorkflowService.addStep(
-      auth.projectId!,
+      auth.projectId,
       workflowId,
-      {type, name, position, config, templateId, autoConnect},
+      WorkflowSchemas.addStep.parse(req.body ?? {}),
       auth.domainRestriction,
     );
 
@@ -263,17 +229,16 @@ export class Workflows {
     const auth = res.locals.auth;
     const workflowId = req.params.id;
     const stepId = req.params.stepId;
-    const {name, position, config, templateId} = req.body;
 
     if (!workflowId || !stepId) {
       throw new HttpException(400, 'Workflow ID and Step ID are required');
     }
 
     const step = await WorkflowService.updateStep(
-      auth.projectId!,
+      auth.projectId,
       workflowId,
       stepId,
-      {name, position, config, templateId},
+      WorkflowSchemas.updateStep.parse(req.body ?? {}),
       auth.domainRestriction,
     );
 
@@ -298,9 +263,9 @@ export class Workflows {
     }
 
     if (splice) {
-      await WorkflowService.spliceStep(auth.projectId!, workflowId, stepId);
+      await WorkflowService.spliceStep(auth.projectId, workflowId, stepId);
     } else {
-      await WorkflowService.deleteStep(auth.projectId!, workflowId, stepId);
+      await WorkflowService.deleteStep(auth.projectId, workflowId, stepId);
     }
 
     return res.status(204).send();
@@ -316,22 +281,16 @@ export class Workflows {
   public async createTransition(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const workflowId = req.params.id;
-    const {fromStepId, toStepId, condition, priority} = req.body;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
     }
 
-    if (!fromStepId || !toStepId) {
-      throw new HttpException(400, 'From step ID and to step ID are required');
-    }
-
-    const transition = await WorkflowService.createTransition(auth.projectId!, workflowId, {
-      fromStepId,
-      toStepId,
-      condition,
-      priority,
-    });
+    const transition = await WorkflowService.createTransition(
+      auth.projectId,
+      workflowId,
+      WorkflowSchemas.createTransition.parse(req.body ?? {}),
+    );
 
     return res.status(201).json(transition);
   }
@@ -347,21 +306,16 @@ export class Workflows {
     const auth = res.locals.auth;
     const workflowId = req.params.id;
     const transitionId = req.params.transitionId;
-    const {type, name, position, config, templateId} = req.body;
 
     if (!workflowId || !transitionId) {
       throw new HttpException(400, 'Workflow ID and Transition ID are required');
     }
 
-    if (!type || !name || !config) {
-      throw new HttpException(400, 'Type, name, and config are required');
-    }
-
     const step = await WorkflowService.insertStepOnTransition(
-      auth.projectId!,
+      auth.projectId,
       workflowId,
       transitionId,
-      {type, name, position, config, templateId},
+      WorkflowSchemas.insertStep.parse(req.body ?? {}),
       auth.domainRestriction,
     );
 
@@ -384,7 +338,7 @@ export class Workflows {
       throw new HttpException(400, 'Workflow ID and Transition ID are required');
     }
 
-    await WorkflowService.deleteTransition(auth.projectId!, workflowId, transitionId);
+    await WorkflowService.deleteTransition(auth.projectId, workflowId, transitionId);
 
     return res.status(204).send();
   }
@@ -399,18 +353,15 @@ export class Workflows {
   public async startExecution(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const workflowId = req.params.id;
-    const {contactId, context} = req.body;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
     }
 
-    if (!contactId) {
-      throw new HttpException(400, 'Contact ID is required');
-    }
+    const {contactId, context} = WorkflowSchemas.startExecution.parse(req.body ?? {});
 
     const execution = await WorkflowService.startExecution(
-      auth.projectId!,
+      auth.projectId,
       workflowId,
       contactId,
       context,
@@ -438,7 +389,7 @@ export class Workflows {
       throw new HttpException(400, 'Workflow ID is required');
     }
 
-    const result = await WorkflowService.listExecutions(auth.projectId!, workflowId, page, pageSize, status);
+    const result = await WorkflowService.listExecutions(auth.projectId, workflowId, page, pageSize, status);
 
     return res.status(200).json(result);
   }
@@ -459,7 +410,7 @@ export class Workflows {
       throw new HttpException(400, 'Workflow ID and Execution ID are required');
     }
 
-    const execution = await WorkflowService.getExecution(auth.projectId!, workflowId, executionId);
+    const execution = await WorkflowService.getExecution(auth.projectId, workflowId, executionId);
 
     return res.status(200).json(execution);
   }
@@ -480,7 +431,7 @@ export class Workflows {
       throw new HttpException(400, 'Workflow ID and Execution ID are required');
     }
 
-    const execution = await WorkflowService.cancelExecution(auth.projectId!, workflowId, executionId);
+    const execution = await WorkflowService.cancelExecution(auth.projectId, workflowId, executionId);
 
     return res.status(200).json(execution);
   }
@@ -500,18 +451,10 @@ export class Workflows {
       throw new HttpException(400, 'Workflow ID is required');
     }
 
-    const result = await WorkflowService.cancelAllExecutions(auth.projectId!, workflowId);
+    const result = await WorkflowService.cancelAllExecutions(auth.projectId, workflowId);
 
     return res.status(200).json(result);
   }
-}
-
-/** `throttle` from a create or update body: undefined when absent, null to turn it off */
-function parseThrottle(body: Record<string, unknown>): WorkflowThrottleOptions | null | undefined {
-  // Parsed under its own name so validation errors point at "throttle.key" or "throttle.window"
-  return body.throttle === undefined
-    ? undefined
-    : z.object({throttle: WorkflowThrottleSchemas.throttle}).parse({throttle: body.throttle}).throttle;
 }
 
 /** A workflow as the API returns it: its entry throttle in the same shape it is set in */

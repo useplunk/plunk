@@ -17,15 +17,19 @@ description: Every variable a self-hosted Plunk reads, with its default
 
 ## URLs & Domains
 
-Set your subdomains here. The application automatically derives all internal and client-side URLs from these at container startup — you don't need to set `*_URI` or `NEXT_PUBLIC_*` variables manually.
+Set your subdomains here. The application automatically derives all internal and client-side URLs from these at container startup — you only need to set the `*_URI` variables when an address differs from its domain.
 
 | Variable           | Required | Description                                                                                                          | Example               |
 | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------- | --------------------- |
 | `API_DOMAIN`       | Yes      | Subdomain for the API server.                                                                                        | `api.yourdomain.com`  |
 | `DASHBOARD_DOMAIN` | Yes      | Subdomain for the dashboard app.                                                                                     | `app.yourdomain.com`  |
 | `LANDING_DOMAIN`   | Yes      | Subdomain for the landing page.                                                                                      | `www.yourdomain.com`  |
-| `WIKI_DOMAIN`      | No       | Subdomain for the documentation site. Leave unset if you don't run it.                                               | `docs.yourdomain.com` |
+| `WIKI_DOMAIN`      | No       | Subdomain for the documentation site. Defaults to `docs.localhost`.                                                   | `docs.yourdomain.com` |
 | `USE_HTTPS`        | No       | Set to `true` when running behind a TLS-terminating reverse proxy. Used to construct URLs with the correct protocol. | `false` (default)     |
+| `API_URI`          | No       | Full address of the API. Defaults to `API_DOMAIN` with the protocol above.                                            | `https://api.yourdomain.com` |
+| `DASHBOARD_URI`    | No       | Full address of the dashboard. Defaults to `DASHBOARD_DOMAIN`.                                                        | `https://app.yourdomain.com` |
+| `LANDING_URI`      | No       | Full address of the landing page. Defaults to `LANDING_DOMAIN`.                                                       | `https://www.yourdomain.com` |
+| `WIKI_URI`         | No       | Full address of the documentation site. Defaults to `WIKI_DOMAIN`.                                                    | `https://docs.yourdomain.com` |
 
 ## AWS SES
 
@@ -35,7 +39,7 @@ Set your subdomains here. The application automatically derives all internal and
 | `AWS_SES_ACCESS_KEY_ID`             | Yes      | AWS access key ID with SES send permissions.                                                                                                     | `AKIA...`                                       |
 | `AWS_SES_SECRET_ACCESS_KEY`         | Yes      | AWS secret access key for SES.                                                                                                                   | `wJalr...`                                      |
 | `SES_CONFIGURATION_SET`             | No       | SES configuration set name used for open/click tracking.                                                                                         | `plunk-configuration-set` (default)             |
-| `SES_CONFIGURATION_SET_NO_TRACKING` | No       | A second SES configuration set without tracking. When set, projects can toggle email tracking on/off. If omitted, the tracking toggle is hidden. | `plunk-no-tracking-configuration-set` (default) |
+| `SES_CONFIGURATION_SET_NO_TRACKING` | No       | A second SES configuration set without tracking. When set, projects can toggle email tracking on/off. If omitted, the tracking toggle is hidden. | `plunk-no-tracking` |
 | `MAIL_FROM_SUBDOMAIN`               | No       | Subdomain prefix used when constructing the MAIL FROM hostname for a verified domain (e.g. with default `plunk` and domain `yourdomain.com`, the MAIL FROM is `plunk.yourdomain.com`). Override when the default subdomain is already in use (e.g. by an R2/CDN custom domain), since the MAIL FROM hostname needs MX + TXT records that can't coexist with a CNAME. | `plunk`                                         |
 
 ## Storage (Minio)
@@ -107,11 +111,11 @@ The optional SMTP relay lets you send emails through Plunk via the SMTP protocol
 
 | Variable          | Required | Description                                                                                                                        | Default     |
 | ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `SMTP_DOMAIN`     | No       | SMTP relay domain. Required when using Traefik's `acme.json` with multiple certificates so the correct cert can be selected.       | `localhost` |
+| `SMTP_DOMAIN`     | No       | SMTP relay domain. Required when using Traefik's `acme.json` with multiple certificates so the correct cert can be selected.       | `smtp.localhost` |
 | `SMTP_ENABLED`    | No       | Explicitly enable SMTP features in the UI. Automatically enabled when `SMTP_DOMAIN` is set to a non-localhost value in production. | `false`     |
-| `PORT_SECURE`     | No       | SMTPS port (implicit TLS).                                                                                                         | `465`       |
-| `PORT_SUBMISSION` | No       | SMTP submission port (STARTTLS).                                                                                                   | `587`       |
-| `MAX_RECIPIENTS`  | No       | Maximum number of recipients per email.                                                                                            | `5`         |
+| `PORT_SECURE`     | No       | Host port for SMTPS (implicit TLS), also shown in the dashboard. | `465`       |
+| `PORT_SUBMISSION` | No       | Host port for SMTP submission (STARTTLS), also shown in the dashboard. | `587`       |
+| `MAX_RECIPIENTS`  | No       | Maximum number of recipients per email sent over SMTP. | `5`         |
 
 ## OAuth
 
@@ -165,11 +169,11 @@ Lets users who sign in with email and password protect their account with an aut
 
 Required if you want to enable billing features. All Stripe variables must be set together for billing to activate.
 
-| Variable                   | Required | Description                                         |
+| Variable                   | Required | Description                                         | Default |
 | -------------------------- | -------- | --------------------------------------------------- | ------------------ |
-| `STRIPE_SK`                | No       | Stripe secret key.                                  |
-| `STRIPE_WEBHOOK_SECRET`    | No       | Stripe webhook signing secret for verifying events. |
-| `STRIPE_PRICE_EMAIL_USAGE` | No       | Stripe price ID for metered pay-per-email usage.    |
+| `STRIPE_SK`                | No       | Stripe secret key.                                  | — |
+| `STRIPE_WEBHOOK_SECRET`    | No       | Stripe webhook signing secret for verifying events. | — |
+| `STRIPE_PRICE_EMAIL_USAGE` | No       | Stripe price ID for metered pay-per-email usage.    | — |
 | `STRIPE_METER_EVENT_NAME`  | No       | Stripe meter event name.                            | `emails` (default) |
 
 Checkout collects nothing upfront. Right after it completes, Plunk places a single charge of 2.00 (in the customer's billing currency) to confirm the card accepts off-session, merchant-initiated payments. This charge is created directly rather than from a price ID, so there's no variable for it. It's credited back to the customer's Stripe balance once verification succeeds. The same check runs whenever the customer changes their default card, which requires the `customer.updated` and `customer.subscription.updated` events on your Stripe webhook endpoint. See [Billing](/billing) for the customer-facing description.
@@ -219,7 +223,7 @@ Plunk bundles a self-hosted [ntfy](https://ntfy.sh) server for internal system n
 
 | Variable                      | Required | Description                                                                                                                                                | Default |
 | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `AUTO_PROJECT_DISABLE`        | No       | When `true`, projects are automatically suspended when bounce or complaint rate thresholds are exceeded. Set to `false` to manage project status manually. | `true`  |
+| `AUTO_PROJECT_DISABLE`        | No       | When `true`, projects are automatically suspended when bounce or complaint rate thresholds are exceeded. Docker Compose turns this off, so you manage project status manually; set it to `true` to opt in. | `false` |
 | `EMAIL_RATE_LIMIT_PER_SECOND` | No       | Override the email sending rate limit. If not set, Plunk automatically fetches the quota from your AWS SES account.                                        | —       |
 | `EMAIL_WORKER_CONCURRENCY`    | No       | Number of emails the worker processes in parallel. When unset, derived from the effective rate limit so a higher SES quota scales throughput automatically. | —       |
 | `EMAIL_WORKER_MAX_CONCURRENCY`| No       | Upper bound applied to the auto-derived worker concurrency. Raise this only after sizing the Prisma connection pool accordingly.                            | `50`    |
@@ -230,7 +234,7 @@ Variables for unusual deployments. The defaults work for the standard Docker Com
 
 | Variable     | Required | Description                                                                                                              | Default |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `NGINX_PORT` | No       | Host port the bundled Nginx reverse proxy binds to. Override when port 80/443 is already in use on the host (e.g. running behind another reverse proxy that forwards to a different port). | `80`    |
+| `NGINX_PORT` | No       | Port the bundled Nginx listens on inside the container. Point your reverse proxy at it. | `80`    |
 | `REQUEST_LOGGING` | No | Set to `false` to stop writing every API request to the database request log. | `true` |
 
 ## Phishing Detection

@@ -2,11 +2,12 @@
  * Imports contacts from an uploaded CSV, validating each row.
  */
 
-import type {ContactImportJobData, ContactImportResult} from '@plunk/types';
+import type {ContactImportResult} from '@plunk/types';
 import type {Job} from 'bullmq';
 import {parse} from 'csv-parse/sync';
 import signale from 'signale';
 
+import type {ContactImportJobData} from './jobData.js';
 import {prisma} from '../database/prisma.js';
 import {ContactService} from '../services/ContactService.js';
 import {NtfyService} from '../services/NtfyService.js';

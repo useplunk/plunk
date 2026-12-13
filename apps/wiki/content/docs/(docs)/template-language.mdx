@@ -24,7 +24,6 @@ These are always available regardless of contact data:
 | `{{id}}`             | The contact's unique identifier        |
 | `{{email}}`          | The contact's email address            |
 | `{{locale}}`         | The contact's preferred locale         |
-| `{{subscribed}}`     | Subscription status                    |
 | `{{unsubscribeUrl}}` | URL to the unsubscribe page            |
 | `{{subscribeUrl}}`   | URL to the subscribe/resubscribe page  |
 | `{{manageUrl}}`      | URL to the preferences management page |
@@ -168,7 +167,7 @@ Templates written before Liquid keep rendering the same output in almost every c
 **Fixes to previously wrong output**
 
 - A quoted fallback no longer leaks its quotes. `{{name ?? 'there'}}` used to render `'there'` — quotes included — and now renders `there`, which is what this guide always described.
-- Falsy values render instead of disappearing. `0`, `false` and `NaN` used to come out as an empty string; `{{count}}` for a contact with `count: 0` now renders `0`, and `{{subscribed}}` renders `false`. Use `{% unless subscribed %}` to branch on it.
+- Falsy values render instead of disappearing. `0`, `false` and `NaN` used to come out as an empty string; `{{count}}` for a contact with `count: 0` now renders `0`, and `{{trialActive}}` renders `false`. Use `{% unless trialActive %}` to branch on it.
 - A fallback containing `??` inside quotes is no longer truncated at the first `??`.
 - Placeholders spanning multiple lines, and array indexes like `{{items.0}}`, now resolve; both used to render as literal text or empty.
 

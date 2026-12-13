@@ -1,5 +1,7 @@
 import type {Attachment, HeaderLines} from 'mailparser';
 
+import {REJECTED, SmtpError} from './errors.js';
+
 // Set by the API itself, or carried in its own fields (Reply-To goes in `reply`)
 const STANDARD_HEADERS = new Set([
   'from',
@@ -38,7 +40,7 @@ export interface ApiAttachment {
  * renames X-Priority, so the sender's own headers would arrive as
  * `[object Object]`. The raw lines keep each name and value as sent.
  *
- * Throws an Error whose message is returned to the SMTP client.
+ * Throws an SmtpError for a header the API would refuse.
  */
 export function extractCustomHeaders(headerLines: HeaderLines): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -58,7 +60,7 @@ export function extractCustomHeaders(headerLines: HeaderLines): Record<string, s
       .trim();
 
     if (!HEADER_NAME_REGEX.test(name)) {
-      throw new Error(`Invalid header name: ${name}`);
+      throw new SmtpError(`Invalid header name: ${name}`, REJECTED);
     }
 
     // A repeated header becomes one comma-separated value under the first spelling
@@ -67,7 +69,7 @@ export function extractCustomHeaders(headerLines: HeaderLines): Record<string, s
       headers[existingName] = `${headers[existingName]}, ${value}`;
     } else {
       if (nameByLowerName.size >= MAX_CUSTOM_HEADERS) {
-        throw new Error(`Too many custom headers (max ${MAX_CUSTOM_HEADERS})`);
+        throw new SmtpError(`Too many custom headers (max ${MAX_CUSTOM_HEADERS})`, REJECTED);
       }
       nameByLowerName.set(key, name);
       headers[name] = value;
@@ -75,7 +77,7 @@ export function extractCustomHeaders(headerLines: HeaderLines): Record<string, s
 
     const finalName = nameByLowerName.get(key)!;
     if (headers[finalName]!.length > MAX_HEADER_VALUE_LENGTH) {
-      throw new Error(`Header value too long for ${finalName} (max ${MAX_HEADER_VALUE_LENGTH} characters)`);
+      throw new SmtpError(`Header value too long for ${finalName} (max ${MAX_HEADER_VALUE_LENGTH} characters)`, REJECTED);
     }
   }
 

@@ -1,8 +1,8 @@
 import type {Contact, Email, Project} from '@plunk/db';
 import {EmailSourceType, EmailStatus, TemplateType, TrackingMode} from '@plunk/db';
-import {toPrismaJson} from '@plunk/types';
 import signale from 'signale';
 
+import {toPrismaJson} from '../database/json.js';
 import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {ConflictError, ErrorCode, HttpException, NotFound} from '../exceptions/index.js';

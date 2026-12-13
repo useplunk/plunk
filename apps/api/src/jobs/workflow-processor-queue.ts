@@ -3,8 +3,8 @@
  * timeouts.
  */
 
-import type {WorkflowStepJobData} from '@plunk/types';
 
+import type {WorkflowStepJobData} from './jobData.js';
 import {WorkflowExecutionService} from '../services/WorkflowExecutionService.js';
 
 import {defineJob} from './job.js';

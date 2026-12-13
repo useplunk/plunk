@@ -38,10 +38,6 @@ export default function Layout({children}: {children: ReactNode}) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        {/* Runtime environment configuration - must load before any app code */}
-        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-        <script src="/__env.js" />
-
         <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
         <link rel="icon" type="image/png" href="/favicon/favicon-32x32.png" sizes="32x32" />
         <link rel="icon" type="image/png" href="/favicon/favicon-16x16.png" sizes="16x16" />

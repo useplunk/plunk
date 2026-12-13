@@ -1,6 +1,6 @@
 import type {Membership} from '@plunk/db';
 import {sendPlatformEmail} from '@plunk/email';
-import type {DisabledProjectInfo, MemberWithEmail, OwnerInfo} from '@plunk/types';
+import type {MemberWithEmail} from '@plunk/types';
 import type {ReactElement} from 'react';
 import signale from 'signale';
 
@@ -8,6 +8,16 @@ import {prisma} from '../database/prisma.js';
 import {redis, REDIS_ONE_MINUTE, wrapRedis} from '../database/redis.js';
 import {HttpException} from '../exceptions/index.js';
 import {Keys} from './keys.js';
+
+export interface DisabledProjectInfo {
+  hasDisabledProject: boolean;
+  disabledProjectNames: string[];
+}
+
+export interface OwnerInfo {
+  userId: string;
+  email: string;
+}
 
 const FIVE_MINUTES_IN_SECONDS = 5 * 60;
 

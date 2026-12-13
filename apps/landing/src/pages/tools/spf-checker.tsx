@@ -18,6 +18,7 @@ import {motion} from 'framer-motion';
 import React, {useState} from 'react';
 import {NextSeo} from 'next-seo';
 import {Button, Input} from '@plunk/ui';
+import {cleanDomain, queryDns} from '../../lib/dns';
 
 interface SpfMechanism {
   qualifier: string;
@@ -217,10 +218,6 @@ const faqs: FAQ[] = [
   },
 ];
 
-interface DnsAnswer {
-  data: string;
-}
-
 interface SpfLookupResult {
   domain: string;
   found: boolean;
@@ -229,27 +226,13 @@ interface SpfLookupResult {
   error?: string;
 }
 
-function cleanTxt(raw: string): string {
-  return raw.replace(/^"|"$/g, '').replace(/"\s*"/g, '');
-}
-
-async function lookupSpf(domain: string): Promise<SpfLookupResult> {
-  const clean = domain
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/\/.*$/, '')
-    .replace(/^www\./, '');
+async function lookupSpf(input: string): Promise<SpfLookupResult> {
+  const domain = cleanDomain(input);
   try {
-    const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(clean)}&type=TXT`, {
-      headers: {Accept: 'application/dns-json'},
-    });
-    if (!res.ok) return {domain: clean, found: false, multiple: false, records: [], error: 'DNS lookup failed'};
-    const data = (await res.json()) as {Answer?: DnsAnswer[]};
-    const records = (data.Answer ?? []).map((a: DnsAnswer) => cleanTxt(a.data)).filter(r => r.startsWith('v=spf1'));
-    return {domain: clean, found: records.length > 0, multiple: records.length > 1, records};
+    const records = (await queryDns(domain, 'TXT')).filter(r => r.startsWith('v=spf1'));
+    return {domain, found: records.length > 0, multiple: records.length > 1, records};
   } catch {
-    return {domain: clean, found: false, multiple: false, records: [], error: 'DNS lookup failed'};
+    return {domain, found: false, multiple: false, records: [], error: 'DNS lookup failed'};
   }
 }
 

@@ -12,3 +12,5 @@ export * from './domain.js';
 export * from './api-key-permissions.js';
 export * from './campaign.js';
 export * from './sending-limits.js';
+export * from './events.js';
+export * from './attachments.js';

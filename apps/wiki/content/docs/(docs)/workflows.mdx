@@ -14,9 +14,8 @@ A workflow has a single **trigger** that decides how contacts enter:
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | `EVENT`      | Any time a matching event is tracked on a contact (custom event via `/v1/track`, system events such as `email.received` or `contact.subscribed`, or segment entry/exit events). |
 | `MANUAL`     | Only when you explicitly start an execution via `POST /workflows/:id/executions`.                      |
-| `SCHEDULE`   | On a recurring schedule defined by `triggerConfig` (e.g. cron expression).                             |
 
-When you create a workflow via the API, the trigger defaults to `EVENT` with the event name you provide. To use `MANUAL` or `SCHEDULE`, change `triggerType` and `triggerConfig` with `PATCH /workflows/:id` after creation.
+When you create a workflow via the API, the trigger defaults to `EVENT` with the event name you provide. To use `MANUAL`, change `triggerType` with `PATCH /workflows/:id` after creation.
 
 A workflow's trigger event name **cannot be changed after the first execution** — pick it carefully. Other trigger configuration (delays, conditions inside steps) remains editable.
 
@@ -58,17 +57,17 @@ A workflow always begins with a single auto-created `TRIGGER` step. You build th
 | Step type         | Purpose                                                                                                | Required config                                                  |
 | ----------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
 | `TRIGGER`         | Auto-created entry point. Holds the trigger configuration.                                             | `eventName` (for `EVENT` trigger)                                |
-| `SEND_EMAIL`      | Sends an email to the contact using a template. Template variables resolve from contact data + execution context. | `templateId`, optional `from` override                  |
+| `SEND_EMAIL`      | Sends an email to the contact using a template. Template variables resolve from contact data + execution context. | `templateId`, optional `recipient`: `{ type: "CUSTOM", customEmail }` sends to a fixed address instead |
 | `DELAY`           | Pauses the execution for a fixed duration before continuing.                                           | `amount`, `unit` (`minutes` / `hours` / `days`)                  |
 | `WAIT_FOR_EVENT`  | Pauses until a specified event is tracked on the contact, with a timeout fallback.                     | `eventName`, `timeout` (seconds; `0` or omitted waits with no limit) |
-| `CONDITION`       | Branches the execution based on contact data or event data. Each `CONDITION` step has two outgoing transitions tagged `yes` / `no`. | A filter expression (same shape as segment filters) |
+| `CONDITION`       | Branches the execution based on contact data or event data. One check gives a `yes` and a `no` branch; several `branches` on one field are tried in order, with `default` when none match. | `field`, `operator`, `value`, or `mode: "multi"`, `field`, `branches`. See [Workflow conditions](/segment-filters#workflow-conditions) |
 | `WEBHOOK`         | Calls an external HTTPS endpoint with contact + execution context as the JSON body. `url`, header values, and `body` support `{{variables}}`. | `url`, optional `method`, `headers`, `body`            |
-| `UPDATE_CONTACT`  | Patches contact data — useful for tagging contacts as they progress (`{ stage: "activated" }`).        | `data` object                                                    |
+| `UPDATE_CONTACT`  | Patches contact data — useful for tagging contacts as they progress (`{ stage: "activated" }`).        | `updates` object, or `subscriptionAction`: `subscribe` / `unsubscribe` |
 | `EXIT`            | Terminates the execution. Optionally records an `exitReason` for analytics.                            | optional `reason`                                                |
 
 ## Transitions
 
-Transitions are the edges of the workflow graph. For most step types a transition is a simple "next" pointer. For `CONDITION` steps, each transition carries a `branch` discriminator (`"yes"` or `"no"`) so the engine knows which path to take when the condition evaluates.
+Transitions are the edges of the workflow graph. For most step types a transition is a simple "next" pointer. For `CONDITION` steps, each transition carries the branch it belongs to as `condition: { "branch": "yes" }` (`"yes"`, `"no"`, a branch's `id` or `"default"`) so the engine knows which path to take when the condition evaluates.
 
 When deleting a step in the middle of a chain, pass `?splice=true` on `DELETE /workflows/:id/steps/:stepId` to automatically reconnect the surrounding transitions; otherwise the deletion leaves the graph disconnected.
 

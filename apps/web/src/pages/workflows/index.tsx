@@ -1,5 +1,6 @@
 import type {Workflow} from '@plunk/db';
 import type {WorkflowSchemas} from '@plunk/shared';
+import type {WorkflowListItem} from '@plunk/types';
 import {Button, DropdownMenuSeparator, EmptyState} from '@plunk/ui';
 import {Clock, Copy, Plus, Power, PowerOff, Trash2, Webhook, Workflow as WorkflowIcon, Zap} from 'lucide-react';
 import {NextSeo} from 'next-seo';
@@ -30,8 +31,6 @@ import {WorkflowStatusBadge} from '../../components/workflows/WorkflowStatusBadg
 import {formatCount} from '../../lib/format';
 import {errorText, network} from '../../lib/network';
 
-type WorkflowRow = Workflow & {_count?: {steps: number; executions: number}};
-
 // The API resolves these to the `enabled` boolean.
 const STATUS_OPTIONS = [
   {value: 'active', label: 'Active'},
@@ -42,7 +41,7 @@ const STATUS_OPTIONS = [
  * What starts the workflow, for every trigger type. Event triggers name the event; the others
  * are rare, but an empty "—" for them would read as a broken workflow.
  */
-function Trigger({workflow}: {workflow: WorkflowRow}) {
+function Trigger({workflow}: {workflow: WorkflowListItem}) {
   const config = workflow.triggerConfig && typeof workflow.triggerConfig === 'object' ? workflow.triggerConfig : {};
   let Icon = Zap;
   let label: string;
@@ -73,7 +72,7 @@ function Count({value}: {value: number}) {
 }
 
 // Only the columns the API can sort by have an accessor.
-const COLUMNS: ListColumn<WorkflowRow>[] = [
+const COLUMNS: ListColumn<WorkflowListItem>[] = [
   {
     id: 'name',
     accessorKey: 'name',
@@ -97,17 +96,17 @@ const COLUMNS: ListColumn<WorkflowRow>[] = [
   },
   {
     id: 'steps',
-    accessorFn: workflow => workflow._count?.steps ?? 0,
+    accessorFn: workflow => workflow._count.steps,
     header: 'Steps',
     sortDescFirst: true,
     meta: {align: 'right'},
-    cell: ({row}) => <Count value={row.original._count?.steps ?? 0} />,
+    cell: ({row}) => <Count value={row.original._count.steps} />,
   },
   {
     id: 'executions',
     header: 'Executions',
     meta: {align: 'right'},
-    cell: ({row}) => <Count value={row.original._count?.executions ?? 0} />,
+    cell: ({row}) => <Count value={row.original._count.executions} />,
   },
   {
     id: 'updatedAt',
@@ -127,7 +126,7 @@ export default function WorkflowsPage() {
 
   // Enable/disable lives in the menu rather than as an inline toggle: switching on a workflow
   // that sends email deserves a deliberate click.
-  const rowActions = (workflow: WorkflowRow) => (
+  const rowActions = (workflow: WorkflowListItem) => (
     <RowMenu label={workflow.name}>
       <RowMenuItem
         icon={workflow.enabled ? PowerOff : Power}
@@ -145,7 +144,7 @@ export default function WorkflowsPage() {
     </RowMenu>
   );
 
-  const list = usePagedList<WorkflowRow>({
+  const list = usePagedList<WorkflowListItem>({
     name: 'workflows',
     endpoint: '/workflows',
     params: {status},
@@ -263,12 +262,12 @@ export default function WorkflowsPage() {
                 </div>
                 <div className="mt-4 flex items-center gap-3 text-sm">
                   <span>
-                    <Count value={workflow._count?.steps ?? 0} />
+                    <Count value={workflow._count.steps} />
                     <span className="text-neutral-400 ml-1 text-xs">steps</span>
                   </span>
                   <span className="h-3 w-px bg-neutral-200" aria-hidden="true" />
                   <span>
-                    <Count value={workflow._count?.executions ?? 0} />
+                    <Count value={workflow._count.executions} />
                     <span className="text-neutral-400 ml-1 text-xs">executions</span>
                   </span>
                 </div>

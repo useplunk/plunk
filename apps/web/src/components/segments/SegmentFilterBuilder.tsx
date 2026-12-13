@@ -1,4 +1,4 @@
-import type {DurationUnit} from '@plunk/shared';
+import {type DurationUnit, isEmailActivity} from '@plunk/shared';
 import {
   Button,
   Input,
@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@plunk/ui';
-import type {FilterCondition, FilterGroup, SegmentFilter, SegmentFilterOperator} from '@plunk/types';
+import type {FilterCondition, FilterGroup, SegmentFilter, ConditionOperator} from '@plunk/shared';
 import {Check, ChevronsUpDown, GripVertical, Plus, Search, Trash2} from 'lucide-react';
 import {useCallback, useMemo, useState} from 'react';
 
@@ -72,6 +72,7 @@ function useAvailableOptions(currentSegmentId?: string) {
 
     eventNames.forEach(name => {
       if (name.startsWith('email.')) {
+        if (!isEmailActivity(name.slice('email.'.length))) return;
         emailOptions.push({
           value: name,
           label: name
@@ -113,7 +114,7 @@ function useAvailableOptions(currentSegmentId?: string) {
 const defaultValue = (type: ConditionFieldType) => ({boolean: true, number: 0})[type as string] ?? '';
 
 /** The filter with another operator, and a value that operator can use. */
-function withOperator(filter: SegmentFilter, operator: SegmentFilterOperator, type: ConditionFieldType): SegmentFilter {
+function withOperator(filter: SegmentFilter, operator: ConditionOperator, type: ConditionFieldType): SegmentFilter {
   const {field, value, unit} = filter;
   if (!operatorNeedsValue(operator)) return {field, operator};
   if (operatorNeedsUnit(operator)) {
@@ -250,7 +251,7 @@ function FilterRow({filter, onChange, onRemove, availableFields}: FilterRowProps
           <Label className="text-xs text-neutral-600">Operator</Label>
           <Select
             value={filter.operator}
-            onValueChange={(operator: SegmentFilterOperator) => onChange(withOperator(filter, operator, fieldType))}
+            onValueChange={(operator: ConditionOperator) => onChange(withOperator(filter, operator, fieldType))}
           >
             <SelectTrigger>
               <SelectValue />

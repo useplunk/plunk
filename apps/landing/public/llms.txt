@@ -12,6 +12,7 @@ For full product documentation, see the docs site: https://docs.useplunk.com/llm
 
 - [Plunk home](https://www.useplunk.com/index.md): Product overview, features, and positioning
 - [Pricing](https://www.useplunk.com/pricing.md): Plans, included volume, and overage pricing
+- [Changelog](https://www.useplunk.com/changelog.md): Features and improvements, newest first
 - [Made by humans](https://www.useplunk.com/made-by-humans): The team and story behind Plunk
 - [EU hosting and GDPR](https://www.useplunk.com/eu): Where data is stored, sub-processors, and the DPA
 - [Open-source email platform](https://www.useplunk.com/open-source-email-platform): License, self-hosting with Docker, and how Plunk compares to other open-source email tools
@@ -20,12 +21,14 @@ For full product documentation, see the docs site: https://docs.useplunk.com/llm
 ## Features
 
 - [Transactional email](https://www.useplunk.com/features/transactional-email): Send email from your app with one API call
+- [Scheduling and throttling](https://www.useplunk.com/features/scheduling-and-throttling): Send later, or at most once a day
 - [Campaigns](https://www.useplunk.com/features/campaigns): Newsletters and product updates to a list, segment, or filter
-- [Email editor](https://www.useplunk.com/features/email-editor.md): Drag-and-drop and code-based template editor
+- [Email editor](https://www.useplunk.com/features/email-editor.md): Visual and HTML template editor
 - [Workflows](https://www.useplunk.com/features/workflows.md): Event- and segment-triggered automation flows
 - [Segments](https://www.useplunk.com/features/segments.md): Dynamic and static contact segments
 - [SMTP](https://www.useplunk.com/features/smtp.md): Send through Plunk over standard SMTP
 - [Inbound email](https://www.useplunk.com/features/inbound-email.md): Receive email at your verified domain and turn it into events
+- [MCP server](https://www.useplunk.com/features/mcp.md): Run your email from Claude, Cursor, or any MCP client
 
 ## Comparisons
 
@@ -69,7 +72,23 @@ For full product documentation, see the docs site: https://docs.useplunk.com/llm
 - [What is SPF](https://www.useplunk.com/guides/what-is-spf)
 - [What is DKIM](https://www.useplunk.com/guides/what-is-dkim)
 - [What is DMARC](https://www.useplunk.com/guides/what-is-dmarc)
+- [Migrate from Resend](https://www.useplunk.com/guides/migrate-from-resend)
+- [Migrate from SendGrid](https://www.useplunk.com/guides/migrate-from-sendgrid)
+- [Migrate from Mailchimp](https://www.useplunk.com/guides/migrate-from-mailchimp)
+- [Migrate from Loops](https://www.useplunk.com/guides/migrate-from-loops)
 - [All guides](https://www.useplunk.com/guides)
+
+## Send email from your framework
+
+- [Send email from Next.js](https://www.useplunk.com/send-email/nextjs)
+- [Send email from Node.js](https://www.useplunk.com/send-email/nodejs)
+- [Send email from Python](https://www.useplunk.com/send-email/python)
+- [Send email from Django](https://www.useplunk.com/send-email/django)
+- [Send email from Laravel](https://www.useplunk.com/send-email/laravel)
+- [Send email from Ruby on Rails](https://www.useplunk.com/send-email/rails)
+- [Send email from Go](https://www.useplunk.com/send-email/go)
+- [Send email from Supabase](https://www.useplunk.com/send-email/supabase)
+- [All frameworks](https://www.useplunk.com/send-email)
 
 ## Tools
 

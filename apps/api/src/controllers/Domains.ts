@@ -4,6 +4,7 @@ import type {NextFunction, Request, Response} from 'express';
 
 import {HttpException, NotAllowed, NotFound} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {sessionUserId} from '../middleware/authContext.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {DomainService} from '../services/DomainService.js';
 import {MembershipService} from '../services/MembershipService.js';
@@ -20,7 +21,7 @@ export class Domains {
   public async getProjectDomains(_req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    const domains = await DomainService.getProjectDomains(auth.projectId!);
+    const domains = await DomainService.getProjectDomains(auth.projectId);
 
     return res.status(200).json(domains);
   }
@@ -34,7 +35,7 @@ export class Domains {
   public async getProjectAuthentication(_req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    const authentication = await DomainService.getAuthentication(auth.projectId!);
+    const authentication = await DomainService.getAuthentication(auth.projectId);
 
     return res.status(200).json(authentication);
   }
@@ -48,11 +49,11 @@ export class Domains {
   public async addDomain(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {domain} = DomainSchemas.create.parse(req.body);
-    const projectId = auth.projectId!;
+    const {projectId} = auth;
 
     // Require admin role for JWT users (API keys bypass — project-scoped by design)
     if (auth.type === 'jwt') {
-      await MembershipService.requireAdminAccess(auth.userId!, projectId);
+      await MembershipService.requireAdminAccess(sessionUserId(res), projectId);
     }
 
     // Block subdomains whose root domain belongs to a disabled project
@@ -137,7 +138,7 @@ export class Domains {
 
     // Require admin role for JWT users (API keys bypass — project-scoped by design)
     if (auth.type === 'jwt') {
-      await MembershipService.requireAdminAccess(auth.userId!, domain.projectId);
+      await MembershipService.requireAdminAccess(sessionUserId(res), domain.projectId);
     }
 
     await DomainService.removeDomain(id);

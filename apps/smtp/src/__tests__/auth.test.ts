@@ -1,13 +1,14 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 
 import {factories} from '../../../../test/helpers';
-import {authenticateSmtpKey, checkSmtpSender, SmtpAuthError} from '../auth.js';
+import {authenticateSmtpKey, checkSmtpSender} from '../auth.js';
+import type {SmtpError} from '../errors.js';
 
-async function refusal(promise: Promise<unknown>): Promise<SmtpAuthError> {
+async function refusal(promise: Promise<unknown>): Promise<SmtpError> {
   try {
     await promise;
   } catch (error) {
-    return error as SmtpAuthError;
+    return error as SmtpError;
   }
   throw new Error('expected a refusal');
 }

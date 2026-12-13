@@ -13,7 +13,7 @@ description: Run Plunk on your own server with Docker Compose
 
 ```bash
 # Required
-JWT_SECRET="$(openssl rand -base64 32)"
+JWT_SECRET="" # generate one with: openssl rand -base64 32
 DB_PASSWORD="your-secure-password"
 
 # Domains (point these to your server)
@@ -51,11 +51,11 @@ If you bring your own database instead of the bundled one, it needs PostgreSQL 1
 | 80    | Nginx (HTTP) — fronts API, dashboard, landing, wiki |
 | 465   | SMTP (implicit TLS)                      |
 | 587   | SMTP (STARTTLS)                          |
-| 8080  | API server (proxied through nginx; not usually exposed externally) |
+| 8080  | ntfy web UI (`NTFY_PORT`)                |
 | 9000  | Minio API                                |
 | 9001  | Minio web console                        |
 
-When deploying behind a reverse proxy or load balancer, expose port 80 (and 465/587 if using SMTP). Postgres, Redis, and Minio are kept internal to the Docker network by default.
+The compose file publishes the SMTP, Minio and ntfy ports on the host. Nginx is not published, because it's meant to sit behind a reverse proxy on the same Docker network: point the proxy at port 80 of the `plunk` container, or add `"80:80"` to its `ports` to serve it directly. Postgres and Redis stay inside the Docker network.
 
 ## Health check
 
@@ -67,17 +67,6 @@ curl https://api.yourdomain.com/health
 ```
 
 Use this for liveness/readiness probes. It returns `200` when the API process is up and able to serve requests.
-
-## Running Individual Services
-
-Set `SERVICE` environment variable:
-
-```bash
-SERVICE=api    # API only
-SERVICE=worker # Worker only
-SERVICE=web    # Dashboard only
-SERVICE=all    # Everything (default)
-```
 
 ## SMTP TLS Certificates
 

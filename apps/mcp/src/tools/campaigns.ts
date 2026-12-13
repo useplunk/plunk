@@ -311,11 +311,11 @@ export function registerCampaignTools(ctx: ToolContext, client: PlunkClient): vo
         '**NOT for:** Deleting a campaign, or for a campaign that has already finished — only',
         'SCHEDULED and SENDING campaigns can be cancelled, anything else returns a 400.',
         '',
-        '**Returns:** The campaign with `status: CANCELLED`.',
+        '**Returns:** What happened, and the campaign. If no email had gone out it returns to `DRAFT` and can be',
+        'edited and sent again. Otherwise it stays `CANCELLED`.',
         '',
-        '**Cancelling is one-way.** A cancelled campaign cannot be un-cancelled or resumed; it has to',
-        'be duplicated and sent again. For a campaign already SENDING, email that has gone out stays',
-        'out — cancelling only stops the remainder.',
+        '**Once email has gone out, cancelling is one-way.** That email stays out, only the remainder is',
+        'stopped, and the campaign cannot be resumed; it has to be duplicated and sent again.',
         '',
         '**Key trigger phrases:** "cancel the campaign", "stop the send", "call it off", "unschedule it"',
       ].join('\n'),
@@ -330,14 +330,12 @@ export function registerCampaignTools(ctx: ToolContext, client: PlunkClient): vo
     },
     async ({id}) =>
       runTool(async () => {
-        const result = unwrap(
-          await client.request<Campaign | {success: boolean; data: Campaign}>({
-            method: 'POST',
-            path: `/campaigns/${encodeURIComponent(id)}/cancel`,
-          }),
-        );
+        const {data, message} = await client.request<{data: Campaign; message: string}>({
+          method: 'POST',
+          path: `/campaigns/${encodeURIComponent(id)}/cancel`,
+        });
 
-        return jsonResult('Campaign cancelled. It cannot be resumed.', result);
+        return jsonResult(`${message}.`, data);
       }),
   );
 

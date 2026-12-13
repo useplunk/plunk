@@ -4,13 +4,8 @@ import signale from 'signale';
 import {getDomain} from 'tldts';
 import {DomainUnverifiedEmail, DomainVerifiedEmail} from '@plunk/email';
 import {normalizeDomain} from '@plunk/shared';
-import type {
-  ApiKeyDomainRestriction,
-  DmarcPolicy,
-  DomainAuthenticationResponse,
-  DomainCheckStatus,
-  DomainDmarc,
-} from '@plunk/types';
+import type {DomainVerificationStatus, DmarcPolicy, DomainAuthenticationResponse, DomainCheckStatus, DomainDmarc} from '@plunk/types';
+import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {redis, TEN_MINUTES_IN_SECONDS, wrapRedis} from '../database/redis.js';
@@ -167,7 +162,7 @@ export class DomainService {
   }
 
   /** Check one domain with SES now (the dashboard's "check" button) and store the result. */
-  public static async checkVerification(domainId: string) {
+  public static async checkVerification(domainId: string): Promise<DomainVerificationStatus> {
     const domain = await prisma.domain.findUnique({where: {id: domainId}});
 
     if (!domain) {

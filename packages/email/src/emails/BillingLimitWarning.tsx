@@ -27,7 +27,6 @@ export function BillingLimitWarningEmail({
   landingUrl = 'https://www.useplunk.com',
 }: BillingLimitWarningEmailProps) {
   const percentageRounded = Math.round(percentage);
-  const remaining = limit - usage;
 
   return (
     <EmailLayout>

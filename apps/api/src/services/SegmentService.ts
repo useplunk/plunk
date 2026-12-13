@@ -1,20 +1,25 @@
-import {type Contact, Prisma, type Segment} from '@plunk/db';
-import type {FilterCondition, FilterGroup, PaginatedResponse, SegmentFilter, SegmentType} from '@plunk/types';
-import {fromPrismaJson, fromPrismaJsonOptional, toPrismaJson} from '@plunk/types';
+import {type Contact, type Email, Prisma, type Segment} from '@plunk/db';
+import type {PaginatedResponse} from '@plunk/types';
+import type {FilterCondition, FilterGroup, SegmentFilter} from '@plunk/shared';
 import {
   conditionFilters,
   dayRange,
   DURATION_OPERATORS,
   DURATION_UNITS,
-  type DurationUnit,
   durationToMs,
+  type DurationUnit,
+  type EmailActivity,
+  isEmailActivity,
   MEMBERSHIP_OPERATORS,
   ORDERING_OPERATORS,
   SEGMENT_OPERATORS,
+  type SegmentSchemas,
   VALUELESS_OPERATORS,
 } from '@plunk/shared';
 import signale from 'signale';
+import type {z} from 'zod';
 
+import {fromPrismaJson, fromPrismaJsonOptional, toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
 
@@ -22,7 +27,7 @@ import {ContactService} from './ContactService.js';
 import {EventService} from './EventService.js';
 import {NtfyService} from './NtfyService.js';
 
-export type {FilterCondition, FilterGroup, SegmentFilter} from '@plunk/types';
+export type {FilterCondition, FilterGroup, SegmentFilter} from '@plunk/shared';
 
 /**
  * Convert segment name to a URL-safe slug for event names
@@ -117,13 +122,7 @@ export class SegmentService {
 
   public static async create(
     projectId: string,
-    data: {
-      name: string;
-      description?: string;
-      type?: SegmentType;
-      condition?: FilterCondition;
-      trackMembership?: boolean;
-    },
+    data: z.infer<typeof SegmentSchemas.create>,
   ): Promise<Segment> {
     const segmentType = data.type ?? 'DYNAMIC';
     let memberCount = 0;
@@ -165,12 +164,7 @@ export class SegmentService {
   public static async update(
     projectId: string,
     segmentId: string,
-    data: {
-      name?: string;
-      description?: string;
-      condition?: FilterCondition;
-      trackMembership?: boolean;
-    },
+    data: z.infer<typeof SegmentSchemas.update>,
   ): Promise<Segment> {
     const existing = await this.get(projectId, segmentId);
 
@@ -994,8 +988,7 @@ export class SegmentService {
     value: unknown,
     unit?: DurationUnit,
   ): Prisma.ContactWhereInput {
-    // Map activity names to Email model fields (accept both verb and past-tense forms)
-    const fieldMap: Record<string, string> = {
+    const fieldMap: Record<EmailActivity, keyof Email> = {
       open: 'openedAt',
       opened: 'openedAt',
       click: 'clickedAt',
@@ -1009,10 +1002,11 @@ export class SegmentService {
       delivered: 'deliveredAt',
     };
 
-    const field = fieldMap[activity];
-    if (!field) {
+    if (!isEmailActivity(activity)) {
       throw new HttpException(400, `Unsupported email activity: ${activity}`);
     }
+
+    const field = fieldMap[activity];
 
     return this.buildOccurrenceCondition(
       'emails',

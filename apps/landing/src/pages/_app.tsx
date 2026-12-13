@@ -4,8 +4,6 @@ import Head from 'next/head';
 import {AppProps} from 'next/app';
 import {useRouter} from 'next/router';
 import {toast, Toaster} from 'sonner';
-import {SWRConfig} from 'swr';
-import {network} from '../lib/network';
 import {hasMarkdownVariant} from '../content/markdown-slugs';
 import {DefaultSeo} from 'next-seo';
 import Script from 'next/script';
@@ -64,12 +62,7 @@ function App({Component, pageProps}: AppProps) {
 
 export default function WithProviders(props: AppProps) {
   return (
-    <SWRConfig
-      value={{
-        fetcher: (url: string) => network.fetch('GET', url),
-        revalidateOnFocus: true,
-      }}
-    >
+    <>
       <DefaultSeo
         defaultTitle={'Plunk | The Open-Source Email Platform'}
         title={'Plunk | The Open-Source Email Platform'}
@@ -100,6 +93,6 @@ export default function WithProviders(props: AppProps) {
       />
 
       <App {...props} />
-    </SWRConfig>
+    </>
   );
 }
