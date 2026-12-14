@@ -95,6 +95,22 @@ const INDEXES: BackgroundIndex[] = [
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "emails_campaignId_unsubscribedAt_idx" ON "emails"("campaignId", "unsubscribedAt" DESC, "id" DESC) WHERE "unsubscribedAt" IS NOT NULL`,
   },
   {
+    // Campaign open and click drill-downs (CampaignService.listRecipients, type=opened and
+    // type=clicked), built like the unsubscribe index above: partial, carrying the sort, so
+    // each page is a short ordered walk. Larger than that one, since opens are common, but
+    // each holds only engaged campaign rows. The predicates must match the list query's
+    // `"openedAt" IS NOT NULL` / `"clickedAt" IS NOT NULL`, or the planner will not use them.
+    // `"campaignId" IS NOT NULL` keeps transactional opens out -- on a project that mostly
+    // sends transactional mail those are nearly every opened row -- and costs the planner
+    // nothing: the query's `"campaignId" = $1` is strict, so it implies the column is set.
+    name: 'emails_campaignId_openedAt_idx',
+    sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "emails_campaignId_openedAt_idx" ON "emails"("campaignId", "openedAt" DESC, "id" DESC) WHERE "openedAt" IS NOT NULL AND "campaignId" IS NOT NULL`,
+  },
+  {
+    name: 'emails_campaignId_clickedAt_idx',
+    sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "emails_campaignId_clickedAt_idx" ON "emails"("campaignId", "clickedAt" DESC, "id" DESC) WHERE "clickedAt" IS NOT NULL AND "campaignId" IS NOT NULL`,
+  },
+  {
     // Scheduled transactional emails (`delivery.at`): the scheduled-email sweep's "what is
     // overdue?" query and the dashboard's upcoming list. Partial, so it only ever holds the
     // emails still waiting for their time, a tiny slice of the table. The predicate must

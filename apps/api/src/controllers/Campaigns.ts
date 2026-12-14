@@ -13,6 +13,17 @@ import {parseListSort} from '../utils/listSort.js';
 import {assertValidTemplateSyntax} from '../utils/templateValidation.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
+const RECIPIENT_TYPES: readonly CampaignRecipientType[] = [
+  'all',
+  'delivered',
+  'bounced',
+  'complained',
+  'unsubscribed',
+  'opened',
+  'clicked',
+  'unopened',
+];
+
 @Controller('campaigns')
 export class Campaigns {
   /**
@@ -342,8 +353,8 @@ export class Campaigns {
   }
 
   /**
-   * List the recipients a campaign lost to a bounce, a spam complaint or an opt-out.
-   * GET /campaigns/:id/recipients?type=bounced|complained|unsubscribed&cursor=&limit=
+   * List the recipients behind one of a campaign's figures.
+   * GET /campaigns/:id/recipients?type=all|delivered|bounced|complained|unsubscribed|opened|clicked|unopened&cursor=&limit=
    *
    * Cursor-paginated rather than offset-paginated: a campaign can carry tens of
    * thousands of bounces, and OFFSET would make each page cost more than the last.
@@ -357,8 +368,8 @@ export class Campaigns {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    const type: CampaignRecipientType =
-      req.query.type === 'complained' || req.query.type === 'unsubscribed' ? req.query.type : 'bounced';
+    // Anything unrecognised reads as `bounced`, the list this endpoint started with.
+    const type: CampaignRecipientType = RECIPIENT_TYPES.find(t => t === req.query.type) ?? 'bounced';
     // Capped at 100 for the same reason every other list here is: one page is what a
     // reader can look at, and an uncapped limit turns a cheap range scan into a way to
     // pull a campaign's whole bounce list in one request.
