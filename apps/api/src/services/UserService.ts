@@ -40,6 +40,46 @@ export class UserService {
     return email.trim().toLowerCase();
   }
 
+  /**
+   * The inbox an address delivers to. Gmail ignores dots and anything after a + in the local part,
+   * and googlemail.com is the same service, so all spellings of one Gmail inbox map to one value.
+   * Google Workspace addresses on a custom domain do treat dots as significant, so only gmail.com
+   * and googlemail.com are folded. gmailInboxTaken applies the same rule in SQL.
+   */
+  public static canonicalEmail(email: string): string {
+    const normalized = this.normalizeEmail(email);
+    const at = normalized.lastIndexOf('@');
+    const domain = normalized.slice(at + 1);
+
+    if (at === -1 || (domain !== 'gmail.com' && domain !== 'googlemail.com')) {
+      return normalized;
+    }
+
+    const local = normalized.slice(0, at).split('+')[0]!.replaceAll('.', '');
+    return `${local}@gmail.com`;
+  }
+
+  /**
+   * Whether another spelling of this Gmail inbox already has an account, so one inbox cannot open
+   * many accounts that each pass email verification. Scans the Gmail rows only; signups are rare
+   * enough that this needs no index.
+   */
+  private static async gmailInboxTaken(email: string): Promise<boolean> {
+    const canonical = this.canonicalEmail(email);
+
+    if (!canonical.endsWith('@gmail.com')) {
+      return false;
+    }
+
+    const rows = await prisma.$queryRaw<{id: string}[]>`
+      SELECT "id" FROM "users"
+       WHERE (lower("email") LIKE '%@gmail.com' OR lower("email") LIKE '%@googlemail.com')
+         AND replace(split_part(split_part(lower("email"), '@', 1), '+', 1), '.', '') || '@gmail.com' = ${canonical}
+       LIMIT 1`;
+
+    return rows.length > 0;
+  }
+
   public static async id(id: string): Promise<AccountUser | null> {
     return wrapRedis(Keys.User.id(id), () => prisma.user.findUnique({where: {id}, omit: {password: true}}));
   }
@@ -102,7 +142,7 @@ export class UserService {
       throw new HttpException(403, 'New user signups are currently disabled');
     }
 
-    if (await this.email(account.email)) {
+    if ((await this.email(account.email)) || (await this.gmailInboxTaken(account.email))) {
       throw new ConflictError('That email is already associated with another user');
     }
 
