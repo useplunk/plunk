@@ -89,6 +89,37 @@ describe('Auth', () => {
     expect(signedIn(await login(email.toUpperCase(), 'password-123'))).toBe(true);
   });
 
+  it('refuses another spelling of a Gmail inbox that already has an account', async () => {
+    const inbox = `auth${randomUUID().replaceAll('-', '')}`;
+    const first = await request(app)
+      .post('/auth/signup')
+      .send({email: `${inbox}@gmail.com`, password: 'password-123'});
+    expect(first.status).toBe(200);
+
+    for (const variant of [
+      `${inbox.slice(0, 3)}.${inbox.slice(3)}@gmail.com`,
+      `${inbox}+spam@gmail.com`,
+      `${inbox.toUpperCase()}@googlemail.com`,
+    ]) {
+      const again = await request(app).post('/auth/signup').send({email: variant, password: 'password-123'});
+      expect(again.status).toBe(409);
+      expect(again.body).toEqual({message: 'That email is already associated with another user'});
+    }
+  });
+
+  it('keeps dots significant outside gmail.com, as Google Workspace domains do', async () => {
+    const domain = `${randomUUID()}.example.com`;
+    const first = await request(app)
+      .post('/auth/signup')
+      .send({email: `john.doe@${domain}`, password: 'password-123'});
+    const second = await request(app)
+      .post('/auth/signup')
+      .send({email: `johndoe@${domain}`, password: 'password-123'});
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+  });
+
   it('counts a burst of attempts exactly, so none slip past the limit', async () => {
     const key = `test:attempts:${randomUUID()}`;
 
