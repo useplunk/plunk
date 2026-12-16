@@ -11,6 +11,7 @@ const HALTS_PLANNED_WORK: Record<ProjectDisabledReason, boolean> = {
   PAYMENT_FAILED: false,
   EMAIL_REPUTATION: true,
   PHISHING_DETECTED: true,
+  COLD_OUTREACH: true,
   MANUAL: true,
 };
 

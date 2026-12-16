@@ -843,6 +843,7 @@ enum ProjectDisabledReason {
   PAYMENT_FAILED // Subscription renewal payment failed
   EMAIL_REPUTATION // Bounce or complaint rate thresholds exceeded
   PHISHING_DETECTED // Phishing content detected by LLM scan
+  COLD_OUTREACH // Cold email detected by LLM scan (Terms 4.1)
   CARD_VERIFICATION_FAILED // Card hard-declined the off-session verification charge
   CARD_VERIFICATION_REQUIRED // Verification needs the customer (SCA, soft decline); paused until they update the card
   MANUAL // Disabled by support/admin (e.g. directly in DB)

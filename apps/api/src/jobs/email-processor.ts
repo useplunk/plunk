@@ -281,8 +281,8 @@ async function prepare(email: LoadedEmail): Promise<PreparedMessage> {
     html,
   });
 
-  if (phishingCheck.shouldDisable) {
-    await SecurityService.disableProjectForPhishing(email.projectId, phishingCheck.finding);
+  if (phishingCheck.shouldDisable && phishingCheck.category !== 'legitimate') {
+    await SecurityService.disableProjectForPhishing(email.projectId, phishingCheck.category, phishingCheck.finding);
     return {raw: '', recipient: '', subject: formatted.subject, blocked: true};
   }
 

@@ -9,7 +9,12 @@ import {ThrottleService} from './ThrottleService.js';
 import {WorkflowService} from './WorkflowService.js';
 
 /** Reasons that mark a project's sender as abusive. Its card is refused on other projects. */
-export const ABUSE_REASONS: ProjectDisabledReason[] = ['EMAIL_REPUTATION', 'PHISHING_DETECTED', 'MANUAL'];
+export const ABUSE_REASONS: ProjectDisabledReason[] = [
+  'EMAIL_REPUTATION',
+  'PHISHING_DETECTED',
+  'COLD_OUTREACH',
+  'MANUAL',
+];
 
 /** Reasons the card verification flow sets, and the only ones it may lift. */
 export const CARD_VERIFICATION_REASONS: ProjectDisabledReason[] = [
@@ -28,6 +33,7 @@ const STRENGTH: Record<ProjectDisabledReason, number> = {
   PAYMENT_FAILED: 2,
   EMAIL_REPUTATION: 3,
   PHISHING_DETECTED: 3,
+  COLD_OUTREACH: 3,
   MANUAL: 3,
 };
 

@@ -33,6 +33,11 @@ const REASONS: Partial<Record<NonNullable<Project['disabledReason']>, DisabledPr
     action: 'View details',
     settingsTab: 'security',
   },
+  COLD_OUTREACH: {
+    body: 'A recent email looked like cold email, which our terms don’t allow. Contact support to review it and re-enable sending.',
+    action: 'View details',
+    settingsTab: 'security',
+  },
 };
 
 const UNKNOWN: DisabledProject = {

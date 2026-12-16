@@ -917,17 +917,22 @@ export class SecurityService {
   /**
    * @param finding the model's verdict, for the internal alert only; the customer is not told how detection works
    */
-  public static async disableProjectForPhishing(projectId: string, finding: string): Promise<void> {
+  public static async disableProjectForPhishing(
+    projectId: string,
+    category: Exclude<ContentCategory, 'legitimate'>,
+    finding: string,
+  ): Promise<void> {
     try {
-      if ((await ProjectStatusService.pause(projectId, 'PHISHING_DETECTED')) !== 'paused') {
+      const reason = category === 'cold_outreach' ? 'COLD_OUTREACH' : 'PHISHING_DETECTED';
+      if ((await ProjectStatusService.pause(projectId, reason)) !== 'paused') {
         return;
       }
 
       const project = await prisma.project.findUniqueOrThrow({where: {id: projectId}, select: {name: true}});
 
-      signale.error(`[PHISHING] Project ${projectId} (${project.name}) has been automatically disabled due to phishing detection`);
+      signale.error(`[PHISHING] Project ${projectId} (${project.name}) has been automatically disabled for ${category}`);
 
-      await NtfyService.notifyProjectDisabledForSecurity(project.name, projectId, [`phishing detected (${finding})`]);
+      await NtfyService.notifyProjectDisabledForSecurity(project.name, projectId, [`content check (${finding})`]);
 
       // Names the rule and offers a human review (Terms 5.3, DSA Art. 17), without saying how detection works
       await MembershipService.emailMembers(
@@ -936,7 +941,7 @@ export class SecurityService {
         React.createElement(ProjectDisabledEmail, {
           projectName: project.name,
           projectId,
-          reason: 'policy',
+          reason: category,
           dashboardUrl: DASHBOARD_URI,
           landingUrl: LANDING_URI,
         }),

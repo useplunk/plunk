@@ -1,8 +1,10 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {MembershipService} from '../MembershipService';
 import {NtfyService} from '../NtfyService';
 import {SecurityService} from '../SecurityService';
 import {contentFingerprint, parsePhishingVerdict} from '../../utils/phishingModel';
 import {redis} from '../../database/redis';
+import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 vi.mock('../../app/constants.js', async () => {
   const actual = await vi.importActual('../../app/constants.js');
@@ -213,5 +215,31 @@ describe('SecurityService.checkEmailContent', () => {
     const result = await check();
 
     expect(result).toEqual({category: 'legitimate', confidence: 0, shouldDisable: false, finding: ''});
+  });
+});
+
+describe('disableProjectForPhishing', () => {
+  const prisma = getPrismaClient();
+
+  it('tells a cold emailer the project sent cold email, not phishing', async () => {
+    const {project} = await factories.createUserWithProject();
+    const email = vi.spyOn(MembershipService, 'emailMembers').mockResolvedValue(undefined);
+
+    await SecurityService.disableProjectForPhishing(project.id, 'cold_outreach', 'cold_outreach, 99%');
+
+    const stored = await prisma.project.findUniqueOrThrow({where: {id: project.id}});
+    expect(stored.disabledReason).toBe('COLD_OUTREACH');
+    const element = email.mock.calls[0]![2] as {props: {reason: string}};
+    expect(element.props.reason).toBe('cold_outreach');
+  });
+
+  it('keeps the phishing reason for phishing', async () => {
+    const {project} = await factories.createUserWithProject();
+    vi.spyOn(MembershipService, 'emailMembers').mockResolvedValue(undefined);
+
+    await SecurityService.disableProjectForPhishing(project.id, 'phishing', 'phishing, 99%');
+
+    const stored = await prisma.project.findUniqueOrThrow({where: {id: project.id}});
+    expect(stored.disabledReason).toBe('PHISHING_DETECTED');
   });
 });
