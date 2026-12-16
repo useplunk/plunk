@@ -194,6 +194,13 @@ Plunk's webhook step has a few characteristics worth knowing when you build the 
 
   The secret travels with every request from that step. Rotate it like any other shared secret. Prefer this over IP allowlisting — egress IPs can change.
 
+## Testing webhooks
+
+Because Plunk requires a publicly reachable URL and won't deliver to `localhost`, use a public test endpoint or local tunnel while developing:
+
+- **Inspect payloads without a server:** Create a free test URL with [Hookdeck Inspect](https://inspect.hookdeck.com/) (no sign-up required) or [Webhook.site](https://webhook.site/) to verify headers and payload structure.
+- **Forward to localhost:** Use [Hookdeck CLI](https://hookdeck.com/cli) (`hookdeck listen 3000 plunk --path /webhooks/plunk` and paste the printed `Requests to` URL into the Webhook step) or a tunnel like `cloudflared` to route events to your local handler.
+
 ## Adding conditions and delays
 
 Since webhooks are part of the workflow system, you can combine them with other step types for more advanced setups:
