@@ -67,6 +67,9 @@ const server = new (class extends Server {
   public constructor() {
     super();
 
+    // Requests arrive through the bundled nginx, which forwards the client address
+    this.app.set('trust proxy', 'loopback');
+
     // Specify that we need raw json for the webhook
     this.app.use('/webhooks/incoming/stripe', raw({type: 'application/json'}));
 
