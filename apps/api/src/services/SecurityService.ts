@@ -1,48 +1,60 @@
-import crypto from 'crypto';
 
-import {EmailStatus} from '@plunk/db';
-import {ProjectDisabledEmail, sendPlatformEmail} from '@plunk/email';
+import type {ProjectSecurityMetrics, SecurityLevel, SecurityRateData, SecurityStatus} from '@plunk/types';
+import {EmailSourceType, EmailStatus} from '@plunk/db';
+import {ProjectDisabledEmail} from '@plunk/email';
+import {SENDING_LIMITS} from '@plunk/shared';
 import React from 'react';
 import signale from 'signale';
 
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
-import {extractVisibleEmailText, truncateForAnalysis} from '../utils/emailContent.js';
+import {
+  askPhishingModel,
+  confirmationEffort,
+  type ContentCategory,
+  contentFingerprint,
+  isInstitutionalDomain,
+  senderDomainOf,
+} from '../utils/phishingModel.js';
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
-import {QueueService} from './QueueService.js';
-import {getAwsAccountId} from './SESService.js';
+import {ProjectStatusService} from './ProjectStatusService.js';
 import {
   AUTO_PROJECT_DISABLE,
   DASHBOARD_URI,
   LANDING_URI,
   OPENROUTER_API_KEY,
   OPENROUTER_MODEL,
+  OPENROUTER_REASONING_EFFORT,
   PHISHING_CONFIDENCE_THRESHOLD,
   PHISHING_CUMULATIVE_THRESHOLD,
   PHISHING_CUMULATIVE_WINDOW_MS,
   PHISHING_DETECTION_ENABLED,
   PHISHING_DETECTION_SAMPLE_RATE,
+  PHISHING_NEW_PROJECT_SAMPLE_RATE,
 } from '../app/constants.js';
 
 /**
  * Security thresholds for bounce and complaint rates
  * These limits protect AWS SES reputation and prevent account suspension
  */
+/** Content checks a new project gets per hour for content it has not sent before (see shouldCheckContent) */
+const CONTENT_CHECK_FIRST_SIGHTING_BUDGET = 30;
+
 const SECURITY_THRESHOLDS = {
   // Minimum emails required before enforcing rate-based limits (prevents false positives)
-  MIN_EMAILS_FOR_ENFORCEMENT: 100,
+  MIN_EMAILS_FOR_ENFORCEMENT: SENDING_LIMITS.minEmails,
 
   // Bounce rate thresholds (hard bounces only)
-  BOUNCE_7DAY_WARNING: 5,
-  BOUNCE_7DAY_CRITICAL: 10,
+  BOUNCE_7DAY_WARNING: SENDING_LIMITS.bounceRate.warning,
+  BOUNCE_7DAY_CRITICAL: SENDING_LIMITS.bounceRate.critical,
   BOUNCE_ALLTIME_WARNING: 4,
   BOUNCE_ALLTIME_CRITICAL: 8,
 
   // Complaint rate thresholds (spam reports)
-  COMPLAINT_7DAY_WARNING: 0.075,
-  COMPLAINT_7DAY_CRITICAL: 0.15,
+  COMPLAINT_7DAY_WARNING: SENDING_LIMITS.complaintRate.warning,
+  COMPLAINT_7DAY_CRITICAL: SENDING_LIMITS.complaintRate.critical,
   COMPLAINT_ALLTIME_WARNING: 0.03,
   COMPLAINT_ALLTIME_CRITICAL: 0.12,
 
@@ -53,7 +65,7 @@ const SECURITY_THRESHOLDS = {
   MIN_COMPLAINTS_FOR_CRITICAL: 5,
   MIN_COMPLAINTS_FOR_WARNING: 3,
 
-  // === Absolute count ceilings (new projects only) ===
+  // Absolute count ceilings, new projects only.
   // These trigger regardless of rate — catches new accounts blasting emails
   // before their bounce rate has caught up. Established projects rely on
   // rate-based checks only, since high absolute counts at high volume
@@ -71,37 +83,14 @@ const SECURITY_THRESHOLDS = {
   NEW_PROJECT_COMPLAINT_7DAY_CEILING_CRITICAL: 20,
 } as const;
 
-/**
- * Redis-based tracking for phishing detections per project
- * Tracks timestamp and confidence of recent phishing detections
- * Uses sorted sets for efficient time-based filtering
- */
-/**
- * Characters of visible email text sent to the LLM. Applies to text that has already
- * been stripped of markup, so nearly every real email fits; longer ones keep both their
- * start and their end (see truncateForAnalysis).
- */
-const PHISHING_BODY_MAX_LENGTH = 4000;
-
-interface PhishingDetection {
-  timestamp: number;
-  confidence: number;
-  subject: string;
-}
-
-/**
- * Track a phishing detection for cumulative analysis using Redis
- */
-async function trackPhishingDetection(projectId: string, confidence: number, subject: string): Promise<void> {
+async function trackPhishingDetection(projectId: string, fingerprint: string): Promise<void> {
   const now = Date.now();
   const key = `phishing:detections:${projectId}`;
 
-  // Store detection as sorted set member (score = timestamp)
-  // Value is JSON with confidence and subject
-  const detection: PhishingDetection = {timestamp: now, confidence, subject};
-  await redis.zadd(key, now, JSON.stringify(detection));
+  // The content fingerprint is the member, so a flagged template that is sampled again
+  // (a campaign, a recurring alert) refreshes its timestamp instead of counting as new evidence.
+  await redis.zadd(key, now, fingerprint);
 
-  // Remove detections outside the time window
   const cutoff = now - PHISHING_CUMULATIVE_WINDOW_MS;
   await redis.zremrangebyscore(key, '-inf', cutoff);
 
@@ -109,15 +98,11 @@ async function trackPhishingDetection(projectId: string, confidence: number, sub
   await redis.expire(key, Math.ceil(PHISHING_CUMULATIVE_WINDOW_MS / 1000));
 }
 
-/**
- * Get count of recent phishing detections for a project from Redis
- */
 async function getRecentPhishingCount(projectId: string): Promise<number> {
   const now = Date.now();
   const cutoff = now - PHISHING_CUMULATIVE_WINDOW_MS;
   const key = `phishing:detections:${projectId}`;
 
-  // Count detections within the time window
   const count = await redis.zcount(key, cutoff, '+inf');
   return count;
 }
@@ -128,14 +113,6 @@ async function getRecentPhishingCount(projectId: string): Promise<number> {
 async function clearPhishingHistory(projectId: string): Promise<void> {
   const key = `phishing:detections:${projectId}`;
   await redis.del(key);
-}
-
-interface RateData {
-  total: number;
-  bounces: number;
-  complaints: number;
-  bounceRate: number;
-  complaintRate: number;
 }
 
 /**
@@ -149,131 +126,18 @@ interface CounterTotals {
   complaints: number;
 }
 
-interface SecurityStatus {
-  projectId: string;
-  isHealthy: boolean;
-  shouldDisable: boolean;
-  twentyFourHour: RateData;
-  sevenDay: RateData;
-  allTime: RateData;
-  isNewProject: boolean;
-  violations: string[];
-  warnings: string[];
-  // Which metrics have at least one critical violation. Internal: enforcement uses it to
-  // act only on the metric the triggering event moved; never sent to the dashboard.
+/** The status as computed and cached. `criticalByMetric` stays in here: see getProjectSecurityMetrics. */
+interface ComputedSecurityStatus extends SecurityStatus {
+  // Which metrics have at least one critical violation: enforcement acts only on the metric the
+  // triggering event moved.
   criticalByMetric: Record<SecurityMetric, boolean>;
-}
-
-const SNS_CERT_HOST_RE = /^sns\.[a-z0-9-]+\.amazonaws\.(com|cn)$/;
-const snsSigningCertCache = new Map<string, string>();
-
-async function fetchSigningCert(certUrl: string): Promise<string> {
-  const cached = snsSigningCertCache.get(certUrl);
-  if (cached) return cached;
-
-  const response = await fetch(certUrl);
-  if (!response.ok) throw new Error(`Failed to fetch SNS signing cert: ${response.statusText}`);
-
-  const pem = await response.text();
-  snsSigningCertCache.set(certUrl, pem);
-  return pem;
-}
-
-function buildSnsStringToSign(message: Record<string, string>): string {
-  const fields =
-    message['Type'] === 'Notification'
-      ? ['Message', 'MessageId', 'Subject', 'Timestamp', 'TopicArn', 'Type']
-      : ['Message', 'MessageId', 'SubscribeURL', 'Timestamp', 'Token', 'TopicArn', 'Type'];
-
-  return fields
-    .filter(key => message[key] !== undefined)
-    .map(key => `${key}\n${message[key]}\n`)
-    .join('');
-}
-
-/**
- * The account id in an SNS topic ARN (`arn:aws:sns:<region>:<account>:<topic>`), or
- * undefined when the value is not an SNS topic ARN.
- */
-export function snsTopicAccountId(topicArn: unknown): string | undefined {
-  if (typeof topicArn !== 'string') return undefined;
-
-  const [prefix, , service, , account, topic] = topicArn.split(':');
-  if (prefix !== 'arn' || service !== 'sns' || !account || !topic) return undefined;
-
-  return account;
 }
 
 export class SecurityService {
   private static readonly CACHE_TTL = 300; // 5 minutes
 
-  /**
-   * Whether a verified SNS message comes from a topic in the AWS account Plunk sends
-   * from. A valid signature only proves AWS delivered the message: anyone can create
-   * a topic in their own account, subscribe this webhook to it and publish SES-shaped
-   * events. `TopicArn` is part of the signed payload, so its account can be trusted.
-   *
-   * Returns 'unknown' when the account lookup fails, so the caller can ask SNS to
-   * retry instead of accepting or permanently dropping the message.
-   */
-  public static async snsTopicOrigin(topicArn: unknown): Promise<'own' | 'foreign' | 'unknown'> {
-    const topicAccount = snsTopicAccountId(topicArn);
-    if (!topicAccount) return 'foreign';
-
+  public static async getSecurityStatus(projectId: string): Promise<ComputedSecurityStatus> {
     try {
-      return topicAccount === (await getAwsAccountId()) ? 'own' : 'foreign';
-    } catch (error) {
-      signale.error('[SNS] Could not look up the AWS account to check the topic against:', error);
-      return 'unknown';
-    }
-  }
-
-  /**
-   * Verify an AWS SNS message signature. Returns false if the cert URL is
-   * untrusted, or the signature doesn't match.
-   */
-  public static async verifySnsSignature(body: Record<string, string>): Promise<boolean> {
-    try {
-      const certUrl = body['SigningCertURL'];
-      const signature = body['Signature'];
-
-      if (!certUrl || !signature) {
-        signale.warn('[SNS] Missing SigningCertURL or Signature');
-        return false;
-      }
-
-      let parsedUrl: URL;
-      try {
-        parsedUrl = new URL(certUrl);
-      } catch {
-        signale.warn('[SNS] Unparseable SigningCertURL');
-        return false;
-      }
-
-      if (parsedUrl.protocol !== 'https:' || !SNS_CERT_HOST_RE.test(parsedUrl.hostname)) {
-        signale.warn(`[SNS] Untrusted SigningCertURL host: ${parsedUrl.hostname}`);
-        return false;
-      }
-
-      const pem = await fetchSigningCert(certUrl);
-      const stringToSign = buildSnsStringToSign(body);
-      const algorithm = body['SignatureVersion'] === '2' ? 'RSA-SHA256' : 'RSA-SHA1';
-
-      const verifier = crypto.createVerify(algorithm);
-      verifier.update(stringToSign, 'utf8');
-      return verifier.verify(pem, signature, 'base64');
-    } catch (err) {
-      signale.error('[SNS] Signature verification error:', err);
-      return false;
-    }
-  }
-
-  /**
-   * Get security status for a project (with caching)
-   */
-  public static async getSecurityStatus(projectId: string): Promise<SecurityStatus> {
-    try {
-      // Try to get from cache first
       const cacheKey = Keys.Security.rates(projectId);
       const cached = await redis.get(cacheKey);
 
@@ -281,10 +145,8 @@ export class SecurityService {
         return JSON.parse(cached);
       }
 
-      // Calculate fresh data
       const status = await this.calculateSecurityStatus(projectId);
 
-      // Cache the result
       await redis.setex(cacheKey, this.CACHE_TTL, JSON.stringify(status));
 
       return status;
@@ -332,18 +194,15 @@ export class SecurityService {
    * over total sent, so a bounce cannot raise it (and every send only lowers it); the same
    * holds the other way round. A critical violation of the other metric was therefore
    * already there when its own last event arrived, and was judged then. Acting on it again
-   * here is what re-disabled projects on their next bounce after a manual re-enable.
+   * here would re-disable a project on its next bounce after a manual re-enable.
    */
   public static async checkAndEnforceSecurityLimits(projectId: string, trigger: SecurityMetric): Promise<void> {
     try {
-      // Invalidate cache to get fresh data
       await this.invalidateCache(projectId);
 
-      // Get current security status
       const status = await this.getSecurityStatus(projectId);
       const shouldDisable = status.criticalByMetric[trigger];
 
-      // If project should be disabled, disable it (only if auto-disable is enabled)
       if (shouldDisable && AUTO_PROJECT_DISABLE) {
         await this.disableProject(projectId, status);
       } else if (shouldDisable && !AUTO_PROJECT_DISABLE) {
@@ -373,7 +232,6 @@ export class SecurityService {
             );
           }
 
-          // Send notification about critical security violations
           await NtfyService.notifySecurityWarning(project.name, projectId, status.violations);
         }
       } else if (status.shouldDisable) {
@@ -383,17 +241,14 @@ export class SecurityService {
           status.violations,
         );
       } else if (status.warnings.length > 0) {
-        // Log warnings for monitoring
         signale.warn(`[SECURITY] Project ${projectId} has security warnings:`, status.warnings);
 
-        // Get project name for notification
         const project = await prisma.project.findUnique({
           where: {id: projectId},
           select: {name: true},
         });
 
         if (project) {
-          // Send notification about security warning
           await NtfyService.notifySecurityWarning(project.name, projectId, status.warnings);
         }
       }
@@ -417,42 +272,10 @@ export class SecurityService {
   }
 
   /**
-   * Check if a user is a member of any disabled project
-   * Users with disabled projects cannot create new projects
-   */
-  public static async userHasDisabledProject(userId: string): Promise<{
-    hasDisabledProject: boolean;
-    disabledProjectNames: string[];
-  }> {
-    return MembershipService.userHasDisabledProject(userId);
-  }
-
-  /**
-   * Check if a specific project is disabled
-   */
-  public static async isProjectDisabled(projectId: string): Promise<boolean> {
-    const project = await prisma.project.findUnique({
-      where: {id: projectId},
-      select: {disabled: true},
-    });
-
-    return project?.disabled ?? false;
-  }
-
-  /**
    * Get a project's security metrics (for dashboard display)
    * Does NOT expose internal thresholds — only computed health levels
    */
-  public static async getProjectSecurityMetrics(projectId: string): Promise<{
-    status: Omit<SecurityStatus, 'criticalByMetric'>;
-    levels: {
-      bounce7Day: 'healthy' | 'warning' | 'critical';
-      bounceAllTime: 'healthy' | 'warning' | 'critical';
-      complaint7Day: 'healthy' | 'warning' | 'critical';
-      complaintAllTime: 'healthy' | 'warning' | 'critical';
-    };
-    isDisabled: boolean;
-  }> {
+  public static async getProjectSecurityMetrics(projectId: string): Promise<ProjectSecurityMetrics> {
     const [status, project] = await Promise.all([
       this.getSecurityStatus(projectId),
       prisma.project.findUnique({
@@ -466,7 +289,7 @@ export class SecurityService {
     // - Remove 24-hour data and new project flag (reveals enforcement windows)
     // - Drop the internal per-metric enforcement flags
     const {criticalByMetric: _criticalByMetric, ...publicStatus} = status;
-    const sanitizedStatus: Omit<SecurityStatus, 'criticalByMetric'> = {
+    const sanitizedStatus: SecurityStatus = {
       ...publicStatus,
       twentyFourHour: {total: 0, bounces: 0, complaints: 0, bounceRate: 0, complaintRate: 0},
       isNewProject: false,
@@ -516,7 +339,7 @@ export class SecurityService {
    * Count a sent email towards the project's deletion-proof counters.
    *
    * Never throws: the message is already with SES, and failing here would retry the job
-   * and send it again. A lost increment only means the rows decide, as they did before.
+   * and send it again. A lost increment only means the row counts decide.
    */
   public static async recordSent(projectId: string): Promise<void> {
     try {
@@ -613,7 +436,7 @@ export class SecurityService {
    * per window: rows written before the counters existed only show up on the row side, and
    * deleted rows only on the counter side.
    */
-  private static withCounterFloor(rows: RateData, counters: CounterTotals): RateData {
+  private static withCounterFloor(rows: SecurityRateData, counters: CounterTotals): SecurityRateData {
     const total = Math.max(rows.total, counters.sent);
     const bounces = Math.max(rows.bounces, counters.bounces);
     const complaints = Math.max(rows.complaints, counters.complaints);
@@ -627,10 +450,7 @@ export class SecurityService {
     };
   }
 
-  /**
-   * Calculate bounce and complaint rates for a project
-   */
-  private static async calculateRates(projectId: string, startDate?: Date): Promise<RateData> {
+  private static async calculateRates(projectId: string, startDate?: Date): Promise<SecurityRateData> {
     const where = {
       projectId,
       // Mail to the SES mailbox simulator is excluded from both sides of every rate: it
@@ -645,6 +465,9 @@ export class SecurityService {
       // Nothing else changes for these emails -- the webhook fires, the activity feed
       // shows the bounce, the contact is still suppressed.
       simulated: false,
+      // Received (INBOUND) emails are stored in the same table but were not sent by the project:
+      // they never bounce or draw complaints, so counting them would dilute both rates.
+      sourceType: {not: EmailSourceType.INBOUND},
       // A scheduled email has not been sent and a cancelled one never will be. Counting them
       // would let a sender dilute a real bounce rate by scheduling mail it then cancels.
       status: {notIn: [EmailStatus.SCHEDULED, EmailStatus.CANCELLED]},
@@ -655,7 +478,6 @@ export class SecurityService {
       }),
     };
 
-    // Get counts in parallel for performance
     const [total, bounces, complaints] = await Promise.all([
       prisma.email.count({where}),
       prisma.email.count({
@@ -685,23 +507,30 @@ export class SecurityService {
   }
 
   /**
+   * Whether the project is younger than NEW_PROJECT_AGE_DAYS. Abusers sign up and send
+   * straight away, so new projects get the strict rules; an unknown project counts as established.
+   */
+  private static isNewProject(createdAt: Date | null, now = new Date()): boolean {
+    if (!createdAt) {
+      return false;
+    }
+    return (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24) < SECURITY_THRESHOLDS.NEW_PROJECT_AGE_DAYS;
+  }
+
+  /**
    * Calculate security status without caching
    */
-  private static async calculateSecurityStatus(projectId: string): Promise<SecurityStatus> {
+  private static async calculateSecurityStatus(projectId: string): Promise<ComputedSecurityStatus> {
     const now = new Date();
     const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-    // Get project age to determine if stricter new-project thresholds apply
     const project = await prisma.project.findUnique({
       where: {id: projectId},
       select: {createdAt: true},
     });
+    const isNewProject = this.isNewProject(project?.createdAt ?? null, now);
 
-    const projectAgeDays = project ? (now.getTime() - project.createdAt.getTime()) / (1000 * 60 * 60 * 24) : Infinity;
-    const isNewProject = projectAgeDays < SECURITY_THRESHOLDS.NEW_PROJECT_AGE_DAYS;
-
-    // Get 24-hour, 7-day and all-time rates in parallel
     const [rows24h, rows7d, rowsAllTime, counters] = await Promise.all([
       this.calculateRates(projectId, oneDayAgo),
       this.calculateRates(projectId, sevenDaysAgo),
@@ -709,9 +538,7 @@ export class SecurityService {
       this.readCounters(projectId),
     ]);
 
-    // The rows undercount whenever emails were deleted after sending, which is how a
-    // sender could clear their own history and keep blasting. The counters are a floor
-    // that deletion cannot lower. The 7-day counters are a lower bound for all time too.
+    // Row counts drop when emails are deleted; the counters are a floor under them.
     const twentyFourHour = this.withCounterFloor(rows24h, counters.last24h);
     const sevenDay = this.withCounterFloor(rows7d, counters.last7d);
     const allTime = this.withCounterFloor(rowsAllTime, counters.last7d);
@@ -720,12 +547,8 @@ export class SecurityService {
     const warnings: string[] = [];
     const criticalByMetric: Record<SecurityMetric, boolean> = {bounce: false, complaint: false};
 
-    // === Absolute count ceiling checks (new projects only, rate-independent) ===
-    // Catches new accounts blasting emails before their bounce rate catches up.
-    // Established projects skip these — high absolute counts at high volume
-    // (e.g. 100 bounces out of 10K) don't indicate abuse; rate checks handle them.
+    // Absolute count ceilings: new projects only, regardless of rate (see SECURITY_THRESHOLDS)
     if (isNewProject) {
-      // 24-hour bounce ceilings
       if (twentyFourHour.bounces >= SECURITY_THRESHOLDS.NEW_PROJECT_BOUNCE_24H_CEILING_CRITICAL) {
         violations.push(
           `24-hour bounce count (new project) (${twentyFourHour.bounces} bounces) exceeds critical ceiling (${SECURITY_THRESHOLDS.NEW_PROJECT_BOUNCE_24H_CEILING_CRITICAL})`,
@@ -737,7 +560,6 @@ export class SecurityService {
         );
       }
 
-      // 7-day bounce ceilings
       if (sevenDay.bounces >= SECURITY_THRESHOLDS.NEW_PROJECT_BOUNCE_7DAY_CEILING_CRITICAL) {
         violations.push(
           `7-day bounce count (new project) (${sevenDay.bounces} bounces) exceeds critical ceiling (${SECURITY_THRESHOLDS.NEW_PROJECT_BOUNCE_7DAY_CEILING_CRITICAL})`,
@@ -749,7 +571,6 @@ export class SecurityService {
         );
       }
 
-      // 24-hour complaint ceilings
       if (twentyFourHour.complaints >= SECURITY_THRESHOLDS.NEW_PROJECT_COMPLAINT_24H_CEILING_CRITICAL) {
         violations.push(
           `24-hour complaint count (new project) (${twentyFourHour.complaints} complaints) exceeds critical ceiling (${SECURITY_THRESHOLDS.NEW_PROJECT_COMPLAINT_24H_CEILING_CRITICAL})`,
@@ -761,7 +582,6 @@ export class SecurityService {
         );
       }
 
-      // 7-day complaint ceilings
       if (sevenDay.complaints >= SECURITY_THRESHOLDS.NEW_PROJECT_COMPLAINT_7DAY_CEILING_CRITICAL) {
         violations.push(
           `7-day complaint count (new project) (${sevenDay.complaints} complaints) exceeds critical ceiling (${SECURITY_THRESHOLDS.NEW_PROJECT_COMPLAINT_7DAY_CEILING_CRITICAL})`,
@@ -774,12 +594,10 @@ export class SecurityService {
       }
     }
 
-    // === Rate-based checks (existing logic) ===
-    // Only enforce if minimum emails threshold is met
+    // Rate-based checks, enforced only past a minimum volume
     const hasMinimumVolumeAllTime = allTime.total >= SECURITY_THRESHOLDS.MIN_EMAILS_FOR_ENFORCEMENT;
     const hasMinimumVolume7Day = sevenDay.total >= SECURITY_THRESHOLDS.MIN_EMAILS_FOR_ENFORCEMENT;
 
-    // Check 7-day bounce rate (only if 7-day volume is sufficient)
     if (hasMinimumVolume7Day) {
       if (
         sevenDay.bounceRate >= SECURITY_THRESHOLDS.BOUNCE_7DAY_CRITICAL &&
@@ -799,7 +617,6 @@ export class SecurityService {
       }
     }
 
-    // Check 7-day complaint rate (only if 7-day volume is sufficient)
     if (hasMinimumVolume7Day) {
       if (
         sevenDay.complaintRate >= SECURITY_THRESHOLDS.COMPLAINT_7DAY_CRITICAL &&
@@ -819,7 +636,6 @@ export class SecurityService {
       }
     }
 
-    // Check all-time rates (only if all-time volume is sufficient)
     if (hasMinimumVolumeAllTime) {
       if (
         allTime.bounceRate >= SECURITY_THRESHOLDS.BOUNCE_ALLTIME_CRITICAL &&
@@ -870,38 +686,14 @@ export class SecurityService {
     };
   }
 
-  /**
-   * Disable a project due to security violations
-   */
-  private static async disableProject(projectId: string, status: SecurityStatus): Promise<void> {
+  private static async disableProject(projectId: string, status: ComputedSecurityStatus): Promise<void> {
     try {
-      // Check if already disabled to avoid duplicate logs
-      const project = await prisma.project.findUnique({
-        where: {id: projectId},
-        select: {id: true, disabled: true, name: true},
-      });
-
-      if (!project) {
-        signale.error(`[SECURITY] Project ${projectId} not found`);
+      if ((await ProjectStatusService.pause(projectId, 'EMAIL_REPUTATION')) !== 'paused') {
         return;
       }
 
-      if (project.disabled) {
-        // Already disabled, just log the current violations
-        signale.warn(
-          `[SECURITY] Project ${projectId} (${project.name}) already disabled. Current violations:`,
-          status.violations,
-        );
-        return;
-      }
+      const project = await prisma.project.findUniqueOrThrow({where: {id: projectId}, select: {name: true}});
 
-      // Disable the project
-      await prisma.project.update({
-        where: {id: projectId},
-        data: {disabled: true, disabledReason: 'EMAIL_REPUTATION'},
-      });
-
-      // Log critical security event
       signale.error(
         `[SECURITY] Project ${projectId} (${project.name}) has been automatically disabled due to security violations:`,
         status.violations,
@@ -909,93 +701,97 @@ export class SecurityService {
       signale.info(
         `[SECURITY] 7-day stats: ${status.sevenDay.bounces} bounces, ${status.sevenDay.complaints} complaints out of ${status.sevenDay.total} emails`,
       );
-      signale.info(
-        `[SECURITY] All-time stats: ${status.allTime.bounces} bounces, ${status.allTime.complaints} complaints out of ${status.allTime.total} emails`,
-      );
 
-      // Cancel all pending jobs for this project
-      try {
-        await QueueService.cancelAllProjectJobs(projectId);
-        signale.info(`[SECURITY] Cancelled all pending jobs for project ${projectId}`);
-      } catch (error) {
-        signale.error(`[SECURITY] Failed to cancel pending jobs for project ${projectId}:`, error);
-      }
-
-      // Send urgent notification about project suspension
       await NtfyService.notifyProjectDisabledForSecurity(project.name, projectId, status.violations);
 
-      // Send email notification to project members
-      try {
-        const members = await MembershipService.getMembers(projectId);
-        const emails = members.map(m => m.email);
-        if (emails.length > 0) {
-          const metrics = (Object.keys(status.criticalByMetric) as SecurityMetric[]).filter(
-            m => status.criticalByMetric[m],
-          );
-          // Bounce/complaint rates are visible in the dashboard, so the email names them.
-          // Thresholds and the new-project 24h window stay internal.
-          const template = React.createElement(ProjectDisabledEmail, {
-            projectName: project.name,
-            projectId,
-            reason: 'reputation',
-            metrics: metrics.length > 0 ? metrics : ['bounce', 'complaint'],
-            sevenDay: status.sevenDay,
-            allTime: status.allTime,
-            dashboardUrl: DASHBOARD_URI,
-            landingUrl: LANDING_URI,
-          });
-          await Promise.all(
-            emails.map(email => sendPlatformEmail(email, 'Project Disabled', template)),
-          );
-        }
-      } catch (emailError) {
-        signale.error(`[SECURITY] Failed to send project disabled email:`, emailError);
-      }
+      const metrics = (Object.keys(status.criticalByMetric) as SecurityMetric[]).filter(
+        m => status.criticalByMetric[m],
+      );
+      // Bounce/complaint rates are visible in the dashboard, so the email names them.
+      // Thresholds and the new-project 24h window stay internal.
+      await MembershipService.emailMembers(
+        projectId,
+        'Project Disabled',
+        React.createElement(ProjectDisabledEmail, {
+          projectName: project.name,
+          projectId,
+          reason: 'reputation',
+          metrics: metrics.length > 0 ? metrics : ['bounce', 'complaint'],
+          sevenDay: status.sevenDay,
+          allTime: status.allTime,
+          dashboardUrl: DASHBOARD_URI,
+          landingUrl: LANDING_URI,
+        }),
+      );
     } catch (error) {
       signale.error(`[SECURITY] Failed to disable project ${projectId}:`, error);
     }
   }
 
   /**
-   * Check email content for phishing or dangerous content using LLM
-   * Uses sampling to reduce costs - only checks a percentage of emails
-   * @returns { isPhishing: boolean, confidence: number, shouldDisable: boolean }
+   * Decides whether this email is checked by the model. New projects, where nearly all abuse
+   * comes from, get the first email of every new kind of content checked before it goes out,
+   * so a project that sends test emails and then switches to spam is checked at the switch.
+   * Everything else is sampled, far more often for new projects than for established ones.
    */
-  public static async checkPhishingContent(
+  private static async shouldCheckContent(
     projectId: string,
-    projectName: string,
-    fromEmail: string,
-    subject: string,
-    body: string,
-  ): Promise<{isPhishing: boolean; confidence: number; shouldDisable: boolean}> {
-    // Default safe response
-    const safeResponse = {isPhishing: false, confidence: 0, shouldDisable: false};
+    isNew: boolean,
+    fingerprint: string,
+  ): Promise<'first' | 'sampled' | null> {
+    if (isNew) {
+      const seenKey = `content-check:seen:${projectId}:${fingerprint}`;
+      if (!(await redis.exists(seenKey))) {
+        // Caps first-sighting checks per project and hour, so personalised subjects or an abuser
+        // rotating content cannot run up the model bill; past the cap, sampling still applies
+        const budgetKey = `content-check:first-budget:${projectId}:${Math.floor(Date.now() / 3_600_000)}`;
+        const used = await redis.incr(budgetKey);
+        if (used === 1) {
+          await redis.expire(budgetKey, 3600);
+        }
+        const ttlSeconds = SECURITY_THRESHOLDS.NEW_PROJECT_AGE_DAYS * 24 * 60 * 60;
+        if (used <= CONTENT_CHECK_FIRST_SIGHTING_BUDGET && (await redis.set(seenKey, '1', 'EX', ttlSeconds, 'NX'))) {
+          return 'first';
+        }
+      }
+    }
+
+    const sampleRate = isNew ? PHISHING_NEW_PROJECT_SAMPLE_RATE : PHISHING_DETECTION_SAMPLE_RATE;
+    return Math.random() < sampleRate ? 'sampled' : null;
+  }
+
+  /**
+   * Check an email for phishing and cold outreach with an LLM, before it is sent.
+   * Never throws: a failed check lets the email through rather than blocking legitimate mail.
+   */
+  public static async checkEmailContent(email: {
+    project: {id: string; name: string; createdAt: Date};
+    fromEmail: string;
+    recipientEmail: string;
+    /** The subject as stored, before personalisation: identifies the kind of email */
+    templateSubject: string;
+    subject: string;
+    html: string;
+  }): Promise<{category: ContentCategory; confidence: number; shouldDisable: boolean; finding: string}> {
+    const safeResponse = {category: 'legitimate' as const, confidence: 0, shouldDisable: false, finding: ''};
+    const {project, fromEmail, recipientEmail, subject, html} = email;
+    const projectId = project.id;
 
     try {
-      // Check if phishing detection is enabled
       if (!PHISHING_DETECTION_ENABLED) {
         return safeResponse;
       }
 
-      // Sample-based checking - only check a percentage of emails
-      if (Math.random() > PHISHING_DETECTION_SAMPLE_RATE) {
+      const isNew = this.isNewProject(project.createdAt);
+      const fingerprint = contentFingerprint(email.templateSubject, html);
+      const checkReason = await this.shouldCheckContent(projectId, isNew, fingerprint);
+      if (!checkReason) {
         return safeResponse;
       }
 
-      signale.info(`[PHISHING] Checking email for project ${projectId} (sampled)`);
+      signale.info(`[PHISHING] Checking email for project ${projectId} (${checkReason})`);
 
-      // Reduce the HTML to what the recipient actually reads. Layout, CSS and hidden
-      // elements say nothing about phishing, and leaving them in let the editor's
-      // stylesheet (or deliberate padding) push the real message out of the window.
-      const {text: visibleText, hiddenTextLength} = extractVisibleEmailText(body);
-      const analysedBody = truncateForAnalysis(visibleText, PHISHING_BODY_MAX_LENGTH);
-
-      // Extract URLs from the original HTML body for domain analysis
-      const urlMatches = body.match(/https?:\/\/[^\s"'<>]+/g) ?? [];
-      const uniqueUrls = [...new Set(urlMatches.map(u => u.replace(/[.,;)]+$/, '')))].slice(0, 20);
-
-      // Extract sender domain for context
-      const senderDomain = (fromEmail.split('@')[1] ?? fromEmail).toLowerCase();
+      const senderDomain = senderDomainOf(fromEmail);
 
       // Check whether this domain is verified by the project. A verified
       // domain means the sender proved DNS/DKIM control — strong evidence of
@@ -1006,246 +802,150 @@ export class SecurityService {
       });
       const isDomainVerified = verifiedDomain !== null;
 
-      // Institutional TLDs that imply a vetted, real-world entity behind the
-      // domain (government, military, accredited education). When combined
-      // with DKIM verification these effectively cannot be phishing senders.
-      const institutionalTldPattern =
-        /\.(gov|mil|edu)(\.[a-z]{2,})?$|\.gc\.ca$|\.gouv\.fr$|\.gov\.uk$|\.ac\.[a-z]{2,}$/i;
-      const isInstitutionalDomain = institutionalTldPattern.test(senderDomain);
-
       // Skip the LLM check entirely when the sender is a verified institutional
       // domain (e.g. a .gov customer). These TLDs are gated by registries that
       // verify the real-world entity, and DKIM verification proves the project
       // controls the domain — together they make phishing effectively
       // impossible from this sender. Avoids paying for an LLM call that
       // sometimes false-positives on official government communications.
-      if (isDomainVerified && isInstitutionalDomain) {
+      if (isDomainVerified && isInstitutionalDomain(senderDomain)) {
         signale.info(
           `[PHISHING] Skipping check for project ${projectId} — verified institutional domain (${senderDomain})`,
         );
         return safeResponse;
       }
 
-      // Call OpenRouter API
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://useplunk.com',
-          'X-Title': 'Plunk Email Platform',
-        },
-        body: JSON.stringify({
-          model: OPENROUTER_MODEL,
-          messages: [
-            {
-              role: 'system',
-              content: `You are a security expert analyzing emails for phishing, scams, and dangerous content. Analyze the email subject and body and respond with a JSON object in this exact format:
-{
-  "is_phishing": true/false,
-  "confidence": 0-100,
-  "reason": "brief explanation"
-}
-
-Criteria for phishing/dangerous content:
-- Credential theft attempts (fake login pages, password requests)
-- Financial scams (fake invoices, lottery scams, advance-fee fraud)
-- Unsolicited refunds, prizes, or money owed to the recipient that must be claimed or confirmed by replying, calling, or providing details. These need no links: the reply is the hook, and it is followed up with requests for bank or personal details
-- Malicious links or attachments references
-- Impersonation of banks, government, or well-known companies
-- Urgent threats or fear-based manipulation
-- Suspicious cryptocurrency or investment schemes
-- Requests for sensitive personal information
-- Large amounts of hidden text (reported separately), a known technique for evading content filters
-
-IMPORTANT - Use sender and project context when evaluating:
-- The sender project name and domain are provided, along with whether the domain has been verified (DKIM/DNS) by this project.
-- A VERIFIED sender domain only proves the sender controls that domain. It does NOT prove who the sender is: anyone can register and verify a lookalike domain (e.g. "mybank-secure.com", "paypal-support.net"). Verification never outweighs scam content.
-- The project name is chosen freely by the sender, and the unsubscribe footer is added by the sending platform to every email. Neither is evidence of legitimacy, and a project name that matches a lookalike domain is not either.
-- A domain that resembles a known company, insurer, bank, government agency or service (brand name plus extra words, hyphens, country codes or typos) without being its official domain IS impersonation, even when verified.
-- If the verified sender domain is an institutional domain (e.g. .gov, .gov.uk, .gouv.fr, .gc.ca, .mil, .edu, .ac.*), treat the email as legitimate institutional communication. Government, military, and accredited education domains cannot be obtained by phishers — do NOT flag these as impersonation of government/banks/etc. just because the content mentions official topics, taxes, benefits, court notices, etc.
-- Impersonation rules only apply when the sender domain does NOT match the brand being referenced. A verified bank domain sending a banking email is not impersonating itself.
-- Links to the sender's own domain(s) are expected and NOT suspicious.
-- URLs that match or are clearly related to the project name or sender domain add credibility.
-- Only flag a URL as suspicious if it is unrelated to or impersonates a different known brand.
-- Lack of recognizable brand does NOT make an email phishing — many legitimate businesses are not famous.
-
-Be strict but fair. Marketing emails and legitimate transactional emails are NOT phishing.
-Only flag content that is CLEARLY attempting to deceive or harm recipients.
-Set confidence to 100 only if you are absolutely certain it's phishing.`,
-            },
-            {
-              role: 'user',
-              content: `Sender project name: ${projectName}
-Sender domain: ${senderDomain}
-Sender domain verified (DKIM/DNS confirmed by project): ${isDomainVerified ? 'yes' : 'no'}
-Sender domain is an institutional TLD (gov/mil/edu/ac/etc.): ${isInstitutionalDomain ? 'yes' : 'no'}
-${uniqueUrls.length > 0 ? `URLs found in email: ${uniqueUrls.join(', ')}` : ''}
-${hiddenTextLength > 0 ? `Hidden text removed (invisible to the recipient): ${hiddenTextLength} characters` : ''}
-
-Subject: ${subject}
-
-Body (visible text only, layout and styling removed):
-${analysedBody || '(no visible text)'}`,
-            },
-          ],
-          temperature: 0.1,
-          max_tokens: 200,
-          response_format: {type: 'json_object'},
-        }),
-      });
-
-      if (!response.ok) {
-        signale.error(`[PHISHING] OpenRouter API error: ${response.status} ${response.statusText}`);
-        return safeResponse;
-      }
-
-      const data = (await response.json()) as {
-        choices?: Array<{message?: {content?: string}}>;
-      };
-
-      const content = data.choices?.[0]?.message?.content;
-      if (!content) {
-        signale.error('[PHISHING] No content in OpenRouter response');
-        return safeResponse;
-      }
-
-      // Parse the JSON response (response_format ensures clean JSON)
-      const result = JSON.parse(content) as {
-        is_phishing: boolean;
-        confidence: number;
-        reason: string;
-      };
-
-      const isPhishing = result.is_phishing === true;
-      const confidence = Math.min(100, Math.max(0, result.confidence || 0));
-
-      if (isPhishing) {
+      const projectAgeDays = Math.floor((Date.now() - project.createdAt.getTime()) / (1000 * 60 * 60 * 24));
+      const {verdict, finishReason} = await askPhishingModel(
+        {projectName: project.name, projectAgeDays, fromEmail, isDomainVerified, recipientEmail, subject, html},
+        {apiKey: OPENROUTER_API_KEY, model: OPENROUTER_MODEL, reasoningEffort: OPENROUTER_REASONING_EFFORT},
+      );
+      if (!verdict) {
+        // Usually a reply cut off by max_tokens or a model ignoring the JSON format. Logged as a
+        // warning because the email goes out unchecked, which a model change can make routine.
         signale.warn(
-          `[PHISHING] Detected phishing content for project ${projectId} - Confidence: ${confidence}% - Reason: ${result.reason}`,
+          `[PHISHING] No usable verdict from ${OPENROUTER_MODEL} for project ${projectId} (finish_reason: ${finishReason ?? 'none'}), email not checked`,
         );
-
-        // Track this detection for cumulative analysis
-        await trackPhishingDetection(projectId, confidence, subject);
-
-        // Get count of recent detections
-        const recentCount = await getRecentPhishingCount(projectId);
-        signale.info(
-          `[PHISHING] Project ${projectId} has ${recentCount} phishing detection(s) in the last ${PHISHING_CUMULATIVE_WINDOW_MS / 1000 / 60} minutes`,
-        );
-      } else {
-        signale.success(`[PHISHING] Passed phishing check for project: ${projectId}`);
+        return safeResponse;
       }
 
-      // Determine if project should be disabled
-      // Disable if EITHER:
-      // 1. Single detection with high confidence (>= threshold)
-      // 2. Multiple detections within time window (>= cumulative threshold)
-      const meetsConfidenceThreshold = isPhishing && confidence >= PHISHING_CONFIDENCE_THRESHOLD;
+      const {category, confidence, reason} = verdict;
+
+      if (category === 'legitimate') {
+        signale.success(`[PHISHING] Passed content check for project: ${projectId}`);
+        return safeResponse;
+      }
+
+      signale.warn(
+        `[PHISHING] Detected ${category} for project ${projectId} - Confidence: ${confidence}% - Reason: ${reason}`,
+      );
+
+      await trackPhishingDetection(projectId, fingerprint);
       const recentCount = await getRecentPhishingCount(projectId);
-      const meetsCumulativeThreshold = isPhishing && recentCount >= PHISHING_CUMULATIVE_THRESHOLD;
-      const shouldDisable = meetsConfidenceThreshold || meetsCumulativeThreshold;
+      signale.info(
+        `[PHISHING] Project ${projectId} has ${recentCount} distinct detection(s) in the last ${PHISHING_CUMULATIVE_WINDOW_MS / 1000 / 60} minutes`,
+      );
 
-      if (shouldDisable) {
-        if (meetsConfidenceThreshold) {
-          signale.error(
-            `[PHISHING] High confidence phishing detected (${confidence}% >= ${PHISHING_CONFIDENCE_THRESHOLD}%) - will disable project ${projectId}`,
-          );
-        }
-        if (meetsCumulativeThreshold) {
-          signale.error(
-            `[PHISHING] Cumulative threshold reached (${recentCount} >= ${PHISHING_CUMULATIVE_THRESHOLD} detections) - will disable project ${projectId}`,
-          );
-        }
+      const finding = `${category} per ${OPENROUTER_MODEL}, ${confidence}% confident, subject "${subject}": ${reason}`;
+      const meetsConfidenceThreshold = confidence >= PHISHING_CONFIDENCE_THRESHOLD;
+      const meetsCumulativeThreshold = recentCount >= PHISHING_CUMULATIVE_THRESHOLD;
 
-        // Clear history after disabling
-        await clearPhishingHistory(projectId);
+      if (!meetsConfidenceThreshold && !meetsCumulativeThreshold) {
+        return {category, confidence, shouldDisable: false, finding};
       }
 
-      return {
-        isPhishing,
-        confidence,
-        shouldDisable,
-      };
+      // Second opinion before acting: the same email, asked again with a little more reasoning.
+      // A verdict that only comes up now and then on a legitimate template rarely comes up twice.
+      const {verdict: confirmation} = await askPhishingModel(
+        {projectName: project.name, projectAgeDays, fromEmail, isDomainVerified, recipientEmail, subject, html},
+        {
+          apiKey: OPENROUTER_API_KEY,
+          model: OPENROUTER_MODEL,
+          reasoningEffort: confirmationEffort(OPENROUTER_REASONING_EFFORT),
+        },
+      );
+      // The cumulative rule acts on verdicts below the confidence threshold, so it needs only agreement
+      const confirmed =
+        confirmation !== null &&
+        confirmation.category !== 'legitimate' &&
+        (confirmation.confidence >= PHISHING_CONFIDENCE_THRESHOLD || meetsCumulativeThreshold);
+      if (!confirmed) {
+        signale.warn(
+          `[PHISHING] Second opinion did not confirm ${category} for project ${projectId} (${confirmation ? `${confirmation.category} ${confirmation.confidence}%` : 'no verdict'}) - not acting`,
+        );
+        return {category, confidence, shouldDisable: false, finding};
+      }
+
+      // The model's verdict alone never takes down an established project: a misread template or
+      // a model swap would disable real customers. Those go to a person instead. Abusive projects
+      // are nearly always new; established ones that turn bad also trip the bounce/complaint checks.
+      if (!isNew) {
+        signale.warn(`[PHISHING] Project ${projectId} is established - flagged for review instead of disabled`);
+
+        // One alert per project per window, so a flagged campaign doesn't page for every sample
+        const reviewKey = `phishing:review:${projectId}`;
+        const windowSeconds = Math.ceil(PHISHING_CUMULATIVE_WINDOW_MS / 1000);
+        if (await redis.set(reviewKey, '1', 'EX', windowSeconds, 'NX')) {
+          await NtfyService.notifyPhishingReview(project.name, projectId, finding);
+        }
+
+        return {category, confidence, shouldDisable: false, finding};
+      }
+
+      if (meetsConfidenceThreshold) {
+        signale.error(
+          `[PHISHING] High confidence ${category} detected (${confidence}% >= ${PHISHING_CONFIDENCE_THRESHOLD}%) - will disable project ${projectId}`,
+        );
+      }
+      if (meetsCumulativeThreshold) {
+        signale.error(
+          `[PHISHING] Cumulative threshold reached (${recentCount} >= ${PHISHING_CUMULATIVE_THRESHOLD} detections) - will disable project ${projectId}`,
+        );
+      }
+
+      await clearPhishingHistory(projectId);
+
+      return {category, confidence, shouldDisable: true, finding};
     } catch (error) {
-      // Log error but don't throw - we don't want phishing checks to break email sending
-      // Better to let a phishing email through than to break legitimate emails
+      // Log error but don't throw - we don't want content checks to break email sending
+      // Better to let an abusive email through than to break legitimate emails
       signale.error(`[PHISHING] Failed to check content for project ${projectId}:`, error);
       return safeResponse;
     }
   }
 
   /**
-   * Disable a project due to phishing detection
+   * @param finding the model's verdict, for the internal alert only; the customer is not told how detection works
    */
   public static async disableProjectForPhishing(
     projectId: string,
-    subject: string,
-    confidence: number,
-    reason?: string,
+    category: Exclude<ContentCategory, 'legitimate'>,
+    finding: string,
   ): Promise<void> {
     try {
-      // Check if already disabled to avoid duplicate logs
-      const project = await prisma.project.findUnique({
-        where: {id: projectId},
-        select: {id: true, disabled: true, name: true},
-      });
-
-      if (!project) {
-        signale.error(`[PHISHING] Project ${projectId} not found`);
+      const reason = category === 'cold_outreach' ? 'COLD_OUTREACH' : 'PHISHING_DETECTED';
+      if ((await ProjectStatusService.pause(projectId, reason)) !== 'paused') {
         return;
       }
 
-      if (project.disabled) {
-        signale.warn(`[PHISHING] Project ${projectId} (${project.name}) already disabled`);
-        return;
-      }
+      const project = await prisma.project.findUniqueOrThrow({where: {id: projectId}, select: {name: true}});
 
-      // Disable the project
-      await prisma.project.update({
-        where: {id: projectId},
-        data: {disabled: true, disabledReason: 'PHISHING_DETECTED'},
-      });
+      signale.error(`[PHISHING] Project ${projectId} (${project.name}) has been automatically disabled for ${category}`);
 
-      const violation = `A policy violation was detected. Please contact support for more details.`;
+      await NtfyService.notifyProjectDisabledForSecurity(project.name, projectId, [`content check (${finding})`]);
 
-      // Log critical security event
-      signale.error(
-        `[PHISHING] Project ${projectId} (${project.name}) has been automatically disabled due to phishing detection:`,
-        violation,
+      // Names the rule and offers a human review (Terms 5.3, DSA Art. 17), without saying how detection works
+      await MembershipService.emailMembers(
+        projectId,
+        'Project Disabled',
+        React.createElement(ProjectDisabledEmail, {
+          projectName: project.name,
+          projectId,
+          reason: category,
+          dashboardUrl: DASHBOARD_URI,
+          landingUrl: LANDING_URI,
+        }),
       );
-
-      // Cancel all pending jobs for this project
-      try {
-        await QueueService.cancelAllProjectJobs(projectId);
-        signale.info(`[PHISHING] Cancelled all pending jobs for project ${projectId}`);
-      } catch (error) {
-        signale.error(`[PHISHING] Failed to cancel pending jobs for project ${projectId}:`, error);
-      }
-
-      // Send urgent notification about project suspension
-      await NtfyService.notifyProjectDisabledForSecurity(project.name, projectId, [violation]);
-
-      // Send email notification to project members
-      try {
-        const members = await MembershipService.getMembers(projectId);
-        const emails = members.map(m => m.email);
-        if (emails.length > 0) {
-          // Names the rule and offers a human review (Terms 5.3, DSA Art. 17), without saying how detection works
-          const template = React.createElement(ProjectDisabledEmail, {
-            projectName: project.name,
-            projectId,
-            reason: 'policy',
-            dashboardUrl: DASHBOARD_URI,
-            landingUrl: LANDING_URI,
-          });
-          await Promise.all(
-            emails.map(email => sendPlatformEmail(email, 'Project Disabled', template)),
-          );
-        }
-      } catch (emailError) {
-        signale.error(`[PHISHING] Failed to send project disabled email:`, emailError);
-      }
     } catch (error) {
       signale.error(`[PHISHING] Failed to disable project ${projectId}:`, error);
     }

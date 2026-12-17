@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import {mergeAttributes, Node} from '@tiptap/core';
 import {NodeViewWrapper, type ReactNodeViewProps, ReactNodeViewRenderer} from '@tiptap/react';
-import {useEffect, useRef, useState} from 'react';
+import {useRef} from 'react';
 
 interface ImageAttrs {
   src: string;
@@ -11,78 +10,49 @@ interface ImageAttrs {
   height?: number | string;
 }
 
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    image: {
+      setImage: (attrs: ImageAttrs) => ReturnType;
+    };
+  }
+}
+
+const HANDLES = [
+  {corner: 'se', position: {bottom: '-4px', right: '-4px'}},
+  {corner: 'sw', position: {bottom: '-4px', left: '-4px'}},
+  {corner: 'ne', position: {top: '-4px', right: '-4px'}},
+  {corner: 'nw', position: {top: '-4px', left: '-4px'}},
+] as const;
+
+const MIN_SIZE = 50;
+
 function ResizableImageComponent({node, updateAttributes, selected}: ReactNodeViewProps) {
-  const attrs = node.attrs as ImageAttrs;
-  const [isResizing, setIsResizing] = useState(false);
-  const [resizeDirection, setResizeDirection] = useState<'se' | 'sw' | 'ne' | 'nw' | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
-  const startPos = useRef({x: 0, y: 0});
-  const startSize = useRef({width: 0, height: 0});
 
-  useEffect(() => {
-    if (!isResizing) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!imageRef.current || !resizeDirection) return;
-
-      const deltaX = e.clientX - startPos.current.x;
-
-      let newWidth = startSize.current.width;
-      let newHeight = startSize.current.height;
-
-      // Calculate new dimensions based on resize direction
-      if (resizeDirection.includes('e')) {
-        newWidth = startSize.current.width + deltaX;
-      } else if (resizeDirection.includes('w')) {
-        newWidth = startSize.current.width - deltaX;
-      }
-
-      // Maintain aspect ratio
-      const aspectRatio = startSize.current.width / startSize.current.height;
-      newHeight = newWidth / aspectRatio;
-
-      // Enforce minimum size
-      newWidth = Math.max(50, newWidth);
-      newHeight = Math.max(50, newHeight);
-
-      updateAttributes({
-        width: Math.round(newWidth),
-        height: Math.round(newHeight),
-      });
-    };
-
-    const handleMouseUp = () => {
-      setIsResizing(false);
-      setResizeDirection(null);
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isResizing, resizeDirection, updateAttributes]);
-
-  const handleResizeStart = (e: React.MouseEvent, direction: 'se' | 'sw' | 'ne' | 'nw') => {
-    e.preventDefault();
-    e.stopPropagation();
-
+  // Dragging sideways sets the width, and the height follows to keep the proportions.
+  const startResize = (start: React.MouseEvent, corner: (typeof HANDLES)[number]['corner']) => {
+    start.preventDefault();
+    start.stopPropagation();
     if (!imageRef.current) return;
 
-    const rect = imageRef.current.getBoundingClientRect();
-    startPos.current = {x: e.clientX, y: e.clientY};
-    startSize.current = {
-      width: rect.width,
-      height: rect.height,
-    };
+    const {width: startWidth, height: startHeight} = imageRef.current.getBoundingClientRect();
+    const direction = corner.endsWith('e') ? 1 : -1;
 
-    setIsResizing(true);
-    setResizeDirection(direction);
+    const resize = (event: MouseEvent) => {
+      const width = Math.max(MIN_SIZE, startWidth + direction * (event.clientX - start.clientX));
+      const height = Math.max(MIN_SIZE, (width * startHeight) / startWidth);
+      updateAttributes({width: Math.round(width), height: Math.round(height)});
+    };
+    const stop = () => {
+      document.removeEventListener('mousemove', resize);
+      document.removeEventListener('mouseup', stop);
+    };
+    document.addEventListener('mousemove', resize);
+    document.addEventListener('mouseup', stop);
   };
 
-  const {src, alt, title, width, height} = attrs;
+  const {src, alt, title, width, height} = node.attrs as ImageAttrs;
 
   return (
     <NodeViewWrapper className="resizable-image-wrapper">
@@ -106,75 +76,25 @@ function ResizableImageComponent({node, updateAttributes, selected}: ReactNodeVi
             width: width ? `${width}px` : 'auto',
           }}
         />
-        {selected && (
-          <>
-            {/* Resize handles */}
+        {selected &&
+          HANDLES.map(({corner, position}) => (
             <div
-              className="resize-handle resize-handle-se"
-              onMouseDown={e => handleResizeStart(e, 'se')}
+              key={corner}
+              className={`resize-handle resize-handle-${corner}`}
+              onMouseDown={e => startResize(e, corner)}
               style={{
                 position: 'absolute',
-                bottom: '-4px',
-                right: '-4px',
+                ...position,
                 width: '12px',
                 height: '12px',
                 backgroundColor: '#3b82f6',
                 border: '2px solid white',
                 borderRadius: '50%',
-                cursor: 'se-resize',
+                cursor: `${corner}-resize`,
                 zIndex: 10,
               }}
             />
-            <div
-              className="resize-handle resize-handle-sw"
-              onMouseDown={e => handleResizeStart(e, 'sw')}
-              style={{
-                position: 'absolute',
-                bottom: '-4px',
-                left: '-4px',
-                width: '12px',
-                height: '12px',
-                backgroundColor: '#3b82f6',
-                border: '2px solid white',
-                borderRadius: '50%',
-                cursor: 'sw-resize',
-                zIndex: 10,
-              }}
-            />
-            <div
-              className="resize-handle resize-handle-ne"
-              onMouseDown={e => handleResizeStart(e, 'ne')}
-              style={{
-                position: 'absolute',
-                top: '-4px',
-                right: '-4px',
-                width: '12px',
-                height: '12px',
-                backgroundColor: '#3b82f6',
-                border: '2px solid white',
-                borderRadius: '50%',
-                cursor: 'ne-resize',
-                zIndex: 10,
-              }}
-            />
-            <div
-              className="resize-handle resize-handle-nw"
-              onMouseDown={e => handleResizeStart(e, 'nw')}
-              style={{
-                position: 'absolute',
-                top: '-4px',
-                left: '-4px',
-                width: '12px',
-                height: '12px',
-                backgroundColor: '#3b82f6',
-                border: '2px solid white',
-                borderRadius: '50%',
-                cursor: 'nw-resize',
-                zIndex: 10,
-              }}
-            />
-          </>
-        )}
+          ))}
       </div>
     </NodeViewWrapper>
   );
@@ -246,14 +166,14 @@ export const ResizableImage = Node.create({
     return ReactNodeViewRenderer(ResizableImageComponent);
   },
 
-  addCommands(): any {
+  addCommands() {
     return {
       setImage:
-        (options: {src: string; alt?: string; title?: string; width?: number; height?: number}) =>
-        ({commands}: {commands: {insertContent: (content: unknown) => boolean}}) => {
+        attrs =>
+        ({commands}) => {
           return commands.insertContent({
             type: this.name,
-            attrs: options,
+            attrs,
           });
         },
     };

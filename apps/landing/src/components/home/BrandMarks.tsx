@@ -3,11 +3,9 @@ import React from 'react';
 /**
  * Competitor wordmark glyphs, for the pricing comparison.
  *
- * These were on the page before the comparison became a bar chart and got lost
- * in the rewrite, which was a real loss: a row reading "Mailchimp $0.004" is a
- * claim, and the same row carrying Mailchimp's own mark is evidence. They also
- * give the chart's name column something with weight in it, so the column reads
- * as a set of products rather than a list of words.
+ * A row reading "Mailchimp $0.004" is a claim; the same row carrying
+ * Mailchimp's own mark is evidence. They also give the chart's name column
+ * some weight, so it reads as a set of products rather than a list of words.
  *
  * Single-path glyphs from Simple Icons, drawn in `currentColor` so each one
  * inherits the row's text colour and the palette stays black-and-neutral.

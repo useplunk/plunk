@@ -1,13 +1,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
+import {FEATURES, featureHref} from '../../content/features';
 import {hasMarkdownVariant} from '../../content/markdown-slugs';
 import {WIKI_URI} from '../../lib/constants';
 import logo from '../../../public/assets/logo.svg';
 
-/**
- *
- */
 export default function Footer() {
   const router = useRouter();
   const path = (router.asPath || '/').split(/[?#]/)[0] ?? '/';
@@ -18,7 +16,6 @@ export default function Footer() {
       <footer className={'border-t border-neutral-200 bg-white'}>
         <div className="mx-auto max-w-[88rem] px-6 py-20 sm:px-10">
           <div className="grid gap-12 lg:grid-cols-12">
-            {/* Logo and description */}
             <div className="space-y-6 lg:col-span-3">
               <div className={'relative h-8 w-8'}>
                 <Image src={logo} alt={'Plunk logo'} fill className={'object-contain'} />
@@ -62,7 +59,6 @@ export default function Footer() {
               </div>
             </div>
 
-            {/* Links */}
             <div className="grid grid-cols-2 gap-8 lg:col-span-9 lg:grid-cols-5">
               <div>
                 <h3 style={{fontFamily: 'var(--font-mono)'}} className="text-label font-semibold text-neutral-500">Product</h3>
@@ -137,51 +133,13 @@ export default function Footer() {
               <div>
                 <h3 style={{fontFamily: 'var(--font-mono)'}} className="text-label font-semibold text-neutral-500">Features</h3>
                 <ul role="list" className="mt-6 space-y-4">
-                  <li>
-                    <Link href={'/features/transactional-email'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Transactional email
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/features/scheduling-and-throttling'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Scheduling and throttling
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/features/campaigns'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Campaigns
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/features/email-editor'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Email editor
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/features/workflows'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Workflows
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/features/segments'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Segments
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/features/smtp'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      SMTP
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/features/inbound-email'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Inbound email
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/features/mcp'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      MCP server
-                    </Link>
-                  </li>
+                  {FEATURES.map(feature => (
+                    <li key={feature.slug}>
+                      <Link href={featureHref(feature)} className="text-ui text-neutral-600 transition hover:text-neutral-900">
+                        {feature.title}
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </div>
 

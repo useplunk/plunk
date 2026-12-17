@@ -3,12 +3,9 @@ import React from 'react';
 /**
  * The mono system.
  *
- * Monospace is the landing site's signature and it stays. What changed is that
- * it now has a job description: three sanctioned roles, and nothing outside
- * them. Before this, mono was applied by reflex to eyebrows, card numbers, step
- * markers, benefit lines, flow strings and filter conditions alike — 144
- * uppercase-tracked labels across the site, including full sentences set in
- * 11px tracked caps. At that density it stopped reading as a deliberate choice.
+ * Monospace is the landing site's signature, with three sanctioned roles and
+ * nothing outside them. Applied by reflex everywhere, it stops reading as a
+ * deliberate choice.
  *
  * The rule that decides between the first two roles:
  *
@@ -47,12 +44,10 @@ interface MonoProps {
  * Metadata that names something: a stat caption, a table header, a figure
  * caption, a node type inside an artifact.
  *
- * Deliberately NOT uppercase and NOT letter-spaced. Tracked capitals were the
- * house mannerism here and they were doing more harm than work: at 12px they
+ * Deliberately NOT uppercase and NOT letter-spaced: at 12px tracked capitals
  * are harder to read than sentence case, they force extra width, and repeated
  * above every section they read as scaffolding rather than as information.
- * Monospace alone is enough to mark text as metadata — that is the signal, and
- * it survives without the shouting.
+ * Monospace alone is enough to mark text as metadata.
  *
  * A `Label` should still be short. If it runs to a sentence it belongs in the
  * body face, and if it is machine text it belongs in `Code`.

@@ -1,7 +1,5 @@
-import {useMemo} from 'react';
-
 import {useActiveProject} from '../contexts/ActiveProjectProvider';
-import {useDashboardStats} from './useDashboardStats';
+import {useActivityStats} from './useDashboardStats';
 import {useOnboardingComplete} from './useOnboardingComplete';
 
 export type OnboardingStatus = 'loading' | 'show' | 'skip';
@@ -14,13 +12,10 @@ export type OnboardingStatus = 'loading' | 'show' | 'skip';
 export function useOnboardingStatus(): OnboardingStatus {
   const {activeProject} = useActiveProject();
   const {isComplete} = useOnboardingComplete(activeProject?.id);
-  const {totalEmailsSent, isLoading} = useDashboardStats();
+  const {data: stats} = useActivityStats();
 
-  return useMemo<OnboardingStatus>(() => {
-    if (isComplete === true) return 'skip';
-    if (isComplete === null) return 'loading';
-    if (isLoading) return 'loading';
-    if (totalEmailsSent > 0) return 'skip';
-    return 'show';
-  }, [isComplete, isLoading, totalEmailsSent]);
+  if (isComplete) return 'skip';
+  // A failed stats request stays here too: it says nothing about whether the project ever sent.
+  if (isComplete === null || !stats) return 'loading';
+  return stats.totalEmailsSent > 0 ? 'skip' : 'show';
 }

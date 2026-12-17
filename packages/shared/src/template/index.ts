@@ -108,7 +108,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  *
  * Callers pass contact fields both spread at the top level and nested under `data`.
  * Merging keeps both `{{firstName}}` and `{{data.firstName}}` working, with top-level
- * keys winning — the same precedence the old renderer used. `SCOPE_ALIAS` lets
+ * keys winning — the same precedence as the legacy fallback renderer. `SCOPE_ALIAS` lets
  * preprocessed lookups reach keys whose names contain spaces.
  */
 function buildScope(variables: Record<string, unknown>): Record<string, unknown> {

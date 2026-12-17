@@ -1,68 +1,44 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {StepExecutionStatus, WorkflowExecutionStatus, WorkflowStepType, WorkflowTriggerType} from '@plunk/db';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {WorkflowExecutionService} from '../WorkflowExecutionService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
-/**
- * Tests for WEBHOOK step config templating.
- *
- * `executeWebhook` is a private static method but is invokable at runtime
- * through a `as any` cast. We mock `safeFetch` (also private) via the
- * same mechanism so we can capture the rendered request without making a
- * real network call.
- */
-describe('WorkflowExecutionService.executeWebhook templating', () => {
+const sent = vi.hoisted(() => ({requests: [] as Array<{url: string; options: RequestInit}>}));
+
+// Webhook steps call undici's fetch; answer here instead of the network and keep what was sent
+vi.mock('undici', async importOriginal => ({
+  ...(await importOriginal<typeof import('undici')>()),
+  fetch: async (url: string, options: RequestInit) => {
+    sent.requests.push({url, options});
+    return new Response('{"ok":true}', {status: 200, headers: {'Content-Type': 'application/json'}});
+  },
+}));
+
+/** How a WEBHOOK step fills {{variables}} into the request it sends. */
+describe('WEBHOOK step templating', () => {
   let projectId: string;
   const prisma = getPrismaClient();
-
-  // Capture (url, options) passed to safeFetch
-  let safeFetchSpy: ReturnType<typeof vi.spyOn>;
-  let captured: {url: string; options: RequestInit} | null = null;
 
   beforeEach(async () => {
     const {project} = await factories.createUserWithProject();
     projectId = project.id;
-
-    captured = null;
-    safeFetchSpy = vi
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .spyOn(WorkflowExecutionService as any, 'safeFetch')
-      .mockImplementation(async (...args: unknown[]) => {
-        const [url, options] = args as [string, RequestInit];
-        captured = {url, options};
-        return new Response('{"ok":true}', {
-          status: 200,
-          headers: {'Content-Type': 'application/json'},
-        });
-      });
+    sent.requests = [];
   });
 
-  afterEach(() => {
-    safeFetchSpy.mockRestore();
-  });
-
-  /**
-   * Helper: build a workflow with a single WEBHOOK step using the given
-   * config, plus a contact and a RUNNING execution. Returns the args
-   * shape `executeWebhook` expects.
-   */
-  async function setup(
+  /** Runs a workflow whose only step is a webhook with this config; returns the request it sent. */
+  async function runWebhook(
     webhookConfig: Record<string, unknown>,
     contactOverrides: {data?: Record<string, unknown>} = {},
     executionContext: Record<string, unknown> = {},
   ) {
-    const contact = await factories.createContact({
-      projectId,
-      data: contactOverrides.data,
-    });
-
+    const contact = await factories.createContact({projectId, data: contactOverrides.data});
     const workflow = await factories.createWorkflow({
       projectId,
       enabled: true,
       triggerType: WorkflowTriggerType.EVENT,
       triggerConfig: {eventName: 'test.event'},
     });
-
     const step = await prisma.workflowStep.create({
       data: {
         workflowId: workflow.id,
@@ -72,43 +48,26 @@ describe('WorkflowExecutionService.executeWebhook templating', () => {
         config: webhookConfig,
       },
     });
-
     const execution = await prisma.workflowExecution.create({
       data: {
         workflowId: workflow.id,
         contactId: contact.id,
         status: WorkflowExecutionStatus.RUNNING,
+        currentStepId: step.id,
         context: executionContext,
       },
-      include: {contact: true, workflow: true},
     });
 
-    const stepExecution = await prisma.workflowStepExecution.create({
-      data: {
-        executionId: execution.id,
-        stepId: step.id,
-        status: StepExecutionStatus.RUNNING,
-        startedAt: new Date(),
-      },
-    });
+    await WorkflowExecutionService.processStepExecution(execution.id, step.id);
 
-    return {step, execution, stepExecution};
-  }
-
-  async function invokeWebhook(
-    step: unknown,
-    execution: unknown,
-    stepExecution: unknown,
-    config: unknown,
-  ) {
-    // Call through `as any` because executeWebhook is private at the
-    // TypeScript level. JS has no actual access control.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (WorkflowExecutionService as any).executeWebhook(step, execution, stepExecution, config);
+    const stepExecution = await prisma.workflowStepExecution.findFirstOrThrow({where: {executionId: execution.id}});
+    expect(stepExecution.status).toBe(StepExecutionStatus.COMPLETED);
+    expect(sent.requests).toHaveLength(1);
+    return {request: sent.requests[0]!, contact};
   }
 
   it('renders {{vars}} in the URL from contact.data', async () => {
-    const {step, execution, stepExecution} = await setup(
+    const {request} = await runWebhook(
       {
         url: 'https://example.com/api/users/{{userId}}',
         method: 'GET',
@@ -116,35 +75,29 @@ describe('WorkflowExecutionService.executeWebhook templating', () => {
       {data: {userId: 'abc-123'}},
     );
 
-    await invokeWebhook(step, execution, stepExecution, step.config);
-
-    expect(captured).not.toBeNull();
-    expect(captured!.url).toBe('https://example.com/api/users/abc-123');
+    expect(request.url).toBe('https://example.com/api/users/abc-123');
   });
 
   it('renders {{vars}} in header values', async () => {
-    const {step, execution, stepExecution} = await setup(
+    const {request} = await runWebhook(
       {
         url: 'https://example.com/hook',
         method: 'POST',
         headers: {
-          Authorization: 'Bearer {{apiToken}}',
+          'Authorization': 'Bearer {{apiToken}}',
           'X-Static': 'literal',
         },
       },
       {data: {apiToken: 'secret-token-xyz'}},
     );
 
-    await invokeWebhook(step, execution, stepExecution, step.config);
-
-    expect(captured).not.toBeNull();
-    const headers = captured!.options.headers as Record<string, string>;
+    const headers = request.options.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer secret-token-xyz');
     expect(headers['X-Static']).toBe('literal');
   });
 
   it('renders {{vars}} in nested object body leaves and JSON-encodes', async () => {
-    const {step, execution, stepExecution} = await setup(
+    const {request, contact} = await runWebhook(
       {
         url: 'https://example.com/hook',
         method: 'POST',
@@ -161,18 +114,15 @@ describe('WorkflowExecutionService.executeWebhook templating', () => {
       {campaignId: 'camp-9'},
     );
 
-    await invokeWebhook(step, execution, stepExecution, step.config);
-
-    expect(captured).not.toBeNull();
-    const body = JSON.parse(captured!.options.body as string);
-    expect(body.user.email).toBe(execution.contact.email);
+    const body = JSON.parse(request.options.body as string);
+    expect(body.user.email).toBe(contact.email);
     expect(body.user.name).toBe('Ada');
     expect(body.ref).toBe('literal-ref');
     expect(body.tags).toEqual(['plan:gold', 'static']);
   });
 
   it('leaves non-string body leaves untouched', async () => {
-    const {step, execution, stepExecution} = await setup({
+    const {request} = await runWebhook({
       url: 'https://example.com/hook',
       method: 'POST',
       body: {
@@ -187,10 +137,7 @@ describe('WorkflowExecutionService.executeWebhook templating', () => {
       },
     });
 
-    await invokeWebhook(step, execution, stepExecution, step.config);
-
-    expect(captured).not.toBeNull();
-    const body = JSON.parse(captured!.options.body as string);
+    const body = JSON.parse(request.options.body as string);
     expect(body.score).toBe(42);
     expect(body.active).toBe(true);
     expect(body.deleted).toBe(null);
@@ -200,7 +147,7 @@ describe('WorkflowExecutionService.executeWebhook templating', () => {
   });
 
   it('renders {{event.*}} variables from the trigger payload', async () => {
-    const {step, execution, stepExecution} = await setup(
+    const {request} = await runWebhook(
       {
         url: 'https://example.com/hooks/{{event.referrer}}',
         method: 'POST',
@@ -216,13 +163,10 @@ describe('WorkflowExecutionService.executeWebhook templating', () => {
       {referrer: 'newsletter-may', emailId: 'eml_abc123', subject: 'Welcome'},
     );
 
-    await invokeWebhook(step, execution, stepExecution, step.config);
-
-    expect(captured).not.toBeNull();
-    expect(captured!.url).toBe('https://example.com/hooks/newsletter-may');
-    const headers = captured!.options.headers as Record<string, string>;
+    expect(request.url).toBe('https://example.com/hooks/newsletter-may');
+    const headers = request.options.headers as Record<string, string>;
     expect(headers['X-Email-Id']).toBe('eml_abc123');
-    const body = JSON.parse(captured!.options.body as string);
+    const body = JSON.parse(request.options.body as string);
     expect(body.referrer).toBe('newsletter-may');
     expect(body.subject).toBe('Welcome');
   });

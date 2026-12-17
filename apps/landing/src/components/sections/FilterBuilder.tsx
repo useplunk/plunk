@@ -11,11 +11,9 @@ export interface Condition {
 /**
  * A segment, drawn as the narrowing it actually is.
  *
- * The first version listed field / operator / value rows, which was really a
- * screenshot of a query builder rendered in text: accurate, and three lines of
- * reading before you learned anything. What a segment *does* is take a list and
- * make it smaller, so that is what this shows — bars shortening, a count coming
- * down, and the answer at the bottom. The conditions are still there, but as
+ * What a segment *does* is take a list and make it smaller, so that is what
+ * this shows — bars shortening, a count coming down, and the answer at the
+ * bottom. The conditions are still there, but as
  * captions on a picture rather than as the picture itself.
  */
 export function FilterBuilder({total, conditions}: {total: number; conditions: Condition[]}) {

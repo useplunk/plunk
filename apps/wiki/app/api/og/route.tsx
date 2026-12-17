@@ -83,7 +83,6 @@ export function GET(req: NextRequest) {
           </div>
         </div>
 
-        {/* Main content */}
         <div style={{display: 'flex', flexDirection: 'column', gap: '18px', maxWidth: '920px'}}>
           <div
             style={{
@@ -111,7 +110,6 @@ export function GET(req: NextRequest) {
           ) : null}
         </div>
 
-        {/* Bottom: URL */}
         <div style={{display: 'flex', justifyContent: 'flex-end'}}>
           <span style={{fontSize: '15px', color: '#a3a3a3', letterSpacing: '0.01em'}}>
             docs.useplunk.com

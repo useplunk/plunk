@@ -6,10 +6,10 @@ import {ContactService} from '../ContactService.js';
 /**
  * "Select all matching" bulk actions have to reach exactly the contacts the list shows.
  *
- * The dashboard's Status facet has three buckets, but the selector used to carry only the
- * `subscribed` boolean, so a select-all on Snoozed also hit permanently unsubscribed contacts
- * (and Unsubscribed also hit snoozed ones): bulk-subscribe on Snoozed resubscribed people who
- * had opted out, and bulk-delete on Unsubscribed deleted snoozed contacts.
+ * The dashboard's Status facet has three buckets, which the `subscribed` boolean alone cannot
+ * tell apart: a select-all on Snoozed must not reach permanently unsubscribed contacts, and
+ * Unsubscribed must not reach snoozed ones.
+
  */
 describe('Bulk contact actions - select all matching', () => {
   const prisma = getPrismaClient();

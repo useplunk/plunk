@@ -120,9 +120,6 @@ describe('Performance: Template Rendering at Scale', () => {
     clearTemplateCache();
   });
 
-  // ========================================
-  // THROUGHPUT
-  // ========================================
   describe('Render throughput', () => {
     it('renders a minimal template with the parse hoisted at the expected throughput', () => {
       // A deliberately small template — one variable, one filter, one conditional —
@@ -216,9 +213,6 @@ describe('Performance: Template Rendering at Scale', () => {
     }, 60000);
   });
 
-  // ========================================
-  // CAMPAIGN BATCH BUDGET
-  // ========================================
   describe('Campaign batch', () => {
     it('renders a 500-recipient batch (subject + body) in under 500ms', () => {
       // CampaignService.processBatch handles BATCH_SIZE = 500 contacts per job and
@@ -254,9 +248,6 @@ describe('Performance: Template Rendering at Scale', () => {
     });
   });
 
-  // ========================================
-  // MEMORY
-  // ========================================
   describe('Memory', () => {
     it('keeps the parse cache bounded across many distinct templates', () => {
       // A worker sees templates from every project it serves. The cache is capped, so

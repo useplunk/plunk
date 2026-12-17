@@ -6,11 +6,12 @@ import type {NextFunction, Request, Response} from 'express';
 
 import {HttpException} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {requirePermission} from '../middleware/permissions.js';
 import {CampaignService} from '../services/CampaignService.js';
 import {DomainService} from '../services/DomainService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseListSort} from '../utils/listSort.js';
 import {assertValidTemplateSyntax} from '../utils/templateValidation.js';
+import {CatchAsync} from '../utils/asyncHandler.js';
 
 @Controller('campaigns')
 export class Campaigns {
@@ -19,12 +20,12 @@ export class Campaigns {
    * POST /campaigns
    */
   @Post('')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
   @CatchAsync
   private async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {name, description, subject, body, from, fromName, replyTo, type, audienceType, audienceCondition, segmentId} =
-      CampaignSchemas.create.parse(req.body);
+    const data = CampaignSchemas.create.parse(req.body);
+    const {subject, body, from, audienceType, audienceCondition, segmentId} = data;
 
     if (audienceType === CampaignAudienceType.SEGMENT && !segmentId) {
       throw new HttpException(400, 'Segment ID is required for SEGMENT audience type');
@@ -36,22 +37,9 @@ export class Campaigns {
 
     assertValidTemplateSyntax({subject, body});
 
-    // Verify domain ownership and verification
-    await DomainService.verifyEmailDomain(from, auth.projectId);
+    await DomainService.verifyEmailDomain(from, auth.projectId, auth.domainRestriction);
 
-    const campaign = await CampaignService.create(auth.projectId, {
-      name,
-      description,
-      subject,
-      body,
-      from,
-      fromName,
-      replyTo,
-      type,
-      audienceType,
-      audienceCondition,
-      segmentId,
-    });
+    const campaign = await CampaignService.create(auth.projectId, data);
 
     return res.status(201).json({
       success: true,
@@ -72,7 +60,7 @@ export class Campaigns {
    * - dir: asc | desc (default: desc)
    */
   @Get('')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'read'), requireEmailVerified])
   @CatchAsync
   private async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -85,7 +73,6 @@ export class Campaigns {
     const pageSize = parseInt(req.query.pageSize as string) || 20;
     const sort = parseListSort(req.query.sort, req.query.dir, {field: 'createdAt', direction: 'desc'});
 
-    // Validate status if provided
     if (status && !Object.values(CampaignStatus).includes(status)) {
       throw new HttpException(400, 'Invalid status value');
     }
@@ -118,7 +105,7 @@ export class Campaigns {
    * NOTE: This must be defined BEFORE the :id route to avoid conflicts.
    */
   @Post('bulk-update')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
   @CatchAsync
   private async bulkUpdate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -138,7 +125,7 @@ export class Campaigns {
    * GET /campaigns/:id
    */
   @Get(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'read'), requireEmailVerified])
   @CatchAsync
   private async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -157,13 +144,13 @@ export class Campaigns {
    * PUT /campaigns/:id
    */
   @Put(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
   @CatchAsync
   private async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-    const {name, description, subject, body, from, fromName, replyTo, type, audienceType, audienceCondition, segmentId} =
-      req.body;
+    const data = CampaignSchemas.update.parse(req.body ?? {});
+    const {subject, body, from, audienceType, audienceCondition, segmentId} = data;
 
     // Validate audience-specific fields if audienceType is being updated
     if (audienceType === CampaignAudienceType.SEGMENT && segmentId === undefined) {
@@ -176,24 +163,11 @@ export class Campaigns {
 
     assertValidTemplateSyntax({subject, body});
 
-    // Verify domain ownership and verification if 'from' is being updated
     if (from) {
-      await DomainService.verifyEmailDomain(from, auth.projectId);
+      await DomainService.verifyEmailDomain(from, auth.projectId, auth.domainRestriction);
     }
 
-    const campaign = await CampaignService.update(auth.projectId, id!, {
-      name,
-      description,
-      subject,
-      body,
-      from,
-      fromName,
-      replyTo,
-      type: type as TemplateType | undefined,
-      audienceType,
-      audienceCondition,
-      segmentId,
-    });
+    const campaign = await CampaignService.update(auth.projectId, id!, data);
 
     return res.json({
       success: true,
@@ -206,7 +180,7 @@ export class Campaigns {
    * DELETE /campaigns/:id
    */
   @Delete(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
   @CatchAsync
   private async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -225,13 +199,13 @@ export class Campaigns {
    * POST /campaigns/:id/duplicate
    */
   @Post(':id/duplicate')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
   @CatchAsync
   private async duplicate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
 
-    const campaign = await CampaignService.duplicate(auth.projectId, id!);
+    const campaign = await CampaignService.duplicate(auth.projectId, id!, auth.domainRestriction);
 
     return res.status(201).json({
       success: true,
@@ -249,7 +223,7 @@ export class Campaigns {
    * SCHEDULED and SENDING campaigns, which still need attention.
    */
   @Post(':id/archive')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
   @CatchAsync
   private async archive(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -269,7 +243,7 @@ export class Campaigns {
    * POST /campaigns/:id/unarchive
    */
   @Post(':id/unarchive')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
   @CatchAsync
   private async unarchive(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -289,14 +263,13 @@ export class Campaigns {
    * POST /campaigns/:id/send
    */
   @Post(':id/send')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
   @CatchAsync
   private async send(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
-    const scheduledFor = req.body?.scheduledFor;
+    const {scheduledFor} = CampaignSchemas.send.parse(req.body ?? {});
 
-    // Parse scheduledFor if provided
     let scheduledDate: Date | undefined;
     if (scheduledFor) {
       scheduledDate = new Date(scheduledFor);
@@ -306,7 +279,10 @@ export class Campaigns {
       }
     }
 
-    const campaign = await CampaignService.send(auth.projectId, id!, scheduledDate);
+    const campaign = await CampaignService.send(auth.projectId, id!, scheduledDate, {
+      apiKeyId: auth.apiKeyId,
+      domainRestriction: auth.domainRestriction,
+    });
 
     return res.json({
       success: true,
@@ -326,7 +302,7 @@ export class Campaigns {
    * exists before it does.
    */
   @Post(':id/cancel')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
   @CatchAsync
   private async cancel(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -351,7 +327,7 @@ export class Campaigns {
    * GET /campaigns/:id/stats
    */
   @Get(':id/stats')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'read'), requireEmailVerified])
   @CatchAsync
   private async stats(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -375,7 +351,7 @@ export class Campaigns {
    * panel that this list is opened from.
    */
   @Get(':id/recipients')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('campaigns', 'read'), requireEmailVerified])
   @CatchAsync
   private async recipients(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -399,14 +375,19 @@ export class Campaigns {
    * POST /campaigns/:id/test
    */
   @Post(':id/test')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([
+    requireAuth,
+    requirePermission('campaigns', 'write'),
+    requirePermission('emails', 'write'),
+    requireEmailVerified,
+  ])
   @CatchAsync
   private async sendTest(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
     const {email} = CampaignSchemas.sendTest.parse(req.body);
 
-    await CampaignService.sendTest(auth.projectId, id!, email);
+    await CampaignService.sendTest(auth.projectId, id!, email, auth.domainRestriction);
 
     return res.json({
       success: true,

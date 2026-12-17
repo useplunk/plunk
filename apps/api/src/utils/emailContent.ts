@@ -47,7 +47,7 @@ export interface VisibleEmailText {
  *
  * A tag-stripping regex is not enough. It drops the tags but keeps whatever sits between
  * them, so the CSS in a `<style>` block survives as text. The visual editor's wrapper
- * alone adds about 5 KB of CSS ahead of the message, which used to fill the analysis
+ * alone adds about 5 KB of CSS ahead of the message, enough to fill the analysis
  * window completely and hide the actual email from the phishing check. Senders can
  * also pad a message on purpose, with CSS or with hidden filler text, to push the real
  * content out of view.

@@ -1,8 +1,8 @@
 /**
  * Builds the Plunk MCP server.
  *
- * Kept separate from the stdio entry point so the same builder serves the
- * future HTTP transport and the in-process tests without modification.
+ * Kept separate from the entry point so the same builder serves the stdio and
+ * HTTP transports and the in-process tests without modification.
  */
 
 import {McpServer} from '@modelcontextprotocol/server';
@@ -21,7 +21,7 @@ import {registerWorkflowTools} from './tools/workflows.js';
 import type {ToolContext} from './tools/shared.js';
 
 export const SERVER_NAME = 'plunk';
-export const SERVER_VERSION = '0.16.0';
+export const SERVER_VERSION = '0.20.0'; // x-release-please-version
 
 const INSTRUCTIONS = [
   'Plunk is an email platform: transactional email, contacts, segments, campaigns and automation.',

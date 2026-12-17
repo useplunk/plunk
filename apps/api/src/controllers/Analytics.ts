@@ -4,6 +4,7 @@ import type {NextFunction, Request, Response} from 'express';
 
 import {type FieldError, ValidationError} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {requirePermission} from '../middleware/permissions.js';
 import {type AnalyticsQuery, AnalyticsService} from '../services/AnalyticsService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
@@ -80,7 +81,7 @@ export class Analytics {
    * Headline metrics for the period and the period before it, plus a per-stream breakdown
    */
   @Get('overview')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   public async getOverview(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getOverview(parseQuery(req, res)));
@@ -91,7 +92,7 @@ export class Analytics {
    * Email counts per local hour (ranges up to two days) or day, for this and the previous period
    */
   @Get('timeseries')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   public async getTimeseries(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getTimeseries(parseQuery(req, res)));
@@ -102,7 +103,7 @@ export class Analytics {
    * Hard and soft bounces, complaints, and results per recipient domain
    */
   @Get('deliverability')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   public async getDeliverability(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getDeliverability(parseQuery(req, res)));
@@ -113,7 +114,7 @@ export class Analytics {
    * Per-campaign, per-template or per-workflow results, up to 50 rows by volume
    */
   @Get('leaderboard')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   public async getLeaderboard(req: Request, res: Response, _next: NextFunction) {
     const query = parseQuery(req, res);
@@ -133,7 +134,7 @@ export class Analytics {
    * Most clicked links
    */
   @Get('links')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   public async getLinks(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getLinks(parseQuery(req, res)));
@@ -144,7 +145,7 @@ export class Analytics {
    * First opens and clicks by local weekday and hour
    */
   @Get('heatmap')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   public async getHeatmap(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getHeatmap(parseQuery(req, res)));
@@ -155,7 +156,7 @@ export class Analytics {
    * Contact totals and growth: new contacts, unsubscribes and suppressions per bucket
    */
   @Get('audience')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   public async getAudience(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getAudience(parseQuery(req, res)));
@@ -166,7 +167,7 @@ export class Analytics {
    * Most frequent custom events, with their count in the previous period
    */
   @Get('events')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
   @CatchAsync
   public async getTopEvents(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getTopEvents(parseQuery(req, res)));

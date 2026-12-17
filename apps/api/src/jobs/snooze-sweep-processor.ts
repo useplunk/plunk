@@ -18,12 +18,12 @@
  * a failure cannot double-wake anyone it already handled.
  */
 
-import type {SnoozeSweepJobData} from '@plunk/types';
-import {type Job, Worker} from 'bullmq';
 import signale from 'signale';
 
 import {ContactService} from '../services/ContactService.js';
-import {snoozeSweepQueue} from '../services/QueueService.js';
+
+import {defineJob} from './job.js';
+import {snoozeSweepQueue} from './queues.js';
 
 /**
  * Contacts read per query. Small enough that one batch's events finish quickly, large enough
@@ -42,7 +42,7 @@ const BATCH_SIZE = 500;
  */
 const MAX_PER_RUN = 5000;
 
-async function processSweep(_job: Job<SnoozeSweepJobData>): Promise<{resumed: number}> {
+async function processSweep(): Promise<{resumed: number}> {
   const resumed = await ContactService.resumeExpiredSnoozes({
     batchSize: BATCH_SIZE,
     maxPerRun: MAX_PER_RUN,
@@ -55,22 +55,12 @@ async function processSweep(_job: Job<SnoozeSweepJobData>): Promise<{resumed: nu
   return {resumed};
 }
 
-export function createSnoozeSweepWorker(): Worker<SnoozeSweepJobData> {
-  const worker = new Worker<SnoozeSweepJobData>(snoozeSweepQueue.name, processSweep, {
-    connection: snoozeSweepQueue.opts.connection,
-    // One sweep at a time. Two concurrent runs would select overlapping slices of the same due
-    // set; the update is idempotent, but the duplicated events are not -- a contact could be
-    // told they were resubscribed twice.
-    concurrency: 1,
-  });
-
-  worker.on('failed', (job, error) => {
-    signale.error(`[SNOOZE-SWEEP] Job ${job?.id} failed:`, error);
-  });
-
-  worker.on('error', error => {
-    signale.error('[SNOOZE-SWEEP] Worker error:', error);
-  });
-
-  return worker;
-}
+export const snoozeSweepJob = defineJob({
+  queue: snoozeSweepQueue,
+  process: processSweep,
+  // One sweep at a time. Two concurrent runs would select overlapping slices of the same due
+  // set; the update is idempotent, but the duplicated events are not -- a contact could be
+  // told they were resubscribed twice.
+  settings: {concurrency: 1},
+  schedule: '*/5 * * * *',
+});

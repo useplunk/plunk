@@ -1,10 +1,12 @@
 import dotenv from 'dotenv';
+
+import type {ReasoningEffort} from '../utils/phishingModel.js';
+
 dotenv.config({quiet: true});
 
 /**
- * Safely parse environment variables
- * @param key The key
- * @param defaultValue An optional default value if the environment variable does not exist
+ * Read an environment variable, falling back to `defaultValue` when it is unset or empty.
+ * Throws when there is no value and no default.
  */
 export function validateEnv<T extends string = string>(key: keyof NodeJS.ProcessEnv, defaultValue?: T): T {
   const value = process.env[key] as T | undefined;
@@ -21,7 +23,7 @@ export function validateEnv<T extends string = string>(key: keyof NodeJS.Process
 }
 
 // Environment
-export const NODE_ENV = validateEnv('NODE_ENV', 'development');
+export const NODE_ENV = validateEnv<'development' | 'production' | 'test'>('NODE_ENV', 'development');
 export const JWT_SECRET = validateEnv('JWT_SECRET');
 export const PORT = Number(validateEnv('PORT', '8080'));
 
@@ -29,7 +31,8 @@ export const PORT = Number(validateEnv('PORT', '8080'));
 export const API_URI = validateEnv('API_URI');
 export const DASHBOARD_URI = validateEnv('DASHBOARD_URI');
 export const LANDING_URI = validateEnv('LANDING_URI');
-export const WIKI_URI = validateEnv('WIKI_URI');
+// Optional: an install without the documentation site leaves it unset
+export const WIKI_URI = validateEnv('WIKI_URI', '');
 
 // S3-compatible storage (Minio)
 export const S3_ENDPOINT = validateEnv('S3_ENDPOINT', 'http://minio:9000');
@@ -91,6 +94,13 @@ export const GOOGLE_OAUTH_CLIENT = validateEnv('GOOGLE_OAUTH_CLIENT', '');
 export const GOOGLE_OAUTH_SECRET = validateEnv('GOOGLE_OAUTH_SECRET', '');
 export const GOOGLE_OAUTH_ENABLED = GOOGLE_OAUTH_CLIENT !== '' && GOOGLE_OAUTH_SECRET !== '';
 
+// AUTHENTIK_OAUTH_URL is the address of your Authentik, e.g. https://auth.example.com
+export const AUTHENTIK_OAUTH_URL = validateEnv('AUTHENTIK_OAUTH_URL', '');
+export const AUTHENTIK_OAUTH_CLIENT = validateEnv('AUTHENTIK_OAUTH_CLIENT', '');
+export const AUTHENTIK_OAUTH_SECRET = validateEnv('AUTHENTIK_OAUTH_SECRET', '');
+export const AUTHENTIK_OAUTH_ENABLED =
+  AUTHENTIK_OAUTH_URL !== '' && AUTHENTIK_OAUTH_CLIENT !== '' && AUTHENTIK_OAUTH_SECRET !== '';
+
 // Cloudflare Turnstile (optional - captcha on email/password login and signup)
 export const TURNSTILE_SITE_KEY = validateEnv('TURNSTILE_SITE_KEY', '');
 export const TURNSTILE_SECRET_KEY = validateEnv('TURNSTILE_SECRET_KEY', '');
@@ -107,12 +117,9 @@ export const STRIPE_METER_EVENT_NAME = validateEnv('STRIPE_METER_EVENT_NAME', 'e
 
 // Email Tracking
 export const SES_CONFIGURATION_SET = validateEnv('SES_CONFIGURATION_SET', 'plunk-configuration-set');
-export const SES_CONFIGURATION_SET_NO_TRACKING = validateEnv(
-  'SES_CONFIGURATION_SET_NO_TRACKING',
-  'plunk-configuration-set-no-tracking',
-);
-// Check if no-tracking configuration set was explicitly provided (not using default)
-export const TRACKING_TOGGLE_ENABLED = process.env.SES_CONFIGURATION_SET_NO_TRACKING !== undefined;
+// Projects can only turn tracking off when there is a set without it
+export const SES_CONFIGURATION_SET_NO_TRACKING = validateEnv('SES_CONFIGURATION_SET_NO_TRACKING', '');
+export const TRACKING_TOGGLE_ENABLED = SES_CONFIGURATION_SET_NO_TRACKING !== '';
 
 // SMTP Server Configuration (optional)
 // SMTP server can run with or without a domain (runs without TLS in dev mode)
@@ -133,20 +140,20 @@ export const PLUNK_ENABLED = PLUNK_API_KEY !== '' && PLUNK_FROM_ADDRESS !== '';
 // Useful for self-hosters who want to manage project status manually
 export const AUTO_PROJECT_DISABLE = validateEnv('AUTO_PROJECT_DISABLE', 'true') === 'true';
 
+// Notifications (optional): ntfy topic for operator alerts; unset skips them
+export const NTFY_URL = validateEnv('NTFY_URL', '');
+
+// Logging: set REQUEST_LOGGING=false to stop writing every API request to the database
+export const REQUEST_LOGGING_ENABLED = validateEnv<string>('REQUEST_LOGGING', 'true') !== 'false';
+
 // Self-hosting Configuration (optional)
-// Controls whether new user signups are allowed (default: false)
+// When true, new user signups are refused (default: false)
 export const DISABLE_SIGNUPS = process.env.DISABLE_SIGNUPS === 'true';
 // Controls whether email validation checks are performed on signup (default: false)
 export const VERIFY_EMAIL_ON_SIGNUP = process.env.VERIFY_EMAIL_ON_SIGNUP === 'true';
 // Controls whether the sponsor link is shown in the dashboard navigation (default: true)
 // Disable this on hosted instances where sponsorship prompts are not relevant
 export const SHOW_SPONSOR = validateEnv('SHOW_SPONSOR', 'true') === 'true';
-
-// Attachment Limits (optional)
-// Maximum total attachment size in MB (default: 10). AWS SES supports up to 40 MB.
-export const MAX_ATTACHMENT_SIZE_MB = Number(validateEnv('MAX_ATTACHMENT_SIZE_MB', '10'));
-// Maximum number of attachments per email (default: 10)
-export const MAX_ATTACHMENTS_COUNT = Number(validateEnv('MAX_ATTACHMENTS_COUNT', '10'));
 
 // Idempotency (optional)
 // How long a used Idempotency-Key stays claimed before it can be reused (default: 24 hours)
@@ -181,15 +188,46 @@ export const TOKEN_EXPIRY_SECONDS = 3600; // 1 hour
 export const EMAIL_VERIFICATION_RATE_LIMIT = 3; // Max 3 emails per hour
 export const PASSWORD_RESET_RATE_LIMIT = 3; // Max 3 emails per hour
 export const EMAIL_VERIFICATION_RATE_WINDOW = 3600; // 1 hour in seconds
+export const PASSWORD_RESET_RATE_WINDOW = 3600; // 1 hour in seconds
 // Authenticated password change: bounds guesses at the current password
 export const PASSWORD_CHANGE_RATE_LIMIT = 5; // Max 5 attempts per window
 export const PASSWORD_CHANGE_RATE_WINDOW = 900; // 15 minutes in seconds
+
+// Two-factor authentication (optional)
+// TWO_FACTOR_ENABLED lets password users set up an authenticator app. Users who already set one up
+// are always asked for it at login, even if the flag is turned off later, so turning it off never
+// silently drops anyone's second factor.
+export const TWO_FACTOR_ENABLED = process.env.TWO_FACTOR_ENABLED === 'true';
+// 32 random bytes, base64-encoded (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the
+// recovery-code hashes, so changing it invalidates every user's 2FA setup.
+export const TWO_FACTOR_ENCRYPTION_KEY = validateEnv('TWO_FACTOR_ENCRYPTION_KEY', '');
+
+if (
+  (TWO_FACTOR_ENABLED || TWO_FACTOR_ENCRYPTION_KEY !== '') &&
+  Buffer.from(TWO_FACTOR_ENCRYPTION_KEY, 'base64').length !== 32
+) {
+  throw new Error(
+    'TWO_FACTOR_ENCRYPTION_KEY must be 32 base64-encoded bytes when two-factor authentication is enabled. Generate one with `openssl rand -base64 32`.',
+  );
+}
+
+// Second-factor attempts per user, across login challenges and account settings
+export const TWO_FACTOR_ATTEMPT_LIMIT = 10;
+export const TWO_FACTOR_ATTEMPT_WINDOW = 900; // 15 minutes in seconds
 
 // Phishing Detection (optional)
 // OpenRouter API integration for content safety checks
 export const OPENROUTER_API_KEY = validateEnv('OPENROUTER_API_KEY', '');
 export const OPENROUTER_MODEL = validateEnv('OPENROUTER_MODEL', 'anthropic/claude-3-haiku');
-export const PHISHING_DETECTION_SAMPLE_RATE = Number(validateEnv('PHISHING_DETECTION_SAMPLE_RATE', '0.1')); // Default 10% of emails
+// How much the model may reason before answering, passed to OpenRouter as reasoning.effort.
+// Models that cannot reason ignore it; `none` turns reasoning off on models where that is possible.
+export const OPENROUTER_REASONING_EFFORT = validateEnv<ReasoningEffort>(
+  'OPENROUTER_REASONING_EFFORT',
+  'low',
+);
+export const PHISHING_DETECTION_SAMPLE_RATE = Number(validateEnv('PHISHING_DETECTION_SAMPLE_RATE', '0.1')); // Share of established projects' emails checked
+// Share of new projects' (under 30 days) other emails checked; their first email of each kind is always checked
+export const PHISHING_NEW_PROJECT_SAMPLE_RATE = Number(validateEnv('PHISHING_NEW_PROJECT_SAMPLE_RATE', '0.05'));
 export const PHISHING_DETECTION_ENABLED = OPENROUTER_API_KEY !== '';
 export const PHISHING_CONFIDENCE_THRESHOLD = Number(validateEnv('PHISHING_CONFIDENCE_THRESHOLD', '95')); // Confidence % required to auto-disable project from a single detection
 export const PHISHING_CUMULATIVE_THRESHOLD = Number(validateEnv('PHISHING_CUMULATIVE_THRESHOLD', '3')); // Number of phishing detections before auto-disable (default 3)

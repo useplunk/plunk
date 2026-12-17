@@ -124,7 +124,7 @@ export default function CampaignsFeature() {
           subtitle={
             'Newsletters, launches and product updates, sent to the same contacts as your product email. Pick an audience, test it, schedule it.'
           }
-          docsHref={`${WIKI_URI}/concepts/campaigns`}
+          docsHref={`${WIKI_URI}/campaigns`}
           docsLabel={'Campaign docs'}
           artifact={<CampaignSnippet />}
         />

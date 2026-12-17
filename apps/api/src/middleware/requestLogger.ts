@@ -1,12 +1,7 @@
 import type {NextFunction, Request, Response} from 'express';
+import {REQUEST_LOGGING_ENABLED} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {logger} from '../utils/logger.js';
-
-/**
- * Check if request logging is enabled via environment variable
- * Set REQUEST_LOGGING=false to disable database logging entirely
- */
-const REQUEST_LOGGING_ENABLED = process.env.REQUEST_LOGGING !== 'false';
 
 /**
  * Endpoints to exclude from database logging
@@ -61,23 +56,17 @@ const SKIP_LOGGING_PATTERNS = [
   /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot)$/i, // Static files
 ];
 
-/**
- * Check if a request should be logged to the database
- */
 function shouldLogRequest(req: Request): boolean {
   const path = logger.path(req);
 
-  // Check exact path matches
   if (SKIP_LOGGING_PATHS.includes(path)) {
     return false;
   }
 
-  // Check pattern matches
   if (SKIP_LOGGING_PATTERNS.some(pattern => pattern.test(path))) {
     return false;
   }
 
-  // Log everything else
   return true;
 }
 
@@ -93,12 +82,10 @@ function shouldLogRequest(req: Request): boolean {
  * - Modify SKIP_LOGGING_PATTERNS to exclude path patterns
  */
 export const databaseRequestLogger = (req: Request, res: Response, next: NextFunction) => {
-  // Check if logging is enabled
   if (!REQUEST_LOGGING_ENABLED) {
     return next();
   }
 
-  // Skip logging for excluded endpoints
   if (!shouldLogRequest(req)) {
     return next();
   }
@@ -131,8 +118,8 @@ async function logRequestToDatabase(
   responseBody: unknown,
 ): Promise<void> {
   try {
-    const requestId = res.locals.requestId as string | undefined;
-    const auth = res.locals.auth as {type?: string; userId?: string; projectId?: string} | undefined;
+    const requestId = res.locals.requestId;
+    const auth = res.locals.auth as {type?: string; userId?: string; projectId?: string; apiKeyId?: string} | undefined;
 
     const duration = Date.now() - startTime;
     const statusCode = res.statusCode;
@@ -158,7 +145,6 @@ async function logRequestToDatabase(
     const requestSize = req.headers['content-length'] ? parseInt(req.headers['content-length'], 10) : undefined;
     const responseSize = JSON.stringify(responseBody).length;
 
-    // Insert into database
     await prisma.apiRequest.create({
       data: {
         id: requestId || crypto.randomUUID(), // Use request ID as primary key
@@ -171,6 +157,7 @@ async function logRequestToDatabase(
         projectId: auth?.projectId || null,
         userId: auth?.userId || null,
         authType: auth?.type || null,
+        apiKeyId: auth?.apiKeyId || null,
         ip: req.ip || req.socket.remoteAddress || null,
         userAgent: req.get('user-agent') || null,
         errorCode: errorCode || null,
@@ -180,10 +167,7 @@ async function logRequestToDatabase(
       },
     });
 
-    // Log success for debugging (only in development)
-    if (process.env.NODE_ENV === 'development') {
-      logger.debug('Request logged to database', {requestId}, res);
-    }
+    logger.debug('Request logged to database', {requestId}, res);
   } catch (error) {
     // Log the error but don't throw - we don't want logging failures to affect the API
     logger.error('Failed to log request to database', error, {

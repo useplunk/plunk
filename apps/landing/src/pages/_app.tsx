@@ -4,8 +4,6 @@ import Head from 'next/head';
 import {AppProps} from 'next/app';
 import {useRouter} from 'next/router';
 import {toast, Toaster} from 'sonner';
-import {SWRConfig} from 'swr';
-import {network} from '../lib/network';
 import {hasMarkdownVariant} from '../content/markdown-slugs';
 import {DefaultSeo} from 'next-seo';
 import Script from 'next/script';
@@ -33,12 +31,6 @@ const mono = JetBrains_Mono({
   weight: ['400', '500'],
 });
 
-/**
- * Main app component
- * @param props Props
- * @param props.Component App component
- * @param props.pageProps
- */
 function App({Component, pageProps}: AppProps) {
   const router = useRouter();
   const pathname = (router.asPath.split('?')[0] ?? '').split('#')[0] ?? '/';
@@ -68,18 +60,9 @@ function App({Component, pageProps}: AppProps) {
   );
 }
 
-/**
- * Main app root component that houses all components
- * @param props Default nextjs props
- */
 export default function WithProviders(props: AppProps) {
   return (
-    <SWRConfig
-      value={{
-        fetcher: (url: string) => network.fetch('GET', url),
-        revalidateOnFocus: true,
-      }}
-    >
+    <>
       <DefaultSeo
         defaultTitle={'Plunk | The Open-Source Email Platform'}
         title={'Plunk | The Open-Source Email Platform'}
@@ -110,6 +93,6 @@ export default function WithProviders(props: AppProps) {
       />
 
       <App {...props} />
-    </SWRConfig>
+    </>
   );
 }

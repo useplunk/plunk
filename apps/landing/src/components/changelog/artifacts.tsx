@@ -11,10 +11,9 @@ import {SnippetTile} from '../snippets/SnippetTile';
  *
  * Each one is a single fragment of the feature on a tile, showing the claim
  * its entry makes: the snooze options, the approval an agent stops for, the
- * error the editor flags. They used to be miniature windows with mono header
- * strips and a reveal choreographed line by line; next to a paragraph in a
- * long list, one calm fragment reads faster. The timeline already fades each
- * entry in, so the pictures themselves do not move.
+ * error the editor flags. Next to a paragraph in a long list, one calm
+ * fragment reads faster. The timeline already fades each entry in, so the
+ * pictures themselves do not move.
  */
 
 function Tile({align = 'center', children}: {align?: 'center' | 'bleed-right' | 'bleed-bottom'; children: React.ReactNode}) {
@@ -50,8 +49,6 @@ function Checkbox({on}: {on: boolean}) {
     </span>
   );
 }
-
-/* ------------------------------------------------------------------------- */
 
 /** Pause for a set time, resubscribed automatically. */
 function Snooze() {
@@ -486,7 +483,33 @@ function Delivery() {
   );
 }
 
-/* ------------------------------------------------------------------------- */
+/** The step after the password: a code from the app, or a recovery code. */
+function TwoFactor() {
+  const digits = ['4', '8', '2', '', '', ''];
+
+  return (
+    <Tile>
+      <UICard className={'w-full max-w-sm p-5'}>
+        <p className={'text-ui font-semibold text-neutral-900'}>Enter the 6-digit code from your authenticator app</p>
+        <div className={'mt-4 flex items-center gap-2'}>
+          {digits.map((digit, i) => (
+            <React.Fragment key={i}>
+              {i === 3 && <span aria-hidden className={'h-px w-2 bg-neutral-300'} />}
+              <span
+                className={`flex h-10 w-9 items-center justify-center rounded-lg border font-code text-ui font-semibold tabular-nums text-neutral-900 ${
+                  i === 3 ? 'border-neutral-900' : 'border-neutral-200'
+                }`}
+              >
+                {digit}
+              </span>
+            </React.Fragment>
+          ))}
+        </div>
+        <p className={'mt-4 border-t border-neutral-100 pt-4 text-ui text-neutral-500'}>Use a recovery code instead</p>
+      </UICard>
+    </Tile>
+  );
+}
 
 const ARTIFACTS: Record<ChangelogArtifact, React.ComponentType> = {
   snooze: Snooze,
@@ -506,6 +529,7 @@ const ARTIFACTS: Record<ChangelogArtifact, React.ComponentType> = {
   analytics: Analytics,
   opens: Opens,
   delivery: Delivery,
+  twoFactor: TwoFactor,
 };
 
 export function ChangelogArtifactView({artifact}: {artifact: ChangelogArtifact}) {

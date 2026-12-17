@@ -6,14 +6,6 @@ import {ArrowRight} from 'lucide-react';
 /**
  * One capability, shown and then described.
  *
- * This replaces the six-card bento. That grid had three problems a card grid
- * cannot solve: a card sized to hold an icon and two lines has nowhere to put
- * a picture of the thing it names, so five of the six held an icon and ~120px
- * of nothing; the cards looked interactive and were not, so the feature pages
- * they describe were reachable only through the nav dropdown; and the same
- * shape appeared again in the testimonials section, which made a twelve-section
- * page read as two sections repeated.
- *
  * A row gives the artifact half the width and the prose the other half, and it
  * alternates sides so three of them do not read as a list. `reversed` swaps the
  * order on desktop only. On mobile the artifact always leads, because the

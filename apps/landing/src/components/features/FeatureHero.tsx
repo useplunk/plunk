@@ -8,13 +8,6 @@ import {DASHBOARD_URI} from '../../lib/constants';
 /**
  * The top of every feature page.
  *
- * All six pages hand-rolled this: the same background, the same two-column
- * grid, the same primary/secondary button pair. Copy-paste kept them looking
- * alike but not identical, and the differences were all accidents —
- * `text-base` on the buttons of four pages and missing on two, hero subtitles
- * clamped to `max-w-2xl` on four, `max-w-[55ch]` on one and `max-w-[60ch]` on
- * another. None of that was a decision anybody made.
- *
  * `artifact` is optional but strongly encouraged: the pages that show something
  * beside the headline (workflows, segments) read as products, and the ones that
  * do not read as documentation. When it is omitted the headline column runs

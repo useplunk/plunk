@@ -51,7 +51,7 @@ app.post('/plunk/unsubscribes', async (req, res) => {
 - Add a `WEBHOOK` step:
   - **URL**: `https://api.example.com/plunk/unsubscribes`
   - **Headers**: `{ "Authorization": "Bearer your-shared-secret" }`
-  - Leave the body blank to get the [default payload](/guides/webhooks#webhook-payload).
+  - Leave the body blank to get the [default payload](/webhook-events#webhook-payload).
 
 Enable the workflow.
 
@@ -78,10 +78,10 @@ That flip also fires `contact.unsubscribed`, meaning your own webhook will round
 ## What's next
 
 <Cards>
-  <Card title="Webhooks" href="/guides/webhooks">
+  <Card title="Webhooks" href="/webhooks">
     Webhook step reference, payload shape, and safety.
   </Card>
-  <Card title="Unsubscribe pages" href="/guides/unsubscribe-pages">
+  <Card title="Unsubscribe pages" href="/unsubscribe-pages">
     The hosted pages and template URL variables.
   </Card>
 </Cards>

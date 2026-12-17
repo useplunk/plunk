@@ -1,71 +1,69 @@
-import type {Project} from '@plunk/db';
+import type {ProjectRecord, ProjectWithRole} from '@plunk/types';
 import {createContext, type ReactNode, use, useEffect, useState} from 'react';
 import {useSWRConfig} from 'swr';
 
-import {pickActiveProject} from '../activeProject';
+import {getActiveProjectId, pickActiveProject, storeActiveProjectId} from '../activeProject';
 import {useProjects} from '../hooks/useProject';
+import {clearRecentPages} from '../recentPages';
 
 interface ActiveProjectContextValue {
-  activeProject: Project | null;
-  setActiveProject: (project: Project) => void;
-  updateActiveProject: (project: Project) => void;
-  availableProjects: Project[];
-  isLoading: boolean;
+  activeProject: ProjectWithRole | null;
+  setActiveProject: (project: {id: string}) => void;
+  /** Puts a saved project into the list, without fetching everything again as a switch does. */
+  updateProject: (project: ProjectRecord) => void;
+  availableProjects: ProjectWithRole[];
 }
 
 const ActiveProjectContext = createContext<ActiveProjectContextValue | undefined>(undefined);
 
+const NO_PROJECTS: ProjectWithRole[] = [];
+
+// What belongs to the user or the instance stays loaded when the project changes. Keys under
+// /users/@me that are about one project name it, so keeping them is safe too.
+const isAccountKey = (key: unknown) => key === '/config' || (typeof key === 'string' && key.startsWith('/users/@me'));
+
 export function ActiveProjectProvider({children}: {children: ReactNode}) {
-  const {data: projects, isLoading} = useProjects();
+  const {data: projects = NO_PROJECTS, mutate: mutateProjects} = useProjects();
   const {mutate} = useSWRConfig();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  // State is null until projects load. network.ts reads the id from localStorage on every request,
-  // so requests made before the effect below stores one go out without X-Project-Id, or with a stale one
-  const [activeProject, setActiveProjectState] = useState<Project | null>(null);
+  const choice = pickActiveProject(projects, selectedId ?? getActiveProjectId());
+  const activeProject = choice?.project ?? null;
+  const unstoredId = choice?.persist ? choice.project.id : null;
 
-  // Initialize active project from localStorage or use first project
   useEffect(() => {
-    if (!projects) return;
+    if (!unstoredId) return;
 
-    const choice = pickActiveProject(projects, localStorage.getItem('activeProjectId'));
-    if (!choice) return;
+    storeActiveProjectId(unstoredId);
+    // Pages mount and fetch before this effect runs, so on a fresh session (e.g. after signing
+    // out and back in) their requests went out without X-Project-Id, or with a stale one, and failed.
+    // SWR does not retry errors here, so fetch everything again now that the id is stored.
+    void mutate(() => true);
+  }, [unstoredId, mutate]);
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setActiveProjectState(choice.project);
+  const setActiveProject = (project: {id: string}) => {
+    storeActiveProjectId(project.id);
+    setSelectedId(project.id);
+    // Recents point at the previous project's contacts and campaigns, which this one can't open.
+    clearRecentPages();
 
-    if (choice.persist) {
-      localStorage.setItem('activeProjectId', choice.project.id);
-
-      // Pages mount and fetch before this effect runs, so on a fresh session (e.g. after signing
-      // out and back in) their requests went out without X-Project-Id, or with a stale one, and failed.
-      // SWR does not retry errors here, so fetch everything again now that the id is stored.
-      void mutate(() => true);
-    }
-  }, [projects, mutate]);
-
-  const setActiveProject = (project: Project) => {
-    setActiveProjectState(project);
-    localStorage.setItem('activeProjectId', project.id);
-
-    // Invalidate all SWR cache to refetch data for new project
-    void mutate(() => true, undefined, {revalidate: true});
+    // Project-scoped keys don't name the project, so what they hold is the previous one's.
+    void mutate(key => !isAccountKey(key), undefined, {revalidate: true});
   };
 
-  // Updates the active project's data in-place without invalidating the SWR cache.
-  // Use this when saving settings for the current project, not when switching projects.
-  const updateActiveProject = (project: Project) => {
-    setActiveProjectState(project);
+  const updateProject = (project: ProjectRecord) => {
+    void mutateProjects(current => current?.map(p => (p.id === project.id ? {...p, ...project} : p)), {
+      revalidate: false,
+    });
   };
 
-  const value: ActiveProjectContextValue = {
-    activeProject,
-    setActiveProject,
-    updateActiveProject,
-    availableProjects: projects ?? [],
-    isLoading,
-  };
-
-  return <ActiveProjectContext.Provider value={value}>{children}</ActiveProjectContext.Provider>;
+  return (
+    <ActiveProjectContext.Provider
+      value={{activeProject, setActiveProject, updateProject, availableProjects: projects}}
+    >
+      {children}
+    </ActiveProjectContext.Provider>
+  );
 }
 
 export function useActiveProject() {

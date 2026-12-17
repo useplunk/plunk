@@ -1,6 +1,6 @@
 {
   "name": "plunk",
-  "version": "0.18.0",
+  "version": "0.20.0",
   "private": true,
   "scripts": {
     "build": "turbo build",
@@ -15,40 +15,30 @@
     "test:watch": "vitest --watch",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
-    "test:run": "vitest run"
-  },
-  "resolutions": {
-    "fumadocs-core": "16.0.8"
+    "test:run": "vitest run",
+    "check-types": "turbo check-types"
   },
   "//zod": "apps/mcp needs zod 4 (the MCP SDK requires it) while the rest of the monorepo is on zod 3. Declaring zod 3 here keeps it as the hoisted root copy so packages that import zod without declaring it — @hookform/resolvers in web, and anything else that relies on hoisting — keep resolving 3. zod 4 nests under apps/mcp. Remove this only when the whole repo moves to zod 4.",
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
-    "@formatjs/cli": "^6.7.4",
+    "@plunk/db": "workspace:*",
+    "@plunk/email": "workspace:*",
+    "@plunk/shared": "workspace:*",
+    "@plunk/types": "workspace:*",
     "@types/supertest": "^6.0.3",
     "@vitest/coverage-v8": "^4.0.14",
     "@vitest/ui": "^4.0.14",
     "dotenv": "^17.0.1",
     "eslint": "^9.27.0",
-    "eslint-config-next": "^16.0.1",
-    "eslint-config-prettier": "^10.1.5",
-    "eslint-plugin-import": "^2.31.0",
-    "form-data": "^4.0.6",
     "prettier": "^3.5.3",
     "rimraf": "^6.1.2",
     "supertest": "^7.1.4",
     "turbo": "^2.6.0",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.48.0",
     "vitest": "^4.1.11",
-    "vitest-mock-extended": "^3.1.0",
     "zod": "^3.23.8"
   },
   "engines": {
     "node": ">=24.22.1"
   },
-  "packageManager": "yarn@4.9.1",
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ]
+  "packageManager": "pnpm@10.33.3"
 }

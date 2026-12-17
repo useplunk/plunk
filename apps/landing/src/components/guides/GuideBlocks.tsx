@@ -6,12 +6,9 @@ import {StepMarker} from '../sections';
 import {SnippetTile} from '../snippets';
 
 /**
- * What guide bodies are built from.
- *
- * Every guide used to hand-roll its own headings, cards, numbered boxes and
- * tables inline, at slightly different sizes, so no two pages had the same
- * hierarchy. These are the only blocks a guide needs. Prose goes straight
- * inside a GuideSection as plain <p>, <ul> and <h3>; `.guide-prose` styles it.
+ * What guide bodies are built from. These are the only blocks a guide needs.
+ * Prose goes straight inside a GuideSection as plain <p>, <ul> and <h3>;
+ * `.guide-prose` styles it.
  */
 
 /** One h2 and its content. The id feeds the contents rail. */
@@ -29,11 +26,6 @@ export function GuideSection({id, title, children}: {id: string; title: string; 
       <div className={'guide-prose mt-6'}>{children}</div>
     </section>
   );
-}
-
-/** The opening paragraph, a step up from body text. Optional; most guides start with one. */
-export function GuideIntro({children}: {children: ReactNode}) {
-  return <div className={'pb-16 text-lead text-pretty text-neutral-700 sm:pb-20 [&>p+p]:mt-5'}>{children}</div>;
 }
 
 /**
@@ -75,9 +67,7 @@ export function GuideFigure({
  * order matters.
  *
  * The same markers as StepSequence, joined by one line down the left that
- * stops short of each marker, the way FlowFragment joins workflow steps. The
- * old solid black dots with a line that touched one dot and not the next read
- * as bullets, not as a sequence.
+ * stops short of each marker, the way FlowFragment joins workflow steps.
  */
 export function GuideSteps({steps}: {steps: {title: string; body?: ReactNode; children?: ReactNode}[]}) {
   return (
@@ -239,8 +229,7 @@ export function GuideTable({
 
 /**
  * A record or a code sample, light: a white card on a tile, the same material
- * as the graphics. The dark terminal block was the heaviest thing on every
- * guide and read as a different site.
+ * as the graphics. A dark terminal block would read as a different site.
  */
 export function GuideCode({code, title, copy = true}: {code: string; title?: string; copy?: boolean}) {
   const [copied, setCopied] = useState(false);

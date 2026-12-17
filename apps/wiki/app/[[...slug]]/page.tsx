@@ -1,10 +1,19 @@
 import {createRelativeLink} from 'fumadocs-ui/mdx';
-import {DocsBody, DocsDescription, DocsPage, DocsTitle} from 'fumadocs-ui/page';
+import {
+  DocsBody,
+  DocsDescription,
+  DocsPage,
+  DocsTitle,
+  MarkdownCopyButton,
+  ViewOptionsPopover,
+} from 'fumadocs-ui/layouts/notebook/page';
 import {notFound} from 'next/navigation';
 
+import {DocsHome} from '@/components/home/docs-home';
+import {PageMeta} from '@/components/layout/page-meta';
+import {REPO_URL} from '@/lib/layout.shared';
 import {source} from '@/lib/source';
 import {getMDXComponents} from '@/mdx-components';
-import {LLMCopyButton, ViewOptions} from '@/components/page-actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,35 +22,46 @@ export default async function Page(props: {params: Promise<{slug?: string[]}>}) 
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
+  if (page.url === '/') {
+    return (
+      <DocsPage full toc={[]} breadcrumb={{enabled: false}} footer={{enabled: false}}>
+        <DocsHome />
+      </DocsPage>
+    );
+  }
+
   const MDXContent = page.data.body;
+  const markdownUrl = `/llms.mdx${page.url}`;
+  const githubUrl = `${REPO_URL}/blob/next/apps/wiki/content/docs/${page.path}`;
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
-      <DocsTitle>{page.data.title}</DocsTitle>
-      <DocsDescription>{page.data.description}</DocsDescription>
-
-      <div className="flex flex-row gap-2 items-center border-b pt-2 pb-6">
-        <LLMCopyButton markdownUrl={`/llms.mdx${page.url}`} />
-        <ViewOptions
-          markdownUrl={`/llms.mdx${page.url}`}
-          githubUrl={`https://github.com/useplunk/plunk/blob/next/apps/wiki/content/docs/${page.path}`}
-        />
-        <p className="ml-auto hidden text-[11px] text-fd-muted-foreground sm:block">
-          Reading this with electronic eyes? Add{' '}
-          <a href={`${page.url}.md`} className="underline decoration-dotted underline-offset-2 transition hover:text-fd-foreground">
-            <code>.md</code>
-          </a>{' '}
-          for the Markdown cut.
-        </p>
+    <DocsPage
+      toc={page.data.toc}
+      full={page.data.full}
+      breadcrumb={{enabled: false}}
+      tableOfContent={{style: 'clerk'}}
+      tableOfContentPopover={{style: 'clerk'}}
+    >
+      <div className="flex flex-col gap-x-8 gap-y-5 border-b border-hairline pb-8 md:flex-row md:items-start">
+        <div className="min-w-0 flex-1">
+          <DocsTitle className="docs-title">{page.data.title}</DocsTitle>
+          {page.data.description && (
+            <DocsDescription className="docs-description mt-3 mb-0">{page.data.description}</DocsDescription>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2 md:pt-1.5">
+          <MarkdownCopyButton markdownUrl={markdownUrl} className="page-action" />
+          <ViewOptionsPopover markdownUrl={markdownUrl} githubUrl={githubUrl} className="page-action" />
+        </div>
       </div>
 
       <DocsBody>
-        <MDXContent
-          components={getMDXComponents({
-            a: createRelativeLink(source, page),
-          })}
-        />
+        <MDXContent components={getMDXComponents({a: createRelativeLink(source, page)}, page)} />
       </DocsBody>
+
+      {/* The last-modified plugin only runs with git history (see source.config.ts), so Docker builds
+          generate types without this field. */}
+      <PageMeta lastModified={(page.data as {lastModified?: Date}).lastModified} editUrl={githubUrl} />
     </DocsPage>
   );
 }
@@ -62,7 +82,7 @@ export async function generateMetadata(props: {params: Promise<{slug?: string[]}
   }
 
   return {
-    title: page.data.title,
+    title: page.url === '/' ? {absolute: 'Plunk Documentation'} : page.data.title,
     description: page.data.description,
     alternates: {
       canonical: page.url,

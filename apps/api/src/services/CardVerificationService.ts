@@ -19,21 +19,22 @@
  * authentication no one is present to complete.
  */
 
-import type {ProjectDisabledReason} from '@plunk/db';
-import type {CardVerificationJobData} from '@plunk/types';
 import React from 'react';
 import signale from 'signale';
 import type Stripe from 'stripe';
 
-import {CardVerificationFailedEmail, sendPlatformEmail} from '@plunk/email';
+import {CardVerificationFailedEmail} from '@plunk/email';
 
-import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED} from '../app/constants.js';
+import type {CardVerificationJobData} from '../jobs/jobData.js';
+import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
 import {prisma} from '../database/prisma.js';
+
+import {BillingService, stripeId, VERIFICATION_METADATA} from './BillingService.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
 import {OutstandingInvoiceService} from './OutstandingInvoiceService.js';
-import {QueueService} from './QueueService.js';
+import {ABUSE_REASONS, CARD_VERIFICATION_REASONS, ProjectStatusService} from './ProjectStatusService.js';
 
 /**
  * One charge rather than two: Stripe's fee is mostly fixed per charge, so a single 2.00 costs
@@ -65,8 +66,6 @@ const HARD_DECLINE_CODES = new Set([
   'service_not_allowed',
 ]);
 
-/** Disable reasons this service owns. It never overwrites, or lifts, a pause it did not set. */
-const VERIFICATION_REASONS: ProjectDisabledReason[] = ['CARD_VERIFICATION_FAILED', 'CARD_VERIFICATION_REQUIRED'];
 
 export type CardVerificationOutcome =
   /** Card accepted a merchant-initiated charge. */
@@ -77,7 +76,10 @@ export type CardVerificationOutcome =
    * pauses until the customer updates the card.
    */
   | {status: 'requires_action'; paymentIntentId: string | null; reason: string}
-  /** Structural decline, a prepaid card, or a Radar block. Sending pauses until the card changes. */
+  /**
+   * Structural decline, a prepaid card, a Radar block, or a card already used by a project
+   * disabled for abuse. Sending pauses until the card changes.
+   */
   | {status: 'failed'; paymentIntentId: string | null; declineCode: string}
   /** No card we can test this way. Treated like requires_action: nothing was proven. */
   | {status: 'skipped'; reason: string};
@@ -93,7 +95,7 @@ export class CardVerificationService {
   public static async verify(data: CardVerificationJobData): Promise<CardVerificationOutcome> {
     const {projectId, customerId, currency, attemptKey} = data;
 
-    if (!STRIPE_ENABLED || !stripe) {
+    if (!stripe) {
       return {status: 'skipped', reason: 'billing disabled'};
     }
 
@@ -137,6 +139,16 @@ export class CardVerificationService {
       return this.resolve(data, {status: 'failed', paymentIntentId: null, declineCode: 'prepaid_card'}, paymentMethod);
     }
 
+    // Abusers spread one card over many throwaway accounts, and such cards end up on the Radar
+    // blocklist anyway. Refusing here stops the next account before it sends, without a charge.
+    if (await this.isCardOnAbusiveProject(paymentMethod.card?.fingerprint, projectId)) {
+      return this.resolve(
+        data,
+        {status: 'failed', paymentIntentId: null, declineCode: 'card_on_disabled_project'},
+        paymentMethod,
+      );
+    }
+
     let outcome: CardVerificationOutcome;
 
     try {
@@ -149,10 +161,7 @@ export class CardVerificationService {
           off_session: true,
           confirm: true,
           description: 'Card verification',
-          metadata: {
-            plunk_project_id: projectId,
-            plunk_purpose: 'card_verification',
-          },
+          metadata: {plunk_project_id: projectId, ...VERIFICATION_METADATA},
         },
         // Derived from the attempt, so a redelivered webhook or a sweep retry returns the
         // original charge instead of creating a second one.
@@ -179,7 +188,7 @@ export class CardVerificationService {
    * swapped for a bad one after activation.
    */
   public static async handlePaymentMethodChange(customerId: string, paymentMethodId: string): Promise<void> {
-    if (!STRIPE_ENABLED || !stripe) {
+    if (!stripe) {
       return;
     }
 
@@ -229,18 +238,7 @@ export class CardVerificationService {
       return;
     }
 
-    await prisma.project.update({
-      where: {id: project.id},
-      data: {
-        cardVerification: 'PENDING',
-        cardVerificationAt: new Date(),
-        cardVerificationSession: paymentMethodId,
-        cardVerificationAttempts: 0,
-      },
-    });
-
-    await QueueService.queueCardVerification({
-      projectId: project.id,
+    await BillingService.startCardVerification(project.id, {
       customerId,
       currency: subscription.currency,
       attemptKey: paymentMethodId,
@@ -291,6 +289,36 @@ export class CardVerificationService {
     };
   }
 
+  /**
+   * Whether another project verified this same physical card and was then disabled for abuse.
+   * Payment-related pauses don't count: they say the card didn't pay, not that its owner sends
+   * abuse.
+   */
+  private static async isCardOnAbusiveProject(
+    fingerprint: string | null | undefined,
+    projectId: string,
+  ): Promise<boolean> {
+    if (!fingerprint) {
+      return false;
+    }
+
+    const match = await prisma.project.findFirst({
+      where: {
+        id: {not: projectId},
+        cardVerificationFingerprint: fingerprint,
+        disabled: true,
+        disabledReason: {in: ABUSE_REASONS},
+      },
+      select: {id: true},
+    });
+
+    if (match) {
+      signale.warn(`[CARD-VERIFICATION] Project ${projectId} uses the card of disabled project ${match.id}`);
+    }
+
+    return !!match;
+  }
+
   private static async wasBlockedByRadar(chargeId: string): Promise<boolean> {
     if (!stripe) {
       return false;
@@ -322,10 +350,6 @@ export class CardVerificationService {
       return outcome;
     }
 
-    const ownsPause = project.disabled && VERIFICATION_REASONS.includes(project.disabledReason as ProjectDisabledReason);
-    // Pausing is only ours to do if nothing else has already paused the project.
-    const mayPause = !project.disabled || ownsPause;
-
     switch (outcome.status) {
       case 'verified': {
         await prisma.project.update({
@@ -335,16 +359,16 @@ export class CardVerificationService {
             cardVerificationIntent: outcome.paymentIntentId,
             cardVerificationAt: new Date(),
             cardVerificationFingerprint: paymentMethod?.card?.fingerprint ?? null,
-            ...(ownsPause && {disabled: false, disabledReason: null}),
           },
         });
+        const resumed = await ProjectStatusService.resume(projectId, CARD_VERIFICATION_REASONS);
 
         // Invoice before crediting: the credit would otherwise sit on the balance at the moment
         // the invoice finalises and be applied to it.
         await this.issueInvoice(project.customer, data, outcome.paymentIntentId);
         await this.applyCredit(project.customer, data.currency, attemptKey, VERIFICATION_AMOUNT, promoCode);
 
-        if (ownsPause) {
+        if (resumed) {
           signale.success(`[CARD-VERIFICATION] Project ${project.name} (${projectId}) verified, sending resumed`);
           await NtfyService.notifyCardVerificationRecovered(project.name, projectId);
         } else {
@@ -365,9 +389,9 @@ export class CardVerificationService {
             cardVerification: 'REQUIRES_ACTION',
             cardVerificationIntent: outcome.status === 'requires_action' ? outcome.paymentIntentId : null,
             cardVerificationAt: new Date(),
-            ...(mayPause && {disabled: true, disabledReason: 'CARD_VERIFICATION_REQUIRED'}),
           },
         });
+        const paused = await ProjectStatusService.pause(projectId, 'CARD_VERIFICATION_REQUIRED');
 
         // Nothing was collected, so only the promo credit (if any) applies.
         await this.applyCredit(project.customer, data.currency, attemptKey, 0, promoCode);
@@ -375,7 +399,7 @@ export class CardVerificationService {
         signale.warn(`[CARD-VERIFICATION] Project ${project.name} (${projectId}) paused, needs attention: ${reason}`);
         await NtfyService.notifyCardVerificationRequiresAction(project.name, projectId, reason);
 
-        if (mayPause) {
+        if (paused !== 'outranked') {
           await this.notifyMembers(projectId, project.name, 'action_required');
         }
         break;
@@ -388,16 +412,16 @@ export class CardVerificationService {
             cardVerification: 'FAILED',
             cardVerificationIntent: outcome.paymentIntentId,
             cardVerificationAt: new Date(),
-            ...(mayPause && {disabled: true, disabledReason: 'CARD_VERIFICATION_FAILED'}),
           },
         });
+        const paused = await ProjectStatusService.pause(projectId, 'CARD_VERIFICATION_FAILED');
 
         // Nothing was collected and nothing is refunded. The subscription is kept so the
         // customer can fix the card in the portal; the sweep cancels it if they never do.
         signale.warn(`[CARD-VERIFICATION] Project ${project.name} (${projectId}) paused: ${outcome.declineCode}`);
         await NtfyService.notifyCardVerificationFailed(project.name, projectId, outcome.declineCode);
 
-        if (mayPause) {
+        if (paused !== 'outranked') {
           await this.notifyMembers(projectId, project.name, 'declined');
         }
         break;
@@ -452,7 +476,7 @@ export class CardVerificationService {
           auto_advance: false,
           pending_invoice_items_behavior: 'exclude',
           description: 'Card verification. Credited in full to your account balance and applied to your usage.',
-          metadata: {plunk_project_id: projectId, plunk_purpose: 'card_verification'},
+          metadata: {plunk_project_id: projectId, ...VERIFICATION_METADATA},
         },
         {idempotencyKey: `card-verification-invoice-${attemptKey}`},
       );
@@ -489,7 +513,7 @@ export class CardVerificationService {
    * Credit back the verification charge, if it landed, plus any promo credit.
    *
    * Added as a balance transaction rather than by setting the balance, because verification
-   * now re-runs on every card change and must not wipe credit the customer already holds.
+   * re-runs on every card change and must not wipe credit the customer already holds.
    * Keyed by attempt, so a replayed job credits once.
    */
   private static async applyCredit(
@@ -535,7 +559,7 @@ export class CardVerificationService {
     }
 
     try {
-      await stripe.subscriptions.cancel(subscriptionId);
+      await BillingService.cancelSubscription(subscriptionId, {billUsage: false});
       await prisma.project.update({where: {id: projectId}, data: {subscription: null}});
       signale.info(`[CARD-VERIFICATION] Cancelled abandoned subscription ${subscriptionId} (project ${projectId})`);
     } catch (error) {
@@ -548,31 +572,17 @@ export class CardVerificationService {
     projectName: string,
     variant: 'declined' | 'action_required',
   ): Promise<void> {
-    try {
-      const members = await MembershipService.getMembers(projectId);
-      const emails = members.map(m => m.email);
-
-      if (emails.length === 0) {
-        return;
-      }
-
-      const template = React.createElement(CardVerificationFailedEmail, {
+    await MembershipService.emailMembers(
+      projectId,
+      variant === 'declined' ? 'Sending Paused - Card Verification Failed' : 'Sending Paused - Your Card Needs Attention',
+      React.createElement(CardVerificationFailedEmail, {
         projectName,
         projectId,
         variant,
         dashboardUrl: DASHBOARD_URI,
         landingUrl: LANDING_URI,
-      });
-
-      const subject =
-        variant === 'declined'
-          ? 'Sending Paused - Card Verification Failed'
-          : 'Sending Paused - Your Card Needs Attention';
-
-      await Promise.all(emails.map(email => sendPlatformEmail(email, subject, template)));
-    } catch (error) {
-      signale.error('[CARD-VERIFICATION] Failed to send verification email:', error);
-    }
+      }),
+    );
   }
 
   /**
@@ -589,7 +599,7 @@ export class CardVerificationService {
 
     if (data.paymentMethodId) {
       const method = await stripe.paymentMethods.retrieve(data.paymentMethodId);
-      const owner = typeof method.customer === 'string' ? method.customer : method.customer?.id;
+      const owner = stripeId(method.customer);
       // A detached card cannot be charged; treat it as no card rather than letting it error.
       return owner === data.customerId ? method : null;
     }

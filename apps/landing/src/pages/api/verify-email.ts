@@ -11,12 +11,10 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<EmailVerificationResult | ErrorResponse>,
 ) {
-  // Only allow POST requests
   if (req.method !== 'POST') {
     return res.status(405).json({error: 'Method not allowed'});
   }
 
-  // Validate input using Zod schema
   const result = UtilitySchemas.email.safeParse(req.body);
 
   if (!result.success) {
@@ -25,7 +23,6 @@ export default async function handler(
 
   const {email} = result.data;
 
-  // Get secret key from environment
   const secretKey = process.env.PLUNK_API_KEY;
   if (!secretKey) {
     console.error('PLUNK_API_KEY is not configured');
@@ -33,7 +30,6 @@ export default async function handler(
   }
 
   try {
-    // Call internal Plunk API with secret key from env
     const response = await fetch(`${API_URI}/v1/verify`, {
       method: 'POST',
       headers: {
@@ -50,7 +46,6 @@ export default async function handler(
       return res.status(response.status).json({error: data.error?.message || 'Verification failed'});
     }
 
-    // Return the data field from the Plunk API response
     return res.status(200).json(data.data);
   } catch (error) {
     console.error('Error verifying email:', error);

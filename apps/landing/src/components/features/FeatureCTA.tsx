@@ -6,13 +6,9 @@ import {ArrowRight} from 'lucide-react';
 import {DASHBOARD_URI} from '../../lib/constants';
 
 /**
- * The closing call to action on every page.
- *
- * This was a full-bleed black band, copied inline into some thirty pages. On a
- * site that is otherwise white with pale tiles it was the heaviest thing on
- * every page, and it sat directly on the footer, so pages ended on a slab. It
- * is now one large tile in the same material as the snippet graphics, inset in
- * the page, with the black button as the only dark element.
+ * The closing call to action on every page: one large tile in the same
+ * material as the snippet graphics, inset in the page, with the black button
+ * as the only dark element.
  *
  * Centred and stacked rather than heading-left, copy-right. Titles here run
  * from three words to twelve and bodies from one line to three, and the

@@ -16,9 +16,6 @@ export interface MockJob<T = any> {
   failedReason?: string;
 }
 
-/**
- * Create a mock BullMQ job
- */
 export function createMockJob<T>(data: T, options: Partial<MockJob<T>> = {}): Job<T> {
   const mockJob = {
     id: options.id || `job-${Date.now()}`,
@@ -28,7 +25,6 @@ export function createMockJob<T>(data: T, options: Partial<MockJob<T>> = {}): Jo
     finishedOn: options.finishedOn,
     returnvalue: options.returnvalue,
     failedReason: options.failedReason,
-    // Mock methods
     updateProgress: vi.fn(),
     log: vi.fn(),
     moveToCompleted: vi.fn(),
@@ -78,9 +74,6 @@ export class MockQueue<T = any> {
   }
 }
 
-/**
- * Create mock queues for testing
- */
 export function createMockQueues() {
   return {
     email: new MockQueue(),
@@ -104,17 +97,11 @@ export class JobProcessorTester<T = any> {
     this.processor = processor;
   }
 
-  /**
-   * Process a job with test data
-   */
   async process(data: T, options: Partial<MockJob<T>> = {}) {
     const job = createMockJob(data, options);
     return this.processor(job);
   }
 
-  /**
-   * Process multiple jobs
-   */
   async processMany(dataArray: T[], options: Partial<MockJob<T>> = {}) {
     const results = [];
     for (const data of dataArray) {
@@ -125,9 +112,6 @@ export class JobProcessorTester<T = any> {
   }
 }
 
-/**
- * Create a job processor tester
- */
 export function createJobTester<T = any>(processor: (job: Job<T>) => Promise<any>) {
   return new JobProcessorTester<T>(processor);
 }
@@ -137,20 +121,17 @@ export function createJobTester<T = any>(processor: (job: Job<T>) => Promise<any
  */
 export function createServiceMocks() {
   return {
-    // Mock SES (email sending)
     ses: {
       sendEmail: vi.fn().mockResolvedValue({ MessageId: 'mock-message-id' }),
       sendRawEmail: vi.fn().mockResolvedValue({ MessageId: 'mock-message-id' }),
     },
 
-    // Mock S3 (file storage)
     s3: {
       upload: vi.fn().mockResolvedValue({ Location: 'https://mock-s3.com/file.jpg' }),
       getSignedUrl: vi.fn().mockResolvedValue('https://mock-s3.com/signed-url'),
       deleteObject: vi.fn().mockResolvedValue({}),
     },
 
-    // Mock Stripe (billing)
     stripe: {
       customers: {
         create: vi.fn().mockResolvedValue({ id: 'cus_mock' }),
@@ -162,7 +143,6 @@ export function createServiceMocks() {
       },
     },
 
-    // Mock Redis
     redis: {
       get: vi.fn().mockResolvedValue(null),
       set: vi.fn().mockResolvedValue('OK'),

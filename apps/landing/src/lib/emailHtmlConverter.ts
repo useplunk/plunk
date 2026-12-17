@@ -7,7 +7,6 @@ import juice from 'juice';
  * - Preserves variable placeholders like {{email}}
  */
 export function convertToEmailHtml(html: string): string {
-  // Wrap in email-safe container with basic styling
   const wrappedHtml = `
     <html>
       <head>
@@ -117,7 +116,6 @@ export function convertToEmailHtml(html: string): string {
     </html>
   `;
 
-  // Inline CSS using juice
   const inlined = juice(wrappedHtml, {
     preserveMediaQueries: false,
     preserveFontFaces: false,
@@ -125,7 +123,6 @@ export function convertToEmailHtml(html: string): string {
     applyStyleTags: true,
   });
 
-  // Extract just the body content
   const bodyMatch = inlined.match(/<body[^>]*>([\s\S]*)<\/body>/i);
   const bodyContent = bodyMatch && bodyMatch[1] ? bodyMatch[1].trim() : inlined;
 
@@ -140,7 +137,6 @@ export function convertToEmailHtml(html: string): string {
 
 /**
  * Wraps email fragment HTML in a complete HTML document structure
- * This is what people expect when they want to send an email
  */
 export function wrapEmailHtml(bodyContent: string): string {
   return `<!DOCTYPE html>

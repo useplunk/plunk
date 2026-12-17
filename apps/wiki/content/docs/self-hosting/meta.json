@@ -1,4 +1,7 @@
 {
-  "title": "Self-Hosting",
-  "pages": ["introduction", "docker", "environment-variables", "email-setup"]
+  "title": "Self-hosting",
+  "description": "Run Plunk on your own infrastructure",
+  "root": true,
+  "icon": "Server",
+  "pages": ["introduction", "docker", "email-setup", "environment-variables"]
 }

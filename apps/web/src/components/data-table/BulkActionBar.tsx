@@ -2,12 +2,13 @@ import {Button} from '@plunk/ui';
 import {X} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import {formatCount} from '../../lib/format';
+
 interface BulkActionBarProps {
   /** Number of currently-selected rows. The bar renders only when this is > 0. */
   selectedCount: number;
   /** Singular noun for the selected item type (e.g. "template"). Pluralized with a trailing 's'. */
   itemNoun: string;
-  /** Clears the row selection state. */
   onClear: () => void;
   /**
    * Optional inline slot rendered just after the "N selected" label (left side),
@@ -18,18 +19,16 @@ interface BulkActionBarProps {
   note?: ReactNode;
   /**
    * Action slot — render the Buttons that belong to the bar here. Kept as
-   * `children` (rather than a fixed `actions` prop) so future bulk operations
-   * (e.g. tag add/remove, a separate PR) can be spliced in next to the delete
-   * button without touching this component.
+   * `children` (rather than a fixed `actions` prop) so further bulk operations
+   * can sit next to the delete button without touching this component.
    */
   children?: ReactNode;
 }
 
 /**
  * Slim selection-driven action bar that sits above a table when one or more
- * rows are selected. This PR wires it for the templates table with a single
- * "Delete selected" action; the `children` slot keeps it open for later bulk
- * operations. Generic and reusable across list tables.
+ * rows are selected. Generic across list tables; callers pass the actions as
+ * `children`.
  *
  * Visually a neutral pill above the table — not sticky, so it scrolls with the
  * page, matching the rest of the dashboard's affordances and keeping tab order
@@ -58,7 +57,7 @@ export function BulkActionBar({selectedCount, itemNoun, onClear, note, children}
           <X className="h-4 w-4" />
         </Button>
         <span className="text-sm font-medium text-neutral-900 tabular-nums whitespace-nowrap">
-          {selectedCount.toLocaleString()} {noun} selected
+          {formatCount(selectedCount)} {noun} selected
         </span>
         {note ? (
           <>

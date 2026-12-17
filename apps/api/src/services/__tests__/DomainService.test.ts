@@ -1,13 +1,12 @@
+import {Resolver} from 'node:dns/promises';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {DomainService} from '../DomainService.js';
+import {prisma as appPrisma} from '../../database/prisma.js';
 import {HttpException} from '../../exceptions/index.js';
+import {MembershipService} from '../MembershipService.js';
 import * as SESService from '../SESService.js';
 
-/**
- * Unit tests for DomainService
- * Focuses on business logic, validation, and edge cases
- */
 describe('DomainService', () => {
   const prisma = getPrismaClient();
 
@@ -18,6 +17,9 @@ describe('DomainService', () => {
       status: 'Success',
       tokens: ['token1', 'token2', 'token3'],
     });
+    vi.spyOn(SESService, 'getIdentities').mockImplementation(async domains =>
+      domains.map(domain => ({domain, status: 'Success'})),
+    );
     // DomainService swallows failures from these two, so an unmocked call is invisible
     // in the results while still hitting AWS on every run — and for anyone whose .env
     // holds real credentials it would mutate a live SES account.
@@ -25,9 +27,6 @@ describe('DomainService', () => {
     vi.spyOn(SESService, 'disableFeedbackForwarding').mockResolvedValue(undefined);
   });
 
-  // ========================================
-  // ADD DOMAIN
-  // ========================================
   describe('addDomain', () => {
     it('should add a domain and initiate verification', async () => {
       const {project} = await factories.createUserWithProject();
@@ -42,19 +41,8 @@ describe('DomainService', () => {
       expect(SESService.verifyDomain).toHaveBeenCalledWith(domain);
     });
 
-    it('should call AWS SES to initiate verification', async () => {
-      const {project} = await factories.createUserWithProject();
-      const domain = 'test-domain.com';
-
-      await DomainService.addDomain(project.id, domain);
-
-      expect(SESService.verifyDomain).toHaveBeenCalledWith(domain);
-    });
   });
 
-  // ========================================
-  // CHECK DOMAIN OWNERSHIP
-  // ========================================
   describe('checkDomainOwnership', () => {
     it('should return exists: false for non-existent domain', async () => {
       const result = await DomainService.checkDomainOwnership('non-existent.com', 'user-id');
@@ -108,9 +96,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // VERIFY EMAIL DOMAIN
-  // ========================================
   describe('verifyEmailDomain', () => {
     it('should throw error for invalid email format', async () => {
       const {project} = await factories.createUserWithProject();
@@ -146,8 +131,9 @@ describe('DomainService', () => {
 
       await expect(DomainService.verifyEmailDomain('sender@project1.com', project2.id)).rejects.toThrow(HttpException);
 
+      // Scoped lookup: project2 is told the domain isn't registered with it, nothing about project1
       await expect(DomainService.verifyEmailDomain('sender@project1.com', project2.id)).rejects.toThrow(
-        /belongs to a different project/i,
+        /not registered in this project/i,
       );
     });
 
@@ -199,9 +185,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // GET DOMAIN BY ID
-  // ========================================
   describe('id', () => {
     it('should return domain by id', async () => {
       const {project} = await factories.createUserWithProject();
@@ -221,9 +204,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // GET PROJECT DOMAINS
-  // ========================================
   describe('getProjectDomains', () => {
     it('should return all domains for a project', async () => {
       const {project} = await factories.createUserWithProject();
@@ -263,9 +243,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // GET VERIFIED DOMAINS
-  // ========================================
   describe('getVerifiedDomains', () => {
     it('should return only verified domains', async () => {
       const {project} = await factories.createUserWithProject();
@@ -302,9 +279,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // CHECK VERIFICATION
-  // ========================================
   describe('checkVerification', () => {
     it('should check verification status with AWS SES', async () => {
       const {project} = await factories.createUserWithProject();
@@ -318,7 +292,7 @@ describe('DomainService', () => {
       expect(result.status).toBe('Success');
       expect(result.verified).toBe(true);
 
-      expect(SESService.getDomainVerificationAttributes).toHaveBeenCalledWith('check-verification.com');
+      expect(SESService.getIdentities).toHaveBeenCalledWith(['check-verification.com']);
     });
 
     it('should update domain to verified when SES returns Success', async () => {
@@ -344,11 +318,7 @@ describe('DomainService', () => {
         data: {verified: true},
       });
 
-      // Mock SES to return Pending
-      vi.spyOn(SESService, 'getDomainVerificationAttributes').mockResolvedValueOnce({
-        status: 'Pending',
-        tokens: ['token1', 'token2', 'token3'],
-      });
+      vi.spyOn(SESService, 'getIdentities').mockResolvedValueOnce([{domain: 'pending-domain.com', status: 'Pending'}]);
 
       await DomainService.checkVerification(domain.id);
 
@@ -356,16 +326,38 @@ describe('DomainService', () => {
       expect(updated?.verified).toBe(false);
     });
 
+    it('writes and notifies only when the status changes', async () => {
+      const {project} = await factories.createUserWithProject();
+      const domain = await DomainService.addDomain(project.id, 'steady.com');
+      const email = vi.spyOn(MembershipService, 'emailMembers').mockResolvedValue(undefined);
+
+      const write = vi.spyOn(appPrisma.domain, 'updateMany');
+
+      await DomainService.checkVerification(domain.id);
+      await DomainService.checkVerification(domain.id);
+
+      expect(email).toHaveBeenCalledTimes(1);
+      expect(write).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the new status on the next read, without waiting for the cache', async () => {
+      const {project} = await factories.createUserWithProject();
+      const domain = await DomainService.addDomain(project.id, 'cached.com');
+      expect((await DomainService.getProjectDomains(project.id))[0]?.verified).toBe(false);
+
+      await DomainService.checkVerification(domain.id);
+
+      expect((await DomainService.getProjectDomains(project.id))[0]?.verified).toBe(true);
+      expect((await DomainService.id(domain.id))?.verified).toBe(true);
+    });
+
     it('should throw error for non-existent domain', async () => {
       await expect(DomainService.checkVerification('00000000-0000-0000-0000-000000000000')).rejects.toThrow(
-        /domain not found/i,
+        /domain was not found/i,
       );
     });
   });
 
-  // ========================================
-  // REMOVE DOMAIN
-  // ========================================
   describe('removeDomain', () => {
     it('should remove domain when not in use', async () => {
       const {project} = await factories.createUserWithProject();
@@ -376,6 +368,17 @@ describe('DomainService', () => {
 
       const deleted = await prisma.domain.findUnique({where: {id: domain.id}});
       expect(deleted).toBeNull();
+    });
+
+    it('frees a removed domain to be added again', async () => {
+      const {user, project} = await factories.createUserWithProject();
+      const first = await DomainService.addDomain(project.id, 'reusable-domain.com');
+
+      await DomainService.removeDomain(first.id);
+      expect((await DomainService.checkDomainOwnership('reusable-domain.com', user.id)).exists).toBe(false);
+
+      const again = await DomainService.addDomain(project.id, 'reusable-domain.com');
+      expect(again).toMatchObject({domain: 'reusable-domain.com', projectId: project.id});
     });
 
     it('should throw error when domain is used in templates', async () => {
@@ -429,7 +432,7 @@ describe('DomainService', () => {
 
     it('should throw error for non-existent domain', async () => {
       await expect(DomainService.removeDomain('00000000-0000-0000-0000-000000000000')).rejects.toThrow(
-        /domain not found/i,
+        /domain was not found/i,
       );
     });
 
@@ -455,9 +458,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // CHECK SUBDOMAIN OF DISABLED ROOT
-  // ========================================
   describe('checkSubdomainOfDisabledRoot', () => {
     it.each([
       ['example.com', 'mail.example.com'],
@@ -473,24 +473,7 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // EDGE CASES AND ERROR HANDLING
-  // ========================================
   describe('Edge Cases', () => {
-    it('should handle emails with plus addressing', async () => {
-      const {project} = await factories.createUserWithProject();
-
-      const domain = await DomainService.addDomain(project.id, 'example.com');
-      await prisma.domain.update({
-        where: {id: domain.id},
-        data: {verified: true},
-      });
-
-      const result = await DomainService.verifyEmailDomain('user+tag@example.com', project.id);
-
-      expect(result.domain).toBe('example.com');
-    });
-
     it('should handle subdomain correctly', async () => {
       const {project} = await factories.createUserWithProject();
 
@@ -510,12 +493,6 @@ describe('DomainService', () => {
       );
     });
 
-    it('should handle email with no @ sign', async () => {
-      const {project} = await factories.createUserWithProject();
-
-      await expect(DomainService.verifyEmailDomain('nodomain', project.id)).rejects.toThrow(/invalid email format/i);
-    });
-
     it('should handle email with multiple @ signs', async () => {
       const {project} = await factories.createUserWithProject();
 
@@ -531,9 +508,6 @@ describe('DomainService', () => {
     });
   });
 
-  // ========================================
-  // CONCURRENCY AND RACE CONDITIONS
-  // ========================================
   describe('Concurrency', () => {
     it('should handle concurrent domain additions to same project', async () => {
       const {project} = await factories.createUserWithProject();
@@ -549,21 +523,129 @@ describe('DomainService', () => {
       expect(results.map(d => d.domain).sort()).toEqual(['concurrent1.com', 'concurrent2.com', 'concurrent3.com']);
     });
 
-    it('should handle concurrent ownership checks', async () => {
-      const {user, project} = await factories.createUserWithProject();
+  });
 
-      await DomainService.addDomain(project.id, 'concurrent-check.com');
+  // GHSA-5572-jgph-jm78: DNS and SES treat domains case-insensitively, so a mixed-case variant of
+  // another project's domain must be treated as that same domain everywhere.
+  describe('case-insensitive domains', () => {
+    it('stores a domain lowercased and starts SES verification with the lowercase name', async () => {
+      const {project} = await factories.createUserWithProject();
 
-      // Multiple concurrent ownership checks
-      const results = await Promise.all([
-        DomainService.checkDomainOwnership('concurrent-check.com', user.id),
-        DomainService.checkDomainOwnership('concurrent-check.com', user.id),
-        DomainService.checkDomainOwnership('concurrent-check.com', user.id),
-      ]);
+      const result = await DomainService.addDomain(project.id, '  Example.COM ');
 
-      // All should return consistent results
-      expect(results.every(r => r.exists)).toBe(true);
-      expect(results.every(r => r.isMember)).toBe(true);
+      expect(result.domain).toBe('example.com');
+      expect(SESService.verifyDomain).toHaveBeenCalledWith('example.com');
+    });
+
+    it('finds another project\'s domain when it is submitted in a different case', async () => {
+      const {project: victim} = await factories.createUserWithProject();
+      const {user: attacker} = await factories.createUserWithProject();
+      await factories.createDomain({projectId: victim.id, domain: 'victim.com'});
+
+      const result = await DomainService.checkDomainOwnership('Victim.com', attacker.id);
+
+      expect(result).toMatchObject({exists: true, projectId: victim.id, isMember: false});
+    });
+
+    it('blocks a mixed-case subdomain of a disabled project\'s domain', async () => {
+      const project = await factories.createProject({disabled: true});
+      await factories.createDomain({projectId: project.id, domain: 'example.com'});
+
+      const result = await DomainService.checkSubdomainOfDisabledRoot('Mail.Example.com');
+
+      expect(result).toEqual({blocked: true, projectName: project.name, projectId: project.id});
+    });
+
+    it('matches a sender address whatever the case of its domain', async () => {
+      const {project} = await factories.createUserWithProject();
+      await factories.createDomain({projectId: project.id, domain: 'example.com', verified: true});
+
+      const result = await DomainService.verifyEmailDomain('hello@Example.COM', project.id);
+
+      expect(result.domain).toBe('example.com');
+    });
+
+    it('keeps the SES identity while another project still holds the domain', async () => {
+      const {project: owner} = await factories.createUserWithProject();
+      const {project: other} = await factories.createUserWithProject();
+      await factories.createDomain({projectId: owner.id, domain: 'shared.com'});
+      const second = await DomainService.addDomain(other.id, 'Shared.com');
+
+      await DomainService.removeDomain(second.id);
+
+      expect(SESService.deleteIdentity).not.toHaveBeenCalled();
+    });
+
+    it('rejects a mixed-case domain written to the database directly', async () => {
+      const {project} = await factories.createUserWithProject();
+
+      await expect(factories.createDomain({projectId: project.id, domain: 'Example.com'})).rejects.toThrow(
+        /domains_domain_lowercase/,
+      );
+    });
+  });
+
+  describe('getAuthentication', () => {
+    function dnsError(code: string) {
+      return Object.assign(new Error(code), {code});
+    }
+
+    /** Answers TXT lookups from a fixed zone; any other name doesn't exist. */
+    function zone(records: Record<string, string[][] | Error>) {
+      vi.spyOn(Resolver.prototype, 'resolveTxt').mockImplementation(async (host: string) => {
+        const answer = records[host];
+        if (answer instanceof Error) throw answer;
+        if (!answer) throw dnsError('ENOTFOUND');
+        return answer;
+      });
+    }
+
+    async function projectWith(...domains: string[]) {
+      const {project} = await factories.createUserWithProject();
+      const created = [];
+      for (const domain of domains) {
+        created.push(await prisma.domain.create({data: {projectId: project.id, domain, verified: true}}));
+      }
+      return {projectId: project.id, ids: created.map(d => d.id)};
+    }
+
+    it('maps SES statuses and reads the DMARC policy, joining split TXT strings', async () => {
+      vi.spyOn(SESService, 'getDomainAuthentication').mockResolvedValue(
+        new Map([
+          ['good.com', {dkim: 'Success', mailFrom: 'Success'}],
+          ['half.com', {dkim: 'Failed', mailFrom: null}],
+        ]),
+      );
+      zone({
+        '_dmarc.good.com': [['v=spf1 -all'], ['v=DMARC1; p=Quar', 'antine; rua=mailto:d@good.com']],
+      });
+      const {projectId, ids} = await projectWith('good.com', 'half.com');
+
+      const result = await DomainService.getAuthentication(projectId);
+
+      expect(result[ids[0]!]).toEqual({dkim: 'pass', mailFrom: 'pass', dmarc: {status: 'found', policy: 'quarantine'}});
+      expect(result[ids[1]!]).toEqual({dkim: 'fail', mailFrom: 'off', dmarc: {status: 'missing'}});
+    });
+
+    it("falls back to the root domain's record, preferring its subdomain policy", async () => {
+      vi.spyOn(SESService, 'getDomainAuthentication').mockResolvedValue(new Map());
+      zone({'_dmarc.acme.co.uk': [['v=DMARC1; p=reject; sp=none']]});
+      const {projectId, ids} = await projectWith('mail.acme.co.uk');
+
+      const result = await DomainService.getAuthentication(projectId);
+
+      expect(result[ids[0]!]?.dmarc).toEqual({status: 'found', policy: 'none', inheritedFrom: 'acme.co.uk'});
+      expect(result[ids[0]!]?.dkim).toBe('off');
+    });
+
+    it('reports an unanswered lookup as unknown rather than missing', async () => {
+      vi.spyOn(SESService, 'getDomainAuthentication').mockResolvedValue(new Map());
+      zone({'_dmarc.slow.com': dnsError('ETIMEOUT')});
+      const {projectId, ids} = await projectWith('slow.com');
+
+      const result = await DomainService.getAuthentication(projectId);
+
+      expect(result[ids[0]!]?.dmarc).toEqual({status: 'unknown'});
     });
   });
 });

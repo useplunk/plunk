@@ -1,11 +1,16 @@
-import type {Contact} from '@plunk/db';
 import type {ContactSubscriptionStatus} from '@plunk/types';
 import {Badge} from '@plunk/ui';
 import {Clock, MailCheck, MailX} from 'lucide-react';
-import React from 'react';
+
+import {formatDate} from './format';
+
+interface Subscription {
+  subscribed: boolean;
+  snoozedUntil: Date | string | null;
+}
 
 /**
- * How the dashboard reads a contact's subscription state.
+ * How every page reads a contact's subscription state.
  *
  * `snoozed` is derived rather than stored: a snooze is `subscribed = false` plus a date, which
  * is what lets every send path suppress a snoozed contact through the `subscribed` filter it
@@ -13,34 +18,12 @@ import React from 'react';
  * identical until you check the date, so every surface that reports status has to go through
  * here rather than branching on the boolean.
  */
-export function contactStatus(contact: Pick<Contact, 'subscribed' | 'snoozedUntil'>): ContactSubscriptionStatus {
+export function contactStatus(contact: Subscription): ContactSubscriptionStatus {
   if (contact.subscribed) {
     return 'subscribed';
   }
 
   return contact.snoozedUntil ? 'snoozed' : 'unsubscribed';
-}
-
-/**
- * Absolute date for a snooze end, in the operator's locale.
- *
- * Deliberately not a relative time like the neighbouring `createdAt` column. "In 5 months" is
- * fine for something that already happened, but the one question an operator has about a
- * snoozed contact is *when do they come back*, and that answer has to be a date they can put in
- * a calendar.
- */
-export function formatSnoozedUntil(value: Date | string | null): string {
-  if (!value) {
-    return '';
-  }
-
-  const date = value instanceof Date ? value : new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-
-  return new Intl.DateTimeFormat(undefined, {year: 'numeric', month: 'short', day: 'numeric'}).format(date);
 }
 
 const STATUS_LABEL: Record<ContactSubscriptionStatus, string> = {
@@ -54,21 +37,30 @@ const STATUS_LABEL: Record<ContactSubscriptionStatus, string> = {
  * disagree. Snoozed takes a neutral fill rather than a red one: the contact is coming back, and
  * colouring it like a loss would misreport the list's health.
  */
-export function ContactStatusBadge({contact}: {contact: Pick<Contact, 'subscribed' | 'snoozedUntil'>}) {
+export function ContactStatusBadge({
+  contact,
+  showSnoozeEnd = false,
+}: {
+  contact: Subscription;
+  /** Puts the end of a snooze in the badge instead of its tooltip, where there is room for it. */
+  showSnoozeEnd?: boolean;
+}) {
   const status = contactStatus(contact);
+  const snoozeEnd = contact.snoozedUntil && status === 'snoozed' ? formatDate(contact.snoozedUntil) : null;
 
   return (
     <Badge
       variant={status === 'subscribed' ? 'success' : status === 'snoozed' ? 'neutral' : 'destructive'}
-      title={status === 'snoozed' ? `Resumes on ${formatSnoozedUntil(contact.snoozedUntil)}` : undefined}
+      title={snoozeEnd ? `Resumes on ${snoozeEnd}` : undefined}
+      className="shrink-0"
     >
-      {STATUS_LABEL[status]}
+      {snoozeEnd && showSnoozeEnd ? `Snoozed until ${snoozeEnd}` : STATUS_LABEL[status]}
     </Badge>
   );
 }
 
 /** The matching icon shown beside the email address. */
-export function ContactStatusIcon({contact}: {contact: Pick<Contact, 'subscribed' | 'snoozedUntil'>}) {
+export function ContactStatusIcon({contact}: {contact: Subscription}) {
   const status = contactStatus(contact);
 
   if (status === 'subscribed') {

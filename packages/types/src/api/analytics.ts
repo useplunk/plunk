@@ -1,6 +1,4 @@
 /**
- * Analytics API types
- *
  * Every rate is a percentage (0-100) measured against emails sent in the period, except
  * click-to-open, which is measured against emails opened. Periods are cohorts: an email
  * belongs to the period it was created in, and its opens, clicks, bounces and complaints

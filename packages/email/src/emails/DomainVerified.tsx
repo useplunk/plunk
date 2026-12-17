@@ -28,18 +28,16 @@ export function DomainVerifiedEmail({
           Domain verified successfully
         </Heading>
 
-        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+        <Text className="mb-4 mt-0 text-base leading-relaxed text-gray-600">
           Your domain <strong className="font-medium text-gray-900">{domain}</strong> for project{' '}
           <strong className="font-medium text-gray-900">{projectName}</strong> has been successfully verified and is now
           ready to send emails.
         </Text>
 
-        <Section className="mb-8 rounded-lg bg-gray-50 px-6 py-4" style={{border: '1px solid #e5e7eb'}}>
-          <Text className="mb-0 mt-0 text-sm leading-relaxed text-gray-700">
-            Your domain is now active and can be used to send emails. You can start using it in your templates and
-            campaigns immediately.
-          </Text>
-        </Section>
+        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+          Your domain is now active and can be used to send emails. You can start using it in your templates and
+          campaigns immediately.
+        </Text>
 
         <Heading className="mb-4 mt-0 text-lg font-semibold text-gray-900">Next steps</Heading>
 

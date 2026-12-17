@@ -1,13 +1,13 @@
-import {Input} from '@plunk/ui';
 import type {Template} from '@plunk/db';
 import type {PaginatedResponse} from '@plunk/types';
-import {Command, CommandGroup, CommandItem, CommandList} from '@plunk/ui';
+import {Command, CommandGroup, CommandItem, CommandList, Input} from '@plunk/ui';
 import {ChevronDown} from 'lucide-react';
-import {useCallback, useRef, useState} from 'react';
+import {useState} from 'react';
 import useSWR from 'swr';
 
+import {useDebounced} from '../lib/hooks/useDebounced';
+
 interface TemplateSearchPickerProps {
-  /** Currently selected template ID */
   value: string;
   /** Display name for the pre-selected template (avoids a fetch just to show the name) */
   initialName?: string;
@@ -20,48 +20,30 @@ interface TemplateSearchPickerProps {
  * so it works correctly regardless of how many templates exist.
  */
 export function TemplateSearchPicker({value, initialName, onChange}: TemplateSearchPickerProps) {
-  const [query, setQuery] = useState(initialName ?? '');
-  const [prevInitialName, setPrevInitialName] = useState(initialName);
-  const [selectedName, setSelectedName] = useState(initialName ?? '');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [open, setOpen] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  if (initialName !== prevInitialName) {
-    setPrevInitialName(initialName);
-    setQuery(initialName ?? '');
-    if (initialName) setSelectedName(initialName);
-  }
-
-  const handleInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setQuery(val);
-    setOpen(true);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => setDebouncedQuery(val), 300);
-  }, []);
+  const [query, setQuery] = useState(initialName ?? '');
+  const [picked, setPicked] = useState<Template | null>(null);
+  const search = useDebounced(query);
 
   const {data, isLoading} = useSWR<PaginatedResponse<Template>>(
-    open || debouncedQuery
-      ? `/templates?pageSize=20${debouncedQuery ? `&search=${encodeURIComponent(debouncedQuery)}` : ''}`
-      : null,
+    open ? `/templates?pageSize=20${search ? `&search=${encodeURIComponent(search)}` : ''}` : null,
     {revalidateOnFocus: false},
   );
 
-  // When closed, show the selected template's name rather than the raw query
-  const displayValue = open
-    ? query
-    : (value ? (data?.data.find(t => t.id === value)?.name ?? selectedName ?? initialName ?? '') : '');
+  const selectedName = (picked?.id === value ? picked.name : initialName) ?? '';
 
   return (
     <div className="relative">
       <Input
         type="text"
-        value={displayValue}
-        onChange={handleInput}
-        onFocus={() => {
+        value={open ? query : value ? selectedName : ''}
+        onChange={e => {
+          setQuery(e.target.value);
           setOpen(true);
-          setDebouncedQuery(query);
+        }}
+        onFocus={() => {
+          setQuery(selectedName);
+          setOpen(true);
         }}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search templates…"
@@ -86,8 +68,7 @@ export function TemplateSearchPicker({value, initialName, onChange}: TemplateSea
                       value={t.id}
                       onSelect={() => {
                         onChange(t.id);
-                        setQuery(t.name);
-                        setSelectedName(t.name);
+                        setPicked(t);
                         setOpen(false);
                       }}
                     >

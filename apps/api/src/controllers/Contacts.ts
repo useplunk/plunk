@@ -1,11 +1,11 @@
 import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import multer from 'multer';
-import {ContactSchemas} from '@plunk/shared';
-import type {BulkContactActionSelector, ContactSubscriptionStatus} from '@plunk/types';
+import {ContactSchemas, MAX_IMPORT_FILE_MB} from '@plunk/shared';
+import type {BulkContactActionSelector, PublicContact, ContactSubscriptionStatus} from '@plunk/types';
 import {CONTACT_SUBSCRIPTION_STATUSES} from '@plunk/types';
-import signale from 'signale';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {requirePermission} from '../middleware/permissions.js';
 import {contactWriteRateLimit} from '../middleware/rateLimit.js';
 import {HttpException} from '../exceptions/index.js';
 import {ContactFieldService} from '../services/ContactFieldService.js';
@@ -17,13 +17,13 @@ import {CatchAsync} from '../utils/asyncHandler.js';
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB max file size
+    fileSize: MAX_IMPORT_FILE_MB * 1024 * 1024,
   },
   fileFilter: (_req, file, cb) => {
     if (file.mimetype === 'text/csv' || file.originalname.endsWith('.csv')) {
       cb(null, true);
     } else {
-      cb(new Error('Only CSV files are allowed'));
+      cb(new HttpException(400, 'Only CSV files are allowed'));
     }
   },
 });
@@ -48,7 +48,7 @@ export class Contacts {
    * List all contacts for the authenticated project with cursor-based pagination
    */
   @Get('')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -71,7 +71,7 @@ export class Contacts {
     const dirParam = req.query.dir as string | undefined;
     const dir = dirParam === 'asc' ? 'asc' : dirParam === 'desc' ? 'desc' : undefined;
 
-    const result = await ContactService.list(auth.projectId!, limit, cursor, search, {
+    const result = await ContactService.list(auth.projectId, limit, cursor, search, {
       status,
       subscribed,
       sort,
@@ -87,19 +87,12 @@ export class Contacts {
    * Returns field names with inferred types (string, number, boolean, date)
    */
   @Get('fields')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getAvailableFields(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
-    try {
-      return res.status(200).json(await ContactFieldService.list(auth.projectId!));
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get available fields:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get available fields',
-      });
-    }
+    return res.status(200).json(await ContactFieldService.list(auth.projectId));
   }
 
   /**
@@ -108,7 +101,7 @@ export class Contacts {
    * Example: /contacts/fields/data.plan/values or /contacts/fields/subscribed/values
    */
   @Get('fields/:field/values')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getFieldValues(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -116,24 +109,17 @@ export class Contacts {
     const limit = Math.min(parseInt(req.query.limit as string) || 100, 200);
 
     if (!field) {
-      return res.status(400).json({error: 'Field is required'});
+      throw new HttpException(400, 'Field is required');
     }
 
-    try {
-      const values = await ContactService.getUniqueFieldValues(auth.projectId!, field, limit);
+    const values = await ContactService.getUniqueFieldValues(auth.projectId, field, limit);
 
-      return res.status(200).json({
-        field,
-        values,
-        count: values.length,
-        limit,
-      });
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get field values:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get field values',
-      });
-    }
+    return res.status(200).json({
+      field,
+      values,
+      count: values.length,
+      limit,
+    });
   }
 
   /**
@@ -141,17 +127,17 @@ export class Contacts {
    * Get a specific contact by ID
    */
   @Get(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
-    const contact = await ContactService.get(auth.projectId!, contactId);
+    const contact = await ContactService.get(auth.projectId, contactId);
 
     return res.status(200).json(contact);
   }
@@ -161,21 +147,22 @@ export class Contacts {
    * Create or update a contact (upsert)
    */
   @Post('')
-  @Middleware([requireAuth, requireEmailVerified, contactWriteRateLimit])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified, contactWriteRateLimit])
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {email, data, subscribed} = req.body;
-
-    if (!email) {
-      return res.status(400).json({error: 'Email is required'});
-    }
+    const {email, data, subscribed} = ContactSchemas.create.parse(req.body ?? {});
 
     // Check if contact exists before upserting
-    const existingContact = await ContactService.findByEmail(auth.projectId!, email);
+    const existingContact = await ContactService.findByEmail(auth.projectId, email);
     const isUpdate = !!existingContact;
 
-    const contact = await ContactService.upsert(auth.projectId!, email, data, subscribed);
+    const contact = await ContactService.upsert(
+      auth.projectId,
+      email,
+      (data ?? undefined) as Record<string, unknown> | undefined,
+      subscribed,
+    );
 
     return res.status(isUpdate ? 200 : 201).json({
       ...contact,
@@ -191,18 +178,21 @@ export class Contacts {
    * Update a contact
    */
   @Patch(':id')
-  @Middleware([requireAuth, requireEmailVerified, contactWriteRateLimit])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified, contactWriteRateLimit])
   @CatchAsync
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const contactId = req.params.id;
-    const {email, data, subscribed} = req.body;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
-    const contact = await ContactService.update(auth.projectId!, contactId, {email, data, subscribed});
+    const contact = await ContactService.update(
+      auth.projectId,
+      contactId,
+      ContactSchemas.update.parse(req.body ?? {}),
+    );
 
     return res.status(200).json(contact);
   }
@@ -212,17 +202,17 @@ export class Contacts {
    * Delete a contact
    */
   @Delete(':id')
-  @Middleware([requireAuth, requireEmailVerified, contactWriteRateLimit])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified, contactWriteRateLimit])
   @CatchAsync
   public async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
-    await ContactService.delete(auth.projectId!, contactId);
+    await ContactService.delete(auth.projectId, contactId);
 
     return res.status(204).send();
   }
@@ -237,7 +227,7 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const contact = await ContactService.getById(contactId);
@@ -274,7 +264,7 @@ export class Contacts {
       // this contact received, so it discloses nothing the link holder has not seen.
       projectName: project.name,
       language: contactLocale || project.language || 'en',
-    });
+    } satisfies PublicContact);
   }
 
   /**
@@ -287,7 +277,7 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const contact = await ContactService.subscribe(contactId, {emailId: readSourceEmailId(req)});
@@ -310,7 +300,7 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const contact = await ContactService.unsubscribe(contactId, {emailId: readSourceEmailId(req)});
@@ -339,13 +329,13 @@ export class Contacts {
     const contactId = req.params.id;
 
     if (!contactId) {
-      return res.status(400).json({error: 'Contact ID is required'});
+      throw new HttpException(400, 'Contact ID is required');
     }
 
     const body = ContactSchemas.snooze.safeParse(req.body);
 
     if (!body.success) {
-      return res.status(400).json({error: 'A valid snooze duration is required'});
+      throw new HttpException(400, 'A valid snooze duration is required');
     }
 
     const contact = await ContactService.snooze(contactId, body.data.duration, {
@@ -365,21 +355,13 @@ export class Contacts {
    * Bulk-check which emails already exist in the project (max 500)
    */
   @Post('lookup')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async lookup(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {emails} = req.body as {emails: string[]};
+    const {emails} = ContactSchemas.lookup.parse(req.body ?? {});
 
-    if (!Array.isArray(emails) || emails.length === 0) {
-      return res.status(400).json({error: 'emails must be a non-empty array'});
-    }
-
-    if (emails.length > 500) {
-      return res.status(400).json({error: 'Maximum 500 emails per lookup'});
-    }
-
-    const result = await ContactService.lookup(auth.projectId!, emails);
+    const result = await ContactService.lookup(auth.projectId, emails);
 
     return res.status(200).json(result);
   }
@@ -389,33 +371,25 @@ export class Contacts {
    * Import contacts from CSV file
    */
   @Post('import')
-  @Middleware([requireAuth, upload.single('file')])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), upload.single('file')])
   @CatchAsync
   public async importCsv(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
     if (!req.file) {
-      return res.status(400).json({error: 'CSV file is required'});
+      throw new HttpException(400, 'CSV file is required');
     }
 
-    try {
-      // Convert file buffer to base64 for storage in queue
-      const csvData = req.file.buffer.toString('base64');
-      const filename = req.file.originalname;
+    // Convert file buffer to base64 for storage in queue
+    const csvData = req.file.buffer.toString('base64');
+    const filename = req.file.originalname;
 
-      // Queue import job
-      const job = await QueueService.queueImport(auth.projectId!, csvData, filename);
+    const job = await QueueService.queueImport(auth.projectId, csvData, filename);
 
-      return res.status(202).json({
-        message: 'Import queued successfully',
-        jobId: job.id,
-      });
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to queue import:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to queue import',
-      });
-    }
+    return res.status(202).json({
+      message: 'Import queued successfully',
+      jobId: job.id,
+    });
   }
 
   /**
@@ -423,30 +397,23 @@ export class Contacts {
    * Get import job status
    */
   @Get('import/:jobId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getImportStatus(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const jobId = req.params.jobId;
 
     if (!jobId) {
-      return res.status(400).json({error: 'Job ID is required'});
+      throw new HttpException(400, 'Job ID is required');
     }
 
-    try {
-      const status = await QueueService.getImportJobStatus(jobId, auth.projectId!);
+    const status = await QueueService.getImportJobStatus(jobId, auth.projectId);
 
-      if (!status) {
-        return res.status(404).json({error: 'Import job not found'});
-      }
-
-      return res.status(200).json(status);
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get import status:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get import status',
-      });
+    if (!status) {
+      throw new HttpException(404, 'Import job not found');
     }
+
+    return res.status(200).json(status);
   }
 
   /**
@@ -455,25 +422,18 @@ export class Contacts {
    * Returns information about where the field is used and whether it can be safely deleted
    */
   @Get('fields/:field/usage')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getFieldUsage(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const field = req.params.field;
 
     if (!field) {
-      return res.status(400).json({error: 'Field is required'});
+      throw new HttpException(400, 'Field is required');
     }
 
-    try {
-      const usage = await ContactService.getFieldUsage(auth.projectId!, field);
-      return res.status(200).json(usage);
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get field usage:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get field usage',
-      });
-    }
+    const usage = await ContactService.getFieldUsage(auth.projectId, field);
+    return res.status(200).json(usage);
   }
 
   /**
@@ -482,25 +442,18 @@ export class Contacts {
    * Only works if the field is not used in any segments or campaigns
    */
   @Delete('fields/:field')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
   @CatchAsync
   public async deleteField(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const field = req.params.field;
 
     if (!field) {
-      return res.status(400).json({error: 'Field is required'});
+      throw new HttpException(400, 'Field is required');
     }
 
-    try {
-      const result = await ContactService.deleteField(auth.projectId!, field);
-      return res.status(200).json(result);
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to delete field:', error);
-      return res.status(error instanceof Error && error.message.includes('Cannot delete') ? 400 : 500).json({
-        error: error instanceof Error ? error.message : 'Failed to delete field',
-      });
-    }
+    const result = await ContactService.deleteField(auth.projectId, field);
+    return res.status(200).json(result);
   }
 
   /**
@@ -508,7 +461,7 @@ export class Contacts {
    * Queue bulk subscribe operation
    */
   @Post('bulk-subscribe')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
   @CatchAsync
   public async bulkSubscribe(req: Request, res: Response, _next: NextFunction) {
     return queueBulkAction(req, res, 'subscribe');
@@ -519,7 +472,7 @@ export class Contacts {
    * Queue bulk unsubscribe operation
    */
   @Post('bulk-unsubscribe')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
   @CatchAsync
   public async bulkUnsubscribe(req: Request, res: Response, _next: NextFunction) {
     return queueBulkAction(req, res, 'unsubscribe');
@@ -530,7 +483,7 @@ export class Contacts {
    * Queue bulk delete operation
    */
   @Post('bulk-delete')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
   @CatchAsync
   public async bulkDelete(req: Request, res: Response, _next: NextFunction) {
     return queueBulkAction(req, res, 'delete');
@@ -541,30 +494,23 @@ export class Contacts {
    * Get bulk action job status
    */
   @Get('bulk/:jobId')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('contacts', 'read'), requireEmailVerified])
   @CatchAsync
   public async getBulkActionStatus(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const jobId = req.params.jobId;
 
     if (!jobId) {
-      return res.status(400).json({error: 'Job ID is required'});
+      throw new HttpException(400, 'Job ID is required');
     }
 
-    try {
-      const status = await QueueService.getBulkActionJobStatus(jobId, auth.projectId!);
+    const status = await QueueService.getBulkActionJobStatus(jobId, auth.projectId);
 
-      if (!status) {
-        return res.status(404).json({error: 'Bulk action job not found'});
-      }
-
-      return res.status(200).json(status);
-    } catch (error) {
-      signale.error('[CONTACTS] Failed to get bulk action status:', error);
-      return res.status(500).json({
-        error: error instanceof Error ? error.message : 'Failed to get bulk action status',
-      });
+    if (!status) {
+      throw new HttpException(404, 'Bulk action job not found');
     }
+
+    return res.status(200).json(status);
   }
 }
 
@@ -577,9 +523,7 @@ async function queueBulkAction(
 
   const parsed = ContactSchemas.bulkAction.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({
-      error: parsed.error.errors[0]?.message ?? 'Invalid bulk action payload',
-    });
+    throw new HttpException(400, parsed.error.errors[0]?.message ?? 'Invalid bulk action payload');
   }
 
   const selector: BulkContactActionSelector =
@@ -587,16 +531,9 @@ async function queueBulkAction(
       ? {mode: 'ids', contactIds: parsed.data.contactIds}
       : {mode: 'query', filter: parsed.data.filter, excludeIds: parsed.data.excludeIds};
 
-  try {
-    const job = await QueueService.queueBulkContactAction(auth.projectId!, selector, operation);
-    return res.status(202).json({
-      message: `Bulk ${operation} queued successfully`,
-      jobId: job.id,
-    });
-  } catch (error) {
-    signale.error(`[CONTACTS] Failed to queue bulk ${operation}:`, error);
-    return res.status(500).json({
-      error: error instanceof Error ? error.message : `Failed to queue bulk ${operation}`,
-    });
-  }
+  const job = await QueueService.queueBulkContactAction(auth.projectId, selector, operation);
+  return res.status(202).json({
+    message: `Bulk ${operation} queued successfully`,
+    jobId: job.id,
+  });
 }

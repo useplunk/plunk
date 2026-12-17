@@ -1,3 +1,7 @@
 {
-  "pages": ["index", "waitlist", "sync-unsubscribes", "double-opt-in", "usage-limit-warnings"]
+  "title": "Recipes",
+  "description": "End-to-end builds",
+  "root": true,
+  "icon": "ChefHat",
+  "pages": ["index", "waitlist", "double-opt-in", "sync-unsubscribes", "usage-limit-warnings"]
 }

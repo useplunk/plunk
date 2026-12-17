@@ -2,26 +2,12 @@ import type {AnalyticsOverview, AnalyticsStreamRow, AnalyticsTimeseries} from '@
 import {Skeleton, cn} from '@plunk/ui';
 import {useState} from 'react';
 
+import {formatCount, formatRate} from '../../lib/format';
 import {type AnalyticsFilters, STREAM_OPTIONS, useAnalyticsData} from '../../lib/hooks/useAnalytics';
 import {MetricChart} from './MetricChart';
-import {
-  computeDelta,
-  formatCount,
-  formatRate,
-  formatValue,
-  METRICS,
-  metric,
-  type MetricKey,
-  thresholdTone,
-} from './metrics';
+import {computeDelta, formatValue, METRICS, metric, type MetricKey, thresholdTone} from './metrics';
 import {ChartSkeleton, DeltaLabel, Panel, PanelEmpty, PanelError, RowsSkeleton} from './primitives';
 import {type Column, RateTable} from './RateTable';
-
-const STREAM_LABEL: Record<AnalyticsStreamRow['stream'], string> = {
-  TRANSACTIONAL: 'Transactional',
-  CAMPAIGN: 'Campaigns',
-  WORKFLOW: 'Workflows',
-};
 
 export function OverviewTab({filters}: {filters: AnalyticsFilters}) {
   const [selected, setSelected] = useState<MetricKey>('sent');
@@ -145,7 +131,12 @@ export function OverviewTab({filters}: {filters: AnalyticsFilters}) {
         )}
       </section>
 
-      <StreamTable filters={filters} overview={overview.data} error={!!overview.error} retry={() => void overview.mutate()} />
+      <StreamTable
+        filters={filters}
+        overview={overview.data}
+        error={!!overview.error}
+        retry={() => void overview.mutate()}
+      />
     </div>
   );
 }
@@ -188,7 +179,11 @@ function StreamTable({
       key: 'stream',
       label: 'Stream',
       align: 'left',
-      render: row => <span className="font-medium text-neutral-900">{STREAM_LABEL[row.stream]}</span>,
+      render: row => (
+        <span className="font-medium text-neutral-900">
+          {STREAM_OPTIONS.find(option => option.api === row.stream)?.label}
+        </span>
+      ),
     },
     {key: 'sent', label: 'Sent', render: row => formatCount(row.sent)},
     rate('deliveryRate', 'Delivered'),

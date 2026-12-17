@@ -24,16 +24,14 @@ export function ProjectDisabledPaymentEmail({
       <Section className="px-8 pb-10 pt-10">
         <Heading className="mb-2 mt-0 text-2xl font-semibold tracking-tight text-gray-900">Project disabled</Heading>
 
-        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+        <Text className="mb-4 mt-0 text-base leading-relaxed text-gray-600">
           Your project <strong className="font-medium text-gray-900">{projectName}</strong> has been automatically
           disabled because a recurring payment could not be processed.
         </Text>
 
-        <Section className="mb-8 rounded-lg bg-red-50 px-6 py-4" style={{border: '1px solid #fca5a5'}}>
-          <Text className="mb-0 mt-0 text-sm leading-relaxed text-red-900">
-            All email sending is currently blocked. Please update your payment method to re-enable the project.
-          </Text>
-        </Section>
+        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+          All email sending is currently blocked. Please update your payment method to re-enable the project.
+        </Text>
 
         <Heading className="mb-4 mt-0 text-lg font-semibold text-gray-900">How to restore your project</Heading>
 

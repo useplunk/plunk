@@ -1,32 +1,5 @@
+import type {ConfigResponse} from '@plunk/types';
 import useSWR from 'swr';
-
-export interface ConfigResponse {
-  environment: string;
-  urls: {
-    api: string;
-    dashboard: string;
-    landing: string;
-    wiki: string | null;
-  };
-  features: {
-    billing: {enabled: boolean};
-    storage: {s3Enabled: boolean};
-    authProviders: {github: boolean; google: boolean};
-    signup: {signupsDisabled: boolean};
-    captcha: {turnstileSiteKey: string | null};
-    email: {trackingToggleEnabled: boolean};
-    sponsor: {enabled: boolean};
-    smtp: {
-      enabled: boolean;
-      domain: string | null;
-      ports: {secure: number; submission: number} | null;
-    };
-  };
-  aws: {
-    sesRegion: string;
-    mailFromSubdomain: string;
-  };
-}
 
 /**
  * Fetch global instance configuration and feature flags.

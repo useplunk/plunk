@@ -66,28 +66,18 @@ export class TimeControl {
     return this.currentTime;
   }
 
-  /**
-   * Restore real time
-   */
   restore() {
     vi.useRealTimers();
     this.currentTime = null;
   }
 
-  /**
-   * Helper methods for common time operations
-   */
   helpers = {
-    /** Advance time by seconds */
     advanceSeconds: (seconds: number) => this.advance(seconds * 1000),
 
-    /** Advance time by minutes */
     advanceMinutes: (minutes: number) => this.advance(minutes * 60 * 1000),
 
-    /** Advance time by hours */
     advanceHours: (hours: number) => this.advance(hours * 60 * 60 * 1000),
 
-    /** Advance time by days */
     advanceDays: (days: number) => this.advance(days * 24 * 60 * 60 * 1000),
 
     /** Get a date relative to frozen time */
@@ -100,16 +90,10 @@ export class TimeControl {
   };
 }
 
-/**
- * Create a new TimeControl instance for a test
- */
 export function createTimeControl() {
   return new TimeControl();
 }
 
-/**
- * Helper to run a test with frozen time
- */
 export async function withFrozenTime<T>(
   date: Date | string,
   fn: (timeControl: TimeControl) => T | Promise<T>

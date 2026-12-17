@@ -60,7 +60,7 @@ export function registerEventTools(ctx: ToolContext, client: PlunkClient): void 
         const contact = await client.request<{id: string}>({
           method: 'POST',
           path: '/contacts',
-          body: {email, subscribed: subscribed ?? true, data},
+          body: {email, subscribed, data},
         });
 
         const result = await client.request({

@@ -3,10 +3,10 @@ import {factories} from '../../../../../test/helpers';
 import {prisma} from '../../database/prisma';
 import {ContactFieldService} from '../ContactFieldService';
 import {ContactService} from '../ContactService';
-import {contactFieldsQueue} from '../QueueService';
+import {contactFieldsQueue} from '../../jobs/queues';
 
-vi.mock('../QueueService', async importOriginal => ({
-  ...(await importOriginal<typeof import('../QueueService')>()),
+vi.mock('../../jobs/queues', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../jobs/queues')>()),
   contactFieldsQueue: {add: vi.fn()},
 }));
 

@@ -1,8 +1,7 @@
 /**
  * Every /vs page. The index renders it as the same editorial list the homepage uses for the five
- * it features: name, what the tool is, arrow. The old cards added a sales line
- * and three mono feature tags each, which made sixteen cards of near-identical
- * noise; what a visitor is scanning for here is their own tool's name.
+ * it features: name, what the tool is, arrow. What a visitor is scanning for here is their own
+ * tool's name.
  */
 export const COMPARISONS: {name: string; slug: string; category: string}[] = [
   {name: 'Resend', slug: 'resend', category: 'Transactional email API'},

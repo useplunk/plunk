@@ -2,23 +2,25 @@
   "name": "@plunk/shared",
   "version": "0.0.1",
   "private": true,
+  "sideEffects": false,
   "type": "module",
   "scripts": {
     "clean": "rimraf node_modules .turbo dist",
     "build": "tsc"
   },
   "devDependencies": {
-    "@plunk/db": "*",
-    "@plunk/typescript-config": "*",
+    "@plunk/typescript-config": "workspace:*",
     "@types/node": "^24.10.0",
     "typescript": "^5.7.2"
   },
   "dependencies": {
-    "@plunk/types": "*",
+    "@plunk/db": "workspace:*",
+    "@plunk/types": "workspace:*",
     "liquidjs": "^10.27.2",
     "zod": "^3.23.8"
   },
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./api-keys": "./dist/api-keys.js"
   }
 }

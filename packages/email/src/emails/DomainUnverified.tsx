@@ -28,42 +28,25 @@ export function DomainUnverifiedEmail({
           Domain verification failed
         </Heading>
 
-        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+        <Text className="mb-4 mt-0 text-base leading-relaxed text-gray-600">
           Your domain <strong className="font-medium text-gray-900">{domain}</strong> for project{' '}
           <strong className="font-medium text-gray-900">{projectName}</strong> is no longer verified. Email sending from
           this domain has been disabled.
         </Text>
 
-        <Section className="mb-8 rounded-lg bg-red-50 px-6 py-4" style={{border: '1px solid #fca5a5'}}>
-          <Text className="mb-0 mt-0 text-sm leading-relaxed text-red-900">
-            Emails cannot be sent from this domain until verification is restored. Please check your DNS records and
-            re-verify your domain.
-          </Text>
-        </Section>
+        <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
+          Emails cannot be sent from this domain until verification is restored. Please check your DNS records and
+          re-verify your domain.
+        </Text>
 
         <Heading className="mb-4 mt-0 text-lg font-semibold text-gray-900">Common causes</Heading>
 
-        <Section className="mb-8 overflow-hidden rounded-lg" style={{border: '1px solid #e5e7eb'}}>
-          <Section className="bg-gray-50 px-6 py-4">
-            <Text className="mb-0 mt-0 text-xs font-medium uppercase tracking-wider text-gray-500">
-              Why verification might fail
-            </Text>
-          </Section>
-          <Section className="px-6 py-6">
-            <Section className="mb-3">
-              <Text className="mb-0 mt-0 text-sm leading-relaxed text-gray-700">
-                DNS records were removed or modified incorrectly
-              </Text>
-            </Section>
-            <Section className="mb-3">
-              <Text className="mb-0 mt-0 text-sm leading-relaxed text-gray-700">DNS propagation issues or delays</Text>
-            </Section>
-            <Section className="mb-3">
-              <Text className="mb-0 mt-0 text-sm leading-relaxed text-gray-700">
-                Domain ownership or registrar changed
-              </Text>
-            </Section>
-          </Section>
+        <Section className="mb-8">
+          <Text className="mb-2 mt-0 text-sm leading-relaxed text-gray-600">
+            DNS records were removed or modified incorrectly
+          </Text>
+          <Text className="mb-2 mt-0 text-sm leading-relaxed text-gray-600">DNS propagation issues or delays</Text>
+          <Text className="mb-0 mt-0 text-sm leading-relaxed text-gray-600">Domain ownership or registrar changed</Text>
         </Section>
 
         <Heading className="mb-4 mt-0 text-lg font-semibold text-gray-900">Steps to fix</Heading>

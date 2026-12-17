@@ -7,7 +7,7 @@ import {factories, getPrismaClient} from '../../../../../test/helpers';
  * agrees with the figure the reader clicked to open it.
  *
  * The list selects on `status`, so that agreement rests on BOUNCED and COMPLAINED being
- * terminal -- the `nextStatus` guard in the SES webhook, covered in Webhooks.status.test.ts.
+ * terminal -- the `nextStatus` guard in SesEventService, covered in SesEventService.test.ts.
  * What is covered here is everything downstream of that: ordering, the cursor, the total,
  * and project scoping.
  */
@@ -99,15 +99,6 @@ describe('CampaignService - listRecipients', () => {
     expect(seen.sort()).toEqual(['a@plunk.test', 'b@plunk.test', 'c@plunk.test']);
   });
 
-  it('reports the unsubscribe counter as the opt-out total', async () => {
-    await sendTo('one@plunk.test', {status: 'DELIVERED', unsubscribedAt: new Date()});
-    await prisma.campaign.update({where: {id: campaignId}, data: {unsubscribedCount: 1}});
-
-    const result = await CampaignService.listRecipients(projectId, campaignId, 'unsubscribed');
-
-    expect(result.total).toBe(1);
-  });
-
   it('reports the timestamp of the event, not of the send', async () => {
     const complainedAt = new Date('2026-03-04T09:00:00Z');
     await sendTo('when@plunk.test', {status: 'COMPLAINED', complainedAt});
@@ -140,13 +131,17 @@ describe('CampaignService - listRecipients', () => {
     expect(new Set(seen).size).toBe(4);
   });
 
-  it('reports the campaign counter as the total rather than recounting', async () => {
-    await sendTo('one@plunk.test', {status: 'BOUNCED', bouncedAt: new Date()});
-    await prisma.campaign.update({where: {id: campaignId}, data: {bouncedCount: 1}});
+  // The counter and the single row disagree on purpose: the total must come from the counter
+  it.each([
+    ['bounced', {status: 'BOUNCED', bouncedAt: new Date()}, {bouncedCount: 7}],
+    ['unsubscribed', {status: 'DELIVERED', unsubscribedAt: new Date()}, {unsubscribedCount: 7}],
+  ] as const)('reports the campaign counter as the %s total rather than recounting', async (kind, row, counter) => {
+    await sendTo('one@plunk.test', row);
+    await prisma.campaign.update({where: {id: campaignId}, data: counter});
 
-    const result = await CampaignService.listRecipients(projectId, campaignId, 'bounced');
+    const result = await CampaignService.listRecipients(projectId, campaignId, kind);
 
-    expect(result.total).toBe(1);
+    expect(result.total).toBe(7);
   });
 
   it('falls back to the first page when handed a cursor it did not issue', async () => {

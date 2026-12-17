@@ -21,9 +21,6 @@ import {
 
 const KEY_PREFIX = S3_PREFIX ? `${S3_PREFIX}/` : '';
 
-/**
- * S3-compatible storage client for Minio
- */
 let s3Client: S3Client | null = null;
 
 if (S3_ENABLED) {
@@ -38,9 +35,6 @@ if (S3_ENABLED) {
   });
 }
 
-/**
- * Initialize the S3 bucket if it doesn't exist
- */
 export async function initializeBucket(): Promise<void> {
   if (!s3Client) {
     throw new Error('S3 is not enabled');
@@ -66,7 +60,6 @@ export async function initializeBucket(): Promise<void> {
           error.$metadata.httpStatusCode === 404));
     if (isNotFoundError) {
       bucketExists = false;
-      // Bucket doesn't exist, create it
       try {
         await s3Client.send(
           new CreateBucketCommand({
@@ -127,9 +120,6 @@ interface UploadFileResult {
   key: string;
 }
 
-/**
- * Upload a file to S3/Minio
- */
 export async function uploadFile(params: UploadFileParams): Promise<UploadFileResult> {
   if (!s3Client) {
     throw new Error('S3 is not enabled');
@@ -137,13 +127,11 @@ export async function uploadFile(params: UploadFileParams): Promise<UploadFileRe
 
   const {file, filename, contentType, projectId} = params;
 
-  // Generate a unique key for the file
   const timestamp = Date.now();
   const randomString = crypto.randomBytes(8).toString('hex');
   const extension = filename.split('.').pop();
   const key = `${KEY_PREFIX}${projectId}/${timestamp}-${randomString}.${extension}`;
 
-  // Upload to S3/Minio
   await s3Client.send(
     new PutObjectCommand({
       Bucket: S3_BUCKET,
@@ -153,15 +141,11 @@ export async function uploadFile(params: UploadFileParams): Promise<UploadFileRe
     }),
   );
 
-  // Construct public URL
   const url = `${S3_PUBLIC_URL}/${key}`;
 
   return {url, key};
 }
 
-/**
- * Check if S3 is enabled and configured
- */
 export function isS3Enabled(): boolean {
   return S3_ENABLED;
 }

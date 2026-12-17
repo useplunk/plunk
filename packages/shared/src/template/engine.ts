@@ -2,9 +2,8 @@ import {Liquid} from 'liquidjs';
 
 /**
  * Tags that resolve a partial by name through the file system. Template bodies are
- * authored by users, so leaving these enabled turns every template into an arbitrary
- * file read on the worker's disk (`{% render '../../.env' %}`). We both remove the
- * file system (`templates: {}` shadows the `root`/`partials`/`layouts` lookups) and
+ * authored by users, so they must never be able to read from the worker's disk. We both
+ * remove the file system (`templates: {}` shadows the `root`/`partials`/`layouts` lookups) and
  * replace the tags, so authors get a clear message instead of a confusing ENOENT.
  */
 const BLOCKED_TAGS = ['include', 'render', 'layout'] as const;
@@ -28,10 +27,10 @@ export const TEMPLATE_MEMORY_LIMIT = 10_000_000;
 export const SCOPE_ALIAS = '__plunk';
 
 /**
- * Preserves the pre-Liquid behaviour of outputting a bare array as an HTML list.
+ * Outputs a bare array as an HTML list, as the legacy fallback renderer does.
  *
  * Liquid joins arrays without a separator, which would silently mangle templates that
- * relied on `{{ items }}` rendering `<li>` elements. Registered as Liquid's
+ * rely on `{{ items }}` rendering `<li>` elements. Registered as Liquid's
  * `outputEscape` hook, which appends itself to every output's filter chain — so
  * `{{ items | raw }}` opts out and `{% for %}` is unaffected.
  */
@@ -56,8 +55,8 @@ function createEngine({strictFilters}: {strictFilters: boolean}): Liquid {
     jsTruthy: true,
     // Contact data is unsanitised user input; never walk its prototype chain.
     ownPropertyOnly: true,
-    // An unknown variable renders as an empty string, matching the previous
-    // regex-based renderer. Templates are written against per-contact custom fields
+    // An unknown variable renders as an empty string, matching the legacy fallback
+    // renderer. Templates are written against per-contact custom fields
     // that legitimately differ from contact to contact, so this can't be strict.
     strictVariables: false,
     strictFilters,

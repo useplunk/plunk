@@ -7,8 +7,7 @@ import {SnippetMosaic, SnippetTile} from './SnippetTile';
 /**
  * "Audiences that stay current", in four tiles: the rule, the live count, and
  * two contacts moving in and out of it on their own. The movement is the
- * claim; the old graphic made the same point with a 216-cell grid and query
- * syntax that a reader had to decode.
+ * claim.
  */
 export function SegmentSnippets() {
   return (

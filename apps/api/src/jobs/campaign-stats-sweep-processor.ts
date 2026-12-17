@@ -4,9 +4,7 @@
  * A campaign's engagement counters are materialized on the campaign row, and the stats endpoint
  * reads them without recomputing. They are written at finalization -- but most of the events they
  * count arrive after that: deliveries trail the last recipient by seconds, opens and clicks by
- * hours or days. Nothing was picking those up, so every campaign under-reported engagement, and a
- * campaign that finalized before the counters started being written at all reported zeros over
- * thousands of recipients whose email rows held every event.
+ * hours or days. Without a reconcile, every campaign would under-report engagement.
  *
  * The webhook adds the campaign to a Redis set as each event lands (see
  * `CampaignService.markStatsDirty`) and this sweep drains it, recounting each campaign once per
@@ -15,12 +13,12 @@
  * a count of the email rows is correct however many times the event arrived.
  */
 
-import type {CampaignStatsSweepJobData} from '@plunk/types';
-import {type Job, Worker} from 'bullmq';
 import signale from 'signale';
 
 import {CampaignService} from '../services/CampaignService.js';
-import {campaignStatsSweepQueue} from '../services/QueueService.js';
+
+import {defineJob} from './job.js';
+import {campaignStatsSweepQueue} from './queues.js';
 
 /**
  * Campaigns reconciled per run. Each one is a grouped index scan over its emails, so the bound is
@@ -30,8 +28,8 @@ import {campaignStatsSweepQueue} from '../services/QueueService.js';
  */
 const BATCH_SIZE = 200;
 
-async function processSweep(job: Job<CampaignStatsSweepJobData>): Promise<{reconciled: number}> {
-  const reconciled = await CampaignService.sweepDirtyStats(job.data?.batchSize ?? BATCH_SIZE);
+async function processSweep(): Promise<{reconciled: number}> {
+  const reconciled = await CampaignService.sweepDirtyStats(BATCH_SIZE);
 
   if (reconciled > 0) {
     signale.info(`[CAMPAIGN-STATS-SWEEP] Reconciled counters for ${reconciled} campaign(s)`);
@@ -40,21 +38,11 @@ async function processSweep(job: Job<CampaignStatsSweepJobData>): Promise<{recon
   return {reconciled};
 }
 
-export function createCampaignStatsSweepWorker(): Worker<CampaignStatsSweepJobData> {
-  const worker = new Worker<CampaignStatsSweepJobData>(campaignStatsSweepQueue.name, processSweep, {
-    connection: campaignStatsSweepQueue.opts.connection,
-    // One sweep at a time. Two concurrent runs would each pop a slice of the same set and
-    // recount campaigns in parallel, which is harmless but pure duplicated scanning.
-    concurrency: 1,
-  });
-
-  worker.on('failed', (job, error) => {
-    signale.error(`[CAMPAIGN-STATS-SWEEP] Job ${job?.id} failed:`, error);
-  });
-
-  worker.on('error', error => {
-    signale.error('[CAMPAIGN-STATS-SWEEP] Worker error:', error);
-  });
-
-  return worker;
-}
+export const campaignStatsSweepJob = defineJob({
+  queue: campaignStatsSweepQueue,
+  process: processSweep,
+  // One sweep at a time. Two concurrent runs would each pop a slice of the same set and
+  // recount campaigns in parallel, which is harmless but pure duplicated scanning.
+  settings: {concurrency: 1},
+  schedule: '*/2 * * * *',
+});

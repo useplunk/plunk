@@ -152,16 +152,13 @@ export default function SegmentsFeature() {
           subtitle={
             'A segment is a query, re-run every time you use it. Ask once and the answer stays current as people sign up, change plan and go quiet.'
           }
-          docsHref={`${WIKI_URI}/guides/segment-filters`}
+          docsHref={`${WIKI_URI}/segment-filters`}
           docsLabel={'Segment docs'}
           artifact={<SegmentSnippets />}
         />
 
-        {/* The builder itself. The old page described AND/OR logic in prose and
-            printed the conditions as tracked capitals, which left the reader to
-            picture a query builder from a description of one. Showing the query
-            answers the question that description kept dodging: is this a UI I
-            click, or an API I have to write against? */}
+        {/* The builder itself. Showing the query answers the reader's question:
+            is this a UI I click, or an API I have to write against? */}
         <FeatureSection title={'Three you could build today'}>
           <div className={'grid gap-10 lg:grid-cols-12'}>
             <div className={'lg:col-span-4'}>

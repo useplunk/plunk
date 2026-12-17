@@ -8,10 +8,9 @@ export interface Step {
 
 /**
  * The number on a step: a small white card with a hairline, the same piece as
- * a step in the snippet graphics, not a solid black dot. The black dots were
- * the only filled circles on the site and read as a template's "1 2 3"; this
- * belongs to the same family as FlowFragment, whose steps are joined by the
- * same 1px line the sequences below use.
+ * a step in the snippet graphics, not a solid black dot (which reads as a
+ * template's "1 2 3"). It belongs to the same family as FlowFragment, whose
+ * steps are joined by the same 1px line the sequences below use.
  */
 export function StepMarker({n}: {n: number}) {
   return (

@@ -2,18 +2,25 @@ import {loader} from 'fumadocs-core/source';
 import {icons} from 'lucide-react';
 import {createElement} from 'react';
 
-import {docs} from '@/.source';
+import {docs} from 'collections/server';
+import {openapi} from '@/lib/openapi';
 
-// See https://fumadocs.vercel.app/docs/headless/source-api for more info
 export const source = loader({
-  // it assigns a URL to your pages
   baseUrl: '/',
   source: docs.toFumadocsSource(),
+  plugins: [openapi.loaderPlugin()],
   icon(icon) {
-    if (!icon) {
-      // You may set a default icon
-      return;
-    }
-    if (icon in icons) return createElement(icons[icon as keyof typeof icons]);
+    if (icon && icon in icons) return createElement(icons[icon as keyof typeof icons]);
+  },
+  pageTree: {
+    transformers: [
+      {
+        // Page icons stay in frontmatter for cards on the home page; the sidebar lists text only,
+        // so section headers carry the structure. Root folders keep theirs for the section tabs.
+        file(node) {
+          return {...node, icon: undefined};
+        },
+      },
+    ],
   },
 });

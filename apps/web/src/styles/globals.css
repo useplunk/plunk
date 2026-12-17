@@ -6,8 +6,6 @@
 
 @source '../../../../packages/ui/src/**/*.{ts,tsx}';
 
-@custom-variant dark (&:is(.dark *));
-
 @utility container {
     margin-inline: auto;
     padding-inline: 2rem;
@@ -28,31 +26,8 @@
     'Courier New', monospace;
 
     --color-border: hsl(var(--border));
-    --color-input: hsl(var(--input));
     --color-ring: hsl(var(--ring));
     --color-background: hsl(var(--background));
-    --color-foreground: hsl(var(--foreground));
-
-    --color-primary: hsl(var(--primary));
-    --color-primary-foreground: hsl(var(--primary-foreground));
-
-    --color-secondary: hsl(var(--secondary));
-    --color-secondary-foreground: hsl(var(--secondary-foreground));
-
-    --color-destructive: hsl(var(--destructive));
-    --color-destructive-foreground: hsl(var(--destructive-foreground));
-
-    --color-muted: hsl(var(--muted));
-    --color-muted-foreground: hsl(var(--muted-foreground));
-
-    --color-accent: hsl(var(--accent));
-    --color-accent-foreground: hsl(var(--accent-foreground));
-
-    --color-popover: hsl(var(--popover));
-    --color-popover-foreground: hsl(var(--popover-foreground));
-
-    --color-card: hsl(var(--card));
-    --color-card-foreground: hsl(var(--card-foreground));
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -61,6 +36,8 @@
     /* Decelerating curves for overlay motion: arrive with confidence, no bounce. */
     --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+    /* Edge drawers: fast start, long soft landing (iOS sheet curve). */
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
@@ -76,86 +53,12 @@
 @layer base {
     :root {
         --background: 0 0% 100%;
-        --foreground: 222.2 47.4% 11.2%;
-
-        --muted: 210 40% 96.1%;
-        --muted-foreground: 215.4 16.3% 46.9%;
-
-        --popover: 0 0% 100%;
-        --popover-foreground: 222.2 47.4% 11.2%;
 
         --border: 214.3 31.8% 91.4%;
-        --input: 214.3 31.8% 91.4%;
-
-        --card: 0 0% 100%;
-        --card-foreground: 222.2 47.4% 11.2%;
-
-        --primary: 222.2 47.4% 11.2%;
-        --primary-foreground: 210 40% 98%;
-
-        --secondary: 210 40% 96.1%;
-        --secondary-foreground: 222.2 47.4% 11.2%;
-
-        --accent: 210 40% 96.1%;
-        --accent-foreground: 222.2 47.4% 11.2%;
-
-        --destructive: 0 100% 50%;
-        --destructive-foreground: 210 40% 98%;
 
         --ring: 215.4 16.3% 46.9%;
 
         --radius: 0.5rem;
-    }
-
-    .dark {
-        --background: 224 71% 4%;
-        --foreground: 213 31% 91%;
-
-        --muted: 223 47% 11%;
-        --muted-foreground: 215.4 16.3% 56.9%;
-
-        --accent: 216 34% 17%;
-        --accent-foreground: 210 40% 98%;
-
-        --popover: 224 71% 4%;
-        --popover-foreground: 215 20.2% 65.1%;
-
-        --border: 216 34% 17%;
-        --input: 216 34% 17%;
-
-        --card: 224 71% 4%;
-        --card-foreground: 213 31% 91%;
-
-        --primary: 210 40% 98%;
-        --primary-foreground: 222.2 47.4% 1.2%;
-
-        --secondary: 222.2 47.4% 11.2%;
-        --secondary-foreground: 210 40% 98%;
-
-        --destructive: 0 63% 31%;
-        --destructive-foreground: 210 40% 98%;
-
-        --ring: 215.4 16.3% 56.9%;
-
-        --radius: 0.5rem;
-    }
-}
-
-@layer base {
-    :root {
-        --chart-1: 12 76% 61%;
-        --chart-2: 173 58% 39%;
-        --chart-3: 197 37% 24%;
-        --chart-4: 43 74% 66%;
-        --chart-5: 27 87% 67%;
-    }
-
-    .dark {
-        --chart-1: 220 70% 50%;
-        --chart-2: 160 60% 45%;
-        --chart-3: 30 80% 55%;
-        --chart-4: 280 65% 60%;
-        --chart-5: 340 75% 55%;
     }
 }
 
@@ -204,13 +107,11 @@
 }
 
 /* Modal + confirm dialogs (centred, no side). */
-[role='dialog'][data-state='open'],
-[role='alertdialog'][data-state='open'] {
+[role='dialog'][data-state='open'] {
     animation-duration: 200ms;
     animation-timing-function: var(--ease-out-quint);
 }
-[role='dialog'][data-state='closed'],
-[role='alertdialog'][data-state='closed'] {
+[role='dialog'][data-state='closed'] {
     animation-duration: 150ms;
     animation-timing-function: var(--ease-out-quart);
 }
@@ -237,13 +138,32 @@
     animation: settle 220ms var(--ease-out-quart) both;
 }
 
+/* The caret drawn in the active box of OneTimeCodeInput, which hides the real one. */
+@keyframes otp-caret {
+    50% {
+        opacity: 0;
+    }
+}
+
+/* Reduced motion drops movement, not feedback: overlays still fade, spinners
+   still turn (they are the only sign work is happening), but nothing slides,
+   zooms or pulses outward. */
 @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
+        --tw-enter-scale: 1 !important;
+        --tw-exit-scale: 1 !important;
+        --tw-enter-translate-x: 0 !important;
+        --tw-enter-translate-y: 0 !important;
+        --tw-exit-translate-x: 0 !important;
+        --tw-exit-translate-y: 0 !important;
         scroll-behavior: auto !important;
+    }
+
+    .animate-settle,
+    .animate-ping,
+    .animate-bounce {
+        animation: none !important;
     }
 }

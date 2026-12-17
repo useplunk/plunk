@@ -5,8 +5,8 @@ import React, {ReactNode, useEffect, useRef, useState} from 'react';
  * A reading column with a quiet contents rail to its left, used by the guides
  * and the legal documents.
  *
- * The rail lists only the h2s that carry an id. Listing h3s too made it as
- * long as the article on some pages, which defeats the point of a contents
+ * The rail lists only the h2s that carry an id. Listing h3s too would make it
+ * as long as the article on some pages, which defeats the point of a contents
  * list. Below `lg` the rail is hidden; `mobileContents` puts the same list in a
  * collapsed disclosure above the column, for long documents read on a phone.
  */

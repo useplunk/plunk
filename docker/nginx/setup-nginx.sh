@@ -48,12 +48,6 @@ export WIKI_URI="${WIKI_URI:-${PROTOCOL}://${WIKI_DOMAIN}}"
 # Generate nginx configuration from template
 echo "📝 Generating nginx configuration..."
 
-# If SMTP_DOMAIN is not set or empty, use a placeholder to prevent nginx config errors
-if [ -z "$SMTP_DOMAIN" ]; then
-    echo "⚠️  SMTP_DOMAIN not set - ACME challenge proxy will not be configured"
-    export SMTP_DOMAIN="_"  # nginx wildcard that won't match any real domain
-fi
-
 envsubst '${NGINX_PORT} ${API_DOMAIN} ${DASHBOARD_DOMAIN} ${LANDING_DOMAIN} ${WIKI_DOMAIN} ${SMTP_DOMAIN}' \
     < /app/docker/nginx/nginx.conf.template \
     > "${NGINX_CONF_D}/plunk.conf"

@@ -9,8 +9,9 @@ import dayjs from 'dayjs';
 import Link from 'next/link';
 import {useMemo, useState} from 'react';
 
+import {formatCount, formatRate} from '../../lib/format';
 import {type AnalyticsFilters, useAnalyticsData} from '../../lib/hooks/useAnalytics';
-import {formatCount, formatRate, metric, type MetricKey, thresholdTone} from './metrics';
+import {metric, type MetricKey, thresholdTone} from './metrics';
 import {Segmented} from '../Segmented';
 import {Panel, PanelEmpty, PanelError, RowsSkeleton} from './primitives';
 import {type Column, RateTable} from './RateTable';
@@ -35,10 +36,6 @@ export function EngagementTab({filters}: {filters: AnalyticsFilters}) {
     </div>
   );
 }
-
-// =============================================================================
-// LEADERBOARD
-// =============================================================================
 
 function Leaderboard({filters}: {filters: AnalyticsFilters}) {
   const defaultKind: AnalyticsLeaderboardKind =
@@ -134,10 +131,6 @@ function Leaderboard({filters}: {filters: AnalyticsFilters}) {
   );
 }
 
-// =============================================================================
-// LINKS
-// =============================================================================
-
 function Links({filters}: {filters: AnalyticsFilters}) {
   const {data, error, mutate} = useAnalyticsData<AnalyticsLinks>('links', filters);
   const max = data?.links[0]?.clicks ?? 0;
@@ -205,10 +198,6 @@ function splitUrl(url: string): {head: string; tail: string} {
     return {head: url, tail: ''};
   }
 }
-
-// =============================================================================
-// HEATMAP
-// =============================================================================
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

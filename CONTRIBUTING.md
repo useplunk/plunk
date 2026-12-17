@@ -9,7 +9,7 @@ Plunk V2 is built as a modern Turborepo monorepo with the following structure:
 ### Applications (`apps/`)
 
 - **api**: Express.js API server with background worker process (BullMQ)
-- **web**: Next.js dashboard application (app.useplunk.com)
+- **web**: Next.js dashboard application (next-app.useplunk.com)
 - **landing**: Next.js marketing site (www.useplunk.com)
 - **wiki**: Next.js documentation site (docs.useplunk.com)
 
@@ -18,12 +18,12 @@ Plunk V2 is built as a modern Turborepo monorepo with the following structure:
 - **@plunk/db**: Prisma database schema and client
 - **@plunk/ui**: Shared UI components (ShadCN + Radix UI)
 - **@plunk/shared**: Common utilities and business logic
-- **@plunk/types**: TypeScript type definitions
+- **@plunk/types**: Types of the API's requests and responses
 - **@plunk/email**: React Email templates
 
 ### Technology Stack
 
-- **Frontend**: React 19, Next.js 15, Tailwind CSS, Framer Motion
+- **Frontend**: React 19, Next.js 16, Tailwind CSS, Framer Motion
 - **Backend**: Express.js, TypeScript (ESM), Prisma ORM
 - **Database**: PostgreSQL with connection pooling
 - **Cache/Queue**: Redis, BullMQ for background jobs
@@ -37,30 +37,33 @@ For local development without Docker:
 
 ### Prerequisites
 
-- Node.js 20+
-- Yarn 4.9+
+- Node.js 24 (24.22.1 or newer)
+- pnpm 10 (`corepack enable` picks up the pinned version)
 - Docker & Docker Compose (for services)
 
 ### Quick Start
 
 ```bash
 # Clone and install
-git clone <repo-url>
-cd app
-yarn install
+git clone https://github.com/useplunk/plunk.git
+cd plunk
+pnpm install
 
 # Start infrastructure services (PostgreSQL, Redis, MinIO)
-yarn services:up
+pnpm services:up
 
 # Set up environment variables
-cp .env.example .env
-# Edit .env with your configuration
+for dir in apps/api apps/web apps/landing apps/wiki packages/db; do cp $dir/.env.example $dir/.env; done
+# Edit apps/api/.env with your configuration
+
+# The tests read the .env at the repository root
+cp apps/api/.env.example .env
 
 # Run database migrations
-yarn workspace @plunk/db migrate:dev
+pnpm --filter @plunk/db migrate:dev
 
 # Start all development servers
-yarn dev
+pnpm dev
 ```
 
 **Note**: The `dev` command starts the API server, worker process, and web apps. For production-like setup or debugging,
@@ -68,43 +71,42 @@ you can run components separately:
 
 ```bash
 # Terminal 1: API Server
-yarn workspace api dev:server
+pnpm --filter api dev:server
 
 # Terminal 2: Background Worker (required for emails)
-yarn workspace api dev:worker
+pnpm --filter api dev:worker
 
 # Terminal 3: Web Dashboard
-yarn workspace web dev
+pnpm --filter web dev
 ```
 
 ## Development Commands
 
 ### Environment Setup
 
-- **Start services**: `yarn services:up` - Starts PostgreSQL, Redis, MinIO via Docker Compose
-- **Stop services**: `yarn services:down` - Stops all infrastructure services
+- **Start services**: `pnpm services:up` - Starts PostgreSQL, Redis, MinIO via Docker Compose
+- **Stop services**: `pnpm services:down` - Stops all infrastructure services
 
 ### Development
 
-- **Start all apps**: `yarn dev` - Starts all apps including API server and worker process
-- **Start specific app**: `yarn dev --filter="<app-name>"` (e.g., `yarn dev --filter="web"`)
-- **Start API only (server)**: `yarn workspace api dev:server` - API server without worker
-- **Start API only (worker)**: `yarn workspace api dev:worker` - Worker process only
-- **Build all**: `yarn build`
-- **Lint all**: `yarn lint`
-- **Clean all**: `yarn clean` - Removes node_modules, .turbo, and build artifacts
+- **Start all apps**: `pnpm dev` - Starts all apps including API server and worker process
+- **Start specific app**: `pnpm dev --filter="<app-name>"` (e.g., `pnpm dev --filter="web"`)
+- **Start API only (server)**: `pnpm --filter api dev:server` - API server without worker
+- **Start API only (worker)**: `pnpm --filter api dev:worker` - Worker process only
+- **Build all**: `pnpm build`
+- **Lint all**: `pnpm lint`
+- **Clean all**: `pnpm clean` - Removes node_modules, .turbo, and build artifacts
 
 ### Database (Prisma)
 
-- **Generate client**: `yarn workspace @plunk/db db:generate`
-- **Run migrations (dev)**: `yarn workspace @plunk/db migrate:dev`
+- **Generate client**: `pnpm --filter @plunk/db db:generate`
+- **Run migrations (dev)**: `pnpm --filter @plunk/db migrate:dev`
 
 ## Code Standards
 
 ### Import Organization
 
-ESLint enforces import order: builtin → external → internal → parent → sibling with alphabetical sorting and newlines
-between groups.
+Order imports builtin → external → internal → parent → sibling, with newlines between groups. No lint rule checks this.
 
 ### TypeScript
 
@@ -120,7 +122,7 @@ between groups.
 
 ## Making Changes
 
-1. **Fork the repository** and create a new branch from `main`
+1. **Fork the repository** and create a new branch from `next`
 2. **Make your changes** following the code standards above
 3. **Test your changes** thoroughly
 4. **Commit your changes** with clear, descriptive commit messages

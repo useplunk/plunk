@@ -157,7 +157,7 @@ export default function WorkflowsFeature() {
           subtitle={
             'Send Plunk an event when something happens in your product. The emails, the waiting and the branching happen here.'
           }
-          docsHref={`${WIKI_URI}/concepts/workflows`}
+          docsHref={`${WIKI_URI}/workflows`}
           docsLabel={'Workflow docs'}
           artifact={<WorkflowSnippets />}
         />

@@ -4,19 +4,15 @@ import {renderEngine} from '../template/engine.js';
 import {clearTemplateCache, compileTemplate, renderTemplate, validateTemplate} from '../template/index.js';
 
 /**
- * The template engine is Liquid (see issue #426), replacing a regex-based
- * `{{variable}}` substitution. Two things matter equally here: that the Liquid
+ * Templates render through Liquid. Two things matter equally here: that the Liquid
  * features campaigns need actually work, and that every template written against the
- * old syntax keeps rendering byte for byte.
+ * legacy `{{variable}}` syntax keeps rendering byte for byte.
  */
 describe('renderTemplate', () => {
   beforeEach(() => {
     clearTemplateCache();
   });
 
-  // ========================================
-  // BACKWARDS COMPATIBILITY WITH {{variable}}
-  // ========================================
   describe('legacy placeholder syntax', () => {
     it('substitutes a top-level variable', () => {
       expect(renderTemplate('Hello {{name}}!', {name: 'World'})).toBe('Hello World!');
@@ -97,26 +93,23 @@ describe('renderTemplate', () => {
     });
   });
 
-  // ========================================
-  // DELIBERATE DIVERGENCES FROM THE OLD RENDERER
-  // ========================================
   describe('intentional differences from the previous renderer', () => {
     beforeEach(() => {
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
 
     it('strips the quotes from a quoted ?? fallback', () => {
-      // The old renderer split on `??` and returned the raw text, so the quotes ended up
-      // in the email: `Hi {{name ?? 'there'}}` rendered as `Hi 'there'`. The documented
-      // behaviour has always been `Hi there`, which is what Liquid's `default:` gives.
+      // The legacy renderer splits on `??` and returns the raw text, so the quotes end up
+      // in the email: `Hi {{name ?? 'there'}}` renders as `Hi 'there'`. The documented
+      // behaviour is `Hi there`, which is what Liquid's `default:` gives.
       expect(renderTemplate("Hi {{name ?? 'there'}}", {})).toBe('Hi there');
       expect(renderTemplate('Hi {{name ?? "there"}}', {})).toBe('Hi there');
     });
 
     it('renders falsy values instead of blanking them', () => {
-      // The old lookup chained with `||`, so any falsy value fell through to the
-      // fallback and rendered empty. `{{subscribed}}` is documented as rendering
-      // true/false, which only works now.
+      // The legacy lookup chains with `||`, so any falsy value falls through to the
+      // fallback and renders empty. `{{subscribed}}` is documented as rendering
+      // true/false.
       expect(renderTemplate('[{{count}}]', {count: 0})).toBe('[0]');
       expect(renderTemplate('[{{subscribed}}]', {subscribed: false})).toBe('[false]');
       expect(renderTemplate('[{{a.b}}]', {a: {b: 0}})).toBe('[0]');
@@ -127,23 +120,20 @@ describe('renderTemplate', () => {
     });
 
     it('resolves placeholders that span lines and array indexes', () => {
-      // Both rendered as literal text / empty before.
+      // The legacy renderer leaves both as literal text / empty.
       expect(renderTemplate('{{\n name \n}}', {name: 'Ada'})).toBe('Ada');
       expect(renderTemplate('[{{items.0}}]', {items: ['a', 'b']})).toBe('[a]');
     });
 
     it('evaluates balanced tag markup that used to be literal body copy', () => {
-      // The main upgrade risk: prose that happens to contain balanced Liquid markup is
-      // now executed rather than printed. Unbalanced markup still fails to parse and
-      // falls back, so it survives unchanged.
+      // Prose that happens to contain balanced Liquid markup is executed rather than
+      // printed. Unbalanced markup fails to parse and falls back, so it survives
+      // unchanged.
       expect(renderTemplate('Docs: {% if x %}shown{% endif %} end', {})).toBe('Docs:  end');
       expect(renderTemplate('Use {% if x %} in docs', {})).toBe('Use {% if x %} in docs');
     });
   });
 
-  // ========================================
-  // LIQUID FEATURES REQUESTED IN THE TICKET
-  // ========================================
   describe('conditionals', () => {
     it('branches on a contact field, the multilanguage case', () => {
       const template = `{% if locale == 'es' %}Hola{% elsif locale == 'fr' %}Bonjour{% else %}Hello{% endif %}`;
@@ -253,9 +243,6 @@ describe('renderTemplate', () => {
     });
   });
 
-  // ========================================
-  // MARKUP TYPED IN THE RICH-TEXT EDITOR
-  // ========================================
   describe('HTML-escaped markup', () => {
     it('decodes comparison operators escaped by the editor', () => {
       expect(renderTemplate('{% if age &gt; 18 %}adult{% endif %}', {age: 21})).toBe('adult');
@@ -272,9 +259,6 @@ describe('renderTemplate', () => {
     });
   });
 
-  // ========================================
-  // SANDBOXING
-  // ========================================
   describe('sandboxing', () => {
     beforeEach(() => {
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -334,9 +318,6 @@ describe('renderTemplate', () => {
     });
   });
 
-  // ========================================
-  // ERROR HANDLING
-  // ========================================
   describe('malformed templates', () => {
     beforeEach(() => {
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -348,16 +329,16 @@ describe('renderTemplate', () => {
     });
 
     it('falls back to placeholder substitution when parsing fails', () => {
-      // An unterminated `{{` used to be left as literal text; it still is, and the
-      // well-formed placeholder next to it still resolves.
+      // An unterminated `{{` is left as literal text, and the well-formed placeholder
+      // next to it still resolves.
       expect(renderTemplate('{{name}} and {{ unclosed', {name: 'Ada'})).toBe('Ada and {{ unclosed');
     });
 
     it('handles foreign templating markup exactly as the old renderer did', () => {
       // Transactional bodies are frequently produced by another system before reaching
       // /v1/send, and leftover markup must not cost the caller their email. Unknown
-      // placeholders drop to empty here just as they did pre-Liquid, which is why
-      // /v1/send does not syntax check inline bodies.
+      // placeholders drop to empty, as in the legacy renderer, which is why /v1/send
+      // does not syntax check inline bodies.
       expect(renderTemplate('Hi {{name}} {{#each items}}<li>{{this}}</li>{{/each}}', {name: 'Ada'})).toBe(
         'Hi Ada <li></li>',
       );

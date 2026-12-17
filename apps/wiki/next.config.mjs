@@ -5,10 +5,47 @@ import {createMDX} from 'fumadocs-mdx/next';
 
 const withMDX = createMDX();
 
+// Concept and guide pages live at the top level; these redirects keep their old nested URLs working.
+const movedToRoot = [
+  'contacts',
+  'segments',
+  'workflows',
+  'campaigns',
+  'transactional-emails',
+  'templates',
+  'billing',
+  'list-hygiene',
+  'verifying-domains',
+  'receiving-emails',
+  'tracking',
+  'api-keys',
+  'mcp-server',
+  'idempotency',
+  'scheduling',
+  'throttling',
+  'localization',
+  'webhooks',
+  'template-language',
+  'importing-contacts',
+  'custom-fields',
+  'segment-filters',
+  'unsubscribe-pages',
+  'data-retention',
+];
+
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
   output: 'standalone', // Optimized for Docker
+  async redirects() {
+    return [
+      ...movedToRoot.flatMap(slug => [
+        {source: `/concepts/${slug}`, destination: `/${slug}`, permanent: true},
+        {source: `/guides/${slug}`, destination: `/${slug}`, permanent: true},
+      ]),
+      {source: '/api-reference/overview', destination: '/api-reference', permanent: true},
+    ];
+  },
 };
 
 export default withMDX(config);

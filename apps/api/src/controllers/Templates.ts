@@ -2,12 +2,14 @@ import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/cor
 import {TemplateType} from '@plunk/db';
 import {TemplateSchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
+import {HttpException} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
+import {requirePermission} from '../middleware/permissions.js';
 import {DomainService} from '../services/DomainService.js';
 import {TemplateService} from '../services/TemplateService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseListSort} from '../utils/listSort.js';
 import {assertValidTemplateSyntax} from '../utils/templateValidation.js';
+import {CatchAsync} from '../utils/asyncHandler.js';
 
 @Controller('templates')
 export class Templates {
@@ -23,7 +25,7 @@ export class Templates {
    * - dir: asc | desc (default: desc)
    */
   @Get('')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('templates', 'read'), requireEmailVerified])
   @CatchAsync
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -33,7 +35,7 @@ export class Templates {
     const type = req.query.type as TemplateType | undefined;
     const sort = parseListSort(req.query.sort, req.query.dir, {field: 'createdAt', direction: 'desc'});
 
-    const result = await TemplateService.list(auth.projectId!, page, pageSize, search, type, sort);
+    const result = await TemplateService.list(auth.projectId, page, pageSize, search, type, sort);
 
     return res.status(200).json(result);
   }
@@ -43,17 +45,17 @@ export class Templates {
    * Get a specific template by ID
    */
   @Get(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('templates', 'read'), requireEmailVerified])
   @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const templateId = req.params.id;
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
-    const template = await TemplateService.get(auth.projectId!, templateId);
+    const template = await TemplateService.get(auth.projectId, templateId);
 
     return res.status(200).json(template);
   }
@@ -63,43 +65,17 @@ export class Templates {
    * Create a new template
    */
   @Post('')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('templates', 'write'), requireEmailVerified])
   @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const {name, description, subject, body, from, fromName, replyTo, type} = req.body;
+    const data = TemplateSchemas.create.parse(req.body ?? {});
 
-    if (!name) {
-      return res.status(400).json({error: 'Name is required'});
-    }
+    assertValidTemplateSyntax({subject: data.subject, body: data.body});
 
-    if (!subject) {
-      return res.status(400).json({error: 'Subject is required'});
-    }
+    await DomainService.verifyEmailDomain(data.from, auth.projectId, auth.domainRestriction);
 
-    if (!body) {
-      return res.status(400).json({error: 'Body is required'});
-    }
-
-    if (!from) {
-      return res.status(400).json({error: 'From address is required'});
-    }
-
-    assertValidTemplateSyntax({subject, body});
-
-    // Verify domain ownership and verification
-    await DomainService.verifyEmailDomain(from, auth.projectId!);
-
-    const template = await TemplateService.create(auth.projectId!, {
-      name,
-      description,
-      subject,
-      body,
-      from,
-      fromName,
-      replyTo,
-      type,
-    });
+    const template = await TemplateService.create(auth.projectId, data);
 
     return res.status(201).json(template);
   }
@@ -109,34 +85,24 @@ export class Templates {
    * Update a template
    */
   @Patch(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('templates', 'write'), requireEmailVerified])
   @CatchAsync
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const templateId = req.params.id;
-    const {name, description, subject, body, from, fromName, replyTo, type} = req.body;
+    const data = TemplateSchemas.update.parse(req.body ?? {});
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
-    assertValidTemplateSyntax({subject, body});
+    assertValidTemplateSyntax({subject: data.subject, body: data.body});
 
-    // Verify domain ownership and verification if 'from' is being updated
-    if (from) {
-      await DomainService.verifyEmailDomain(from, auth.projectId!);
+    if (data.from) {
+      await DomainService.verifyEmailDomain(data.from, auth.projectId, auth.domainRestriction);
     }
 
-    const template = await TemplateService.update(auth.projectId!, templateId, {
-      name,
-      description,
-      subject,
-      body,
-      from,
-      fromName,
-      replyTo,
-      type,
-    });
+    const template = await TemplateService.update(auth.projectId, templateId, data);
 
     return res.status(200).json(template);
   }
@@ -146,17 +112,17 @@ export class Templates {
    * Delete a template
    */
   @Delete(':id')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('templates', 'write'), requireEmailVerified])
   @CatchAsync
   public async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const templateId = req.params.id;
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
-    await TemplateService.delete(auth.projectId!, templateId);
+    await TemplateService.delete(auth.projectId, templateId);
 
     return res.status(204).send();
   }
@@ -175,7 +141,7 @@ export class Templates {
    * transaction, so a partial bulk delete is not possible.
    */
   @Post('bulk-update')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('templates', 'write'), requireEmailVerified])
   @CatchAsync
   public async bulkUpdate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
@@ -185,7 +151,7 @@ export class Templates {
     // envelope, matching every other endpoint in this controller.
     const data = TemplateSchemas.bulkUpdate.parse(req.body);
 
-    const result = await TemplateService.bulkUpdate(auth.projectId!, data);
+    const result = await TemplateService.bulkUpdate(auth.projectId, data);
 
     return res.status(200).json(result);
   }
@@ -195,17 +161,17 @@ export class Templates {
    * Duplicate a template
    */
   @Post(':id/duplicate')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('templates', 'write'), requireEmailVerified])
   @CatchAsync
   public async duplicate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const templateId = req.params.id;
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
-    const template = await TemplateService.duplicate(auth.projectId!, templateId);
+    const template = await TemplateService.duplicate(auth.projectId, templateId, auth.domainRestriction);
 
     return res.status(201).json(template);
   }
@@ -215,17 +181,17 @@ export class Templates {
    * Get template usage statistics
    */
   @Get(':id/usage')
-  @Middleware([requireAuth, requireEmailVerified])
+  @Middleware([requireAuth, requirePermission('templates', 'read'), requireEmailVerified])
   @CatchAsync
   public async getUsage(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const templateId = req.params.id;
 
     if (!templateId) {
-      return res.status(400).json({error: 'Template ID is required'});
+      throw new HttpException(400, 'Template ID is required');
     }
 
-    const usage = await TemplateService.getUsage(auth.projectId!, templateId);
+    const usage = await TemplateService.getUsage(auth.projectId, templateId);
 
     return res.status(200).json(usage);
   }

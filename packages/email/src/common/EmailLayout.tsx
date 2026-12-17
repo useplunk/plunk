@@ -8,17 +8,6 @@ interface EmailLayoutProps {
 const tailwindConfig = {
   theme: {
     extend: {
-      colors: {
-        brand: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          200: '#bfdbfe',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-          900: '#1e3a8a',
-        },
-      },
       fontFamily: {
         sans: [
           'ui-sans-serif',
@@ -46,7 +35,7 @@ export function EmailLayout({children}: EmailLayoutProps) {
         </Head>
         <Body className="m-0 bg-gray-50 p-0 font-sans antialiased">
           <Container
-            className="mx-auto my-8 max-w-[600px] overflow-hidden rounded-lg bg-white shadow-sm"
+            className="mx-auto my-8 max-w-[600px] overflow-hidden rounded-lg bg-white"
             style={{border: '1px solid #e5e7eb'}}
           >
             {children}

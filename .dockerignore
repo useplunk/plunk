@@ -8,7 +8,7 @@ node_modules
 # Patterns without a leading `**/` only match the build-context root, NOT
 # nested directories. In this monorepo the actual outputs live under
 # apps/*/{dist,.next,.turbo} and packages/*/{dist,.turbo}; without `**/`
-# any stale local builds (from running `yarn dev` or `yarn build` on the
+# any stale local builds (from running `pnpm dev` or `pnpm build` on the
 # host) get copied into the image and override the freshly-built outputs,
 # producing silently broken builds (MODULE_NOT_FOUND for whatever the stale
 # bundle still references).
@@ -18,13 +18,12 @@ node_modules
 **/build
 **/out
 
-# Development
-.env
-.env*.local
+# Development: every app keeps its own .env, and Next.js copies an app's .env into its standalone output
+**/.env
+**/.env*.local
 *.log
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+pnpm-debug.log*
 
 # Testing
 coverage

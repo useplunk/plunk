@@ -292,158 +292,14 @@ describe('CampaignService', () => {
       expect(campaign.audienceType).toBe(CampaignAudienceType.SEGMENT);
       expect(campaign.segmentId).toBe(segment.id);
     });
-
-    it('should only send to contacts matching segment criteria', async () => {
-      // Create contacts - some match segment, some don't
-      const vipContact1 = await factories.createContact({
-        projectId,
-        subscribed: true,
-        data: {vip: true},
-      });
-      const vipContact2 = await factories.createContact({
-        projectId,
-        subscribed: true,
-        data: {vip: true},
-      });
-      const regularContact = await factories.createContact({
-        projectId,
-        subscribed: true,
-        data: {vip: false},
-      });
-
-      const segment = await factories.createSegment(projectId, {
-        name: 'VIP Users',
-        filters: [{field: 'data.vip', operator: 'equals', value: true}],
-      });
-
-      const _campaign = await factories.createCampaign({
-        projectId,
-        audienceType: CampaignAudienceType.SEGMENT,
-        segmentId: segment.id,
-      });
-
-      // In a real scenario, the campaign processor would create emails
-      // For this test, we manually check which contacts match the segment filters
-      const allContacts = await prisma.contact.findMany({
-        where: {projectId},
-      });
-      const contacts = allContacts.filter(c => (c.data as Record<string, unknown>)?.vip === true);
-
-      // Should only include VIP contacts
-      expect(contacts).toHaveLength(2);
-      const contactIds = contacts.map(c => c.id);
-      expect(contactIds).toContain(vipContact1.id);
-      expect(contactIds).toContain(vipContact2.id);
-      expect(contactIds).not.toContain(regularContact.id);
-    });
-
-    it('should exclude unsubscribed contacts from segment campaigns', async () => {
-      const subscribedVip = await factories.createContact({
-        projectId,
-        subscribed: true,
-        data: {vip: true},
-      });
-      const _unsubscribedVip = await factories.createContact({
-        projectId,
-        subscribed: false,
-        data: {vip: true},
-      });
-
-      // Segment that requires BOTH vip AND subscribed
-      const segment = await factories.createSegment(projectId, {
-        name: 'Subscribed VIP Users',
-        filters: [
-          {field: 'data.vip', operator: 'equals', value: true},
-          {field: 'subscribed', operator: 'equals', value: true},
-        ],
-      });
-
-      const _campaign = await factories.createCampaign({
-        projectId,
-        audienceType: CampaignAudienceType.SEGMENT,
-        segmentId: segment.id,
-      });
-
-      // Verify only subscribed VIP is targeted
-      const allContacts = await prisma.contact.findMany({
-        where: {projectId},
-      });
-      const matching = allContacts.filter(
-        c => (c.data as Record<string, unknown>)?.vip === true && c.subscribed === true,
-      );
-
-      expect(matching).toHaveLength(1);
-      expect(matching[0].id).toBe(subscribedVip.id);
-    });
-
-    it('should handle campaigns for ALL audience type', async () => {
-      // Create mix of contacts
-      await factories.createContact({projectId, subscribed: true});
-      await factories.createContact({projectId, subscribed: true});
-      await factories.createContact({projectId, subscribed: false}); // Should be excluded
-
-      const campaign = await factories.createCampaign({
-        projectId,
-        audienceType: CampaignAudienceType.ALL,
-      });
-
-      expect(campaign.audienceType).toBe(CampaignAudienceType.ALL);
-      expect(campaign.segmentId).toBeNull();
-
-      // Verify ALL campaigns should target subscribed contacts only
-      const subscribedContacts = await prisma.contact.findMany({
-        where: {projectId, subscribed: true},
-      });
-
-      expect(subscribedContacts).toHaveLength(2);
-    });
-  });
-
-  describe('Campaign Audience Validation', () => {
-    it('should calculate correct recipient count for segment campaigns', async () => {
-      // Create 5 contacts matching segment
-      for (let i = 0; i < 5; i++) {
-        await factories.createContact({
-          projectId,
-          subscribed: true,
-          data: {plan: 'pro'},
-        });
-      }
-
-      // Create 3 contacts not matching
-      for (let i = 0; i < 3; i++) {
-        await factories.createContact({
-          projectId,
-          subscribed: true,
-          data: {plan: 'free'},
-        });
-      }
-
-      const segment = await factories.createSegment(projectId, {
-        filters: [{field: 'data.plan', operator: 'equals', value: 'pro'}],
-      });
-
-      await factories.createCampaign({
-        projectId,
-        audienceType: CampaignAudienceType.SEGMENT,
-        segmentId: segment.id,
-      });
-
-      const matching = await prisma.contact.count({
-        where: {
-          projectId,
-          data: {
-            path: ['plan'],
-            equals: 'pro',
-          },
-        },
-      });
-
-      expect(matching).toBe(5);
-    });
   });
 
   describe('send', () => {
+    // send() checks the sender domain for every caller; the factory sends from campaign@example.com
+    beforeEach(async () => {
+      await factories.createDomain({projectId, domain: 'example.com', verified: true});
+    });
+
     it('should throw error when campaign has no recipients', async () => {
       // Create campaign with no contacts in project
       const campaign = await factories.createCampaign({
@@ -455,13 +311,11 @@ describe('CampaignService', () => {
     });
 
     it('should send campaign successfully when recipients are under billing limit', async () => {
-      // Set billing limit for campaigns
       await prisma.project.update({
         where: {id: projectId},
         data: {billingLimitCampaigns: 100},
       });
 
-      // Create 5 subscribed contacts
       for (let i = 0; i < 5; i++) {
         await factories.createContact({
           projectId,
@@ -484,7 +338,6 @@ describe('CampaignService', () => {
     });
 
     it('should throw 403 error when campaign would exceed billing limit', async () => {
-      // Set billing limit for campaigns to 10
       await prisma.project.update({
         where: {id: projectId},
         data: {billingLimitCampaigns: 10},
@@ -519,7 +372,6 @@ describe('CampaignService', () => {
     });
 
     it('should throw 403 error when scheduled campaign would exceed billing limit', async () => {
-      // Set billing limit for campaigns to 20
       await prisma.project.update({
         where: {id: projectId},
         data: {billingLimitCampaigns: 20},
@@ -564,7 +416,6 @@ describe('CampaignService', () => {
         data: {billingLimitCampaigns: null},
       });
 
-      // Create 1000 subscribed contacts
       for (let i = 0; i < 1000; i++) {
         await factories.createContact({
           projectId,
@@ -586,7 +437,6 @@ describe('CampaignService', () => {
     });
 
     it('should allow campaign that exactly reaches billing limit', async () => {
-      // Set billing limit for campaigns to 10
       await prisma.project.update({
         where: {id: projectId},
         data: {billingLimitCampaigns: 10},
@@ -635,13 +485,11 @@ describe('CampaignService', () => {
     });
 
     it('should schedule campaign successfully when recipients are under billing limit', async () => {
-      // Set billing limit for campaigns
       await prisma.project.update({
         where: {id: projectId},
         data: {billingLimitCampaigns: 50},
       });
 
-      // Create 10 subscribed contacts
       for (let i = 0; i < 10; i++) {
         await factories.createContact({
           projectId,
@@ -666,9 +514,6 @@ describe('CampaignService', () => {
     });
   });
 
-  // ========================================
-  // TEMPLATE RENDERING (processBatch)
-  // ========================================
   describe('processBatch template rendering', () => {
     /** Create a SENDING campaign plus contacts, then run the first batch. */
     async function sendBatch({subject, body}: {subject: string; body: string}, contacts: Record<string, unknown>[]) {
@@ -684,7 +529,7 @@ describe('CampaignService', () => {
         audienceType: CampaignAudienceType.ALL,
       });
 
-      await CampaignService.processBatch(campaign.id, 1, 0, 500);
+      await CampaignService.processBatch({campaignId: campaign.id, batchNumber: 1, limit: 500});
 
       return prisma.email.findMany({
         where: {campaignId: campaign.id},

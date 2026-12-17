@@ -1,12 +1,17 @@
 import type {Workflow, WorkflowExecution} from '@plunk/db';
 import {Prisma, WorkflowExecutionStatus} from '@plunk/db';
-import type {WorkflowEntryRefusal} from '@plunk/types';
-import {toPrismaJson} from '@plunk/types';
 
+import {toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
 
 import {ThrottleService} from './ThrottleService.js';
-import {WorkflowExecutionService} from './WorkflowExecutionService.js';
+import {resolveField, workflowFieldData} from './workflowFields.js';
+
+/** Why a contact did not enter a workflow */
+export type WorkflowEntryRefusal =
+  | {reason: 'already-entered'}
+  | {reason: 'in-progress'}
+  | {reason: 'throttled'; nextAllowedAt: Date | null};
 
 type EntryWorkflow = Pick<
   Workflow,
@@ -140,29 +145,12 @@ export class WorkflowEntryService {
       return '';
     }
 
-    const event = context && typeof context === 'object' && !Array.isArray(context) ? (context as Record<string, unknown>) : {};
-    let data: Record<string, unknown> = {};
-    let contact: Record<string, unknown> = {};
-
     // Contact fields cost a read, so only when the key needs one
-    if (!field.startsWith('event.')) {
-      const row = await prisma.contact.findUnique({
-        where: {id: contactId},
-        select: {email: true, subscribed: true, data: true},
-      });
+    const contact = field.startsWith('event.')
+      ? null
+      : await prisma.contact.findUnique({where: {id: contactId}, select: {email: true, subscribed: true, data: true}});
 
-      if (row) {
-        contact = {email: row.email, subscribed: row.subscribed};
-        data = row.data && typeof row.data === 'object' && !Array.isArray(row.data) ? (row.data as Record<string, unknown>) : {};
-      }
-    }
-
-    const resolved = WorkflowExecutionService.resolveField(field, {contact, data, event, workflow: event});
-    // A non-persistent /v1/track field arrives as {value, persistent: false}; count by its value
-    const value =
-      resolved && typeof resolved === 'object' && 'value' in resolved && 'persistent' in resolved
-        ? (resolved as {value: unknown}).value
-        : resolved;
+    const value = resolveField(field, workflowFieldData(contact, context));
 
     if (value === undefined || value === null || value === '') {
       return '';

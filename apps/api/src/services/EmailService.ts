@@ -1,44 +1,76 @@
 import type {Contact, Email, Project} from '@plunk/db';
-import {EmailSourceType, EmailStatus, TrackingMode} from '@plunk/db';
-import {toPrismaJson} from '@plunk/types';
+import {EmailSourceType, EmailStatus, TemplateType, TrackingMode} from '@plunk/db';
 import signale from 'signale';
 
+import {toPrismaJson} from '../database/json.js';
 import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {ConflictError, ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
-import {createTranslatorSync, detectCustomHtmlPatterns, renderTemplate} from '@plunk/shared';
+import {createTranslatorSync, renderTemplate, wrapEmailWithStyles} from '@plunk/shared';
 
-import {BillingLimitService} from './BillingLimitService.js';
+import type {MimeAttachment} from '../utils/mime.js';
+
+import {BillingLimitService, emailUnits} from './BillingLimitService.js';
 import {withSourceEmail} from './EmailHeaderService.js';
 import {QueueService} from './QueueService.js';
 import {ThrottleService} from './ThrottleService.js';
 
-interface Attachment {
-  filename: string;
-  content: string; // Base64 encoded
-  contentType: string;
-  contentId?: string;
-  disposition?: 'attachment' | 'inline';
-}
-
-interface SendEmailParams {
+interface EmailContent {
   projectId: string;
   contactId: string;
   subject: string;
   body: string;
   from: string;
   fromName?: string;
-  toName?: string;
   replyTo?: string;
-  headers?: Record<string, string>;
-  attachments?: Attachment[];
   templateId?: string;
-  campaignId?: string;
-  workflowExecutionId?: string;
-  workflowStepExecutionId?: string;
-  recipientEmail?: string; // Optional custom recipient email (overrides contact.email)
-  isTransactional?: boolean; // Override source type to TRANSACTIONAL (e.g. for transactional campaigns)
-  scheduledFor?: Date; // Transactional only: hold the email until then (`delivery.at`)
+}
+
+/** One email to queue, by where it comes from */
+export type OutboundEmail = EmailContent &
+  (
+    | {
+        kind: 'transactional';
+        toName?: string;
+        headers?: Record<string, string>;
+        attachments?: MimeAttachment[];
+        /** Hold the email until then (`delivery.at`) */
+        scheduledFor?: Date;
+        /** The secret key that sent it (/v1/send, SMTP) */
+        apiKeyId?: string;
+      }
+    | {
+        kind: 'campaign';
+        campaignId: string;
+        /** A transactional campaign: no unsubscribe footer, sent to unsubscribed contacts too */
+        transactional: boolean;
+      }
+    | {
+        kind: 'workflow';
+        workflowExecutionId: string;
+        workflowStepExecutionId: string;
+        /** A custom recipient instead of the contact's address; tracking stays with the contact */
+        recipientEmail?: string;
+      }
+  );
+
+/**
+ * Where a workflow's custom recipient is kept on the email row until the send: a header,
+ * removed before the message is built. Never taken from a caller's own headers.
+ */
+const RECIPIENT_OVERRIDE_HEADER = 'X-Plunk-Recipient-Override';
+
+/** The address to send to, and the headers to send, for a stored email */
+export function resolveRecipient(
+  contactEmail: string,
+  headers: unknown,
+): {recipient: string; headers: Record<string, string> | undefined} {
+  if (!headers || typeof headers !== 'object' || Array.isArray(headers)) {
+    return {recipient: contactEmail, headers: undefined};
+  }
+
+  const {[RECIPIENT_OVERRIDE_HEADER]: override, ...rest} = headers as Record<string, string>;
+  return {recipient: override || contactEmail, headers: Object.keys(rest).length > 0 ? rest : undefined};
 }
 
 /**
@@ -48,73 +80,123 @@ interface SendEmailParams {
  */
 export class EmailService {
   /**
-   * Send a transactional email via API
+   * Store an email and queue it for the send worker. Refuses (429) when the project's billing
+   * limit for its kind of email is reached; a campaign batch checks that itself, once.
+   *
+   * The source type decides the footer, tracking and which limit applies: a transactional
+   * template or campaign sends as TRANSACTIONAL whatever started it. A marketing email to an
+   * unsubscribed contact is refused for /v1/send (400) and recorded as FAILED for a workflow;
+   * a campaign's audience is already filtered.
    */
-  public static async sendTransactionalEmail(params: SendEmailParams): Promise<Email> {
-    // Check if a template is used and if it's a marketing template
-    // Marketing templates should not be sent to unsubscribed contacts even via the transactional API
-    if (params.templateId) {
-      const template = await prisma.template.findUnique({
-        where: {id: params.templateId},
-        select: {type: true},
+  public static async enqueue(email: OutboundEmail): Promise<Email> {
+    const templateType = email.templateId
+      ? (await prisma.template.findUnique({where: {id: email.templateId}, select: {type: true}}))?.type
+      : undefined;
+
+    let sourceType: EmailSourceType;
+    switch (email.kind) {
+      case 'transactional':
+        sourceType = EmailSourceType.TRANSACTIONAL;
+        break;
+      case 'campaign':
+        sourceType = email.transactional ? EmailSourceType.TRANSACTIONAL : EmailSourceType.CAMPAIGN;
+        break;
+      case 'workflow':
+        sourceType =
+          templateType === TemplateType.TRANSACTIONAL ? EmailSourceType.TRANSACTIONAL : EmailSourceType.WORKFLOW;
+        break;
+    }
+
+    let headers = email.kind === 'transactional' ? withoutHeader(email.headers, RECIPIENT_OVERRIDE_HEADER) : undefined;
+    const attachments = email.kind === 'transactional' && email.attachments?.length ? email.attachments : undefined;
+
+    const row = {
+      projectId: email.projectId,
+      contactId: email.contactId,
+      subject: email.subject,
+      body: email.body,
+      from: email.from,
+      fromName: email.fromName,
+      replyTo: email.replyTo,
+      templateId: email.templateId,
+      sourceType,
+      ...(email.kind === 'transactional' && {toName: email.toName, apiKeyId: email.apiKeyId}),
+      ...(email.kind === 'campaign' && {campaignId: email.campaignId}),
+      ...(email.kind === 'workflow' && {
+        workflowExecutionId: email.workflowExecutionId,
+        workflowStepExecutionId: email.workflowStepExecutionId,
+      }),
+    };
+
+    const marketingTemplateToCheck = email.kind === 'transactional' && templateType === TemplateType.MARKETING;
+    // A custom workflow recipient is not on the contact list, so the contact's choice does not apply
+    const workflowToCheck =
+      email.kind === 'workflow' && sourceType !== EmailSourceType.TRANSACTIONAL && !email.recipientEmail;
+
+    if (marketingTemplateToCheck || workflowToCheck) {
+      const contact = await prisma.contact.findUnique({
+        where: {id: email.contactId},
+        select: {subscribed: true, email: true},
       });
 
-      // If using a marketing template, check subscription status
-      if (template?.type === 'MARKETING') {
-        const contact = await prisma.contact.findUnique({
-          where: {id: params.contactId},
-          select: {subscribed: true, email: true},
-        });
-
-        if (!contact?.subscribed) {
+      if (!contact?.subscribed) {
+        if (email.kind === 'transactional') {
           throw new HttpException(
             400,
-            `Cannot send marketing template to unsubscribed contact ${contact?.email || params.contactId}. Use a transactional template or send without a template.`,
+            `Cannot send marketing template to unsubscribed contact ${contact?.email || email.contactId}. Use a transactional template or send without a template.`,
           );
         }
+
+        signale.info(`[EMAIL] Skipping marketing email to unsubscribed contact ${email.contactId}`);
+        return prisma.email.create({
+          data: {...row, status: EmailStatus.FAILED, error: 'Contact is unsubscribed from marketing emails'},
+        });
       }
     }
 
-    // Check billing limit before sending
-    const limitCheck = await BillingLimitService.checkLimit(params.projectId, EmailSourceType.TRANSACTIONAL);
+    // A campaign checks the limit once per batch and sends only what fits (processBatch)
+    const limitCheck =
+      email.kind === 'campaign'
+        ? {allowed: true, warning: false, message: undefined}
+        : await BillingLimitService.checkLimit(email.projectId, sourceType);
 
     if (!limitCheck.allowed) {
-      throw new HttpException(429, limitCheck.message || 'Billing limit exceeded for transactional emails');
+      throw new HttpException(
+        429,
+        limitCheck.message || `Billing limit exceeded for ${sourceType.toLowerCase()} emails`,
+        ErrorCode.BILLING_LIMIT_EXCEEDED,
+      );
     }
 
-    // Log warning if approaching limit (80%)
     if (limitCheck.warning) {
       signale.warn(`[BILLING_LIMIT] ${limitCheck.message}`);
     }
 
-    const email = await prisma.email.create({
+    if (email.kind === 'workflow' && email.recipientEmail) {
+      headers = {[RECIPIENT_OVERRIDE_HEADER]: email.recipientEmail};
+    }
+
+    const scheduledFor = email.kind === 'transactional' ? email.scheduledFor : undefined;
+
+    const created = await prisma.email.create({
       data: {
-        projectId: params.projectId,
-        contactId: params.contactId,
-        subject: params.subject,
-        body: params.body,
-        from: params.from,
-        fromName: params.fromName,
-        toName: params.toName,
-        replyTo: params.replyTo,
-        headers: params.headers ? toPrismaJson(params.headers) : undefined,
-        attachments: params.attachments ? toPrismaJson(params.attachments) : undefined,
-        sourceType: EmailSourceType.TRANSACTIONAL,
-        templateId: params.templateId,
-        status: params.scheduledFor ? EmailStatus.SCHEDULED : EmailStatus.PENDING,
-        scheduledFor: params.scheduledFor,
+        ...row,
+        headers: headers ? toPrismaJson(headers) : undefined,
+        attachments: attachments ? toPrismaJson(attachments) : undefined,
+        status: scheduledFor ? EmailStatus.SCHEDULED : EmailStatus.PENDING,
+        scheduledFor,
       },
     });
 
-    // Increment usage counter in cache. A scheduled email counts in the month it was accepted,
-    // the same month the billing limit was checked against.
-    await BillingLimitService.incrementUsage(params.projectId, EmailSourceType.TRANSACTIONAL);
+    // A scheduled email counts in the month it was accepted, the same month the limit was
+    // checked against
+    await BillingLimitService.incrementUsage(email.projectId, sourceType, emailUnits(attachments));
 
-    // Queue email for sending; a scheduled one waits in the queue until its time
-    const delay = params.scheduledFor ? Math.max(0, params.scheduledFor.getTime() - Date.now()) : undefined;
-    await this.queueEmail(email.id, EmailSourceType.TRANSACTIONAL, delay);
+    // A scheduled one waits in the queue until its time
+    const delay = scheduledFor ? Math.max(0, scheduledFor.getTime() - Date.now()) : undefined;
+    await QueueService.queueEmail(created.id, sourceType, delay);
 
-    return email;
+    return created;
   }
 
   /**
@@ -194,176 +276,6 @@ export class EmailService {
   }
 
   /**
-   * Send a campaign email
-   */
-  public static async sendCampaignEmail(params: SendEmailParams): Promise<Email> {
-    // Check if campaign or template is transactional to determine source type
-    let sourceType: EmailSourceType = EmailSourceType.CAMPAIGN;
-
-    if (params.isTransactional) {
-      sourceType = EmailSourceType.TRANSACTIONAL;
-    } else if (params.templateId) {
-      const template = await prisma.template.findUnique({
-        where: {id: params.templateId},
-        select: {type: true},
-      });
-
-      // If template is marked as TRANSACTIONAL, use TRANSACTIONAL sourceType
-      // This ensures unsubscribe footer is not added to transactional emails
-      if (template?.type === 'TRANSACTIONAL') {
-        sourceType = EmailSourceType.TRANSACTIONAL;
-      }
-    }
-
-    // Check billing limit before sending
-    const limitCheck = await BillingLimitService.checkLimit(params.projectId, sourceType);
-
-    if (!limitCheck.allowed) {
-      throw new HttpException(
-        429,
-        limitCheck.message || `Billing limit exceeded for ${sourceType.toLowerCase()} emails`,
-      );
-    }
-
-    // Log warning if approaching limit (80%)
-    if (limitCheck.warning) {
-      signale.warn(`[BILLING_LIMIT] ${limitCheck.message}`);
-    }
-
-    const email = await prisma.email.create({
-      data: {
-        projectId: params.projectId,
-        contactId: params.contactId,
-        subject: params.subject,
-        body: params.body,
-        from: params.from,
-        fromName: params.fromName,
-        replyTo: params.replyTo,
-        headers: params.headers ? toPrismaJson(params.headers) : undefined,
-        attachments: params.attachments ? toPrismaJson(params.attachments) : undefined,
-        sourceType,
-        templateId: params.templateId,
-        campaignId: params.campaignId,
-        status: EmailStatus.PENDING,
-      },
-    });
-
-    // Increment usage counter in cache
-    await BillingLimitService.incrementUsage(params.projectId, sourceType);
-
-    // Queue email for sending
-    await this.queueEmail(email.id, sourceType);
-
-    return email;
-  }
-
-  /**
-   * Send a workflow email
-   */
-  public static async sendWorkflowEmail(params: SendEmailParams): Promise<Email> {
-    // Check if template is transactional to determine source type
-    let sourceType: EmailSourceType = EmailSourceType.WORKFLOW;
-
-    if (params.templateId) {
-      const template = await prisma.template.findUnique({
-        where: {id: params.templateId},
-        select: {type: true},
-      });
-
-      // If template is marked as TRANSACTIONAL, use TRANSACTIONAL sourceType
-      // This ensures unsubscribe footer is not added to transactional emails
-      if (template?.type === 'TRANSACTIONAL') {
-        sourceType = EmailSourceType.TRANSACTIONAL;
-      }
-    }
-
-    // Check subscription status for marketing emails
-    // Transactional emails should always be sent regardless of subscription status
-    // Custom recipient emails also bypass subscription checks (they're not in the contact list)
-    if (sourceType !== EmailSourceType.TRANSACTIONAL && !params.recipientEmail) {
-      const contact = await prisma.contact.findUnique({
-        where: {id: params.contactId},
-        select: {subscribed: true},
-      });
-
-      if (!contact?.subscribed) {
-        signale.info(
-          `[WORKFLOW] Skipping marketing email to unsubscribed contact ${params.contactId} in workflow execution ${params.workflowExecutionId}`,
-        );
-        // For workflows, we silently skip sending to unsubscribed contacts for marketing emails
-        // Return a placeholder email record that won't be sent
-        return await prisma.email.create({
-          data: {
-            projectId: params.projectId,
-            contactId: params.contactId,
-            subject: params.subject,
-            body: params.body,
-            from: params.from,
-            fromName: params.fromName,
-            replyTo: params.replyTo,
-            headers: params.headers ? toPrismaJson(params.headers) : undefined,
-            attachments: params.attachments ? toPrismaJson(params.attachments) : undefined,
-            sourceType,
-            templateId: params.templateId,
-            workflowExecutionId: params.workflowExecutionId,
-            workflowStepExecutionId: params.workflowStepExecutionId,
-            status: EmailStatus.FAILED,
-            error: 'Contact is unsubscribed from marketing emails',
-          },
-        });
-      }
-    }
-
-    // Check billing limit before sending
-    const limitCheck = await BillingLimitService.checkLimit(params.projectId, sourceType);
-
-    if (!limitCheck.allowed) {
-      throw new HttpException(
-        429,
-        limitCheck.message || `Billing limit exceeded for ${sourceType.toLowerCase()} emails`,
-      );
-    }
-
-    // Log warning if approaching limit (80%)
-    if (limitCheck.warning) {
-      signale.warn(`[BILLING_LIMIT] ${limitCheck.message}`);
-    }
-
-    // If custom recipient email is provided, store it in headers for later use
-    const emailHeaders = params.headers ? {...params.headers} : {};
-    if (params.recipientEmail) {
-      emailHeaders['X-Plunk-Recipient-Override'] = params.recipientEmail;
-    }
-
-    const email = await prisma.email.create({
-      data: {
-        projectId: params.projectId,
-        contactId: params.contactId,
-        subject: params.subject,
-        body: params.body,
-        from: params.from,
-        fromName: params.fromName,
-        replyTo: params.replyTo,
-        headers: Object.keys(emailHeaders).length > 0 ? toPrismaJson(emailHeaders) : undefined,
-        attachments: params.attachments ? toPrismaJson(params.attachments) : undefined,
-        sourceType,
-        templateId: params.templateId,
-        workflowExecutionId: params.workflowExecutionId,
-        workflowStepExecutionId: params.workflowStepExecutionId,
-        status: EmailStatus.PENDING,
-      },
-    });
-
-    // Increment usage counter in cache
-    await BillingLimitService.incrementUsage(params.projectId, sourceType);
-
-    // Queue email for sending
-    await this.queueEmail(email.id, sourceType);
-
-    return email;
-  }
-
-  /**
    * Render a single email's subject and body.
    *
    * Uses the shared Liquid renderer from @plunk/shared, which caches parsed templates,
@@ -381,9 +293,6 @@ export class EmailService {
     };
   }
 
-  /**
-   * Determine if an email should be tracked based on project tracking mode and email source type
-   */
   public static shouldTrackEmail(trackingMode: TrackingMode, sourceType: EmailSourceType): boolean {
     switch (trackingMode) {
       case TrackingMode.ENABLED:
@@ -399,340 +308,7 @@ export class EmailService {
   }
 
   /**
-   * Wraps visual editor content with a full HTML document and prose styles.
-   * Mirrors wrapEmailWithStyles() in apps/web/src/lib/emailStyles.ts so sent emails
-   * match the preview modal exactly.
-   */
-  private static wrapWithEmailStyles(htmlBody: string): string {
-    return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    /* Base reset */
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 16px;
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      line-height: 1.5;
-      color: #111827;
-    }
-
-    /* Tailwind Typography (prose) base styles */
-    .prose {
-      color: #374151;
-      max-width: 600px;
-    }
-    .prose [class~="lead"] {
-      color: #4b5563;
-      font-size: 1.25em;
-      line-height: 1.6;
-      margin-top: 1.2em;
-      margin-bottom: 1.2em;
-    }
-    .prose a {
-      color: #3b82f6;
-      text-decoration: underline;
-      font-weight: 500;
-    }
-    .prose strong {
-      color: #111827;
-      font-weight: 600;
-    }
-    .prose ol, .prose ul {
-      margin-top: 1.25em;
-      margin-bottom: 1.25em;
-      padding-left: 1.625em;
-    }
-    .prose li {
-      margin-top: 0.5em;
-      margin-bottom: 0.5em;
-    }
-    .prose ol > li {
-      padding-left: 0.375em;
-    }
-    .prose ul > li {
-      padding-left: 0.375em;
-    }
-    .prose > ul > li p {
-      margin-top: 0.75em;
-      margin-bottom: 0.75em;
-    }
-    .prose > ul > li > *:first-child {
-      margin-top: 1.25em;
-    }
-    .prose > ul > li > *:last-child {
-      margin-bottom: 1.25em;
-    }
-    .prose > ol > li > *:first-child {
-      margin-top: 1.25em;
-    }
-    .prose > ol > li > *:last-child {
-      margin-bottom: 1.25em;
-    }
-    .prose ul ul, .prose ul ol, .prose ol ul, .prose ol ol {
-      margin-top: 0.75em;
-      margin-bottom: 0.75em;
-    }
-    .prose hr {
-      border: none;
-      border-top: 1px solid #e5e7eb;
-      margin-top: 3em;
-      margin-bottom: 3em;
-    }
-    .prose blockquote {
-      font-weight: 500;
-      font-style: italic;
-      color: #111827;
-      border-left-width: 0.25rem;
-      border-left-color: #e5e7eb;
-      quotes: "\\201C""\\201D""\\2018""\\2019";
-      margin-top: 1.6em;
-      margin-bottom: 1.6em;
-      padding-left: 1em;
-    }
-    .prose h1 {
-      color: #111827;
-      font-weight: 800;
-      font-size: 2.25em;
-      margin-top: 0;
-      margin-bottom: 0.8888889em;
-      line-height: 1.1111111;
-    }
-    .prose h2 {
-      color: #111827;
-      font-weight: 700;
-      font-size: 1.5em;
-      margin-top: 2em;
-      margin-bottom: 1em;
-      line-height: 1.3333333;
-    }
-    .prose h3 {
-      color: #111827;
-      font-weight: 600;
-      font-size: 1.25em;
-      margin-top: 1.6em;
-      margin-bottom: 0.6em;
-      line-height: 1.6;
-    }
-    .prose h4 {
-      color: #111827;
-      font-weight: 600;
-      margin-top: 1.5em;
-      margin-bottom: 0.5em;
-      line-height: 1.5;
-    }
-    .prose img {
-      margin-top: 2em;
-      margin-bottom: 2em;
-    }
-    .prose figure {
-      margin-top: 2em;
-      margin-bottom: 2em;
-    }
-    .prose figure > * {
-      margin-top: 0;
-      margin-bottom: 0;
-    }
-    .prose code {
-      color: #111827;
-      font-weight: 600;
-      font-size: 0.875em;
-    }
-    .prose code::before {
-      content: "\`";
-    }
-    .prose code::after {
-      content: "\`";
-    }
-    .prose pre {
-      color: #e5e7eb;
-      background-color: #1f2937;
-      overflow-x: auto;
-      font-size: 0.875em;
-      line-height: 1.7142857;
-      margin-top: 1.7142857em;
-      margin-bottom: 1.7142857em;
-      border-radius: 0.375rem;
-      padding-top: 0.8571429em;
-      padding-right: 1.1428571em;
-      padding-bottom: 0.8571429em;
-      padding-left: 1.1428571em;
-    }
-    .prose pre code {
-      background-color: transparent;
-      border-width: 0;
-      border-radius: 0;
-      padding: 0;
-      font-weight: 400;
-      color: inherit;
-      font-size: inherit;
-      font-family: inherit;
-      line-height: inherit;
-    }
-    .prose pre code::before {
-      content: none;
-    }
-    .prose pre code::after {
-      content: none;
-    }
-    .prose table {
-      width: 100%;
-      table-layout: auto;
-      text-align: left;
-      margin-top: 2em;
-      margin-bottom: 2em;
-      font-size: 0.875em;
-      line-height: 1.7142857;
-      border-collapse: collapse;
-    }
-    .prose thead {
-      border-bottom-width: 1px;
-      border-bottom-color: #d1d5db;
-    }
-    .prose thead th {
-      color: #111827;
-      font-weight: 600;
-      vertical-align: bottom;
-      padding-right: 0.5714286em;
-      padding-bottom: 0.5714286em;
-      padding-left: 0.5714286em;
-    }
-    .prose tbody tr {
-      border-bottom-width: 1px;
-      border-bottom-color: #e5e7eb;
-    }
-    .prose tbody tr:last-child {
-      border-bottom-width: 0;
-    }
-    .prose tbody td {
-      vertical-align: top;
-      padding-top: 0.5714286em;
-      padding-right: 0.5714286em;
-      padding-bottom: 0.5714286em;
-      padding-left: 0.5714286em;
-    }
-    .prose p {
-      margin-top: 1.25em;
-      margin-bottom: 1.25em;
-    }
-
-    /* prose-sm modifier */
-    .prose-sm {
-      font-size: 0.875rem;
-      line-height: 1.7142857;
-    }
-    .prose-sm p {
-      margin-top: 1.1428571em;
-      margin-bottom: 1.1428571em;
-    }
-    .prose-sm h1 {
-      font-size: 2.1428571em;
-      margin-top: 0;
-      margin-bottom: 0.8em;
-      line-height: 1.2;
-    }
-    .prose-sm h2 {
-      font-size: 1.4285714em;
-      margin-top: 1.6em;
-      margin-bottom: 0.8em;
-      line-height: 1.4;
-    }
-    .prose-sm h3 {
-      font-size: 1.2857143em;
-      margin-top: 1.5555556em;
-      margin-bottom: 0.4444444em;
-      line-height: 1.5555556;
-    }
-    .prose-sm h4 {
-      margin-top: 1.4285714em;
-      margin-bottom: 0.5714286em;
-      line-height: 1.4285714;
-    }
-    .prose-sm img {
-      margin-top: 1.7142857em;
-      margin-bottom: 1.7142857em;
-    }
-    .prose-sm ol, .prose-sm ul {
-      margin-top: 1.1428571em;
-      margin-bottom: 1.1428571em;
-      padding-left: 1.5714286em;
-    }
-    .prose-sm li {
-      margin-top: 0.2857143em;
-      margin-bottom: 0.2857143em;
-    }
-
-    /* max-w-none utility */
-    .max-w-none {
-      max-width: none;
-    }
-
-    /* Custom editor styles */
-    .variable-highlight, .variable-placeholder, .variable-mention {
-      background-color: #dbeafe;
-      color: #1e40af;
-      padding: 2px 6px;
-      border-radius: 3px;
-      font-family: 'Courier New', monospace;
-      font-size: 14px;
-      display: inline;
-    }
-
-    .prose table {
-      border-collapse: collapse;
-      width: 100%;
-      margin: 16px 0;
-    }
-
-    .prose th, .prose td {
-      border: 1px solid #e5e7eb;
-      padding: 8px 12px;
-      text-align: left;
-      min-width: 100px;
-    }
-
-    .prose th {
-      background-color: #f3f4f6;
-      font-weight: 600;
-    }
-
-    .prose img {
-      max-width: 100%;
-      height: auto;
-      display: block;
-      margin: 16px 0;
-    }
-
-    .prose .resizable-image-wrapper {
-      display: block;
-      margin: 16px 0;
-    }
-
-    .prose .resizable-image-container {
-      display: inline-block;
-      position: relative;
-      max-width: 100%;
-    }
-
-    .prose .resizable-image-container img {
-      margin: 0;
-    }
-  </style>
-</head>
-<body>
-  <div class="prose prose-sm max-w-none">
-    ${htmlBody}
-  </div>
-</body>
-</html>`;
-  }
-
-  /**
-   * Compile HTML email with optional unsubscribe footer and badge
-   * Adds unsubscribe link and Plunk badge for free tier users (only when billing is enabled)
+   * Add the unsubscribe footer and, when billing is enabled, the Plunk badge for free-tier projects
    */
   public static compile({
     content,
@@ -751,13 +327,11 @@ export class EmailService {
      */
     sourceEmailId?: string;
   }): string {
-    // Wrap visual editor content with prose styles so the sent email matches the preview modal.
-    // Custom HTML (from the HTML editor) already carries its own styles and is used as-is.
-    let html = detectCustomHtmlPatterns(content) ? content : this.wrapWithEmailStyles(content);
+    let html = wrapEmailWithStyles(content);
 
     const unsubscribeHtml = includeUnsubscribe
       ? (() => {
-          // Get contact-level locale (overrides project language)
+          // A contact's own locale overrides the project language
           const contactLocale =
             contact.data &&
             typeof contact.data === 'object' &&
@@ -767,7 +341,6 @@ export class EmailService {
               ? contact.data.locale
               : null;
 
-          // Get translator for contact's locale or project's language
           const translator = createTranslatorSync(contactLocale || project.language || 'en');
           const unsubscribeText = translator.t('email.footer.unsubscribeText', {
             projectName: project.name,
@@ -790,7 +363,7 @@ export class EmailService {
         })()
       : '';
 
-    // Add Plunk badge if billing is enabled and project has no subscription (free tier)
+    // No subscription means free tier, which carries the badge
     const badgeHtml =
       STRIPE_ENABLED && project.subscription === null
         ? `<table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="width:100%;">
@@ -824,10 +397,8 @@ export class EmailService {
         </table>`
         : '';
 
-    // Combine footer and badge
     const footerHtml = `${unsubscribeHtml}${badgeHtml}`;
 
-    // Insert before closing body tag if it exists, otherwise append
     if (html.includes('</body>')) {
       html = html.replace('</body>', `${footerHtml}</body>`);
     } else {
@@ -836,12 +407,10 @@ export class EmailService {
 
     return html;
   }
+}
 
-  /**
-   * Queue an email for sending
-   * Adds email to the BullMQ queue for processing by workers
-   */
-  private static async queueEmail(emailId: string, sourceType: EmailSourceType, delay?: number): Promise<void> {
-    await QueueService.queueEmail(emailId, sourceType, delay);
-  }
+function withoutHeader(headers: Record<string, string> | undefined, name: string): Record<string, string> | undefined {
+  if (!headers) return undefined;
+  const kept = Object.fromEntries(Object.entries(headers).filter(([key]) => key.toLowerCase() !== name.toLowerCase()));
+  return Object.keys(kept).length > 0 ? kept : undefined;
 }

@@ -4,6 +4,8 @@ import {execSync} from 'child_process';
 // Snake-cased table names from prisma schema (see @@map directives).
 // Order doesn't matter — TRUNCATE with CASCADE handles FK dependencies in one statement.
 const TRUNCATE_TABLES = [
+  'api_key_domains',
+  'api_keys',
   'idempotency_keys',
   'events',
   'workflow_step_executions',
@@ -82,7 +84,7 @@ class TestDatabase {
     // Run pending migrations against this worker's DB. `migrate deploy` is a no-op
     // when up-to-date and avoids the drift prompts that `migrate dev` does.
     try {
-      execSync('yarn workspace @plunk/db migrate:prod', {
+      execSync('pnpm --filter @plunk/db migrate:prod', {
         env: {
           ...process.env,
           DATABASE_URL: url.toString(),
@@ -106,9 +108,6 @@ class TestDatabase {
     await this.prisma.$connect();
   }
 
-  /**
-   * Get Prisma client instance
-   */
   getClient(): PrismaClient {
     if (!this.prisma) {
       throw new Error('Database not initialized. Call initialize() first.');
@@ -147,59 +146,16 @@ class TestDatabase {
     throw lastError;
   }
 
-  /**
-   * Disconnect from database
-   */
   async disconnect() {
     if (this.prisma) {
       await this.prisma.$disconnect();
       this.prisma = null;
     }
   }
-
-  /**
-   * Execute raw SQL (useful for advanced test setup)
-   */
-  async executeRaw(sql: string) {
-    if (!this.prisma) {
-      throw new Error('Database not initialized');
-    }
-    return this.prisma.$executeRawUnsafe(sql);
-  }
-
-  /**
-   * Reset database sequences (useful for predictable IDs in tests)
-   */
-  async resetSequences() {
-    if (!this.prisma) return;
-
-    // Get all tables with sequences
-    const tables = [
-      'User',
-      'Project',
-      'Contact',
-      'Campaign',
-      'Email',
-      'Workflow',
-      'WorkflowExecution',
-      'Template',
-      'Segment',
-    ];
-
-    for (const table of tables) {
-      try {
-        await this.prisma.$executeRawUnsafe(`ALTER SEQUENCE "${table}_id_seq" RESTART WITH 1`);
-      } catch (error) {
-        // Sequence might not exist, ignore
-      }
-    }
-  }
 }
 
-// Export singleton instance
 export const testDatabase = new TestDatabase();
 
-// Export helper to get Prisma client in tests
 // Returns a Proxy that lazily initializes the database on first property access
 export const getPrismaClient = (() => {
   let clientProxy: PrismaClient | null = null;

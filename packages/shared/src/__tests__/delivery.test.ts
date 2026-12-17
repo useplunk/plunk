@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 
 import {formatDuration, parseDuration} from '../delivery.js';
-import {ActionSchemas, WorkflowThrottleSchemas} from '../schemas/index.js';
+import {ActionSchemas, WorkflowSchemas} from '../schemas/index.js';
 
 const base = {to: 'ana@acme.com', from: 'hello@acme.com', subject: 'Hi', body: '<p>Hi</p>'};
 const template = '0b9f1a8e-3c1d-4a4e-9a51-2f6d1f8a7c10';
@@ -115,7 +115,7 @@ describe('formatDuration', () => {
 });
 
 describe('workflow throttle', () => {
-  const parseThrottle = (value: unknown) => WorkflowThrottleSchemas.throttle.safeParse(value);
+  const parseThrottle = (value: unknown) => WorkflowSchemas.update.shape.throttle.safeParse(value);
 
   it('takes the same shorthand as delivery.throttle', () => {
     expect(parseThrottle('24h')).toEqual({success: true, data: {windowSeconds: 86400, key: null}});

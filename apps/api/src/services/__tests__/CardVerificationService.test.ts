@@ -1,3 +1,4 @@
+import type {ProjectDisabledReason} from '@plunk/db';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {CardVerificationService, VERIFICATION_AMOUNT} from '../CardVerificationService';
@@ -40,10 +41,6 @@ vi.mock('../NtfyService.js', () => ({
   },
 }));
 
-vi.mock('../MembershipService.js', () => ({
-  MembershipService: {getMembers: vi.fn().mockResolvedValue([{email: 'owner@example.com'}])},
-}));
-
 vi.mock('@plunk/email', () => emailMock);
 
 const CUSTOMER = 'cus_test';
@@ -78,6 +75,14 @@ describe('CardVerificationService', () => {
 
   async function getProject() {
     return prisma.project.findUniqueOrThrow({where: {id: projectId}});
+  }
+
+  async function disabledProjectWithCard(disabledReason: ProjectDisabledReason, fingerprint: string) {
+    const other = await factories.createProject();
+    await prisma.project.update({
+      where: {id: other.id},
+      data: {disabled: true, disabledReason, cardVerification: 'VERIFIED', cardVerificationFingerprint: fingerprint},
+    });
   }
 
   function job(overrides: Record<string, unknown> = {}) {
@@ -157,6 +162,24 @@ describe('CardVerificationService', () => {
       expect(outcome).toMatchObject({status: 'failed', declineCode: 'prepaid_card'});
       expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();
       expect((await getProject()).disabledReason).toBe('CARD_VERIFICATION_FAILED');
+    });
+
+    it('refuses a card already used by a project disabled for abuse, without charging it', async () => {
+      await disabledProjectWithCard('EMAIL_REPUTATION', 'fp_pm_good');
+
+      const outcome = await CardVerificationService.verify(job());
+
+      expect(outcome).toMatchObject({status: 'failed', declineCode: 'card_on_disabled_project'});
+      expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();
+      expect((await getProject()).disabledReason).toBe('CARD_VERIFICATION_FAILED');
+    });
+
+    it('accepts a card whose other project is only paused for payment', async () => {
+      await disabledProjectWithCard('PAYMENT_FAILED', 'fp_pm_good');
+
+      const outcome = await CardVerificationService.verify(job());
+
+      expect(outcome.status).toBe('verified');
     });
 
     it('treats a Radar block as final even without a hard decline code', async () => {
@@ -325,8 +348,13 @@ describe('CardVerificationService', () => {
         data:
           status === 'open'
             ? [
-                {id: 'in_1', amount_remaining: 1234, metadata: {}},
-                {id: 'in_leftover', amount_remaining: 200, metadata: {plunk_purpose: 'card_verification'}},
+                {id: 'in_1', status: 'open', amount_remaining: 1234, metadata: {}},
+                {
+                  id: 'in_leftover',
+                  status: 'open',
+                  amount_remaining: 200,
+                  metadata: {plunk_purpose: 'card_verification'},
+                },
               ]
             : [],
       }));

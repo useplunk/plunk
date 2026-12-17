@@ -1,15 +1,17 @@
-import type {Prisma} from '@plunk/db';
+import {randomUUID} from 'node:crypto';
+
 import {beforeEach, describe, expect, it} from 'vitest';
 import {redis} from '../../database/redis';
 import {CampaignService} from '../CampaignService';
 import {Keys} from '../keys';
+import {SesEventService} from '../SesEventService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 /**
- * The campaign counters are materialized and never recomputed on read, so every property that
- * used to be covered by the recompute has to hold on its own: an event must not be counted
- * twice, an event that arrives after the send finalizes must still land, and there must be a
- * path that repairs a counter that drifted.
+ * The campaign counters are materialized and never recomputed on read, so each of these
+ * properties has to hold on its own: an event must not be counted twice, an event that arrives
+ * after the send finalizes must still land, and there must be a path that repairs a counter
+ * that drifted.
  *
  * The counters are recounted from the email rows rather than incremented, which is what makes
  * the first of those free -- SES delivers at least once, and a count cannot be inflated by a
@@ -42,43 +44,36 @@ describe('CampaignService - stats counters', () => {
         body: '<p>x</p>',
         from: 'hello@plunk.test',
         sourceType: 'CAMPAIGN',
+        messageId: `ses-${randomUUID()}`,
         sentAt: new Date(),
       },
     });
   }
 
   /**
-   * One SES event as the webhook applies it: stamp the email row and mark the campaign. The
-   * sweep is left to the caller, so tests can assert on the window between the two.
+   * One SES event, through the same handler the SNS webhook uses. The sweep is left to the
+   * caller, so tests can assert on the window between the two.
    */
-  const EVENT_STAMPS: Record<string, Prisma.EmailUpdateInput> = {
-    delivered: {status: 'DELIVERED', deliveredAt: new Date()},
-    opened: {status: 'OPENED', openedAt: new Date()},
-    clicked: {status: 'CLICKED', clickedAt: new Date()},
-    bounced: {status: 'BOUNCED', bouncedAt: new Date()},
-    complained: {status: 'COMPLAINED', complainedAt: new Date()},
+  const SES_EVENTS: Record<string, Record<string, unknown>> = {
+    delivered: {eventType: 'Delivery'},
+    opened: {eventType: 'Open', open: {}},
+    clicked: {eventType: 'Click', click: {link: 'https://plunk.test/'}},
+    bounced: {eventType: 'Bounce', bounce: {bounceType: 'Permanent'}},
+    complained: {eventType: 'Complaint', complaint: {}},
   };
 
-  async function receiveEvent(emailId: string, eventType: keyof typeof EVENT_STAMPS | string) {
-    const stamp = EVENT_STAMPS[eventType];
-    if (!stamp) {
+  async function receiveEvent(emailId: string, eventType: keyof typeof SES_EVENTS | string) {
+    const event = SES_EVENTS[eventType];
+    if (!event) {
       throw new Error(`Unknown event type ${eventType}`);
     }
+    const email = await prisma.email.findUniqueOrThrow({where: {id: emailId}, include: {contact: true}});
 
-    // First-event only, exactly as the webhook guards it: a replay must not move the timestamp.
-    const email = await prisma.email.findUniqueOrThrow({where: {id: emailId}});
-    const already =
-      (eventType === 'delivered' && email.deliveredAt) ||
-      (eventType === 'opened' && email.openedAt) ||
-      (eventType === 'clicked' && email.clickedAt) ||
-      (eventType === 'bounced' && email.bouncedAt) ||
-      (eventType === 'complained' && email.complainedAt);
-
-    if (!already) {
-      await prisma.email.update({where: {id: emailId}, data: stamp});
-    }
-
-    await CampaignService.markStatsDirty(campaignId);
+    const outcome = await SesEventService.applyEvent({
+      ...event,
+      mail: {messageId: email.messageId, destination: [email.contact.email]},
+    });
+    expect(outcome).toBe('applied');
   }
 
   /**
@@ -135,9 +130,9 @@ describe('CampaignService - stats counters', () => {
   });
 
   /**
-   * The regression that produced a campaign reporting nothing at all. Opens and clicks arrive
-   * for days after a send finalizes, and `finalizeIfDone` will not run again once the campaign
-   * is SENT -- so the sweep is the only thing that can still move these counters.
+   * Opens and clicks arrive for days after a send finalizes, and `finalizeIfDone` will not run
+   * again once the campaign is SENT -- so the sweep is the only thing that can still move these
+   * counters.
    */
   describe('events after the send finalizes', () => {
     beforeEach(async () => {
@@ -244,7 +239,8 @@ describe('CampaignService - stats counters', () => {
 
   /**
    * The repair path. It runs when a send finalizes and then from the sweep as events arrive --
-   * never on read, which is what made the stats endpoint slow.
+   * never on read, which would make the polled stats endpoint slow.
+
    */
   describe('reconcileStats', () => {
     it('rebuilds every counter from the emails', async () => {

@@ -1,47 +1,8 @@
-/**
- * Campaign service types
- */
-
-import type {Campaign, CampaignAudienceType, Segment, TemplateType} from '@plunk/db';
+import type {Campaign, Segment} from '@plunk/db';
 import type {PaginatedResponse} from '../common/pagination.js';
-import type {FilterCondition} from '../segments/index.js';
 
 /** A campaign as the list endpoint returns it: with its segment, so the list can name the audience. */
 export type CampaignListItem = Campaign & {segment: Segment | null};
-
-/**
- * Data for creating a new campaign
- */
-export interface CreateCampaignData {
-  name: string;
-  description?: string;
-  subject: string;
-  body: string;
-  from: string;
-  fromName?: string | null;
-  replyTo?: string | null;
-  type?: TemplateType;
-  audienceType: CampaignAudienceType;
-  audienceCondition?: FilterCondition;
-  segmentId?: string;
-}
-
-/**
- * Data for updating an existing campaign
- */
-export interface UpdateCampaignData {
-  name?: string;
-  description?: string;
-  subject?: string;
-  body?: string;
-  from?: string;
-  fromName?: string | null;
-  replyTo?: string | null;
-  type?: TemplateType;
-  audienceType?: CampaignAudienceType;
-  audienceCondition?: FilterCondition;
-  segmentId?: string;
-}
 
 /**
  * Response shape of GET /campaigns.
@@ -76,4 +37,22 @@ export interface CampaignRecipient {
   email: string;
   /** ISO 8601. The bounce, complaint or opt-out timestamp, whichever list this is. */
   occurredAt: string;
+}
+
+/** GET /campaigns/:id/stats. Every rate is a percentage (0-100) of the emails sent. */
+export interface CampaignStats {
+  totalRecipients: number;
+  sentCount: number;
+  deliveredCount: number;
+  openedCount: number;
+  clickedCount: number;
+  bouncedCount: number;
+  complainedCount: number;
+  unsubscribedCount: number;
+  openRate: number;
+  clickRate: number;
+  bounceRate: number;
+  deliveryRate: number;
+  complaintRate: number;
+  unsubscribeRate: number;
 }

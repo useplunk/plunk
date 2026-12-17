@@ -1,6 +1,8 @@
 import type {NextFunction, Request, Response} from 'express';
 import signale from 'signale';
 
+import {NODE_ENV} from '../app/constants.js';
+
 /**
  * Extract request ID from Express response locals
  */
@@ -29,9 +31,6 @@ function getRequestContext(res?: Response): Record<string, unknown> {
  * Enhanced logger with request ID and context support
  */
 export const logger = {
-  /**
-   * Log an info message with request context
-   */
   info(message: string, meta?: Record<string, unknown>, res?: Response) {
     const requestId = getRequestId(res);
     const context = getRequestContext(res);
@@ -44,9 +43,6 @@ export const logger = {
     });
   },
 
-  /**
-   * Log a warning with request context
-   */
   warn(message: string, meta?: Record<string, unknown>, res?: Response) {
     const requestId = getRequestId(res);
     const context = getRequestContext(res);
@@ -77,9 +73,6 @@ export const logger = {
     });
   },
 
-  /**
-   * Log a success message with request context
-   */
   success(message: string, meta?: Record<string, unknown>, res?: Response) {
     const requestId = getRequestId(res);
     const context = getRequestContext(res);
@@ -96,7 +89,7 @@ export const logger = {
    * Log debug information (only in development)
    */
   debug(message: string, meta?: Record<string, unknown>, res?: Response) {
-    if (process.env.NODE_ENV === 'development') {
+    if (NODE_ENV === 'development') {
       const requestId = getRequestId(res);
       const context = getRequestContext(res);
 
@@ -169,7 +162,6 @@ export const logger = {
 export const requestLogger = (req: Request, res: Response, next: NextFunction) => {
   const startTime = Date.now();
 
-  // Log incoming request
   logger.request(req, res);
 
   // Capture the original res.json to log responses

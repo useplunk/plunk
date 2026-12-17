@@ -9,8 +9,7 @@ import type {ToolInfo} from '../../components';
 
 /**
  * Two groups a visitor actually thinks in: is my domain set up, and is this
- * message going to arrive. The old list numbered the tools 01 to 08 in mono
- * and set every name at 60px, so the page read as a table of contents.
+ * message going to arrive.
  */
 const groups: {title: string; subtitle: string; slugs: string[]}[] = [
   {

@@ -1,5 +1,7 @@
-import type {infer as ZodInfer, ZodSchema} from 'zod';
+import {ErrorCode} from '@plunk/types';
+import type {input as ZodInput, ZodType, ZodTypeDef} from 'zod';
 
+import {getActiveProjectId} from './activeProject';
 import {API_URI} from './constants';
 
 interface Json {
@@ -8,9 +10,7 @@ interface Json {
 
 type JsonArray = (string | number | boolean | Date | Json | JsonArray)[];
 
-interface TypedSchema extends ZodSchema {
-  _type: unknown;
-}
+type TypedSchema = ZodType<unknown, ZodTypeDef, unknown>;
 
 interface ApiResponse {
   message?: string;
@@ -23,97 +23,80 @@ interface ApiResponse {
   [key: string]: unknown;
 }
 
-export class network {
-  public static async fetch<T, Schema extends TypedSchema | void = void>(
-    method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'PATCH',
-    path: string,
-    body?: Schema extends TypedSchema ? ZodInfer<Schema> : never,
-  ): Promise<T> {
-    const url = path.startsWith('http') ? path : API_URI + path;
-
-    // Get active project ID from localStorage
-    const activeProjectId = typeof window !== 'undefined' ? localStorage.getItem('activeProjectId') : null;
-
-    const headers: Record<string, string> = {};
-    if (body) {
-      headers['Content-Type'] = 'application/json';
-    }
-    if (activeProjectId) {
-      headers['X-Project-Id'] = activeProjectId;
-    }
-
-    const response = await fetch(url, {
-      method,
-      body: body && JSON.stringify(body),
-      headers,
-      credentials: 'include',
-    });
-
-    // Handle 204 No Content responses (no body to parse)
-    if (response.status === 204) {
-      return {} as T;
-    }
-
-    const res = (await response.json()) as ApiResponse;
-
-    if (response.status >= 400) {
-      // Check if this is an email verification required error
-      if (res.error?.code === 'EMAIL_VERIFICATION_REQUIRED') {
-        // Redirect to verification page
-        if (typeof window !== 'undefined' && !window.location.href.includes('/auth/verify-email')) {
-          window.location.href = '/auth/verify-email';
-        }
-        throw new Error(res.error.message ?? 'Please verify your email address to continue');
-      }
-
-      // Extract error message from standardized error response or fall back to direct message property
-      const errorMessage = res.error?.message ?? res.message ?? 'Something went wrong!';
-      throw new Error(errorMessage);
-    }
-
-    return res as T;
-  }
-
-  /**
-   * Upload file using FormData (multipart/form-data)
-   * Used for file uploads where Content-Type must be set by browser
-   */
-  public static async upload<T>(method: 'POST' | 'PUT' | 'PATCH', path: string, formData: FormData): Promise<T> {
-    const url = path.startsWith('http') ? path : API_URI + path;
-
-    // Get active project ID from localStorage
-    const activeProjectId = typeof window !== 'undefined' ? localStorage.getItem('activeProjectId') : null;
-
-    const headers: Record<string, string> = {};
-    // DO NOT set Content-Type - browser will set it automatically with boundary
-    if (activeProjectId) {
-      headers['X-Project-Id'] = activeProjectId;
-    }
-
-    const response = await fetch(url, {
-      method,
-      body: formData,
-      headers,
-      credentials: 'include',
-    });
-
-    const res = (await response.json()) as ApiResponse;
-
-    if (response.status >= 400) {
-      // Check if this is an email verification required error
-      if (res.error?.code === 'EMAIL_VERIFICATION_REQUIRED') {
-        // Redirect to verification page
-        if (typeof window !== 'undefined') {
-          window.location.href = '/auth/verify-email';
-        }
-        throw new Error(res.error.message ?? 'Please verify your email address to continue');
-      }
-
-      // Extract error message from standardized error response or fall back to direct message property
-      const errorMessage = res.error?.message ?? res.message ?? 'Something went wrong!';
-      throw new Error(errorMessage);
-    }
-
-    return res as T;
+/** A failed API call. `code` is the API's error code (e.g. STEP_UP_REQUIRED), when it sent one. */
+export class ApiError extends Error {
+  public constructor(
+    message: string,
+    public readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
   }
 }
+
+/** The message of a failed request, or `fallback` when it has none to show. */
+export function errorText(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/** As `errorText`, for a link from an email: the API calls a spent one an invalid "token", which means nothing to people. */
+export function emailLinkErrorText(error: unknown, expiredText: string): string {
+  const text = errorText(error, 'Something went wrong. Try again.');
+  return /token/i.test(text) ? expiredText : text;
+}
+
+type Method = 'GET' | 'PUT' | 'POST' | 'DELETE' | 'PATCH';
+
+async function request<T>(method: Method, path: string, body?: BodyInit, contentType?: string): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (contentType) {
+    headers['Content-Type'] = contentType;
+  }
+  const activeProjectId = getActiveProjectId();
+  if (activeProjectId) {
+    headers['X-Project-Id'] = activeProjectId;
+  }
+
+  const response = await fetch(path.startsWith('http') ? path : API_URI + path, {
+    method,
+    body,
+    headers,
+    credentials: 'include',
+  });
+
+  // Handle 204 No Content responses (no body to parse)
+  if (response.status === 204) {
+    return {} as T;
+  }
+
+  const res = (await response.json()) as ApiResponse;
+
+  if (response.status >= 400) {
+    if (
+      res.error?.code === ErrorCode.EMAIL_VERIFICATION_REQUIRED &&
+      typeof window !== 'undefined' &&
+      !window.location.href.includes('/auth/verify-email')
+    ) {
+      window.location.href = '/auth/verify-email';
+    }
+
+    throw new ApiError(res.error?.message ?? res.message ?? 'Something went wrong!', res.error?.code);
+  }
+
+  return res as T;
+}
+
+export const network = {
+  fetch<T, Schema extends TypedSchema | void = void>(
+    method: Method,
+    path: string,
+    body?: Schema extends TypedSchema ? ZodInput<Schema> : never,
+  ): Promise<T> {
+    return body ? request(method, path, JSON.stringify(body), 'application/json') : request(method, path);
+  },
+
+  /** Sends multipart/form-data. The browser sets that content type itself, with the boundary. */
+  upload<T>(method: 'POST' | 'PUT' | 'PATCH', path: string, formData: FormData): Promise<T> {
+    return request(method, path, formData);
+  },
+};

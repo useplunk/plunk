@@ -1,4 +1,5 @@
 import {Prisma} from '@plunk/db';
+import {SUBSCRIPTION_EVENTS} from '@plunk/shared';
 import type {
   AnalyticsAudience,
   AnalyticsAudiencePoint,
@@ -105,10 +106,6 @@ export class AnalyticsService {
     };
   }
 
-  // ===========================================================================
-  // OVERVIEW
-  // ===========================================================================
-
   public static async getOverview(query: AnalyticsQuery): Promise<AnalyticsOverview> {
     return this.cached('overview', query, async () => {
       const previous = this.previousPeriod(query);
@@ -167,10 +164,6 @@ export class AnalyticsService {
     return byStream;
   }
 
-  // ===========================================================================
-  // TIMESERIES
-  // ===========================================================================
-
   public static async getTimeseries(query: AnalyticsQuery): Promise<AnalyticsTimeseries> {
     return this.cached('timeseries', query, async () => {
       const granularity = this.granularityFor(query.from, query.to);
@@ -215,10 +208,6 @@ export class AnalyticsService {
 
     return rows.map(row => ({bucket: row.bucket, ...toCounts(row), unsubscribed: Number(row.unsubscribed)}));
   }
-
-  // ===========================================================================
-  // DELIVERABILITY
-  // ===========================================================================
 
   public static async getDeliverability(query: AnalyticsQuery): Promise<AnalyticsDeliverability> {
     return this.cached('deliverability', query, async () => {
@@ -268,10 +257,6 @@ export class AnalyticsService {
       };
     });
   }
-
-  // ===========================================================================
-  // LEADERBOARDS
-  // ===========================================================================
 
   public static async getLeaderboard(
     query: AnalyticsQuery,
@@ -392,10 +377,6 @@ export class AnalyticsService {
     return mergeLeaderboard(counts, unsubscribes, id => (id && names.get(id)) ?? 'Deleted workflow');
   }
 
-  // ===========================================================================
-  // LINKS & HEATMAP
-  // ===========================================================================
-
   public static async getLinks(query: AnalyticsQuery): Promise<AnalyticsLinks> {
     return this.cached('links', query, async () => {
       const [links, [total]] = await Promise.all([
@@ -457,10 +438,6 @@ export class AnalyticsService {
       };
     });
   }
-
-  // ===========================================================================
-  // AUDIENCE
-  // ===========================================================================
 
   /** Contacts are not tied to a stream, so the stream filter does not apply here */
   public static async getAudience(query: AnalyticsQuery): Promise<AnalyticsAudience> {
@@ -534,18 +511,14 @@ export class AnalyticsService {
     }));
   }
 
-  // ===========================================================================
-  // CUSTOM EVENTS
-  // ===========================================================================
-
   public static async getTopEvents(query: AnalyticsQuery): Promise<AnalyticsTopEvents> {
     const scoped = {...query, stream: 'ALL' as const};
     return this.cached('events', scoped, async () => {
       const previous = this.previousPeriod(scoped);
-      // Plunk's own email.* and contact.* events are covered by the rest of the page
+      // Plunk's own email and subscription events are covered by the rest of the page
       const custom: Prisma.EventWhereInput = {
         projectId: scoped.projectId,
-        NOT: [{name: {startsWith: 'email.'}}, {name: {startsWith: 'contact.'}}],
+        NOT: [{name: {startsWith: 'email.'}}, {name: {in: [...SUBSCRIPTION_EVENTS]}}],
       };
 
       const current = await prisma.event.groupBy({
@@ -577,10 +550,6 @@ export class AnalyticsService {
     });
   }
 
-  // ===========================================================================
-  // CACHE
-  // ===========================================================================
-
   private static async cached<T>(kind: string, query: AnalyticsQuery, compute: () => Promise<T>): Promise<T> {
     const key = Keys.Analytics.query(
       query.projectId,
@@ -599,10 +568,6 @@ export class AnalyticsService {
     return value;
   }
 }
-
-// =============================================================================
-// SQL BUILDING BLOCKS
-// =============================================================================
 
 /**
  * createdAt columns are `timestamp` holding UTC. Bounds are passed as UTC timestamps of
@@ -683,10 +648,6 @@ const COUNT_COLUMNS = Prisma.sql`
   COUNT(e."bouncedAt") AS bounced,
   COUNT(e."complainedAt") AS complained
 `;
-
-// =============================================================================
-// HELPERS
-// =============================================================================
 
 function emptyCounts(): EmailMetricCounts {
   return {sent: 0, delivered: 0, opened: 0, clicked: 0, bounced: 0, complained: 0, unsubscribed: 0};

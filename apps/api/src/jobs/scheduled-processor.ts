@@ -1,26 +1,25 @@
 /**
- * Background Job: Scheduled Campaign Processor
- * Processes scheduled campaigns when their time arrives
+ * Starts a scheduled campaign when its time arrives.
  */
 
 import {CampaignStatus} from '@plunk/db';
-import type {ScheduledCampaignJobData} from '@plunk/types';
-import {type Job, Worker} from 'bullmq';
+import type {Job} from 'bullmq';
 import signale from 'signale';
 
+import type {ScheduledCampaignJobData} from './jobData.js';
 import {prisma} from '../database/prisma.js';
 import {CampaignService} from '../services/CampaignService.js';
-import {scheduledQueue} from '../services/QueueService.js';
 
-export function createScheduledCampaignWorker() {
-  const worker = new Worker<ScheduledCampaignJobData>(
-    scheduledQueue.name,
-    async (job: Job<ScheduledCampaignJobData>) => {
+import {defineJob} from './job.js';
+import {scheduledQueue} from './queues.js';
+
+export const scheduledCampaignJob = defineJob<ScheduledCampaignJobData>({
+  queue: scheduledQueue,
+  process: async (job: Job<ScheduledCampaignJobData>) => {
       const {campaignId} = job.data;
 
       signale.info(`[SCHEDULED-PROCESSOR] Processing scheduled campaign ${campaignId}`);
 
-      // Get campaign with project
       const campaign = await prisma.campaign.findUnique({
         where: {id: campaignId},
         include: {
@@ -35,7 +34,6 @@ export function createScheduledCampaignWorker() {
         return;
       }
 
-      // Check if project is disabled
       if (campaign.project.disabled) {
         signale.warn(
           `[SCHEDULED-PROCESSOR] Project ${campaign.projectId} (${campaign.project.name}) is disabled, cancelling campaign ${campaignId}`,
@@ -55,28 +53,9 @@ export function createScheduledCampaignWorker() {
         return;
       }
 
-      // Start sending the campaign
       await CampaignService.startSending(campaign.projectId, campaignId);
 
       signale.info(`[SCHEDULED-PROCESSOR] Started sending campaign ${campaignId}`);
     },
-    {
-      connection: scheduledQueue.opts.connection,
-      concurrency: 2, // Process up to 2 scheduled campaigns concurrently
-    },
-  );
-
-  worker.on('completed', job => {
-    signale.info(`[SCHEDULED-PROCESSOR] Job ${job.id} completed`);
-  });
-
-  worker.on('failed', (job, err) => {
-    signale.error(`[SCHEDULED-PROCESSOR] Job ${job?.id} failed:`, err.message);
-  });
-
-  worker.on('error', err => {
-    signale.error('[SCHEDULED-PROCESSOR] Worker error:', err);
-  });
-
-  return worker;
-}
+  settings: {concurrency: 2},
+});

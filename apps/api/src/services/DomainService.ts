@@ -1,34 +1,121 @@
+import {Resolver} from 'node:dns/promises';
 import React from 'react';
 import signale from 'signale';
 import {getDomain} from 'tldts';
-import {DomainUnverifiedEmail, DomainVerifiedEmail, sendPlatformEmail} from '@plunk/email';
+import {DomainUnverifiedEmail, DomainVerifiedEmail} from '@plunk/email';
+import {normalizeDomain} from '@plunk/shared';
+import type {DomainVerificationStatus, DmarcPolicy, DomainAuthenticationResponse, DomainCheckStatus, DomainDmarc} from '@plunk/types';
+import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
-import {redis, wrapRedis} from '../database/redis.js';
-import {HttpException} from '../exceptions/index.js';
+import {redis, TEN_MINUTES_IN_SECONDS, wrapRedis} from '../database/redis.js';
+import {ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
 import {
   deleteIdentity,
   disableFeedbackForwarding,
+  getDomainAuthentication,
   getDomainVerificationAttributes,
+  getIdentities,
   verifyDomain,
 } from './SESService.js';
 
+/** SES caps identity lookups at 100 per call. */
+const SES_IDENTITY_BATCH = 100;
+
+// A short timeout: a slow nameserver should cost one unknown DMARC, not a hanging settings page.
+const resolver = new Resolver({timeout: 2500, tries: 2});
+
+function sesStatus(status: string | null): DomainCheckStatus {
+  switch (status) {
+    case null:
+      return 'off';
+    case 'Success':
+      return 'pass';
+    case 'Failed':
+    case 'TemporaryFailure':
+      return 'fail';
+    default:
+      return 'pending';
+  }
+}
+
+/** The DMARC record at `_dmarc.<host>`: null when there is none, undefined when DNS didn't answer. */
+async function dmarcRecord(host: string): Promise<Record<string, string> | null | undefined> {
+  try {
+    const records = await resolver.resolveTxt(`_dmarc.${host}`);
+    const record = records.map(chunks => chunks.join('')).find(text => /^v=DMARC1\b/i.test(text.trim()));
+    if (!record) return null;
+    return Object.fromEntries(
+      record
+        .split(';')
+        .map(tag => tag.trim().split('='))
+        .filter(([key, value]) => key && value)
+        .map(([key, value]) => [key!.trim().toLowerCase(), value!.trim().toLowerCase()]),
+    );
+  } catch (error) {
+    const code = (error as {code?: string}).code;
+    return code === 'ENOTFOUND' || code === 'ENODATA' ? null : undefined;
+  }
+}
+
+function policy(value: string | undefined): DmarcPolicy | undefined {
+  return value === 'none' || value === 'quarantine' || value === 'reject' ? value : undefined;
+}
+
+/** A subdomain without its own record falls under the root domain's, with its `sp` policy when set (RFC 7489 §6.6.3). */
+async function lookupDmarc(domain: string, root: string): Promise<DomainDmarc> {
+  const own = await dmarcRecord(domain);
+  if (own === undefined) return {status: 'unknown'};
+  if (own) return {status: 'found', policy: policy(own.p)};
+  if (root === domain) return {status: 'missing'};
+
+  const inherited = await dmarcRecord(root);
+  if (inherited === undefined) return {status: 'unknown'};
+  if (!inherited) return {status: 'missing'};
+  return {status: 'found', policy: policy(inherited.sp) ?? policy(inherited.p), inheritedFrom: root};
+}
+
 export class DomainService {
-  /**
-   * Get a domain by ID
-   */
   public static async id(id: string) {
     return wrapRedis(Keys.Domain.id(id), async () => {
       return prisma.domain.findUnique({where: {id}});
     });
   }
 
-  /**
-   * Get all domains for a project
-   */
+  /** How each of a project's domains authenticates. Cached briefly: DNS changes take minutes to land anyway. */
+  public static async getAuthentication(projectId: string): Promise<DomainAuthenticationResponse> {
+    return wrapRedis(
+      Keys.Domain.authentication(projectId),
+      async () => {
+        const domains = await this.getProjectDomains(projectId);
+        const ses = new Map<string, {dkim: string; mailFrom: string | null}>();
+        for (let i = 0; i < domains.length; i += SES_IDENTITY_BATCH) {
+          const batch = await getDomainAuthentication(domains.slice(i, i + SES_IDENTITY_BATCH).map(d => d.domain));
+          batch.forEach((value, key) => ses.set(key.toLowerCase(), value));
+        }
+
+        const entries = await Promise.all(
+          domains.map(async domain => {
+            const identity = ses.get(domain.domain.toLowerCase());
+            return [
+              domain.id,
+              {
+                dkim: identity ? sesStatus(identity.dkim) : 'off',
+                mailFrom: identity ? sesStatus(identity.mailFrom) : 'off',
+                dmarc: await lookupDmarc(domain.domain, this.rootDomain(domain.domain)),
+              },
+            ] as const;
+          }),
+        );
+        return Object.fromEntries(entries);
+      },
+      TEN_MINUTES_IN_SECONDS,
+    );
+  }
+
   public static async getProjectDomains(projectId: string) {
     return wrapRedis(Keys.Domain.project(projectId), async () => {
       return prisma.domain.findMany({
@@ -41,11 +128,10 @@ export class DomainService {
   /**
    * Add a new domain to a project and start verification
    */
-  public static async addDomain(projectId: string, domain: string) {
-    // Start verification process with AWS SES
+  public static async addDomain(projectId: string, rawDomain: string) {
+    const domain = normalizeDomain(rawDomain);
     const dkimTokens = await verifyDomain(domain);
 
-    // Create domain record
     const newDomain = await prisma.domain.create({
       data: {
         projectId,
@@ -60,169 +146,122 @@ export class DomainService {
       },
     });
 
-    // Send notification about domain added
+    await this.invalidate(newDomain);
     await NtfyService.notifyDomainAdded(domain, newDomain.project.name, projectId);
 
     return newDomain;
   }
 
-  /**
-   * Check verification status for a domain
-   */
-  public static async checkVerification(domainId: string) {
+  /** Drop every cached read of a domain: by id, the project's list, and its authentication summary. */
+  public static async invalidate(domain: {id: string; projectId: string}) {
+    await redis.del(
+      Keys.Domain.id(domain.id),
+      Keys.Domain.project(domain.projectId),
+      Keys.Domain.authentication(domain.projectId),
+    );
+  }
+
+  /** Check one domain with SES now (the dashboard's "check" button) and store the result. */
+  public static async checkVerification(domainId: string): Promise<DomainVerificationStatus> {
     const domain = await prisma.domain.findUnique({where: {id: domainId}});
 
     if (!domain) {
-      throw new Error('Domain not found');
+      throw new NotFound('domain');
     }
 
-    const attributes = await getDomainVerificationAttributes(domain.domain);
+    // Verified-ness comes from the identity status, the same source the five-minute sweep reads,
+    // so the button and the sweep cannot disagree. The DKIM lookup only supplies the tokens.
+    const [identities, attributes] = await Promise.all([
+      getIdentities([domain.domain]),
+      getDomainVerificationAttributes(domain.domain),
+    ]);
+    const status = identities[0]?.status ?? 'NotStarted';
 
-    // If domain failed verification, retry
-    if (attributes.status === 'Failed') {
-      signale.warn(`[DOMAIN-SERVICE] Restarting verification for ${domain.domain}`);
-
-      let attempt = 0;
-      const maxAttempts = 5;
-      let success = false;
-      let delay = 5000;
-
-      while (attempt < maxAttempts && !success) {
-        try {
-          await verifyDomain(domain.domain);
-          success = true;
-          signale.success(`[DOMAIN-SERVICE] Restarted verification for ${domain.domain}`);
-        } catch (e: unknown) {
-          const error = e as {Code?: string; name?: string; message?: string};
-          if (error?.Code === 'Throttling' || error?.name === 'Throttling' || error?.message?.includes('Throttling')) {
-            signale.warn(
-              `[DOMAIN-SERVICE] Throttling detected, waiting ${delay / 1000} seconds (attempt ${attempt + 1})`,
-            );
-            await new Promise(r => setTimeout(r, delay));
-            delay *= 2; // Exponential backoff
-            attempt++;
-          } else {
-            signale.error(`[DOMAIN-SERVICE] Error restarting verification: ${error?.message || 'Unknown error'}`);
-            throw e;
-          }
-        }
-      }
-
-      if (!success) {
-        signale.error(
-          `[DOMAIN-SERVICE] Failed to verify ${domain.domain} after ${maxAttempts} attempts due to throttling`,
-        );
-      }
-    }
-
-    // Update domain if verification status changed
-    if (attributes.status === 'Success' && !domain.verified) {
-      const updatedDomain = await prisma.domain.update({
-        where: {id: domainId},
-        data: {verified: true},
-        include: {
-          project: {
-            select: {name: true, id: true},
-          },
-        },
-      });
-
-      // Disable feedback forwarding for verified domain
-      try {
-        await disableFeedbackForwarding(domain.domain);
-        signale.info(`[DOMAIN-SERVICE] Disabled feedback forwarding for ${domain.domain}`);
-      } catch (error) {
-        signale.error(`[DOMAIN-SERVICE] Error disabling feedback forwarding for ${domain.domain}:`, error);
-      }
-
-      // Send notification about domain verified
-      await NtfyService.notifyDomainVerified(domain.domain, updatedDomain.project.name, updatedDomain.project.id);
-
-      // Send email notification about domain verified
-      try {
-        // Use SETNX to atomically check and set the flag (prevents race conditions)
-        const cacheKey = Keys.Domain.verifiedEmail(domainId);
-        const ttl = 604800; // 7 days
-
-        // SETNX returns 1 if key was set (didn't exist), 0 if key already existed
-        const wasSet = await redis.set(cacheKey, '1', 'EX', ttl, 'NX');
-        if (wasSet) {
-          const members = await MembershipService.getMembers(updatedDomain.project.id);
-          const emails = members.map(m => m.email);
-          if (emails.length > 0) {
-            const template = React.createElement(DomainVerifiedEmail, {
-              projectName: updatedDomain.project.name,
-              projectId: updatedDomain.project.id,
-              domain: domain.domain,
-              dashboardUrl: DASHBOARD_URI,
-              landingUrl: LANDING_URI,
-            });
-            await Promise.all(emails.map(email => sendPlatformEmail(email, 'Domain Verified Successfully', template)));
-          }
-        }
-      } catch (emailError) {
-        signale.error('[DOMAIN-EMAIL] Failed to send domain verified email:', emailError);
-      }
-    } else if (attributes.status !== 'Success' && domain.verified) {
-      const updatedDomain = await prisma.domain.update({
-        where: {id: domainId},
-        data: {verified: false},
-        include: {
-          project: {
-            select: {name: true, id: true},
-          },
-        },
-      });
-
-      // Send notification about domain verification failed
-      await NtfyService.notifyDomainVerificationFailed(
-        domain.domain,
-        updatedDomain.project.name,
-        updatedDomain.project.id,
-      );
-
-      // Send email notification about domain verification failed
-      try {
-        // Use SETNX to atomically check and set the flag (prevents race conditions)
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        const cacheKey = Keys.Domain.unverifiedEmail(domainId, year, month);
-        const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-        const ttl = Math.floor((endOfMonth.getTime() - now.getTime()) / 1000);
-
-        // SETNX returns 1 if key was set (didn't exist), 0 if key already existed
-        const wasSet = await redis.set(cacheKey, '1', 'EX', ttl, 'NX');
-        if (wasSet) {
-          const members = await MembershipService.getMembers(updatedDomain.project.id);
-          const emails = members.map(m => m.email);
-          if (emails.length > 0) {
-            const template = React.createElement(DomainUnverifiedEmail, {
-              projectName: updatedDomain.project.name,
-              projectId: updatedDomain.project.id,
-              domain: domain.domain,
-              dashboardUrl: DASHBOARD_URI,
-              landingUrl: LANDING_URI,
-            });
-            await Promise.all(emails.map(email => sendPlatformEmail(email, 'Domain Verification Failed', template)));
-          }
-        }
-      } catch (emailError) {
-        signale.error('[DOMAIN-EMAIL] Failed to send domain unverified email:', emailError);
-      }
-    }
+    await this.applyStatus(domain, status);
 
     return {
       domain: domain.domain,
       tokens: attributes.tokens,
-      status: attributes.status,
-      verified: attributes.status === 'Success',
+      status,
+      verified: status === 'Success',
     };
   }
 
   /**
-   * Remove a domain from a project
+   * Store what SES says about a domain, and act on a change: a newly verified domain gets feedback
+   * forwarding switched off and its members told; a domain that lost verification has its members
+   * told (at most once a month). A failed verification is restarted. Shared by the dashboard check
+   * and the sweep. Writes nothing when the status is unchanged.
    */
+  public static async applyStatus(
+    domain: {id: string; domain: string; projectId: string; verified: boolean},
+    sesStatus: string,
+  ): Promise<void> {
+    if (sesStatus === 'Failed') {
+      // One attempt: on failure the next sweep, five minutes on, tries again
+      try {
+        await verifyDomain(domain.domain);
+        signale.warn(`[DOMAIN] Restarted verification for ${domain.domain}`);
+      } catch (error) {
+        signale.error(`[DOMAIN] Could not restart verification for ${domain.domain}:`, error);
+      }
+    }
+
+    const verified = sesStatus === 'Success';
+    if (verified === domain.verified) {
+      return;
+    }
+
+    // Conditional, so of two checks racing on the same change only one notifies
+    const changed = await prisma.domain.updateMany({
+      where: {id: domain.id, verified: domain.verified},
+      data: {verified},
+    });
+    await this.invalidate(domain);
+    if (changed.count === 0) {
+      return;
+    }
+
+    const project = await prisma.project.findUniqueOrThrow({where: {id: domain.projectId}, select: {name: true}});
+
+    if (verified) {
+      signale.success(`[DOMAIN] ${domain.domain} is now verified`);
+      try {
+        await disableFeedbackForwarding(domain.domain);
+      } catch (error) {
+        signale.error(`[DOMAIN] Could not disable feedback forwarding for ${domain.domain}:`, error);
+      }
+      await NtfyService.notifyDomainVerified(domain.domain, project.name, domain.projectId);
+    } else {
+      signale.warn(`[DOMAIN] ${domain.domain} is no longer verified`);
+      await NtfyService.notifyDomainVerificationFailed(domain.domain, project.name, domain.projectId);
+    }
+
+    // Once a week for a verification, once a month for a loss, however often the domain flaps
+    const now = new Date();
+    const notice = verified
+      ? {key: Keys.Domain.verifiedEmail(domain.id), ttl: 7 * 24 * 60 * 60}
+      : {
+          key: Keys.Domain.unverifiedEmail(domain.id, now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0')),
+          ttl: Math.floor((new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime() - now.getTime()) / 1000),
+        };
+
+    if (await redis.set(notice.key, '1', 'EX', notice.ttl, 'NX')) {
+      const Template = verified ? DomainVerifiedEmail : DomainUnverifiedEmail;
+      await MembershipService.emailMembers(
+        domain.projectId,
+        verified ? 'Domain Verified Successfully' : 'Domain Verification Failed',
+        React.createElement(Template, {
+          projectName: project.name,
+          projectId: domain.projectId,
+          domain: domain.domain,
+          dashboardUrl: DASHBOARD_URI,
+          landingUrl: LANDING_URI,
+        }),
+      );
+    }
+  }
+
   public static async removeDomain(domainId: string) {
     const domain = await prisma.domain.findUnique({
       where: {id: domainId},
@@ -234,13 +273,11 @@ export class DomainService {
     });
 
     if (!domain) {
-      throw new Error('Domain not found');
+      throw new NotFound('domain');
     }
 
-    // Extract domain name for checking usage
     const domainName = domain.domain;
 
-    // Check if domain is used in any templates
     const templatesUsingDomain = await prisma.template.count({
       where: {
         projectId: domain.projectId,
@@ -278,7 +315,6 @@ export class DomainService {
       );
     }
 
-    // Check if domain is used in any active campaigns
     const campaignsUsingDomain = await prisma.campaign.count({
       where: {
         projectId: domain.projectId,
@@ -299,6 +335,7 @@ export class DomainService {
     }
 
     await prisma.domain.delete({where: {id: domainId}});
+    await this.invalidate(domain);
 
     // Check if this domain is still attached to another project
     const domainExistsElsewhere = await prisma.domain.findFirst({
@@ -322,15 +359,11 @@ export class DomainService {
       );
     }
 
-    // Send notification about domain removal
     await NtfyService.notifyDomainRemoved(domainName, domain.project.name, domain.project.id);
 
     return true;
   }
 
-  /**
-   * Get verified domains for a project
-   */
   public static async getVerifiedDomains(projectId: string) {
     return prisma.domain.findMany({
       where: {
@@ -341,44 +374,39 @@ export class DomainService {
   }
 
   /**
-   * Verify that an email domain belongs to the specified project and is verified
+   * Verify that an email domain belongs to the specified project and is verified, and, for an API key
+   * with a sending-domain limit, that the key may send from it.
    * @param email Full email address (e.g., "hello@example.com")
    * @param projectId Project ID to verify ownership
+   * @param restriction The calling key's domain limit (`res.locals.auth.domainRestriction`); null or
+   *   undefined when there is none (dashboard sessions, unrestricted keys)
    * @returns The verified domain object
-   * @throws HttpException if domain not found, not owned by project, or not verified
+   * @throws HttpException if domain not found in the project, not verified, or not allowed for the key
    */
-  public static async verifyEmailDomain(email: string, projectId: string) {
-    // Extract domain from email
+  public static async verifyEmailDomain(
+    email: string,
+    projectId: string,
+    restriction?: ApiKeyDomainRestriction | null,
+  ) {
     const emailParts = email.split('@');
     if (emailParts.length !== 2) {
       throw new HttpException(400, 'Invalid email format');
     }
 
-    const domainName = emailParts[1];
+    const domainName = normalizeDomain(emailParts[1]!);
 
-    // Find domain in database
-    const domain = await prisma.domain.findFirst({
-      where: {
-        domain: domainName,
-      },
+    // Scoped to the project: another project may have registered the same domain name.
+    const domain = await prisma.domain.findUnique({
+      where: {projectId_domain: {projectId, domain: domainName}},
     });
 
     if (!domain) {
       throw new HttpException(
         403,
-        `Domain "${domainName}" is not registered. Please add and verify this domain in your project settings.`,
+        `Domain "${domainName}" is not registered in this project. Please add and verify this domain in your project settings.`,
       );
     }
 
-    // Verify domain belongs to the project
-    if (domain.projectId !== projectId) {
-      throw new HttpException(
-        403,
-        `Domain "${domainName}" belongs to a different project. You cannot use this domain.`,
-      );
-    }
-
-    // Verify domain is verified
     if (!domain.verified) {
       throw new HttpException(
         403,
@@ -386,7 +414,58 @@ export class DomainService {
       );
     }
 
+    if (restriction) {
+      await this.assertKeyMaySendFrom(domain.id, projectId, restriction);
+    }
+
     return domain;
+  }
+
+  /**
+   * Refuses a domain outside an API key's sending-domain limit. An empty limit (its last domain
+   * was deleted) refuses everything rather than opening the key up.
+   */
+  public static async assertKeyMaySendFrom(
+    domainId: string,
+    projectId: string,
+    restriction: ApiKeyDomainRestriction,
+  ): Promise<void> {
+    if (restriction.domainIds.includes(domainId)) {
+      return;
+    }
+
+    const allowed = restriction.domainIds.length
+      ? await prisma.domain.findMany({
+          where: {id: {in: restriction.domainIds}, projectId},
+          select: {domain: true},
+          orderBy: {domain: 'asc'},
+        })
+      : [];
+
+    const message = allowed.length
+      ? `This API key can only send from: ${allowed.map(d => d.domain).join(', ')}.`
+      : 'This API key cannot send from any domain: the domains it was limited to have been removed.';
+
+    throw new HttpException(403, message, ErrorCode.API_KEY_DOMAIN_NOT_ALLOWED);
+  }
+
+  /**
+   * For an API key with a sending-domain limit, checks every sender address an action would copy or
+   * send from (duplicates, enabling a workflow, starting an execution). Does nothing without a
+   * limit, so these actions behave as before for dashboard sessions and unrestricted keys.
+   */
+  public static async verifySenders(
+    senders: Iterable<string | null | undefined>,
+    projectId: string,
+    restriction?: ApiKeyDomainRestriction | null,
+  ): Promise<void> {
+    if (!restriction) {
+      return;
+    }
+    const unique = new Set([...senders].filter((s): s is string => !!s));
+    for (const sender of unique) {
+      await this.verifyEmailDomain(sender, projectId, restriction);
+    }
   }
 
   /**
@@ -402,8 +481,9 @@ export class DomainService {
    * Prevents subdomains from being added when the parent domain is flagged.
    */
   public static async checkSubdomainOfDisabledRoot(
-    domain: string,
+    rawDomain: string,
   ): Promise<{blocked: boolean; projectName?: string; projectId?: string}> {
+    const domain = normalizeDomain(rawDomain);
     const root = this.rootDomain(domain);
 
     // Only relevant when the submitted domain is actually a subdomain
@@ -438,9 +518,9 @@ export class DomainService {
    * @param userId User ID to check membership
    * @returns Object with exists flag and membership info
    */
-  public static async checkDomainOwnership(domain: string, userId?: string) {
+  public static async checkDomainOwnership(rawDomain: string, userId?: string) {
     const existingDomain = await prisma.domain.findFirst({
-      where: {domain},
+      where: {domain: normalizeDomain(rawDomain)},
       include: {
         project: {
           select: {

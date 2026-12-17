@@ -10,10 +10,11 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  cn,
 } from '@plunk/ui';
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import useSWR from 'swr';
+
+import {useDebounced} from '../lib/hooks/useDebounced';
 
 import {FilterPillFrame, filterPillTriggerClass} from './data-table';
 
@@ -30,12 +31,7 @@ export function ContactFilter({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [debounced, setDebounced] = useState('');
-
-  useEffect(() => {
-    const timeout = setTimeout(() => setDebounced(search.trim()), 250);
-    return () => clearTimeout(timeout);
-  }, [search]);
+  const debounced = useDebounced(search.trim());
 
   const {data: results, isLoading} = useSWR<CursorPaginatedResponse<Contact>>(
     open && debounced.length > 0 ? `/contacts?limit=8&search=${encodeURIComponent(debounced)}` : null,
@@ -82,7 +78,7 @@ export function ContactFilter({
                             setOpen(false);
                             setSearch('');
                           }}
-                          className={cn('truncate py-2')}
+                          className="truncate py-2"
                         >
                           <span className="truncate">{contact.email}</span>
                         </CommandItem>

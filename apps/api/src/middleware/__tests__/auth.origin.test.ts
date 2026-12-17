@@ -5,12 +5,14 @@ import {describe, expect, it} from 'vitest';
 
 import {DASHBOARD_URI} from '../../app/constants';
 import {HttpException} from '../../exceptions/index';
-import {isAuthenticated, jwt} from '../auth';
+import {SessionService} from '../../services/SessionService';
+import {isAuthenticated} from '../auth';
 
 /**
- * GHSA-9g9f-4cpj-p2jv: cookie-only routes ran for cross-site form submissions, because CORS hides the
- * response but does not stop the request. These drive a real Express stack with a valid session cookie
- * and a form-encoded body, the shape a malicious page can send without triggering a preflight.
+ * Cookie-only routes must reject cross-site form submissions: CORS hides the response but does not stop
+ * the request. These drive a real Express stack with a valid session cookie and a form-encoded body,
+ * which a page can send without triggering a preflight.
+
  */
 function createApp() {
   const app = express();
@@ -34,7 +36,7 @@ function createApp() {
 
 const app = createApp();
 const userId = 'user-1';
-const sessionCookie = `next_token=${jwt.sign(userId)}`;
+const sessionCookie = `next_token=${SessionService.sign(userId)}`;
 
 function crossSiteReset(origin?: string) {
   const req = request(app)

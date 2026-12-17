@@ -1,4 +1,5 @@
 import {Server} from '@overnightjs/core';
+import {maxMessageBytes} from '@plunk/shared';
 import cookies from 'cookie-parser';
 import cors from 'cors';
 import type {NextFunction, Request, Response} from 'express';
@@ -9,6 +10,7 @@ import signale from 'signale';
 import {ZodError} from 'zod';
 
 import {
+  AUTHENTIK_OAUTH_ENABLED,
   GITHUB_OAUTH_ENABLED,
   GOOGLE_OAUTH_ENABLED,
   LANDING_URI,
@@ -24,6 +26,7 @@ import {
   STRIPE_ENABLED,
   TRACKING_TOGGLE_ENABLED,
   TURNSTILE_ENABLED,
+  TWO_FACTOR_ENABLED,
 } from './app/constants.js';
 import {ALLOWED_ORIGINS, isAllowedOrigin} from './app/origins.js';
 import {Actions} from './controllers/Actions.js';
@@ -41,32 +44,31 @@ import {Segments} from './controllers/Segments.js';
 import {Templates} from './controllers/Templates.js';
 import {Unsubscribe} from './controllers/Unsubscribe.js';
 import {Uploads} from './controllers/Uploads.js';
+import {Mfa} from './controllers/Mfa.js';
 import {Users} from './controllers/Users.js';
 import {Webhooks} from './controllers/Webhooks.js';
 import {Workflows} from './controllers/Workflows.js';
 import {Config} from './controllers/Config.js';
 import {prisma} from './database/prisma.js';
-import {ErrorCode, type FieldError, HttpException, ValidationError} from './exceptions/index.js';
-import {
-  apiRequestCleanupQueue,
-  campaignStatsSweepQueue,
-  domainVerificationQueue,
-  cardVerificationSweepQueue,
-  emailBodyCleanupQueue,
-  idempotencyKeyCleanupQueue,
-  scheduledEmailSweepQueue,
-  segmentCountQueue,
-  snoozeSweepQueue,
-} from './services/QueueService.js';
+import {ErrorCode, type FieldError, HttpException, toErrorResponse, ValidationError} from './exceptions/index.js';
 import * as S3Service from './services/S3Service.js';
 import {verifyConfigurationSets} from './services/SESService.js';
 import {requestIdMiddleware} from './middleware/requestId.js';
 import {databaseRequestLogger} from './middleware/requestLogger.js';
 import {logger, requestLogger} from './utils/logger.js';
 
+/** Response headers a browser may read from the public endpoints. */
+const EXPOSED_HEADERS = 'X-Request-ID, Retry-After, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset';
+
+/** Requests without attachments, such as a campaign's HTML, may be this large whatever the attachment limit. */
+const MIN_BODY_LIMIT = 50 * 1024 * 1024;
+
 const server = new (class extends Server {
   public constructor() {
     super();
+
+    // Requests arrive through the bundled nginx, and often a proxy such as Traefik before it
+    this.app.set('trust proxy', 'loopback, uniquelocal');
 
     // Specify that we need raw json for the webhook
     this.app.use('/webhooks/incoming/stripe', raw({type: 'application/json'}));
@@ -79,18 +81,15 @@ const server = new (class extends Server {
       next();
     });
 
-    // Parse the rest of our application as json
-    this.app.use(json({limit: '50mb'}));
+    this.app.use(json({limit: Math.max(MIN_BODY_LIMIT, maxMessageBytes())}));
     this.app.use(cookies());
     this.app.use(helmet());
 
-    // Add request ID to all requests for tracking
     this.app.use(requestIdMiddleware);
 
     // Log all requests and responses with request ID (console/file logs)
     this.app.use(requestLogger);
 
-    // Log all requests to database for historical tracking and analytics
     this.app.use(databaseRequestLogger);
 
     const allowedOrigins = ALLOWED_ORIGINS;
@@ -98,7 +97,6 @@ const server = new (class extends Server {
     // Public API endpoints that should allow all origins
     const publicApiPaths = ['/v1', '/v1/track', '/v1/send'];
 
-    // Log CORS configuration on startup
     signale.info('CORS configuration', {
       environment: NODE_ENV,
       allowedOrigins: allowedOrigins.map(o => (o instanceof RegExp ? o.toString() : o)),
@@ -107,24 +105,21 @@ const server = new (class extends Server {
 
     // Apply restrictive CORS to all routes EXCEPT public API endpoints
     this.app.use((req, res, next) => {
-      // Check if this is a public API endpoint
       const isPublicApi = publicApiPaths.some(path => req.path === path || req.path.startsWith(path + '/'));
 
       if (isPublicApi) {
-        // For public API endpoints, allow all origins
         res.set({
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key',
+          'Access-Control-Expose-Headers': EXPOSED_HEADERS,
         });
-        // Handle preflight
         if (req.method === 'OPTIONS') {
           return res.sendStatus(200);
         }
         return next();
       }
 
-      // For other endpoints, apply restrictive CORS
       cors({
         origin: (origin, callback) => {
           // Allow requests with no origin (e.g., mobile apps, curl, server-to-server)
@@ -135,7 +130,6 @@ const server = new (class extends Server {
           if (isAllowedOrigin(origin)) {
             callback(null, true);
           } else {
-            // Log CORS rejection with helpful information
             signale.warn('CORS request rejected', {
               origin,
               allowedOrigins: allowedOrigins.map(o => (o instanceof RegExp ? o.toString() : o)),
@@ -159,6 +153,7 @@ const server = new (class extends Server {
       new Campaigns(),
       new Oauth(),
       new Users(),
+      new Mfa(),
       new Contacts(),
       new Domains(),
       new Emails(),
@@ -191,55 +186,22 @@ const server = new (class extends Server {
   }
 })();
 
-/**
- * Standardized error response format
- */
-interface ErrorResponse {
-  success: false;
-  error: {
-    code: string; // Machine-readable error code (e.g., "VALIDATION_ERROR")
-    message: string; // Human-readable error message
-    statusCode: number; // HTTP status code
-    requestId?: string; // Request ID for tracking
-    errors?: FieldError[]; // Field-level validation errors
-    details?: Record<string, unknown>; // Additional error context
-    suggestion?: string; // Helpful suggestion for fixing the error
-  };
-  timestamp: string; // ISO timestamp
-}
-
 server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) => {
-  const requestId = res.locals.requestId as string | undefined;
+  const requestId = res.locals.requestId;
+  const endpoint = `${req.method} ${req.path}`;
 
-  // Handle JSON parsing errors (from express.json() middleware)
+  // JSON parsing errors (from express.json() middleware)
   if (error instanceof SyntaxError && 'body' in error) {
-    const statusCode = 400;
+    logger.warn('JSON parsing failed', {endpoint, contentType: req.get('content-type')}, res);
 
-    logger.warn(
-      'JSON parsing failed',
-      {
-        endpoint: `${req.method} ${req.path}`,
-        contentType: req.get('content-type'),
-      },
-      res,
-    );
-
-    const response: ErrorResponse = {
-      success: false,
-      error: {
-        code: ErrorCode.VALIDATION_ERROR,
-        message: 'Invalid JSON in request body',
-        statusCode,
+    return res.status(400).json(
+      toErrorResponse(400, ErrorCode.VALIDATION_ERROR, 'Invalid JSON in request body', {
         requestId,
         suggestion: 'Ensure your request body is valid JSON and Content-Type header is set to "application/json".',
-      },
-      timestamp: new Date().toISOString(),
-    };
-
-    return res.status(statusCode).json(response);
+      }),
+    );
   }
 
-  // Handle Zod validation errors
   if (error instanceof ZodError) {
     const fieldErrors: FieldError[] = error.errors.map(err => ({
       field: err.path.join('.'),
@@ -248,9 +210,6 @@ server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) 
       received: err.code !== 'invalid_type' ? undefined : 'received' in err ? err.received : undefined,
     }));
 
-    const statusCode = 422;
-
-    // Create helpful suggestions based on common validation errors
     let suggestion = 'Please check the API documentation for the correct request format.';
     if (fieldErrors.some(e => e.code === 'invalid_type')) {
       suggestion =
@@ -259,141 +218,44 @@ server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) 
       suggestion = 'Required fields are missing. Ensure all required fields are included in your request.';
     }
 
-    // Log validation errors with structured logging
     logger.warn(
       'Validation failed',
-      {
-        endpoint: `${req.method} ${req.path}`,
-        fieldCount: fieldErrors.length,
-        fields: fieldErrors.map(e => e.field),
-      },
+      {endpoint, fieldCount: fieldErrors.length, fields: fieldErrors.map(e => e.field)},
       res,
     );
 
-    const response: ErrorResponse = {
-      success: false,
-      error: {
-        code: ErrorCode.VALIDATION_ERROR,
-        message: 'Request validation failed',
-        statusCode,
+    return res.status(422).json(
+      toErrorResponse(422, ErrorCode.VALIDATION_ERROR, 'Request validation failed', {
         requestId,
         errors: fieldErrors,
         suggestion,
-      },
-      timestamp: new Date().toISOString(),
-    };
-
-    return res.status(statusCode).json(response);
+      }),
+    );
   }
 
-  // Handle custom HTTP exceptions
   if (error instanceof HttpException) {
-    const statusCode = error.code;
-    const errorCode = error.errorCode || ErrorCode.INTERNAL_SERVER_ERROR;
+    const {code: statusCode, errorCode} = error;
 
-    // Extract validation errors if this is a ValidationError
-    const validationError = error instanceof ValidationError ? error : null;
-
-    // Log based on severity with structured logging
     if (statusCode >= 500) {
-      logger.error(
-        error.message,
-        error,
-        {
-          endpoint: `${req.method} ${req.path}`,
-          errorCode,
-          statusCode,
-        },
-        res,
-      );
-    } else if (statusCode >= 400) {
-      logger.warn(
-        error.message,
-        {
-          endpoint: `${req.method} ${req.path}`,
-          errorCode,
-          statusCode,
-        },
-        res,
-      );
+      logger.error(error.message, error, {endpoint, errorCode, statusCode}, res);
+    } else {
+      logger.warn(error.message, {endpoint, errorCode, statusCode}, res);
     }
 
-    // Generate helpful suggestions based on error type
-    let suggestion: string | undefined;
-    switch (errorCode) {
-      case ErrorCode.INVALID_API_KEY:
-        suggestion = 'Verify your API key is correct and starts with "sk_" for secret keys or "pk_" for public keys.';
-        break;
-      case ErrorCode.MISSING_AUTH:
-        suggestion = 'Include an Authorization header with format: "Authorization: Bearer YOUR_API_KEY"';
-        break;
-      case ErrorCode.FORBIDDEN:
-        suggestion =
-          'This action requires additional permissions. Check that you have access to this resource or contact support.';
-        break;
-      case ErrorCode.TEMPLATE_NOT_FOUND:
-        suggestion =
-          'Ensure the template ID is correct and belongs to your project. You can list available templates via the API.';
-        break;
-      case ErrorCode.VALIDATION_ERROR:
-        suggestion = 'Check the "errors" array for specific field-level validation issues.';
-        break;
-      case ErrorCode.RATE_LIMIT_EXCEEDED:
-        suggestion = 'You have exceeded the rate limit. Wait a moment before retrying, or upgrade your plan.';
-        break;
-      case ErrorCode.UPGRADE_REQUIRED:
-        suggestion = 'This feature requires a higher plan. Visit your dashboard to upgrade.';
-        break;
-      case ErrorCode.PROJECT_DISABLED:
-        suggestion = 'Your project has been disabled. Contact support for assistance.';
-        break;
-      case ErrorCode.IDEMPOTENCY_KEY_REUSED:
-        suggestion =
-          'This Idempotency-Key was already used, so the request was refused rather than performed twice. Generate a new key for a genuinely new request.';
-        break;
-    }
-
-    const response: ErrorResponse = {
-      success: false,
-      error: {
-        code: errorCode,
-        message: error.message,
-        statusCode,
+    return res.status(statusCode).json(
+      toErrorResponse(statusCode, errorCode, error.message, {
         requestId,
-        errors: validationError?.errors,
+        errors: error instanceof ValidationError ? error.errors : undefined,
         details: error.details,
-        suggestion,
-      },
-      timestamp: new Date().toISOString(),
-    };
-
-    return res.status(statusCode).json(response);
+      }),
+    );
   }
 
-  // Handle unexpected errors (not HttpException)
-  const statusCode = 500;
-  logger.error(
-    'Unexpected error occurred',
-    error,
-    {
-      endpoint: `${req.method} ${req.path}`,
-    },
-    res,
-  );
+  logger.error('Unexpected error occurred', error, {endpoint}, res);
 
-  const response: ErrorResponse = {
-    success: false,
-    error: {
-      code: ErrorCode.INTERNAL_SERVER_ERROR,
-      message: 'An unexpected error occurred',
-      statusCode,
-      requestId,
-      suggestion: 'This is an internal server error. Please contact support with the request ID if the issue persists.',
-    },
-    timestamp: new Date().toISOString(),
-  };
-
-  res.status(statusCode).json(response);
+  res
+    .status(500)
+    .json(toErrorResponse(500, ErrorCode.INTERNAL_SERVER_ERROR, 'An unexpected error occurred', {requestId}));
 });
 
 // Global error handlers to prevent server crashes
@@ -435,9 +297,19 @@ void prisma.$connect().then(async () => {
       details: GOOGLE_OAUTH_ENABLED ? 'Google login enabled' : 'Google OAuth not configured',
     },
     {
+      name: 'OAuth - Authentik',
+      enabled: AUTHENTIK_OAUTH_ENABLED,
+      details: AUTHENTIK_OAUTH_ENABLED ? 'Authentik login enabled' : 'Authentik OAuth not configured',
+    },
+    {
       name: 'Captcha (Turnstile)',
       enabled: TURNSTILE_ENABLED,
       details: TURNSTILE_ENABLED ? 'Turnstile on login and signup' : 'Turnstile keys not configured',
+    },
+    {
+      name: 'Two-factor authentication',
+      enabled: TWO_FACTOR_ENABLED,
+      details: TWO_FACTOR_ENABLED ? 'Authenticator apps for password logins' : 'TWO_FACTOR_ENABLED not set',
     },
     {
       name: 'Tracking toggle',
@@ -476,149 +348,5 @@ void prisma.$connect().then(async () => {
     }
   }
 
-  // Not awaited: a slow SES response must not hold up scheduling the background jobs below
   void verifyConfigurationSets();
-
-  // Set up repeatable job for domain verification (BullMQ)
-  // Run every 5 minutes to check domain verification status with AWS SES
-  await domainVerificationQueue.add(
-    'check-domain-verification',
-    {},
-    {
-      repeat: {
-        pattern: '*/5 * * * *', // Every 5 minutes
-      },
-      jobId: 'domain-verification-repeatable', // Fixed ID to prevent duplicates
-    },
-  );
-
-  signale.info('[BACKGROUND-JOB] Domain verification scheduled (BullMQ repeatable job, runs every 5 minutes)');
-
-  // Set up repeatable job for segment count updates (BullMQ)
-  // Run every 5 minutes to compute membership changes and trigger events
-  await segmentCountQueue.add(
-    'update-segment-counts',
-    {},
-    {
-      repeat: {
-        pattern: '*/5 * * * *', // Every 5 minutes
-      },
-      jobId: 'segment-count-repeatable', // Fixed ID to prevent duplicates
-    },
-  );
-
-  signale.info('[BACKGROUND-JOB] Segment count updater scheduled (BullMQ repeatable job, runs every 5 minutes)');
-
-  // Set up repeatable job for API request log cleanup (BullMQ)
-  // Run daily at 3 AM to clean up old request logs
-  await apiRequestCleanupQueue.add(
-    'cleanup-old-requests',
-    {},
-    {
-      repeat: {
-        pattern: '0 3 * * *', // Daily at 3 AM
-      },
-      jobId: 'api-request-cleanup-repeatable', // Fixed ID to prevent duplicates
-    },
-  );
-
-  signale.info('[BACKGROUND-JOB] API request cleanup scheduled (BullMQ repeatable job, runs daily at 3 AM)');
-
-  // Set up repeatable job for expired idempotency key cleanup (BullMQ)
-  // Runs hourly: expiry is what makes a key reusable, so the sweep should track the TTL
-  await idempotencyKeyCleanupQueue.add(
-    'cleanup-expired-keys',
-    {},
-    {
-      repeat: {
-        pattern: '0 * * * *', // Hourly, on the hour
-      },
-      jobId: 'idempotency-key-cleanup-repeatable', // Fixed ID to prevent duplicates
-    },
-  );
-
-  signale.info('[BACKGROUND-JOB] Idempotency key cleanup scheduled (BullMQ repeatable job, runs hourly)');
-
-  // Set up repeatable job for email body cleanup (BullMQ)
-  // Run daily at 4 AM, offset from the API request cleanup so the two don't overlap
-  await emailBodyCleanupQueue.add(
-    'cleanup-old-email-bodies',
-    {},
-    {
-      repeat: {
-        pattern: '0 4 * * *', // Daily at 4 AM
-      },
-      jobId: 'email-body-cleanup-repeatable', // Fixed ID to prevent duplicates
-    },
-  );
-
-  signale.info('[BACKGROUND-JOB] Email body cleanup scheduled (BullMQ repeatable job, runs daily at 4 AM)');
-
-  // Set up repeatable job for card verification reconciliation (BullMQ)
-  // Every 15 minutes: a project stuck without a verification verdict is still able to send,
-  // so the window between the stall and someone noticing is the exposure being closed.
-  await cardVerificationSweepQueue.add(
-    'sweep-stalled-verifications',
-    {},
-    {
-      repeat: {
-        pattern: '*/15 * * * *', // Every 15 minutes
-      },
-      jobId: 'card-verification-sweep-repeatable', // Fixed ID to prevent duplicates
-    },
-  );
-
-  signale.info('[BACKGROUND-JOB] Card verification sweep scheduled (BullMQ repeatable job, runs every 15 minutes)');
-
-  // Set up repeatable job for campaign stats reconciliation (BullMQ)
-  // Every 2 minutes: opens and clicks arrive long after a campaign finalizes, and the counters
-  // the stats endpoint reads are only written by a reconcile. This is the lag between an event
-  // landing on the email row and the campaign reporting it.
-  await campaignStatsSweepQueue.add(
-    'sweep-dirty-campaign-stats',
-    {},
-    {
-      repeat: {
-        pattern: '*/2 * * * *', // Every 2 minutes
-      },
-      jobId: 'campaign-stats-sweep-repeatable', // Fixed ID to prevent duplicates
-    },
-  );
-
-  signale.info('[BACKGROUND-JOB] Campaign stats sweep scheduled (BullMQ repeatable job, runs every 2 minutes)');
-
-  // Set up repeatable job for the snooze sweep (BullMQ)
-  // Every 5 minutes: a snooze is stored as `subscribed = false` plus a date, which means it has
-  // no way to end on its own -- this sweep is what resubscribes the contact. Five minutes is far
-  // finer than a window measured in weeks to years, and a run with nothing due costs one indexed
-  // query returning no rows.
-  await snoozeSweepQueue.add(
-    'sweep-expired-snoozes',
-    {},
-    {
-      repeat: {
-        pattern: '*/5 * * * *', // Every 5 minutes
-      },
-      jobId: 'snooze-sweep-repeatable', // Fixed ID to prevent duplicates
-    },
-  );
-
-  signale.info('[BACKGROUND-JOB] Snooze sweep scheduled (BullMQ repeatable job, runs every 5 minutes)');
-
-  // Set up repeatable job for the scheduled email sweep (BullMQ)
-  // Every 5 minutes: a scheduled transactional email is sent by its own delayed job; this only
-  // catches the ones whose job was lost, which would otherwise never be sent. A run with
-  // nothing overdue is one query on a partial index of the emails still waiting.
-  await scheduledEmailSweepQueue.add(
-    'sweep-overdue-scheduled-emails',
-    {},
-    {
-      repeat: {
-        pattern: '*/5 * * * *', // Every 5 minutes
-      },
-      jobId: 'scheduled-email-sweep-repeatable', // Fixed ID to prevent duplicates
-    },
-  );
-
-  signale.info('[BACKGROUND-JOB] Scheduled email sweep scheduled (BullMQ repeatable job, runs every 5 minutes)');
 });

@@ -71,7 +71,6 @@ export default function handler(req: NextRequest) {
           </span>
         </div>
 
-        {/* Main content */}
         <div style={{display: 'flex', flexDirection: 'column', gap: '18px', maxWidth: '920px'}}>
           <div
             style={{

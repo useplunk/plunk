@@ -138,6 +138,35 @@ function exampleFromSchema(schema?: SchemaLike): unknown {
   }
 }
 
+/**
+ * Inline local `$ref`s (`#/components/...`). fumadocs-openapi only hands out the bundled document
+ * since v12; the Markdown rendering walks schemas, so it needs them resolved. A ref already being
+ * expanded higher up the same branch is left as is, which stops recursive schemas.
+ */
+function dereference(root: unknown): unknown {
+  const resolvePointer = (pointer: string): unknown =>
+    pointer
+      .slice(2)
+      .split('/')
+      .map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'))
+      .reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], root);
+
+  const walk = (node: unknown, expanding: Set<string>): unknown => {
+    if (Array.isArray(node)) return node.map(item => walk(item, expanding));
+    if (!node || typeof node !== 'object') return node;
+
+    const ref = (node as {$ref?: unknown}).$ref;
+    if (typeof ref === 'string' && ref.startsWith('#/')) {
+      if (expanding.has(ref)) return node;
+      return walk(resolvePointer(ref), new Set(expanding).add(ref));
+    }
+
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, walk(value, expanding)]));
+  };
+
+  return walk(root, new Set());
+}
+
 function findOperationByMethodPath(
   doc: {paths?: Record<string, Record<string, Operation>>},
   method: string,
@@ -168,7 +197,7 @@ export async function renderOpenAPIOperationFromMDX(
   const first = Object.values(schemas)[0];
   if (!first) return undefined;
 
-  const doc = first.dereferenced as {
+  const doc = dereference(first.bundled) as {
     servers?: Array<{url: string}>;
     paths?: Record<string, Record<string, Operation>>;
   };

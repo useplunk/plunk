@@ -102,7 +102,7 @@ export function WebhooksSection({
       <p>
         Plunk’s <code>email.open</code> and <code>email.click</code> fire on the first open and first click of each
         email, not on every one. The payloads differ, so the code that reads them needs updating. Plunk’s payload for each event is listed in the{' '}
-        <a href={'https://docs.useplunk.com/guides/webhooks'}>webhooks guide</a>.
+        <a href={'https://docs.useplunk.com/webhooks'}>webhooks guide</a>.
       </p>
     </GuideSection>
   );
@@ -148,7 +148,7 @@ ${theirs}
 host:     next-smtp.useplunk.com
 port:     587 (STARTTLS) or 465 (TLS)
 username: plunk
-password: your Plunk secret key (sk_...)`}
+password: a Plunk secret key (sk_plunk_...)`}
       />
     </>
   );

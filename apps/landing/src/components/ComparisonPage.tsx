@@ -65,11 +65,8 @@ function ChooseColumn({title, items, strong}: {title: string; items: string[]; s
 /**
  * Every "Plunk vs X" page, in one order: the difference in a sentence, the
  * three differences that matter shown as tiles, who should pick which, the
- * full table as evidence, then questions.
- *
- * Sixteen pages used to hand-roll this with a black pricing card, a six-cell
- * grid of title-case claims and a boxed table, and each had drifted. The
- * content is per page; the hierarchy is not.
+ * full table as evidence, then questions. The content is per page; the
+ * hierarchy is not.
  */
 export function ComparisonPage({comparison: c}: {comparison: Comparison}) {
   const still = useReducedMotion();
@@ -152,8 +149,7 @@ export function ComparisonPage({comparison: c}: {comparison: Comparison}) {
 
 /**
  * A quiet row of the other comparisons. Readers weighing one tool are usually
- * weighing two or three, and before this every comparison was a dead end that
- * only linked back out through the footer.
+ * weighing two or three.
  */
 function OtherComparisons({current}: {current: string}) {
   const others = COMPARISONS.filter(other => other.slug !== current);

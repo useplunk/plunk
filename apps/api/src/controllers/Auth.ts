@@ -1,11 +1,12 @@
 import {Controller, Get, Post} from '@overnightjs/core';
-import {AuthenticationSchemas} from '@plunk/shared';
 import {EmailVerificationEmail, PasswordResetEmail, sendPlatformEmail} from '@plunk/email';
-import {randomBytes} from 'node:crypto';
+import {AuthenticationSchemas} from '@plunk/shared';
+import type {LoginMfaRequired} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
 import * as React from 'react';
 
 import {
+  AUTHENTIK_OAUTH_ENABLED,
   DASHBOARD_URI,
   DISABLE_SIGNUPS,
   EMAIL_VERIFICATION_RATE_LIMIT,
@@ -14,23 +15,43 @@ import {
   GOOGLE_OAUTH_ENABLED,
   LANDING_URI,
   PASSWORD_RESET_RATE_LIMIT,
+  PASSWORD_RESET_RATE_WINDOW,
   PLUNK_ENABLED,
-  TOKEN_EXPIRY_SECONDS,
   VERIFY_EMAIL_ON_SIGNUP,
 } from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
-import {redis, REDIS_ONE_MINUTE} from '../database/redis.js';
-import {BadRequest, NotAuthenticated, RateLimitError} from '../exceptions/index.js';
-import {assertTrustedOrigin, jwt, parseJwt} from '../middleware/auth.js';
-import {AuthService} from '../services/AuthService.js';
+import {BadRequest, ErrorCode, HttpException, NotAuthenticated, RateLimitError} from '../exceptions/index.js';
+import {assertTrustedOrigin, parseJwt} from '../middleware/auth.js';
 import {EmailVerificationService} from '../services/EmailVerificationService.js';
+import {Keys} from '../services/keys.js';
+import {MfaService} from '../services/MfaService.js';
 import {NtfyService} from '../services/NtfyService.js';
+import {SessionService} from '../services/SessionService.js';
 import {TurnstileService} from '../services/TurnstileService.js';
 import {UserService} from '../services/UserService.js';
-import {Keys} from '../services/keys.js';
+import {countAttempt} from '../utils/attempts.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
 const CAPTCHA_FAILED_MESSAGE = 'Captcha verification failed. Please try again.';
+
+/** Sign the user in and answer the sign-in request. */
+function startSession(res: Response, user: {id: string; email: string}) {
+  return SessionService.start(res, user.id).json({success: true, data: {id: user.id, email: user.email}});
+}
+
+/** Send the link that confirms a new account's address. */
+async function sendVerificationEmail(user: {id: string; email: string}) {
+  const token = await UserService.issueToken('emailVerification', user);
+
+  await sendPlatformEmail(
+    user.email,
+    'Verify your email address',
+    React.createElement(EmailVerificationEmail, {
+      verificationUrl: `${DASHBOARD_URI}/auth/verify-email?token=${token}`,
+      landingUrl: LANDING_URI,
+    }),
+  );
+}
 
 @Controller('auth')
 export class Auth {
@@ -40,50 +61,64 @@ export class Auth {
     const {email, password, captchaToken} = AuthenticationSchemas.login.parse(req.body);
 
     if (!(await TurnstileService.verify(captchaToken))) {
-      return res.json({success: false, data: CAPTCHA_FAILED_MESSAGE});
+      throw new BadRequest(CAPTCHA_FAILED_MESSAGE);
     }
 
-    const user = await UserService.email(email);
+    // From the database, not the cache: a password changed a moment ago must be the one checked
+    const user = await UserService.withPassword({email});
+
+    if (!user || !(await UserService.verifyPassword(user, password))) {
+      throw new HttpException(401, 'Incorrect email or password', ErrorCode.INVALID_CREDENTIALS);
+    }
+
+    // Checked on every login, not only while TWO_FACTOR_ENABLED is on, so turning the flag off
+    // never silently drops a second factor someone set up.
+    if (await MfaService.isEnabled(user.id)) {
+      const response: LoginMfaRequired = {
+        success: 'mfa',
+        data: {challenge: await MfaService.createChallenge(user.id), methods: ['totp', 'recovery']},
+      };
+      return res.json(response);
+    }
+
+    return startSession(res, user);
+  }
+
+  @Post('login/mfa')
+  @CatchAsync
+  public async loginMfa(req: Request, res: Response, _next: NextFunction) {
+    const {challenge, code} = AuthenticationSchemas.loginMfa.parse(req.body);
+
+    const answer = await MfaService.answerChallenge(challenge, code);
+
+    if (!answer) {
+      throw new HttpException(401, 'That code didn’t work. Try again.', ErrorCode.INVALID_CREDENTIALS);
+    }
+
+    const user = await UserService.id(answer.userId);
 
     if (!user) {
-      return res.json({success: false, data: 'Incorrect email or password'});
+      throw new NotAuthenticated();
     }
 
-    if (user.type === 'PASSWORD' && !user.password) {
-      return res.json({success: 'redirect', redirect: `/auth/reset?id=${user.id}`});
+    if (answer.method === 'recovery') {
+      MfaService.notify(user, 'recovery-code-used');
     }
 
-    const verified = await AuthService.verifyCredentials(email, password);
-
-    if (!verified) {
-      return res.json({success: false, data: 'Incorrect email or password'});
-    }
-
-    await redis.set(Keys.User.id(user.id), JSON.stringify(user), 'EX', REDIS_ONE_MINUTE * 60);
-
-    const token = jwt.sign(user.id);
-    const cookie = UserService.cookieOptions();
-
-    return res
-      .cookie(UserService.COOKIE_NAME, token, cookie)
-      .json({success: true, data: {id: user.id, email: user.email}});
+    return startSession(res, user);
   }
 
   @Post('signup')
   @CatchAsync
   public async signup(req: Request, res: Response, _next: NextFunction) {
-    // Check if signups are disabled
     if (DISABLE_SIGNUPS) {
-      return res.json({
-        success: false,
-        data: 'New user signups are currently disabled',
-      });
+      throw new HttpException(403, 'New user signups are currently disabled');
     }
 
     const {email, password, captchaToken} = AuthenticationSchemas.signup.parse(req.body);
 
     if (!(await TurnstileService.verify(captchaToken))) {
-      return res.json({success: false, data: CAPTCHA_FAILED_MESSAGE});
+      throw new BadRequest(CAPTCHA_FAILED_MESSAGE);
     }
 
     // Verify email is valid and not disposable/plus-addressed (if verification enabled)
@@ -96,76 +131,25 @@ export class Auth {
         !verification.domainExists ||
         !verification.hasMxRecords
       ) {
-        // Build list of reasons for notification
         const reasons: string[] = [];
         if (verification.isDisposable) reasons.push('disposable email');
         if (verification.isPlusAddressed) reasons.push('plus addressing');
         if (!verification.domainExists) reasons.push('domain does not exist');
         if (!verification.hasMxRecords) reasons.push('no MX records');
 
-        // Send notification about failed signup attempt
         await NtfyService.notifyFailedSignupAttempt(email, reasons);
 
-        return res.json({
-          success: false,
-          data: 'This email address cannot be used for signup',
-        });
+        throw new BadRequest('This email address cannot be used for signup');
       }
     }
 
-    const user = await UserService.email(email);
+    const user = await UserService.create({email, type: 'PASSWORD', password});
 
-    if (user) {
-      return res.json({
-        success: false,
-        data: 'That email is already associated with another user',
-      });
-    }
-
-    const created_user = await prisma.user.create({
-      data: {
-        email,
-        password: await AuthService.generateHash(password),
-        type: 'PASSWORD',
-        // Auto-verify email if platform emails are disabled
-        emailVerified: !PLUNK_ENABLED,
-        ...UserService.termsAcceptance(),
-      },
-    });
-
-    await redis.set(Keys.User.id(created_user.id), JSON.stringify(created_user), 'EX', REDIS_ONE_MINUTE * 60);
-
-    // Send notification about new user signup
-    await NtfyService.notifyUserSignup(created_user.email, created_user.id);
-
-    // Send email verification if platform emails are enabled
     if (PLUNK_ENABLED) {
-      const verificationToken = randomBytes(32).toString('hex');
-      await redis.setex(
-        Keys.User.emailVerificationToken(verificationToken),
-        TOKEN_EXPIRY_SECONDS,
-        JSON.stringify({userId: created_user.id, email: created_user.email, createdAt: Date.now()}),
-      );
-
-      const verificationUrl = `${DASHBOARD_URI}/auth/verify-email?token=${verificationToken}`;
-      await sendPlatformEmail(
-        created_user.email,
-        'Verify your email address',
-        React.createElement(EmailVerificationEmail, {
-          email: created_user.email,
-          verificationUrl,
-          landingUrl: LANDING_URI,
-        }),
-      );
+      await sendVerificationEmail(user);
     }
 
-    const token = jwt.sign(created_user.id);
-    const cookie = UserService.cookieOptions();
-
-    return res.cookie(UserService.COOKIE_NAME, token, cookie).json({
-      success: true,
-      data: {id: created_user.id, email: created_user.email},
-    });
+    return startSession(res, user);
   }
 
   @Post('logout')
@@ -174,15 +158,16 @@ export class Auth {
     // Logout reads no session, so it bypasses parseJwt; check the origin here so other sites cannot sign users out
     assertTrustedOrigin(req);
 
-    res.cookie(UserService.COOKIE_NAME, '', UserService.cookieOptions(new Date()));
-    return res.json(true);
+    return SessionService.end(res).json(true);
   }
 
   @Get('oauth-config')
+  @CatchAsync
   public oauthConfig(req: Request, res: Response) {
     return res.json({
       success: true,
       data: {
+        authentik: AUTHENTIK_OAUTH_ENABLED,
         github: GITHUB_OAUTH_ENABLED,
         google: GOOGLE_OAUTH_ENABLED,
       },
@@ -194,24 +179,14 @@ export class Auth {
   public async verifyEmail(req: Request, res: Response, _next: NextFunction) {
     const {token} = AuthenticationSchemas.verifyEmail.parse(req.body);
 
-    // Look up token in Redis
-    const data = await redis.get(Keys.User.emailVerificationToken(token));
+    const {userId} = await UserService.consumeToken('emailVerification', token);
 
-    if (!data) {
-      throw new BadRequest('Invalid or expired verification token');
-    }
-
-    const {userId} = JSON.parse(data);
-
-    // Update user
-    await prisma.user.update({
+    const user = await prisma.user.update({
       where: {id: userId},
       data: {emailVerified: true},
+      select: {id: true, email: true},
     });
-
-    // Delete token (single use) and invalidate cache
-    await redis.del(Keys.User.emailVerificationToken(token));
-    await redis.del(Keys.User.id(userId));
+    await UserService.invalidate(user);
 
     return res.json({success: true, data: {message: 'Email verified successfully'}});
   }
@@ -230,36 +205,17 @@ export class Auth {
       return res.json({success: true, data: {message: 'Email already verified'}});
     }
 
-    // Check rate limit
-    const rateLimitKey = Keys.User.emailVerificationRateLimit(userId);
-    const count = await redis.get(rateLimitKey);
-
-    if (count && parseInt(count) >= EMAIL_VERIFICATION_RATE_LIMIT) {
-      throw new RateLimitError('Too many verification emails sent. Please try again later.');
-    }
-
-    // Generate token
-    const token = randomBytes(32).toString('hex');
-    await redis.setex(
-      Keys.User.emailVerificationToken(token),
-      TOKEN_EXPIRY_SECONDS,
-      JSON.stringify({userId, email: user.email, createdAt: Date.now()}),
+    const attempt = await countAttempt(
+      Keys.User.emailVerificationRateLimit(userId),
+      EMAIL_VERIFICATION_RATE_LIMIT,
+      EMAIL_VERIFICATION_RATE_WINDOW,
     );
 
-    // Send email
-    const verificationUrl = `${DASHBOARD_URI}/auth/verify-email?token=${token}`;
-    await sendPlatformEmail(
-      user.email,
-      'Verify your email address',
-      React.createElement(EmailVerificationEmail, {email: user.email, verificationUrl, landingUrl: LANDING_URI}),
-    );
-
-    // Increment rate limit
-    if (count) {
-      await redis.incr(rateLimitKey);
-    } else {
-      await redis.setex(rateLimitKey, EMAIL_VERIFICATION_RATE_WINDOW, '1');
+    if (!attempt.allowed) {
+      throw new RateLimitError('Too many verification emails sent. Please try again later.', attempt.retryAfter);
     }
+
+    await sendVerificationEmail(user);
 
     return res.json({success: true, data: {message: 'Verification email sent'}});
   }
@@ -269,40 +225,27 @@ export class Auth {
   public async requestPasswordReset(req: Request, res: Response, _next: NextFunction) {
     const {email} = AuthenticationSchemas.requestPasswordReset.parse(req.body);
 
-    // Check rate limit
-    const rateLimitKey = Keys.User.passwordResetRateLimit(email);
-    const count = await redis.get(rateLimitKey);
+    // Counted for every address asked about, so the answer's timing does not say which exist
+    const attempt = await countAttempt(
+      Keys.User.passwordResetRateLimit(UserService.normalizeEmail(email)),
+      PASSWORD_RESET_RATE_LIMIT,
+      PASSWORD_RESET_RATE_WINDOW,
+    );
 
-    if (count && parseInt(count) >= PASSWORD_RESET_RATE_LIMIT) {
-      // Still return success to prevent enumeration
-      return res.json({success: true, data: {message: 'If that email exists, a reset link has been sent'}});
-    }
+    const user = attempt.allowed ? await UserService.email(email) : null;
 
-    // Look up user
-    const user = await UserService.email(email);
+    // Only password accounts get a link (also one that never set a password); the answer is the same either way
+    if (user?.type === 'PASSWORD') {
+      const token = await UserService.issueToken('passwordReset', user);
 
-    // Only send email if user exists and is PASSWORD type
-    if (user && user.type === 'PASSWORD') {
-      const token = randomBytes(32).toString('hex');
-      await redis.setex(
-        Keys.User.passwordResetToken(token),
-        TOKEN_EXPIRY_SECONDS,
-        JSON.stringify({userId: user.id, email: user.email, createdAt: Date.now()}),
-      );
-
-      const resetUrl = `${DASHBOARD_URI}/auth/reset-password?token=${token}`;
       await sendPlatformEmail(
         user.email,
         'Reset your password',
-        React.createElement(PasswordResetEmail, {email: user.email, resetUrl, landingUrl: LANDING_URI}),
+        React.createElement(PasswordResetEmail, {
+          resetUrl: `${DASHBOARD_URI}/auth/reset-password?token=${token}`,
+          landingUrl: LANDING_URI,
+        }),
       );
-
-      // Increment rate limit
-      if (count) {
-        await redis.incr(rateLimitKey);
-      } else {
-        await redis.setex(rateLimitKey, EMAIL_VERIFICATION_RATE_WINDOW, '1');
-      }
     }
 
     // Always return success (prevent enumeration)
@@ -314,32 +257,15 @@ export class Auth {
   public async resetPassword(req: Request, res: Response, _next: NextFunction) {
     const {token, newPassword} = AuthenticationSchemas.resetPassword.parse(req.body);
 
-    // Look up token
-    const data = await redis.get(Keys.User.passwordResetToken(token));
+    const {userId} = await UserService.consumeToken('passwordReset', token);
 
-    if (!data) {
-      throw new BadRequest('Invalid or expired reset token');
-    }
-
-    const {userId} = JSON.parse(data);
-
-    // Get user and verify type
-    const user = await prisma.user.findUnique({where: {id: userId}});
+    const user = await prisma.user.findUnique({where: {id: userId}, select: {id: true, email: true, type: true}});
 
     if (!user || user.type !== 'PASSWORD') {
       throw new BadRequest('Invalid reset token');
     }
 
-    // Hash new password and update
-    const hashedPassword = await AuthService.generateHash(newPassword);
-    await prisma.user.update({
-      where: {id: userId},
-      data: {password: hashedPassword},
-    });
-
-    // Delete token and invalidate cache
-    await redis.del(Keys.User.passwordResetToken(token));
-    await redis.del(Keys.User.id(userId));
+    await UserService.setPassword(user, newPassword);
 
     return res.json({success: true, data: {message: 'Password reset successfully'}});
   }

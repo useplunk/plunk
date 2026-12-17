@@ -9,9 +9,9 @@ const PHISHING_MESSAGE =
 
 describe('extractVisibleEmailText', () => {
   it('reads the message, not the stylesheet, of an email from the visual editor', () => {
-    // Regression: the editor's wrapper puts ~5 KB of CSS ahead of the message. The old
-    // regex stripper kept that CSS, so the first 2000 characters sent to the phishing
-    // check contained no message text at all.
+    // The editor's wrapper puts ~5 KB of CSS ahead of the message; if the CSS survived,
+    // the first 2000 characters sent to the phishing check would hold no message text.
+
     const html = EmailService.compile({
       content: `<p>Guten Tag,</p><p>${PHISHING_MESSAGE}</p>`,
       contact: {id: 'contact-id', data: {}} as unknown as Contact,

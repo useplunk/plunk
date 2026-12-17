@@ -1,6 +1,6 @@
 ---
-title: Environment Variables
-description: Configuration reference
+title: Environment variables
+description: Every variable a self-hosted Plunk reads, with its default
 ---
 
 ## Security & Database
@@ -17,15 +17,19 @@ description: Configuration reference
 
 ## URLs & Domains
 
-Set your subdomains here. The application automatically derives all internal and client-side URLs from these at container startup — you don't need to set `*_URI` or `NEXT_PUBLIC_*` variables manually.
+Set your subdomains here. The application automatically derives all internal and client-side URLs from these at container startup — you only need to set the `*_URI` variables when an address differs from its domain.
 
 | Variable           | Required | Description                                                                                                          | Example               |
 | ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------- | --------------------- |
 | `API_DOMAIN`       | Yes      | Subdomain for the API server.                                                                                        | `api.yourdomain.com`  |
 | `DASHBOARD_DOMAIN` | Yes      | Subdomain for the dashboard app.                                                                                     | `app.yourdomain.com`  |
 | `LANDING_DOMAIN`   | Yes      | Subdomain for the landing page.                                                                                      | `www.yourdomain.com`  |
-| `WIKI_DOMAIN`      | Yes      | Subdomain for the documentation site.                                                                                | `docs.yourdomain.com` |
+| `WIKI_DOMAIN`      | No       | Subdomain for the documentation site. Defaults to `docs.localhost`.                                                   | `docs.yourdomain.com` |
 | `USE_HTTPS`        | No       | Set to `true` when running behind a TLS-terminating reverse proxy. Used to construct URLs with the correct protocol. | `false` (default)     |
+| `API_URI`          | No       | Full address of the API. Defaults to `API_DOMAIN` with the protocol above.                                            | `https://api.yourdomain.com` |
+| `DASHBOARD_URI`    | No       | Full address of the dashboard. Defaults to `DASHBOARD_DOMAIN`.                                                        | `https://app.yourdomain.com` |
+| `LANDING_URI`      | No       | Full address of the landing page. Defaults to `LANDING_DOMAIN`.                                                       | `https://www.yourdomain.com` |
+| `WIKI_URI`         | No       | Full address of the documentation site. Defaults to `WIKI_DOMAIN`.                                                    | `https://docs.yourdomain.com` |
 
 ## AWS SES
 
@@ -35,7 +39,7 @@ Set your subdomains here. The application automatically derives all internal and
 | `AWS_SES_ACCESS_KEY_ID`             | Yes      | AWS access key ID with SES send permissions.                                                                                                     | `AKIA...`                                       |
 | `AWS_SES_SECRET_ACCESS_KEY`         | Yes      | AWS secret access key for SES.                                                                                                                   | `wJalr...`                                      |
 | `SES_CONFIGURATION_SET`             | No       | SES configuration set name used for open/click tracking.                                                                                         | `plunk-configuration-set` (default)             |
-| `SES_CONFIGURATION_SET_NO_TRACKING` | No       | A second SES configuration set without tracking. When set, projects can toggle email tracking on/off. If omitted, the tracking toggle is hidden. | `plunk-no-tracking-configuration-set` (default) |
+| `SES_CONFIGURATION_SET_NO_TRACKING` | No       | A second SES configuration set without tracking. When set, projects can toggle email tracking on/off. If omitted, the tracking toggle is hidden. | `plunk-no-tracking` |
 | `MAIL_FROM_SUBDOMAIN`               | No       | Subdomain prefix used when constructing the MAIL FROM hostname for a verified domain (e.g. with default `plunk` and domain `yourdomain.com`, the MAIL FROM is `plunk.yourdomain.com`). Override when the default subdomain is already in use (e.g. by an R2/CDN custom domain), since the MAIL FROM hostname needs MX + TXT records that can't coexist with a CNAME. | `plunk`                                         |
 
 ## Storage (Minio)
@@ -95,7 +99,7 @@ Contact writes share one budget because a sync integration drives create, update
 
 ## Idempotency
 
-Callers can pass an `Idempotency-Key` header to `POST /v1/track` and `POST /v1/send` to guarantee the request runs at most once. See [Idempotency](/guides/idempotency).
+Callers can pass an `Idempotency-Key` header to `POST /v1/track` and `POST /v1/send` to guarantee the request runs at most once. See [Idempotency](/idempotency).
 
 | Variable                   | Required | Description                                                                                                                                                    | Default |
 | -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -107,22 +111,29 @@ The optional SMTP relay lets you send emails through Plunk via the SMTP protocol
 
 | Variable          | Required | Description                                                                                                                        | Default     |
 | ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `SMTP_DOMAIN`     | No       | SMTP relay domain. Required when using Traefik's `acme.json` with multiple certificates so the correct cert can be selected.       | `localhost` |
+| `SMTP_DOMAIN`     | No       | SMTP relay domain. Required when using Traefik's `acme.json` with multiple certificates so the correct cert can be selected.       | `smtp.localhost` |
 | `SMTP_ENABLED`    | No       | Explicitly enable SMTP features in the UI. Automatically enabled when `SMTP_DOMAIN` is set to a non-localhost value in production. | `false`     |
-| `PORT_SECURE`     | No       | SMTPS port (implicit TLS).                                                                                                         | `465`       |
-| `PORT_SUBMISSION` | No       | SMTP submission port (STARTTLS).                                                                                                   | `587`       |
-| `MAX_RECIPIENTS`  | No       | Maximum number of recipients per email.                                                                                            | `5`         |
+| `PORT_SECURE`     | No       | Host port for SMTPS (implicit TLS), also shown in the dashboard. | `465`       |
+| `PORT_SUBMISSION` | No       | Host port for SMTP submission (STARTTLS), also shown in the dashboard. | `587`       |
+| `MAX_RECIPIENTS`  | No       | Maximum number of recipients per email sent over SMTP. | `5`         |
 
 ## OAuth
 
 Enables social login. Register an OAuth app with each provider and add the credentials here.
 
-| Variable              | Required | Description                     |
-| --------------------- | -------- | ------------------------------- |
-| `GITHUB_OAUTH_CLIENT` | No       | GitHub OAuth app client ID.     |
-| `GITHUB_OAUTH_SECRET` | No       | GitHub OAuth app client secret. |
-| `GOOGLE_OAUTH_CLIENT` | No       | Google OAuth app client ID.     |
-| `GOOGLE_OAUTH_SECRET` | No       | Google OAuth app client secret. |
+| Variable                 | Required | Description                                                 |
+| ------------------------ | -------- | ----------------------------------------------------------- |
+| `GITHUB_OAUTH_CLIENT`    | No       | GitHub OAuth app client ID.                                 |
+| `GITHUB_OAUTH_SECRET`    | No       | GitHub OAuth app client secret.                             |
+| `GOOGLE_OAUTH_CLIENT`    | No       | Google OAuth app client ID.                                 |
+| `GOOGLE_OAUTH_SECRET`    | No       | Google OAuth app client secret.                             |
+| `AUTHENTIK_OAUTH_URL`    | No       | Address of your Authentik, e.g. `https://auth.example.com`. |
+| `AUTHENTIK_OAUTH_CLIENT` | No       | Authentik OAuth2/OpenID provider client ID.                 |
+| `AUTHENTIK_OAUTH_SECRET` | No       | Authentik OAuth2/OpenID provider client secret.             |
+
+For [Authentik](https://goauthentik.io), create an OAuth2/OpenID provider with a confidential client and an application
+that uses it, and register `<API_URI>/oauth/authentik/callback` as the redirect URI. Users are matched by the email
+address on their Authentik account.
 
 ## Captcha
 
@@ -137,18 +148,35 @@ Adds a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) chec
   When Turnstile is enabled, the API rejects logins and signups it cannot verify, including when Cloudflare's verification endpoint is unreachable.
 </Callout>
 
+## Two-Factor Authentication
+
+Lets users who sign in with email and password protect their account with an authenticator app (TOTP) and single-use recovery codes. They turn it on from their account page; see [Two-factor authentication](/two-factor-authentication) for how it works for them. Google and GitHub logins are not affected: those accounts rely on the provider's own two-factor settings.
+
+| Variable                    | Required | Description                                                                                                                         | Default |
+| --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `TWO_FACTOR_ENABLED`        | No       | When `true`, users can set up two-factor authentication. The API refuses to start if it is `true` without a valid encryption key.   | `false` |
+| `TWO_FACTOR_ENCRYPTION_KEY` | No       | 32 random bytes, base64-encoded. Encrypts the stored authenticator secrets and recovery codes. Generate with `openssl rand -base64 32`. | —       |
+
+<Callout type="warn">
+  Never change `TWO_FACTOR_ENCRYPTION_KEY` once users have set up two-factor authentication: the stored secrets can no longer be read, and those users cannot log in. Turning `TWO_FACTOR_ENABLED` off does not remove anyone's second factor either; users who set one up are still asked for it at login.
+</Callout>
+
+<Callout type="info">
+  A user who loses both their authenticator and their recovery codes cannot sign in. To let them back in, delete their rows from the `mfa_factors` and `mfa_recovery_codes` tables; they can then log in with their password and set up two-factor authentication again.
+</Callout>
+
 ## Stripe
 
 Required if you want to enable billing features. All Stripe variables must be set together for billing to activate.
 
-| Variable                   | Required | Description                                         |
+| Variable                   | Required | Description                                         | Default |
 | -------------------------- | -------- | --------------------------------------------------- | ------------------ |
-| `STRIPE_SK`                | No       | Stripe secret key.                                  |
-| `STRIPE_WEBHOOK_SECRET`    | No       | Stripe webhook signing secret for verifying events. |
-| `STRIPE_PRICE_EMAIL_USAGE` | No       | Stripe price ID for metered pay-per-email usage.    |
+| `STRIPE_SK`                | No       | Stripe secret key.                                  | — |
+| `STRIPE_WEBHOOK_SECRET`    | No       | Stripe webhook signing secret for verifying events. | — |
+| `STRIPE_PRICE_EMAIL_USAGE` | No       | Stripe price ID for metered pay-per-email usage.    | — |
 | `STRIPE_METER_EVENT_NAME`  | No       | Stripe meter event name.                            | `emails` (default) |
 
-Checkout collects nothing upfront. Right after it completes, Plunk places a single charge of 2.00 (in the customer's billing currency) to confirm the card accepts off-session, merchant-initiated payments. This charge is created directly rather than from a price ID, so there's no variable for it. It's credited back to the customer's Stripe balance once verification succeeds. The same check runs whenever the customer changes their default card, which requires the `customer.updated` and `customer.subscription.updated` events on your Stripe webhook endpoint. See [Billing](/concepts/billing) for the customer-facing description.
+Checkout collects nothing upfront. Right after it completes, Plunk places a single charge of 2.00 (in the customer's billing currency) to confirm the card accepts off-session, merchant-initiated payments. This charge is created directly rather than from a price ID, so there's no variable for it. It's credited back to the customer's Stripe balance once verification succeeds. The same check runs whenever the customer changes their default card, which requires the `customer.updated` and `customer.subscription.updated` events on your Stripe webhook endpoint. See [Billing](/billing) for the customer-facing description.
 
 <Callout type="info">
   `STRIPE_PRICE_ONBOARDING` has been removed. The separate one-time onboarding fee no longer exists, so you can delete the variable from your environment; it's ignored if still set.
@@ -195,7 +223,7 @@ Plunk bundles a self-hosted [ntfy](https://ntfy.sh) server for internal system n
 
 | Variable                      | Required | Description                                                                                                                                                | Default |
 | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `AUTO_PROJECT_DISABLE`        | No       | When `true`, projects are automatically suspended when bounce or complaint rate thresholds are exceeded. Set to `false` to manage project status manually. | `true`  |
+| `AUTO_PROJECT_DISABLE`        | No       | When `true`, projects are automatically suspended when bounce or complaint rate thresholds are exceeded. Docker Compose turns this off, so you manage project status manually; set it to `true` to opt in. | `false` |
 | `EMAIL_RATE_LIMIT_PER_SECOND` | No       | Override the email sending rate limit. If not set, Plunk automatically fetches the quota from your AWS SES account.                                        | —       |
 | `EMAIL_WORKER_CONCURRENCY`    | No       | Number of emails the worker processes in parallel. When unset, derived from the effective rate limit so a higher SES quota scales throughput automatically. | —       |
 | `EMAIL_WORKER_MAX_CONCURRENCY`| No       | Upper bound applied to the auto-derived worker concurrency. Raise this only after sizing the Prisma connection pool accordingly.                            | `50`    |
@@ -206,25 +234,31 @@ Variables for unusual deployments. The defaults work for the standard Docker Com
 
 | Variable     | Required | Description                                                                                                              | Default |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `NGINX_PORT` | No       | Host port the bundled Nginx reverse proxy binds to. Override when port 80/443 is already in use on the host (e.g. running behind another reverse proxy that forwards to a different port). | `80`    |
+| `NGINX_PORT` | No       | Port the bundled Nginx listens on inside the container. Point your reverse proxy at it. | `80`    |
+| `REQUEST_LOGGING` | No | Set to `false` to stop writing every API request to the database request log. | `true` |
 
 ## Phishing Detection
 
-Plunk can use AI to detect and block phishing emails before they're sent. Requires an [OpenRouter](https://openrouter.ai) API key.
+Plunk can use AI to detect and block phishing and cold outreach before it's sent. Requires an [OpenRouter](https://openrouter.ai) API key.
 
 | Variable                         | Required | Description                                                                                       | Default                    |
 | -------------------------------- | -------- | ------------------------------------------------------------------------------------------------- | -------------------------- |
 | `OPENROUTER_API_KEY`             | No       | OpenRouter API key. When set, enables AI-powered phishing detection.                              | —                          |
 | `OPENROUTER_MODEL`               | No       | LLM model to use for content analysis. See [OpenRouter models](https://openrouter.ai/models).     | `anthropic/claude-3-haiku` |
-| `PHISHING_DETECTION_SAMPLE_RATE` | No       | Percentage of emails to check (0.0-1.0). For example, `0.1` means 10% of emails are analyzed.     | `0.1` (10%)                |
+| `OPENROUTER_REASONING_EFFORT`    | No       | How much the model reasons before answering: `none`, `minimal`, `low`, `medium` or `high`. Models that cannot reason ignore it; models that must reason (such as Gemini 3.x) reject `none`. | `low`                      |
+| `PHISHING_DETECTION_SAMPLE_RATE` | No       | Share of emails from projects older than 30 days to check (0.0-1.0). For example, `0.1` means 10% of their emails are analyzed. | `0.1` (10%)                |
+| `PHISHING_NEW_PROJECT_SAMPLE_RATE` | No     | Share of emails from projects under 30 days old to check (0.0-1.0), on top of the first email of each new kind of content, which is always checked. | `0.05` (5%)                |
 | `PHISHING_CONFIDENCE_THRESHOLD`  | No       | Minimum confidence percentage (0-100) required to auto-disable a project from a single detection. | `95`                       |
 | `PHISHING_CUMULATIVE_THRESHOLD`  | No       | Number of phishing detections within the time window required to auto-disable a project.          | `3`                        |
 | `PHISHING_CUMULATIVE_WINDOW_MS`  | No       | Time window in milliseconds for cumulative phishing tracking.                                     | `3600000` (1 hour)         |
 
 **How it works:**
 
-- A random sample of emails (controlled by `PHISHING_DETECTION_SAMPLE_RATE`) are analyzed by the LLM for phishing content.
+- The LLM sorts each checked email into phishing (including scams and fraud), cold outreach, or legitimate. Both phishing and cold outreach count as detections.
+- Projects under 30 days old, where nearly all abuse comes from, have the first email of every new kind of content checked before it is sent. A kind of email is its subject with numbers masked plus the domains it links to, so a project that sends test emails and then switches to a spam run is checked at the switch. At most 30 such checks run per project per hour; `PHISHING_NEW_PROJECT_SAMPLE_RATE` of their other emails is checked as well.
+- Projects older than 30 days have `PHISHING_DETECTION_SAMPLE_RATE` of their emails checked.
 - Projects are automatically disabled if **either**:
   1. A single email is detected with confidence ≥ `PHISHING_CONFIDENCE_THRESHOLD`, **or**
-  2. `PHISHING_CUMULATIVE_THRESHOLD` or more emails are flagged within the `PHISHING_CUMULATIVE_WINDOW_MS` time window.
+  2. `PHISHING_CUMULATIVE_THRESHOLD` or more different kinds of email are flagged within the `PHISHING_CUMULATIVE_WINDOW_MS` time window. The same kind flagged again (a campaign, a recurring alert) counts once.
+- Projects older than 30 days are never disabled by the content check alone. They are flagged for review instead, with an ntfy notification (set `NTFY_URL`) that includes the model's reasoning.
 - Detection history is stored in Redis and shared across all worker instances.

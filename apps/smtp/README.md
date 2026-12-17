@@ -31,7 +31,7 @@ The SMTP server acts as a relay:
 
 | Variable          | Default                 | Description                                                                    |
 |-------------------|-------------------------|--------------------------------------------------------------------------------|
-| `API_URI`         | `http://localhost:3000` | Plunk API base URL                                                             |
+| `API_URI`         | `http://localhost:8080` | Plunk API base URL                                                             |
 | `SMTP_DOMAIN`     | *(empty)*               | SMTP domain - required when using Traefik acme.json with multiple certificates |
 | `PORT_SECURE`     | `465`                   | SMTPS port (implicit TLS)                                                      |
 | `PORT_SUBMISSION` | `587`                   | SMTP submission port (STARTTLS)                                                |
@@ -45,18 +45,18 @@ See `.env.self-host.example` in the repository root for full configuration optio
 
 ### Prerequisites
 
-- Node.js 20+
-- PostgreSQL database (running via `yarn services:up`)
-- Redis (running via `yarn services:up`)
+- Node.js 24+
+- PostgreSQL database (running via `pnpm services:up`)
+- Redis (running via `pnpm services:up`)
 
 ### Running Locally
 
 ```bash
 # Install dependencies
-yarn install
+pnpm install
 
 # Start development server (with hot reload)
-yarn workspace smtp dev
+pnpm --filter smtp dev
 ```
 
 The SMTP server will start on ports 465 and 587. For local testing without TLS certificates, it will run in plaintext
@@ -195,7 +195,7 @@ example.com.  MX 10  smtp.example.com.
 ### Rate Limiting
 
 - Maximum 5 recipients per email by default (configurable)
-- 10MB maximum message size
+- Attachments up to `MAX_ATTACHMENT_SIZE_MB` in total, the same limit as the API
 - Proper error handling for oversized messages
 
 ## Monitoring
@@ -288,7 +288,8 @@ Authorization: Bearer {project_secret}
 The API response is translated to SMTP status codes:
 
 - `200 OK` → `250 Message accepted`
-- `4xx/5xx` → `554 Transaction failed`
+- `429`, `5xx` → `451`, so the client tries again later
+- other `4xx` → `554` with the API's message; the client should not retry
 
 ## Contributing
 

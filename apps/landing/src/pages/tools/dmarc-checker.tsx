@@ -18,6 +18,7 @@ import {motion} from 'framer-motion';
 import React, {useState} from 'react';
 import {NextSeo} from 'next-seo';
 import {Button, Input} from '@plunk/ui';
+import {cleanDomain, parseTags, queryDns} from '../../lib/dns';
 
 interface DmarcIssue {
   type: 'error' | 'warning' | 'pass';
@@ -47,7 +48,6 @@ function analyzeDmarc(tags: Record<string, string>): DmarcAnalysis {
   const aspf = tags['aspf'] ?? 'r';
   const issues: DmarcIssue[] = [];
 
-  // Policy
   if (!policy) {
     issues.push({type: 'error', label: 'Missing policy (p=)', detail: 'The p= tag is required. Set p=none to monitor, p=quarantine to send to spam, or p=reject to block.'});
   } else if (policy === 'none') {
@@ -58,21 +58,18 @@ function analyzeDmarc(tags: Record<string, string>): DmarcAnalysis {
     issues.push({type: 'pass', label: 'Policy is p=reject, the strongest protection', detail: 'Failing messages are rejected outright. This is the strongest DMARC policy.'});
   }
 
-  // Percentage
   if (pct < 100) {
     issues.push({type: 'warning', label: `Policy applies to only ${pct}% of messages`, detail: `pct=${pct} means DMARC enforcement only applies to ${pct}% of failing mail. Set pct=100 for full enforcement.`});
   } else if (policy && policy !== 'none') {
     issues.push({type: 'pass', label: 'Policy applies to 100% of messages', detail: 'DMARC enforcement is fully deployed.'});
   }
 
-  // Aggregate reports
   if (!hasRua) {
     issues.push({type: 'warning', label: 'No aggregate reporting (rua= missing)', detail: 'Without rua=, you receive no DMARC aggregate reports. Add rua=mailto:dmarc@yourdomain.com or use a DMARC reporting service to monitor your authentication results.'});
   } else {
     issues.push({type: 'pass', label: 'Aggregate reports configured (rua=)', detail: 'You will receive DMARC aggregate reports to monitor SPF and DKIM alignment.'});
   }
 
-  // Alignment
   if (adkim === 's') {
     issues.push({type: 'pass', label: 'DKIM alignment: strict', detail: 'Strict DKIM alignment requires the d= domain in the DKIM signature to exactly match the From domain.'});
   }
@@ -159,10 +156,6 @@ const faqs: FAQ[] = [
   },
 ];
 
-interface DnsAnswer {
-  data: string;
-}
-
 interface DmarcLookupResult {
   domain: string;
   found: boolean;
@@ -171,33 +164,14 @@ interface DmarcLookupResult {
   error?: string;
 }
 
-function cleanTxt(raw: string): string {
-  return raw.replace(/^"|"$/g, '').replace(/"\s*"/g, '');
-}
-
-async function lookupDmarc(domain: string): Promise<DmarcLookupResult> {
-  const clean = domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+async function lookupDmarc(input: string): Promise<DmarcLookupResult> {
+  const domain = cleanDomain(input);
   try {
-    const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(`_dmarc.${clean}`)}&type=TXT`, {
-      headers: {Accept: 'application/dns-json'},
-    });
-    if (!res.ok) return {domain: clean, found: false, record: null, tags: {}, error: 'DNS lookup failed'};
-    const data = await res.json() as {Answer?: DnsAnswer[]};
-    const records = (data.Answer ?? []).map((a: DnsAnswer) => cleanTxt(a.data)).filter(r => r.startsWith('v=DMARC1'));
-    if (records.length === 0) return {domain: clean, found: false, record: null, tags: {}};
-    const record: string = records[0]!;
-    const tags: Record<string, string> = {};
-    record.split(';').forEach(part => {
-      const eqIdx = part.indexOf('=');
-      if (eqIdx > -1) {
-        const key = part.slice(0, eqIdx).trim();
-        const value = part.slice(eqIdx + 1).trim();
-        if (key) tags[key] = value;
-      }
-    });
-    return {domain: clean, found: true, record, tags};
+    const record = (await queryDns(`_dmarc.${domain}`, 'TXT')).find(r => r.startsWith('v=DMARC1'));
+    if (!record) return {domain, found: false, record: null, tags: {}};
+    return {domain, found: true, record, tags: parseTags(record)};
   } catch {
-    return {domain: clean, found: false, record: null, tags: {}, error: 'DNS lookup failed'};
+    return {domain, found: false, record: null, tags: {}, error: 'DNS lookup failed'};
   }
 }
 

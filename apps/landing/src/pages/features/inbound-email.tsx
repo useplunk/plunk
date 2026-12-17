@@ -159,7 +159,7 @@ export default function InboundEmailFeature() {
             </>
           }
           subtitle={'Receive at your own domain, save the sender as a contact, and trigger a workflow from the reply.'}
-          docsHref={`${WIKI_URI}/guides/receiving-emails`}
+          docsHref={`${WIKI_URI}/receiving-emails`}
           docsLabel={'Inbound docs'}
           artifact={<InboundSnippets />}
         />

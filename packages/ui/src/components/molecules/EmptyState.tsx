@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 
 import {cn} from '../../lib';
 
-export interface EmptyStateProps {
+interface EmptyStateProps {
   icon: LucideIcon;
   title: string;
   description?: string;

@@ -1,7 +1,7 @@
-import {PrismaClient} from '@prisma/client';
+import {PrismaClient} from '@plunk/db';
 import signale from 'signale';
 
-import {DIRECT_DATABASE_URL} from '../app/constants.js';
+import {DIRECT_DATABASE_URL, NODE_ENV} from '../app/constants.js';
 
 /**
  * Background Index Builder
@@ -43,6 +43,12 @@ interface StatisticsTarget {
 
 // Ordered cheapest first, so the quick wins land before the long emails build
 const INDEXES: BackgroundIndex[] = [
+  {
+    // Requests made by one API key, most recent first. api_requests keeps 30 days, so this
+    // is small next to the emails builds, but it is written on every API call.
+    name: 'api_requests_apiKeyId_createdAt_idx',
+    sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "api_requests_apiKeyId_createdAt_idx" ON "api_requests"("apiKeyId", "createdAt" DESC) WHERE "apiKeyId" IS NOT NULL`,
+  },
   {
     // Contact list: ORDER BY createdAt DESC, id DESC LIMIT n as an ordered walk instead of
     // sorting every contact in the project. Only the default descending sort is covered,
@@ -126,6 +132,13 @@ const INDEXES: BackgroundIndex[] = [
     name: 'emails_projectId_createdAt_stats_idx',
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "emails_projectId_createdAt_stats_idx" ON "emails"("projectId", "createdAt") INCLUDE ("sourceType", "simulated", "sentAt", "deliveredAt", "openedAt", "clickedAt", "bouncedAt", "complainedAt")`,
     replaces: 'emails_projectId_createdAt_idx',
+  },
+  {
+    // One email per contact per campaign: CampaignService.processBatch skips contacts that
+    // already have one, and this stops two runs of the same batch both getting past that
+    // check. If old duplicates exist the build fails and is logged; the skip still holds.
+    name: 'emails_campaignId_contactId_key',
+    sql: `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "emails_campaignId_contactId_key" ON "emails"("campaignId", "contactId") WHERE "campaignId" IS NOT NULL`,
   },
 ];
 
@@ -232,7 +245,7 @@ async function ensureStatisticsTarget(client: PrismaClient, stats: StatisticsTar
 }
 
 export async function buildBackgroundIndexes(): Promise<void> {
-  if (process.env.NODE_ENV !== 'production') {
+  if (NODE_ENV !== 'production') {
     return;
   }
 

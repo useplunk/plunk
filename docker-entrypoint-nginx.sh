@@ -9,14 +9,13 @@ echo "📦 Service: ${SERVICE:-all}"
 
 # Only run with SERVICE=all for nginx setup
 if [ "$SERVICE" != "all" ]; then
-    echo "⚠️  This nginx-enabled image only supports SERVICE=all"
-    echo "   For individual services, use the standard Plunk image"
+    echo "⚠️  This image runs every service together and only supports SERVICE=all"
     exit 1
 fi
 
 # Run database migrations
 echo "🗄️  Running database migrations..."
-# Call Prisma binary directly for fastest startup (avoids Yarn workspace resolution and npx overhead)
+# Call Prisma binary directly for fastest startup (avoids pnpm workspace resolution and npx overhead)
 # The Prisma client and schema are already available from the build
 if ! /app/node_modules/.bin/prisma migrate deploy --schema=/app/packages/db/prisma/schema.prisma; then
   echo ""

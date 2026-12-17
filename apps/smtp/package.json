@@ -8,20 +8,25 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "lint": "eslint .",
-    "clean": "rimraf node_modules dist .turbo"
+    "clean": "rimraf node_modules dist .turbo",
+    "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@plunk/db": "*",
+    "@plunk/db": "workspace:*",
+    "@plunk/shared": "workspace:*",
     "dotenv": "^17.2.3",
     "mailparser": "^3.9.3",
     "signale": "^1.4.0",
     "smtp-server": "^3.18.3"
   },
   "devDependencies": {
+    "@plunk/eslint-config": "workspace:*",
+    "@plunk/typescript-config": "workspace:*",
     "@types/mailparser": "^3.4.4",
     "@types/node": "^24.10.0",
     "@types/signale": "^1.4.7",
     "@types/smtp-server": "^3.5.10",
-    "tsx": "^4.20.6"
+    "tsx": "^4.20.6",
+    "typescript": "^5.7.2"
   }
 }

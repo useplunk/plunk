@@ -7,8 +7,7 @@ import {SnippetMosaic, SnippetTile} from './SnippetTile';
 /**
  * The inbound sentence, one clause per tile, in reading order: every address
  * at your domain receives, a reply comes in, it becomes a contact, and it
- * starts a workflow. The old graphic carried contact IDs, mono chips and a
- * webhook path in its footer.
+ * starts a workflow.
  */
 export function InboundSnippets() {
   return (

@@ -8,15 +8,14 @@
     "build": "tsc"
   },
   "devDependencies": {
-    "@plunk/db": "*",
-    "@plunk/typescript-config": "*",
+    "@plunk/typescript-config": "workspace:*",
     "@types/node": "^24.10.0",
-    "@types/react": "^19.2.7",
     "typescript": "^5.7.2"
   },
+  "dependencies": {
+    "@plunk/db": "workspace:*"
+  },
   "exports": {
-    "./integrations/*": "./dist/integrations/*.js",
-    "./swyp/*": "./dist/swyp/*.js",
     ".": "./dist/index.js"
   }
 }

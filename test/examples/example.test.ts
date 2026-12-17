@@ -62,7 +62,6 @@ describe('Example Tests - Common Patterns', () => {
         name: 'Original Name',
       });
 
-      // Update
       const updated = await prisma.campaign.update({
         where: {id: campaign.id},
         data: {name: 'Updated Name'},
@@ -74,7 +73,6 @@ describe('Example Tests - Common Patterns', () => {
     it('should delete an entity', async () => {
       const campaign = await factories.createCampaign({projectId});
 
-      // Delete
       await prisma.campaign.delete({
         where: {id: campaign.id},
       });
@@ -345,7 +343,7 @@ describe('Example Tests - Common Patterns', () => {
       // Create workflow with multiple steps
       const {workflow, steps} = await factories.createWorkflowWithSteps(projectId, [
         {type: WorkflowStepType.SEND_EMAIL, templateId: template.id},
-        {type: WorkflowStepType.DELAY, delay: 3600}, // 1 hour delay
+        {type: WorkflowStepType.DELAY, delay: 3600},
         {type: WorkflowStepType.SEND_EMAIL, templateId: template.id},
       ]);
 

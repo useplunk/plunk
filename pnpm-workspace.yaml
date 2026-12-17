@@ -1,0 +1,33 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Flat node_modules, as Yarn produced. The Dockerfile copies node_modules between
+# stages by path, and some packages still import dependencies they do not declare.
+nodeLinker: hoisted
+
+overrides:
+  fumadocs-core: 16.19.9
+  # The email preview tool pins its own React. With a flat node_modules that second copy can end up
+  # under the Radix packages the apps use, and every page then fails with "Invalid hook call".
+  '@react-email/preview-server>react': ^19.2.3
+  '@react-email/preview-server>react-dom': ^19.2.3
+  '@react-email/preview-server>@types/react': ^19.2.7
+  '@react-email/preview-server>@types/react-dom': ^19.2.3
+
+# Download pre-built binaries for every platform we build on or for
+supportedArchitectures:
+  os: [linux, darwin, win32]
+  cpu: [x64, arm64]
+  libc: [glibc]
+
+# pnpm skips dependency install scripts unless they are listed here
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - bcrypt
+  - esbuild
+  - msgpackr-extract
+  - prisma
+  - sharp
+  - unrs-resolver

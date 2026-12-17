@@ -45,7 +45,7 @@ export default function SendEmailIndex() {
           subtitle={
             'Plunk is one HTTPS endpoint and a standard SMTP server, so there is no SDK to install. Pick your framework for a copy-paste example.'
           }
-          docsHref={`${WIKI_URI}/concepts/transactional-emails`}
+          docsHref={`${WIKI_URI}/transactional-emails`}
           docsLabel={'API docs'}
         />
 

@@ -1,6 +1,6 @@
 {
   "name": "@plunk/mcp",
-  "version": "0.18.0",
+  "version": "0.20.0",
   "description": "Official Model Context Protocol server for Plunk — send email, manage contacts, campaigns and segments from an AI agent",
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -37,16 +37,18 @@
     "build": "tsc",
     "inspect": "npx @modelcontextprotocol/inspector node dist/index.js",
     "lint": "eslint .",
-    "clean": "rimraf node_modules dist .turbo"
+    "clean": "rimraf node_modules dist .turbo",
+    "check-types": "tsc --noEmit"
   },
-  "//scripts": "No `dev` or `start` script on purpose: turbo runs those across every workspace, and an stdio MCP server is spawned by the MCP client rather than run as a long-lived dev service. Adding them would make `yarn dev` try to start this and fail without an API key. Use `yarn workspace @plunk/mcp inspect` to drive it locally.",
+  "//scripts": "No `dev` or `start` script on purpose: turbo runs those across every workspace, and an stdio MCP server is spawned by the MCP client rather than run as a long-lived dev service. Adding them would make `pnpm dev` try to start this and fail without an API key. Use `pnpm --filter @plunk/mcp inspect` to drive it locally.",
   "dependencies": {
     "@modelcontextprotocol/server": "^2.3.0",
     "zod": "^4.2.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.3.0",
-    "@plunk/typescript-config": "*",
+    "@plunk/eslint-config": "workspace:*",
+    "@plunk/typescript-config": "workspace:*",
     "@types/node": "^24.10.0",
     "tsx": "^4.20.6",
     "typescript": "^5.7.2"

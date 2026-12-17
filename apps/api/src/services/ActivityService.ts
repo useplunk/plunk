@@ -2,6 +2,7 @@ import {EmailSourceType, EmailStatus, Prisma} from '@plunk/db';
 import type {Activity, ActivityStats, CursorPaginatedResponse} from '@plunk/types';
 import {ActivityType} from '@plunk/types';
 import signale from 'signale';
+import {EMAIL_EVENTS} from '@plunk/types';
 
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
@@ -27,8 +28,6 @@ function timeRange(column: Prisma.Sql, filter: Prisma.DateTimeFilter): Prisma.Sq
 }
 
 /**
- * Activity Service
- *
  * PERFORMANCE CONSIDERATIONS:
  * - Uses cursor-based pagination for efficient large dataset handling
  * - Limits date range to prevent expensive queries (default 30 days)
@@ -133,28 +132,22 @@ export class ActivityService {
       cursorId = id;
     }
 
-    // Fetch activities from different sources in parallel
-    // Each source fetches up to fetchLimit items
     const [events, emails, workflows] = await Promise.all([
       this.fetchEvents(projectId, fetchLimit, dateFilter, cursorTimestamp, cursorId, contactId, types),
       this.fetchEmailActivities(projectId, fetchLimit, dateFilter, cursorTimestamp, cursorId, contactId, types),
       this.fetchWorkflowActivities(projectId, fetchLimit, dateFilter, cursorTimestamp, cursorId, contactId, types),
     ]);
 
-    // Merge all activities
     const allActivities = [...events, ...emails, ...workflows];
 
-    // Sort by timestamp descending (most recent first)
     allActivities.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
 
     // Take only the requested limit + 1 (to check if there are more)
     const paginatedActivities = allActivities.slice(0, effectiveLimit + 1);
 
-    // Check if there are more results
     const hasMore = paginatedActivities.length > effectiveLimit;
     const results = hasMore ? paginatedActivities.slice(0, effectiveLimit) : paginatedActivities;
 
-    // Generate cursor from the last item
     const lastActivity = results[results.length - 1];
     const nextCursor = hasMore && lastActivity ? `${lastActivity.timestamp.getTime()}_${lastActivity.id}` : undefined;
 
@@ -191,7 +184,6 @@ export class ActivityService {
    * Falls back to database aggregation if cache miss
    */
   public static async getStats(projectId: string, startDate?: Date, endDate?: Date): Promise<ActivityStats> {
-    // Try to get from cache
     const cacheKey = Keys.Activity.stats(projectId, startDate?.getTime() || 'all', endDate?.getTime() || 'now');
 
     try {
@@ -211,9 +203,7 @@ export class ActivityService {
       ...(endDate ? {lte: endDate} : {}),
     };
 
-    // Compute stats from database (in parallel for performance)
     const [totalEvents, emailStats] = await Promise.all([
-      // Count total events
       prisma.event.count({
         where: {
           projectId,
@@ -221,11 +211,12 @@ export class ActivityService {
         },
       }),
 
-      // Aggregate email stats
       prisma.email.aggregate({
         where: {
           projectId,
           createdAt: dateFilter,
+          // Received (INBOUND) emails are not sent by the project and can never be opened or clicked
+          sourceType: {not: EmailSourceType.INBOUND},
         },
         // _all rather than id: COUNT(*) can be served from emails_projectId_createdAt_stats_idx
         // alone, COUNT("id") would need every row fetched since id is not in that index
@@ -237,7 +228,6 @@ export class ActivityService {
       }),
     ]);
 
-    // Count workflow executions
     const totalWorkflowsStarted = await prisma.workflowExecution.count({
       where: {
         workflow: {
@@ -277,7 +267,6 @@ export class ActivityService {
    */
   public static async invalidateStatsCache(projectId: string): Promise<void> {
     try {
-      // Delete all cache keys for this project
       const pattern = `activity:stats:${projectId}:*`;
       const keys = await redis.keys(pattern);
 
@@ -352,7 +341,6 @@ export class ActivityService {
    * Fetches scheduled campaigns, workflow step executions and transactional
    * emails (`delivery.at`) that are scheduled to send in the future.
    *
-   * @param projectId - Project ID
    * @param limit - Max number of items to return (default 50)
    * @param daysAhead - How many days into the future to look (default 30)
    */
@@ -370,26 +358,20 @@ export class ActivityService {
       lte: futureDate,
     };
 
-    // Fetch scheduled items in parallel
     const [scheduledCampaigns, scheduledWorkflowSteps, scheduledEmails] = await Promise.all([
       this.fetchScheduledCampaigns(projectId, effectiveLimit, dateFilter),
       this.fetchScheduledWorkflowSteps(projectId, effectiveLimit, dateFilter),
       this.fetchScheduledTransactionalEmails(projectId, effectiveLimit, dateFilter),
     ]);
 
-    // Merge all scheduled activities
     const allActivities = [...scheduledCampaigns, ...scheduledWorkflowSteps, ...scheduledEmails];
 
     // Sort by timestamp ascending (earliest first for upcoming items)
     allActivities.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
 
-    // Return up to the limit
     return allActivities.slice(0, effectiveLimit);
   }
 
-  /**
-   * Fetch event activities
-   */
   private static async fetchEvents(
     projectId: string,
     limit: number,
@@ -573,7 +555,6 @@ export class ActivityService {
   ): Promise<Activity[]> {
     const activities: Activity[] = [];
 
-    // Determine which email statuses to fetch based on types filter
     const emailTypes = types
       ? types.filter(t => t.startsWith('email.'))
       : Object.values(ActivityType).filter(t => t.startsWith('email.'));
@@ -585,8 +566,6 @@ export class ActivityService {
     const where: Prisma.EmailWhereInput = {
       projectId,
       ...(contactId ? {contactId} : {}),
-      // Apply cursor-based pagination filter on createdAt
-      // This is critical for pagination to work correctly
       createdAt: cursorTimestamp
         ? {
             ...dateFilter,
@@ -680,11 +659,9 @@ export class ActivityService {
 
     const outcomes = await this.fetchEmailOutcomes(emails, types);
 
-    // Helper function to check if timestamp is within date range
     const isInDateRange = (timestamp: Date | null) => {
       if (!timestamp) return false;
 
-      // Check against date filter
       const time = timestamp.getTime();
       if (dateFilter.gte) {
         const gteTime = dateFilter.gte instanceof Date ? dateFilter.gte.getTime() : new Date(dateFilter.gte).getTime();
@@ -777,7 +754,6 @@ export class ActivityService {
         });
       }
 
-      // Email clicked
       if (email.clickedAt && (!types || types.includes(ActivityType.EMAIL_CLICKED)) && isInDateRange(email.clickedAt)) {
         activities.push({
           id: `${email.id}_clicked`,
@@ -793,7 +769,6 @@ export class ActivityService {
         });
       }
 
-      // Email bounced
       if (email.bouncedAt && (!types || types.includes(ActivityType.EMAIL_BOUNCED)) && isInDateRange(email.bouncedAt)) {
         activities.push({
           id: `${email.id}_bounced`,
@@ -809,7 +784,6 @@ export class ActivityService {
         });
       }
 
-      // Email complaint
       if (
         email.complainedAt &&
         (!types || types.includes(ActivityType.EMAIL_COMPLAINT)) &&
@@ -855,7 +829,7 @@ export class ActivityService {
     }
 
     const events = await prisma.event.findMany({
-      where: {emailId: {in: ids}, name: {in: ['email.click', 'email.bounce']}},
+      where: {emailId: {in: ids}, name: {in: [EMAIL_EVENTS.click, EMAIL_EVENTS.bounce]}},
       select: {emailId: true, name: true, data: true},
       // Oldest first, so the first click and the bounce that suppressed the contact win
       orderBy: {createdAt: 'asc'},
@@ -866,12 +840,12 @@ export class ActivityService {
       const data = event.data && typeof event.data === 'object' && !Array.isArray(event.data) ? event.data : {};
       const outcome = outcomes.get(event.emailId) ?? {};
 
-      if (event.name === 'email.click' && !outcome.link && typeof data.link === 'string') {
+      if (event.name === EMAIL_EVENTS.click && !outcome.link && typeof data.link === 'string') {
         outcome.link = data.link;
       }
       // Transient bounces never set bouncedAt, so they are not the bounce this row shows
       if (
-        event.name === 'email.bounce' &&
+        event.name === EMAIL_EVENTS.bounce &&
         !outcome.bounceType &&
         typeof data.bounceType === 'string' &&
         data.bounceType !== 'Transient'
@@ -885,9 +859,6 @@ export class ActivityService {
     return outcomes;
   }
 
-  /**
-   * Fetch workflow activities
-   */
   private static async fetchWorkflowActivities(
     projectId: string,
     limit: number,
@@ -897,7 +868,6 @@ export class ActivityService {
     contactId?: string,
     types?: ActivityType[],
   ): Promise<Activity[]> {
-    // Skip if filtering by types and workflow types are not included
     if (types && !types.some(t => t.startsWith('workflow.'))) {
       return [];
     }
@@ -935,7 +905,6 @@ export class ActivityService {
     });
 
     for (const execution of executions) {
-      // Workflow started
       if (!types || types.includes(ActivityType.WORKFLOW_STARTED)) {
         activities.push({
           id: `${execution.id}_started`,
@@ -951,7 +920,6 @@ export class ActivityService {
         });
       }
 
-      // Workflow completed
       if (execution.completedAt && (!types || types.includes(ActivityType.WORKFLOW_COMPLETED))) {
         activities.push({
           id: `${execution.id}_completed`,
@@ -1005,9 +973,6 @@ export class ActivityService {
     return rows.map(row => row.id);
   }
 
-  /**
-   * Fetch scheduled campaigns
-   */
   private static async fetchScheduledCampaigns(
     projectId: string,
     limit: number,

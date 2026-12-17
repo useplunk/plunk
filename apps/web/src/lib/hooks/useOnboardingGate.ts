@@ -3,26 +3,23 @@ import {useEffect} from 'react';
 
 import {useActiveProject} from '../contexts/ActiveProjectProvider';
 import {useOnboardingComplete} from './useOnboardingComplete';
-import {useOnboardingStatus, type OnboardingStatus} from './useOnboardingStatus';
-
-export type OnboardingGateState = OnboardingStatus;
+import {useOnboardingStatus} from './useOnboardingStatus';
 
 /**
- * Gate helper for the /onboarding pages. Redirects to the dashboard when the
- * project is already onboarded (flag set or first email sent) and persists
- * the flag so future visits short-circuit immediately.
+ * Whether an onboarding page may show. A project that is past onboarding (finished, skipped, or
+ * already sending) goes to the dashboard instead, and is remembered as such.
  */
-export function useOnboardingGate() {
+export function useOnboardingGate(): boolean {
   const router = useRouter();
   const {activeProject} = useActiveProject();
   const {isComplete, markComplete} = useOnboardingComplete(activeProject?.id);
-  const state = useOnboardingStatus();
+  const status = useOnboardingStatus();
 
   useEffect(() => {
-    if (state !== 'skip') return;
+    if (status !== 'skip') return;
     if (!isComplete) markComplete();
     void router.replace('/');
-  }, [state, isComplete, markComplete, router]);
+  }, [status, isComplete, markComplete, router]);
 
-  return {state, markComplete};
+  return status === 'show';
 }

@@ -21,8 +21,7 @@ import {NextSeo} from 'next-seo';
 
 /**
  * Every tool @plunk/mcp registers, grouped the way the dashboard is. Names drop
- * the plunk_ prefix; the intro says so once rather than the chips repeating it
- * forty-five times. Read and write are kept apart because read-only mode
+ * the plunk_ prefix; the intro says so once rather than every chip repeating it. Read and write are kept apart because read-only mode
  * registers the read tools and nothing else.
  */
 const toolGroups: ToolGroup[] = [
@@ -92,6 +91,9 @@ const toolGroups: ToolGroup[] = [
   },
 ];
 
+const READ_TOOLS = toolGroups.flatMap(group => group.read).length;
+const WRITE_TOOLS = toolGroups.flatMap(group => group.write).length;
+
 /**
  * The hero: a workflow built by an agent, then held until you enable it. The
  * homepage shows a campaign send; this shows the other half of the server, and
@@ -119,7 +121,7 @@ const faqs: FAQ[] = [
   {
     question: 'How do I stop an agent writing to my project at all?',
     answer:
-      'Set PLUNK_READ_ONLY=true. The twenty-six mutating tools are then never registered with the client, so they cannot be invoked even by name. The agent is left with sixteen read tools.',
+      `Set PLUNK_READ_ONLY=true. The ${WRITE_TOOLS} mutating tools are then never registered with the client, so they cannot be invoked even by name. The agent is left with ${READ_TOOLS} read tools.`,
   },
   {
     question: 'Does it work with a self-hosted Plunk instance?',
@@ -195,7 +197,7 @@ const guardrails: Claim[] = [
 ];
 
 const guardrailExtras: ChecklistItem[] = [
-  {title: 'Read-only mode', description: 'PLUNK_READ_ONLY=true registers only the sixteen read tools.'},
+  {title: 'Read-only mode', description: `PLUNK_READ_ONLY=true registers only the ${READ_TOOLS} read tools.`},
   {title: 'The account stays put', description: 'Billing, keys and domains need a dashboard session.'},
   {title: 'Self-hosted too', description: 'Point PLUNK_API_URL at your own instance.'},
 ];
@@ -212,7 +214,7 @@ export default function MCPFeature() {
         openGraph={{
           title: 'MCP Server - Plunk for AI Agents | Plunk',
           description:
-            'Connect Plunk to Claude, Cursor, and any MCP client. 45 tools for email, contacts, campaigns, segments, and workflows, with read-only mode and send confirmations built in.',
+            `Connect Plunk to Claude, Cursor, and any MCP client. ${READ_TOOLS + WRITE_TOOLS} tools for email, contacts, campaigns, segments, and workflows, with read-only mode and send confirmations built in.`,
           url: 'https://www.useplunk.com/features/mcp',
           images: [
             {
@@ -237,13 +239,12 @@ export default function MCPFeature() {
             </>
           }
           subtitle={'Forty-five tools for email, contacts, segments, campaigns and workflows. Sends still ask you first.'}
-          docsHref={`${WIKI_URI}/guides/mcp-server`}
+          docsHref={`${WIKI_URI}/mcp-server`}
           docsLabel={'MCP docs'}
           artifact={<AgentSnippet copy={exchange} />}
         />
 
-        {/* Capabilities and the read/write split, as one table. These were two
-            sections that listed the same tools twice. */}
+        {/* Capabilities and the read/write split, as one table. */}
         <FeatureSection
           title={'What your agent can do'}
           intro={
@@ -255,7 +256,7 @@ export default function MCPFeature() {
 
         <FeatureSection
           title={'Connected in a minute'}
-          intro={'Grab a secret key from Settings, API Keys, then point your client at @plunk/mcp.'}
+          intro={'Create a secret key in Settings, then point your client at @plunk/mcp.'}
         >
           <div className={'flex flex-wrap gap-2'}>
             {clients.map(client => {
@@ -285,7 +286,7 @@ export default function MCPFeature() {
 
         <FeatureHighlights
           title={'Guardrails'}
-          intro={'A secret key opens the whole project, so the server adds its own limits on top.'}
+          intro={'Give the agent a key with only the permissions it needs. The server adds its own limits on top.'}
           claims={guardrails}
           extras={guardrailExtras}
         />
@@ -294,7 +295,7 @@ export default function MCPFeature() {
 
         <FeatureCTA
           title={'Let your agent run your email.'}
-          secondary={{href: `${WIKI_URI}/guides/mcp-server`, label: 'Read the docs', external: true}}
+          secondary={{href: `${WIKI_URI}/mcp-server`, label: 'Read the docs', external: true}}
         />
 
         <MoreFeatures current={'/features/mcp'} />

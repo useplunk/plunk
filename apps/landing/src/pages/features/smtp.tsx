@@ -116,7 +116,7 @@ export default function SMTPFeature() {
             </>
           }
           subtitle={'Point any existing client or framework at Plunk. Same domains, same tracking, same price.'}
-          docsHref={`${WIKI_URI}/guides/verifying-domains`}
+          docsHref={`${WIKI_URI}/verifying-domains`}
           docsLabel={'SMTP docs'}
           artifact={<SmtpSnippet />}
         />
