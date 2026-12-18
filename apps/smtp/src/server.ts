@@ -21,7 +21,7 @@ import {fromApiError, REJECTED, SmtpError, TOO_LARGE, TOO_MANY_RECIPIENTS, TRY_A
 import {extractCustomHeaders, toApiAttachments} from './message.js';
 
 // `||`, not `??`: docker compose passes a setting left out of .env as an empty string
-const API_URI = process.env.API_URI || 'http://localhost:8080';
+const API_URI = (process.env.API_URI || 'http://localhost:8080').trim().replace(/\/+$/, '');
 const SMTP_DOMAIN = process.env.SMTP_DOMAIN || '';
 const MAX_RECIPIENTS = parseInt(process.env.MAX_RECIPIENTS || '5', 10);
 const PORT_SECURE = parseInt(process.env.PORT_SECURE || '465', 10);
