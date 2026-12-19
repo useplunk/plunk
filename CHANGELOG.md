@@ -1,5 +1,70 @@
 # Changelog
 
+## [0.20.1](https://github.com/useplunk/plunk/compare/v0.20.0...v0.20.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **api:** clamp negative pagination query params to a minimum of 1 ([1c01a9d](https://github.com/useplunk/plunk/commit/1c01a9d04a482a45ba63f0d1e8c35831231f156b))
+* **api:** clamp negative pagination query params to a minimum of 1 ([627775a](https://github.com/useplunk/plunk/commit/627775aea2d4036294a4381d94aa2093d798f967))
+* **build:** keep the wiki's generated OpenAPI file when turbo replays a cached build ([7774f00](https://github.com/useplunk/plunk/commit/7774f003f4842e369075501d3ab47541e91a2d7b))
+* **docker:** keep every app's .env out of the image, not only the root one ([923327b](https://github.com/useplunk/plunk/commit/923327b8cdfc77f82a21a08b4250f12a166a1673))
+* **docker:** pass the new content-check settings through docker-compose ([9526f36](https://github.com/useplunk/plunk/commit/9526f368427352e7f960e64217fb3d339e1ac59f))
+* **docker:** put your own addresses in static files such as llms.txt too ([218b3ab](https://github.com/useplunk/plunk/commit/218b3ab2a11226fbb032f01272da011bcd130fe4))
+* **docker:** strip trailing slashes from the URIs before any app reads them ([7073013](https://github.com/useplunk/plunk/commit/7073013025231401c479a87bcbd55a5d79ec3700))
+* **mcp:** stop resubscribing contacts who opted out, and keep the copied rules in step ([1a1021a](https://github.com/useplunk/plunk/commit/1a1021a4843fdbe3e347b6fd34f7e648fa12d914))
+* one attachment limit from SMTP to the API, and SMTP replies that say what went wrong ([d17b3ad](https://github.com/useplunk/plunk/commit/d17b3ad8352391755375b8fc861c38f9cfe6c9a6))
+* **security:** disable cold email as cold email, not as phishing ([7d49dfa](https://github.com/useplunk/plunk/commit/7d49dfaf0ef067e6083d3a0968542cc817455fcd))
+* **security:** refuse another spelling of a Gmail inbox that already has an account ([92b0da3](https://github.com/useplunk/plunk/commit/92b0da35260aa62d49c96a3584d814aa0e9438a9))
+* **security:** refuse another spelling of a Gmail inbox that already has an account ([89f307b](https://github.com/useplunk/plunk/commit/89f307b47f1b1249fca0c3032013ef2eeed48a19))
+* **security:** stop the content check from disabling legitimate projects, and catch abuse on its first emails ([339bc51](https://github.com/useplunk/plunk/commit/339bc51d20ec5a7ad91721db7e1d16f0d7fd2ce5))
+* **security:** stop the content check from disabling legitimate projects, and catch abuse on its first emails ([8e5d960](https://github.com/useplunk/plunk/commit/8e5d9601ab71ce5c3a6a296e40b8d83fed84216a))
+* **self-host:** let every documented setting reach the container ([a14e247](https://github.com/useplunk/plunk/commit/a14e2474fc25f923329df83e5882e35e02730dac))
+* **self-host:** start without Prisma's servers, and use your own addresses in the docs' Markdown copies ([cec4043](https://github.com/useplunk/plunk/commit/cec4043926a7395884682ae63d3dec5789619b08))
+* **shared:** open a style on any element the visual editor drops as HTML ([cce3ef8](https://github.com/useplunk/plunk/commit/cce3ef87269efe626f3356a7f8fe20b631232762))
+* **shared:** treat font-size and margin on paragraphs and links as custom HTML ([8c8fba4](https://github.com/useplunk/plunk/commit/8c8fba40c395e2c4e9aeeaa29a02817589e32f59))
+* **smtp:** treat a setting compose leaves empty as unset, and refuse one that isn't a number ([f9d5d46](https://github.com/useplunk/plunk/commit/f9d5d460f2b8f4ee3f53258c837e2dc122beb8d8))
+* strip trailing slashes from URI environment constants ([485744a](https://github.com/useplunk/plunk/commit/485744aaec28679f5d7001ae4b0677798a0b2a4a))
+* strip trailing slashes from URI environment constants ([20fa4e9](https://github.com/useplunk/plunk/commit/20fa4e9b43c747b780783e87ed72fdce068a69f4))
+* **web:** campaign dialogs say what cancelling does and who it goes to ([099ec11](https://github.com/useplunk/plunk/commit/099ec11dde7a8741583b7248e77538c52807f2da))
+* **web:** lists start over when their search changes, and step dialogs save what they show ([def4ec2](https://github.com/useplunk/plunk/commit/def4ec222e19059941ae88ec4bbae1c8e67a185e))
+* **web:** one step-up prompt per wait, and a cache reset that really signs out ([a98a3a9](https://github.com/useplunk/plunk/commit/a98a3a99f495cb87c1f17f518a3842a164e716bb))
+* **wiki:** sitemap addresses that exist, and the local API address in development ([1511284](https://github.com/useplunk/plunk/commit/15112842cd2dd1c10cb032fe207f60c64d56335e))
+
+
+### Performance Improvements
+
+* let the bundler drop what a page doesn't use from the shared packages ([ee87c4b](https://github.com/useplunk/plunk/commit/ee87c4ba8592ca27a23c0d14d77e85823948ea4b))
+
+
+### Code Refactoring
+
+* **api:** check requests with the shared schemas the dashboard already sends against ([b7a07c0](https://github.com/useplunk/plunk/commit/b7a07c047048a3d0900bea6b717bbd3f168801f8))
+* **api:** share one parser for numeric query params ([0ad1d36](https://github.com/useplunk/plunk/commit/0ad1d36fc26d32d8db1117787b7ee0b9aa7a8f5d))
+* **landing:** look up DNS in one place, and drop colour tokens nothing uses ([b9ab694](https://github.com/useplunk/plunk/commit/b9ab694cb60b8572781ac4d4dd4d75708d36f298))
+* **landing:** one list of features, and Markdown pages that match the site ([50ab970](https://github.com/useplunk/plunk/commit/50ab9707b2747a7016ff87a6a44a1a12b8351ca8))
+* one rule for the event names Plunk keeps for itself ([32f93ce](https://github.com/useplunk/plunk/commit/32f93ceb8327c5ffa7ac9840af45080148e18904))
+* remove code and assets nothing uses ([994764d](https://github.com/useplunk/plunk/commit/994764d3be8d8f692a2f71c3878e36cf5afeaef0))
+* the email editor previews what is sent ([a83feca](https://github.com/useplunk/plunk/commit/a83feca8e66023e3376a220462bc6b9dae02dd92))
+* **types:** keep only the API's contract in @plunk/types, and use it on both sides ([a900587](https://github.com/useplunk/plunk/commit/a900587cc57c5113cd2a7534119ea8e4d8d0b009))
+* **ui:** keep only what the apps use, with the right defaults ([3143f18](https://github.com/useplunk/plunk/commit/3143f188489bf4bafce0a08272d2c44f62a2a688))
+* untangle how the apps and packages depend on each other ([8b71261](https://github.com/useplunk/plunk/commit/8b71261985ea0eeb9418d78ac22c7a2c129442d8))
+* **web:** leave icon sizes to the button ([c4d1d2a](https://github.com/useplunk/plunk/commit/c4d1d2a151404d14debebb2102ded9f5ce95c2fa))
+* **web:** one form dialog, and one component per settings tab ([38524fd](https://github.com/useplunk/plunk/commit/38524fda5171495d16c13fa5bcab527dee58b534))
+* **web:** one hook and one type per endpoint ([69956d2](https://github.com/useplunk/plunk/commit/69956d2a812708d614ec7fb2278a5010eda8179c))
+* **web:** one list of pages, one activity display, one onboarding definition ([55550de](https://github.com/useplunk/plunk/commit/55550de01c91ce130a1f9f2e096898a66f559d86))
+* **web:** one model of a workflow's graph ([648e8e0](https://github.com/useplunk/plunk/commit/648e8e0a21262dbe7e238233cb009ccc6ebc1eb0))
+* **web:** one owner each for the session, formatting and copying ([300549b](https://github.com/useplunk/plunk/commit/300549b6fd8c1a61e398501b2392df6bb1797955))
+* **web:** one owner for conditions, segments and the recipient pages ([c832b8a](https://github.com/useplunk/plunk/commit/c832b8ace576f5d6cbe20a08e30505c642a437a6))
+* **web:** one scaffold for lists, one form for emails ([c13455e](https://github.com/useplunk/plunk/commit/c13455e210d84fcc6e52322ec9f5827a47518964))
+* **web:** untangle the dashboard and the design system ([d26b92a](https://github.com/useplunk/plunk/commit/d26b92a5784a70ad4ce2a1ca805bad93cb2133e7))
+
+
+### Documentation
+
+* describe the API as it works today, with a test that keeps the index complete ([5968313](https://github.com/useplunk/plunk/commit/5968313ac34707eb75bf3f17adf104bce6ddd295))
+* make the setup instructions match the repository, and drop email props nothing reads ([5c6fbc8](https://github.com/useplunk/plunk/commit/5c6fbc8a4ef3f4942850347f618c27cedd6ff737))
+
 ## [0.20.0](https://github.com/useplunk/plunk/compare/v0.19.0...v0.20.0) (2026-12-12)
 
 
