@@ -26,7 +26,7 @@ export class Activity {
   @CatchAsync
   public async getActivities(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+    const limit = Math.min(Math.max(1, parseInt(req.query.limit as string, 10) || 50), 100);
     const cursor = req.query.cursor as string | undefined;
     const contactId = req.query.contactId as string | undefined;
     const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
@@ -87,7 +87,7 @@ export class Activity {
   @CatchAsync
   public async getRecentCount(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const minutes = Math.min(parseInt(req.query.minutes as string) || 5, 60); // Max 60 minutes
+    const minutes = Math.min(Math.max(1, parseInt(req.query.minutes as string, 10) || 5), 60); // Max 60 minutes
 
     const count = await ActivityService.getRecentActivityCount(auth.projectId, minutes);
 
@@ -133,8 +133,8 @@ export class Activity {
   @CatchAsync
   public async getUpcoming(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
-    const daysAhead = Math.min(parseInt(req.query.daysAhead as string) || 30, 90);
+    const limit = Math.min(Math.max(1, parseInt(req.query.limit as string, 10) || 50), 100);
+    const daysAhead = Math.min(Math.max(1, parseInt(req.query.daysAhead as string, 10) || 30), 90);
 
     const activities = await ActivityService.getUpcomingActivities(auth.projectId, limit, daysAhead);
 

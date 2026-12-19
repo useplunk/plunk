@@ -60,7 +60,7 @@ export class Events {
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const eventName = req.query.eventName as string | undefined;
-    const limit = parseInt(req.query.limit as string) || 100;
+    const limit = Math.max(1, parseInt(req.query.limit as string, 10) || 100);
 
     const events = await EventService.getProjectEvents(auth.projectId, eventName, limit);
 
@@ -94,7 +94,7 @@ export class Events {
   public async getContactEvents(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const contactId = req.params.contactId;
-    const limit = parseInt(req.query.limit as string) || 50;
+    const limit = Math.max(1, parseInt(req.query.limit as string, 10) || 50);
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');

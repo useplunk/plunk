@@ -52,7 +52,7 @@ export class Contacts {
   @CatchAsync
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
+    const limit = Math.min(Math.max(1, parseInt(req.query.limit as string, 10) || 20), 100);
     const cursor = req.query.cursor as string | undefined;
     const search = req.query.search as string | undefined;
 
@@ -106,7 +106,7 @@ export class Contacts {
   public async getFieldValues(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const field = req.params.field;
-    const limit = Math.min(parseInt(req.query.limit as string) || 100, 200);
+    const limit = Math.min(Math.max(1, parseInt(req.query.limit as string, 10) || 100), 200);
 
     if (!field) {
       throw new HttpException(400, 'Field is required');
