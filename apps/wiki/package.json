@@ -23,7 +23,7 @@
     "fumadocs-openapi": "12.6.9",
     "fumadocs-ui": "16.19.9",
     "lucide-react": "^0.553.0",
-    "next": "^16.4.5",
+    "next": "^16.4.6",
     "next-sitemap": "^4.2.3",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
