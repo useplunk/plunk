@@ -261,7 +261,7 @@ function ScheduleForm({campaign, onClose, onSent}: {campaign: CampaignListItem; 
                 }}
                 className={`min-h-[40px] px-3 py-2 rounded-lg border text-sm text-left transition-colors ${
                   preset === label
-                    ? 'border-neutral-900 bg-neutral-50 text-neutral-900 font-medium'
+                    ? 'border-neutral-900 bg-hover text-neutral-900 font-medium'
                     : 'border-neutral-200 text-neutral-700 hover:border-neutral-400 hover:text-neutral-900'
                 }`}
               >

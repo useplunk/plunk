@@ -1,0 +1,178 @@
+/*
+ * The colours of every Plunk app, light and dark. Imported after 'tailwindcss' by web, landing and wiki.
+ *
+ * Dark mode changes what the existing classes resolve to, so `bg-white` or `text-neutral-500` needs no
+ * `dark:` twin. The neutral scale keeps its roles: 50 is the ground, white the surface on it, 100 a fill,
+ * 200 a hairline, 900 ink. Use the named tokens below where one class would have to play two roles, and
+ * `dark:` only for a real exception.
+ *
+ * `.dark` goes on <html> (see lib/theme.ts). Two classes re-scope the scale for everything inside them:
+ * - `elevated`: menus, dialogs and other layers above the page. Depth in the dark is a lighter surface,
+ *   because a shadow on near-black can't be seen.
+ * - `always-light`: content that stays light in both themes, such as an email.
+ */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.always-light, .always-light *)));
+
+@theme {
+    /* Hover and selection on a surface. Darker than the surface in the light, lighter in the dark. */
+    --color-hover: oklch(98.5% 0 0);
+    /* A solid destructive fill, and the text on it. `red-600` is the text tone, which turns pale in the dark. */
+    --color-danger: oklch(57.7% 0.245 27.325);
+    --color-on-danger: #fff;
+
+    --shadow-sm: 0 1px 3px 0 var(--shadow-ink), 0 1px 2px -1px var(--shadow-ink);
+    --shadow-md: 0 4px 6px -1px var(--shadow-ink), 0 2px 4px -2px var(--shadow-ink);
+    --shadow-lg: 0 10px 15px -3px var(--shadow-ink), 0 4px 6px -4px var(--shadow-ink);
+    --shadow-2xl: 0 25px 50px -12px var(--shadow-deep);
+    --shadow-inner: inset 0 2px 4px 0 var(--shadow-faint);
+}
+
+:root {
+    --shadow-faint: rgb(0 0 0 / 0.05);
+    --shadow-ink: rgb(0 0 0 / 0.1);
+    --shadow-deep: rgb(0 0 0 / 0.25);
+}
+
+.dark {
+    color-scheme: dark;
+
+    --color-neutral-50: oklch(0.205 0 0);
+    --color-white: oklch(0.235 0 0);
+    --color-hover: oklch(0.262 0 0);
+    --color-neutral-100: oklch(0.28 0 0);
+    --color-neutral-200: oklch(0.315 0 0);
+    --color-neutral-300: oklch(0.38 0 0);
+    --color-neutral-400: oklch(0.63 0 0);
+    --color-neutral-500: oklch(0.7 0 0);
+    --color-neutral-600: oklch(0.77 0 0);
+    --color-neutral-700: oklch(0.82 0 0);
+    --color-neutral-800: oklch(0.865 0 0);
+    --color-neutral-900: oklch(0.915 0 0);
+    --color-neutral-950: oklch(0.935 0 0);
+
+    --color-background: oklch(0.235 0 0);
+    --color-border: oklch(0.315 0 0);
+    --color-ring: oklch(0.6 0 0);
+
+    --shadow-faint: rgb(0 0 0 / 0.2);
+    --shadow-ink: rgb(0 0 0 / 0.32);
+    --shadow-deep: rgb(0 0 0 / 0.6);
+
+    /* State colours. 50 and 100 are fills, 200 and 300 edges, 600 and up text. 400 and 500 are dots and
+       marks, which read on both grounds and keep Tailwind's values, except red-500, which is also text. */
+    --color-danger: oklch(0.535 0.185 26);
+    --color-red-50: oklch(0.275 0.062 22);
+    --color-red-100: oklch(0.325 0.085 22);
+    --color-red-200: oklch(0.385 0.1 22);
+    --color-red-300: oklch(0.47 0.12 24);
+    --color-red-500: oklch(0.67 0.21 25);
+    --color-red-600: oklch(0.715 0.165 23);
+    --color-red-700: oklch(0.775 0.13 22);
+    --color-red-800: oklch(0.835 0.095 20);
+    --color-red-900: oklch(0.89 0.06 18);
+
+    --color-amber-50: oklch(0.282 0.048 72);
+    --color-amber-100: oklch(0.33 0.064 72);
+    --color-amber-200: oklch(0.38 0.068 75);
+    --color-amber-600: oklch(0.79 0.145 75);
+    --color-amber-700: oklch(0.825 0.125 78);
+    --color-amber-800: oklch(0.86 0.1 82);
+    --color-amber-900: oklch(0.905 0.07 85);
+
+    --color-green-50: oklch(0.275 0.045 153);
+    --color-green-100: oklch(0.32 0.062 153);
+    --color-green-200: oklch(0.37 0.068 153);
+    --color-green-300: oklch(0.46 0.1 152);
+    --color-green-600: oklch(0.745 0.165 150);
+    --color-green-700: oklch(0.785 0.145 151);
+    --color-green-900: oklch(0.895 0.075 154);
+
+    --color-emerald-50: oklch(0.275 0.046 164);
+    --color-emerald-600: oklch(0.745 0.135 163);
+    --color-emerald-700: oklch(0.785 0.125 164);
+
+    --color-sky-50: oklch(0.282 0.05 238);
+    --color-sky-700: oklch(0.79 0.105 232);
+    --color-blue-50: oklch(0.28 0.055 262);
+    --color-blue-600: oklch(0.725 0.135 258);
+}
+
+/* `elevated` inside an `always-light` scope stays light. */
+.dark .elevated:not(.always-light, .always-light *) {
+    --color-neutral-50: oklch(0.235 0 0);
+    --color-white: oklch(0.268 0 0);
+    --color-hover: oklch(0.297 0 0);
+    --color-neutral-100: oklch(0.317 0 0);
+    --color-neutral-200: oklch(0.35 0 0);
+    --color-neutral-300: oklch(0.42 0 0);
+    --color-neutral-400: oklch(0.66 0 0);
+    --color-neutral-500: oklch(0.725 0 0);
+    --color-border: oklch(0.35 0 0);
+}
+
+.dark .always-light {
+    color-scheme: light;
+
+    --color-neutral-50: oklch(98.5% 0 0);
+    --color-white: #fff;
+    --color-hover: oklch(98.5% 0 0);
+    --color-neutral-100: oklch(97% 0 0);
+    --color-neutral-200: oklch(92.2% 0 0);
+    --color-neutral-300: oklch(87% 0 0);
+    --color-neutral-400: oklch(70.8% 0 0);
+    --color-neutral-500: oklch(55.6% 0 0);
+    --color-neutral-600: oklch(43.9% 0 0);
+    --color-neutral-700: oklch(37.1% 0 0);
+    --color-neutral-800: oklch(26.9% 0 0);
+    --color-neutral-900: oklch(20.5% 0 0);
+    --color-neutral-950: oklch(14.5% 0 0);
+    --color-border: oklch(92.2% 0 0);
+}
+
+@layer base {
+    /* In a layer, so an element's own text class still wins. */
+    .dark .always-light {
+        color: oklch(26.9% 0 0);
+    }
+
+    /* Tailwind's default ring offset is white, which glows around every focused control in the dark.
+       The property doesn't inherit, so it is set on each element. */
+    :where(.dark *) {
+        --tw-ring-offset-color: var(--color-white);
+    }
+
+    /* The forms plugin paints fields white. */
+    .dark :is(input, textarea, select):where(:not([type='checkbox'], [type='radio'], .always-light *)) {
+        background-color: var(--color-white);
+        border-color: var(--color-neutral-300);
+    }
+    .dark :is(input, textarea):where(:not(.always-light *))::placeholder {
+        color: var(--color-neutral-500);
+    }
+}
+
+/*
+ * Switching theme. The whole page cross-fades as one picture; colour transitions are held back
+ * meanwhile, or every button and link would arrive at its own pace.
+ */
+.theme-switching,
+.theme-switching *,
+.theme-switching ::before,
+.theme-switching ::after {
+    transition: none !important;
+}
+.theme-switching::view-transition-old(root),
+.theme-switching::view-transition-new(root) {
+    animation-duration: 200ms;
+    animation-timing-function: ease-out;
+}
+
+/* Toasts (sonner) */
+.dark [data-sonner-toaster][data-sonner-theme] {
+    --normal-bg: oklch(0.268 0 0);
+    --normal-border: oklch(0.35 0 0);
+    --normal-text: var(--color-neutral-900);
+}
+.dark [data-sonner-toast][data-styled='true'] [data-description] {
+    color: var(--color-neutral-600);
+}

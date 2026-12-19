@@ -284,7 +284,7 @@ function Cause({
 
   return (
     <li
-      className={cn('rounded-lg transition-colors duration-150', open && 'bg-neutral-50')}
+      className={cn('rounded-lg transition-colors duration-150', open && 'bg-hover')}
       onMouseEnter={() => onHover(issue.cause)}
       onMouseLeave={() => onHover(null)}
     >
@@ -295,7 +295,7 @@ function Cause({
         aria-controls={panelId}
         className={cn(
           'cursor-pointer flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:outline-none',
-          !open && 'hover:bg-neutral-50',
+          !open && 'hover:bg-hover',
         )}
       >
         <span

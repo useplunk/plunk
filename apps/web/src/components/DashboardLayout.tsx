@@ -4,6 +4,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  ThemeSwitch,
 } from '@plunk/ui';
 import {ArrowUpRight, BookOpen, ChevronDown, ChevronsUpDown, Heart, LogOut, Menu, Plus, UserCog} from 'lucide-react';
 import Image from 'next/image';
@@ -26,7 +27,7 @@ const menuItemClass = 'gap-2.5 px-2.5 py-2 cursor-pointer rounded-md text-neutra
 
 function navLinkClass(isActive: boolean) {
   return `flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-    isActive ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+    isActive ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-600 hover:bg-hover hover:text-neutral-900'
   }`;
 }
 
@@ -47,7 +48,7 @@ export function DashboardLayout({children}: {children: ReactNode}) {
     <>
       <div className="h-16 flex items-center justify-between px-6 border-b border-neutral-200">
         <div className="flex items-center gap-2">
-          <Image src="/assets/logo.png" alt="Plunk" width={28} height={28} className="rounded" />
+          <Image src="/assets/logo.png" alt="Plunk" width={28} height={28} className="rounded dark:invert" />
           <h1 className="text-xl font-bold text-neutral-900">Plunk</h1>
         </div>
         <button
@@ -61,7 +62,7 @@ export function DashboardLayout({children}: {children: ReactNode}) {
 
       <div className="p-4 border-b border-neutral-200">
         <DropdownMenu>
-          <DropdownMenuTrigger className="group w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg hover:bg-neutral-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+          <DropdownMenuTrigger className="group w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg hover:bg-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <div className="h-8 w-8 rounded-lg bg-neutral-100 text-neutral-700 flex items-center justify-center text-xs font-medium flex-shrink-0">
                 {activeProject?.name.charAt(0).toUpperCase() || 'P'}
@@ -142,7 +143,7 @@ export function DashboardLayout({children}: {children: ReactNode}) {
         </Link>
         <DropdownMenu>
           <DropdownMenuTrigger
-            className={`group w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors hover:bg-neutral-50 data-[state=open]:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+            className={`group w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors hover:bg-hover data-[state=open]:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
               router.pathname.startsWith('/account') ? 'bg-neutral-100' : ''
             }`}
           >
@@ -191,6 +192,10 @@ export function DashboardLayout({children}: {children: ReactNode}) {
                 </a>
               </DropdownMenuItem>
             )}
+            <div className="flex items-center justify-between py-1 pr-1.5 pl-2.5 text-sm text-neutral-700">
+              Theme
+              <ThemeSwitch />
+            </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void logout()} className={menuItemClass}>
               <LogOut className="h-4 w-4 text-neutral-500" />
@@ -233,7 +238,7 @@ export function DashboardLayout({children}: {children: ReactNode}) {
             <Menu className="h-6 w-6 text-neutral-900" />
           </button>
           <div className="flex items-center gap-2 ml-4">
-            <Image src="/assets/logo.png" alt="Plunk" width={24} height={24} className="rounded" />
+            <Image src="/assets/logo.png" alt="Plunk" width={24} height={24} className="rounded dark:invert" />
             <h1 className="text-lg font-bold text-neutral-900">Plunk</h1>
           </div>
         </div>

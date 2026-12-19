@@ -8,7 +8,7 @@ import {Toaster} from 'sonner';
 import {SWRConfig} from 'swr';
 import {DefaultSeo} from 'next-seo';
 import {NuqsAdapter} from 'nuqs/adapters/next/pages';
-import {TooltipProvider} from '@plunk/ui';
+import {TooltipProvider, watchTheme} from '@plunk/ui';
 import {ActiveProjectProvider, useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {AppLoader} from '../components/AppLoader';
 import {CommandPaletteProvider} from '../components/CommandPalette';
@@ -144,6 +144,7 @@ function Root(props: AppProps) {
   const {activeProject} = useActiveProject();
 
   useTrackRecentPages();
+  useEffect(watchTheme, []);
 
   return (
     <>

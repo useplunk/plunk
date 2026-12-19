@@ -198,7 +198,7 @@ export function ActivityFeed({typeFilter, contactId, showScheduled = !contactId,
             type="button"
             onClick={() => setScheduledOpen(o => !o)}
             aria-expanded={scheduledOpen}
-            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs font-medium text-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900 sm:px-6"
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs font-medium text-neutral-600 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900 sm:px-6"
           >
             <ChevronRight
               className={`h-3.5 w-3.5 transition-transform duration-150 motion-reduce:transition-none ${scheduledOpen ? 'rotate-90' : ''}`}

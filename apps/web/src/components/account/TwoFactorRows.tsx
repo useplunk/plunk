@@ -232,7 +232,7 @@ function ConnectAppForm({setup, onConnected}: {setup: MfaTotpSetup; onConnected:
       busy={request.isBusy}
     >
       <div className="flex flex-col items-center rounded-xl border border-neutral-200/80 bg-neutral-50 px-5 pt-6 pb-4">
-        <div className="rounded-lg bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-neutral-200">
+        <div className="always-light rounded-lg bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-neutral-200">
           <QRCodeSVG value={setup.uri} size={152} level="M" marginSize={0} title="QR code for your authenticator app" />
         </div>
 

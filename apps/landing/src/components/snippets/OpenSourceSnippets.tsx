@@ -34,7 +34,7 @@ export function OpenSourceSnippet() {
           </div>
           <div className={'p-4'}>
             <SnippetRow icon={Server} label={'Self-hosted'} title={'Your server, your SES account'} />
-            <code className={'mt-3 block rounded-lg bg-neutral-900 px-3 py-2 font-mono text-label text-neutral-100'}>
+            <code className={'mt-3 block rounded-lg bg-neutral-900 px-3 py-2 font-mono text-label text-neutral-100 dark:bg-tile dark:text-neutral-800'}>
               $ docker compose up -d
             </code>
           </div>

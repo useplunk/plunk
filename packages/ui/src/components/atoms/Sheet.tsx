@@ -39,7 +39,7 @@ function SheetContent({className, children, ref, ...props}: React.ComponentProps
           // plain slide with no centering transform to fight. (The shadcn
           // `slide-in-from-*` helpers assume a translate-based centre and double up on a
           // panel like this one.)
-          'fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col border-l border-neutral-200 bg-white shadow-lg sm:max-w-md',
+          'elevated fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col border-l border-neutral-200 bg-white shadow-lg sm:max-w-md',
           'transition-transform duration-200 ease-out data-[state=closed]:translate-x-full data-[state=open]:translate-x-0',
           'motion-reduce:transition-none',
           className,

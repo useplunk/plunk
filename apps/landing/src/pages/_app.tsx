@@ -1,4 +1,5 @@
 import '../styles/globals.css';
+import {watchTheme} from '@plunk/ui';
 import React, {useEffect} from 'react';
 import Head from 'next/head';
 import {AppProps} from 'next/app';
@@ -35,6 +36,8 @@ function App({Component, pageProps}: AppProps) {
   const router = useRouter();
   const pathname = (router.asPath.split('?')[0] ?? '').split('#')[0] ?? '/';
   const markdownHref = hasMarkdownVariant(pathname) ? `${pathname === '/' ? '/index' : pathname}.md` : null;
+
+  useEffect(watchTheme, []);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);

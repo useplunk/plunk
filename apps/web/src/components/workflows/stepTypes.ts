@@ -1,6 +1,8 @@
 import type {WorkflowStep} from '@plunk/db';
 import {Clock, GitBranch, LogOut, type LucideIcon, Mail, UserCog, Webhook} from 'lucide-react';
 
+import {ink, tint} from '../../lib/tone';
+
 export type StepType = WorkflowStep['type'];
 
 interface StepTypeInfo {
@@ -17,57 +19,57 @@ export const STEP_TYPES: Record<StepType, StepTypeInfo> = {
     label: 'Trigger',
     description: 'Starts the workflow when a specific event is received.',
     icon: GitBranch,
-    color: '#9333ea',
-    background: '#f3e8ff',
+    color: ink('#9333ea'),
+    background: tint('#9333ea', '#f3e8ff'),
   },
   SEND_EMAIL: {
     label: 'Send email',
     description: 'Sends an email to the contact using a template you choose.',
     icon: Mail,
-    color: '#2563eb',
-    background: '#dbeafe',
+    color: ink('#2563eb'),
+    background: tint('#2563eb', '#dbeafe'),
   },
   DELAY: {
     label: 'Delay',
     description: 'Pauses the workflow for a set amount of time before continuing.',
     icon: Clock,
-    color: '#ea580c',
-    background: '#ffedd5',
+    color: ink('#ea580c'),
+    background: tint('#ea580c', '#ffedd5'),
   },
   WAIT_FOR_EVENT: {
     label: 'Wait for event',
     description: 'Waits until the contact triggers a specific event, then continues.',
     icon: Clock,
-    color: '#ca8a04',
-    background: '#fef3c7',
+    color: ink('#ca8a04'),
+    background: tint('#ca8a04', '#fef3c7'),
   },
   CONDITION: {
     label: 'Condition',
     description: 'Splits the flow based on contact data — each path leads to different steps.',
     icon: GitBranch,
-    color: '#9333ea',
-    background: '#f3e8ff',
+    color: ink('#9333ea'),
+    background: tint('#9333ea', '#f3e8ff'),
   },
   WEBHOOK: {
     label: 'Webhook',
     description: "Makes an HTTP request to an external URL with the contact's data.",
     icon: Webhook,
-    color: '#16a34a',
-    background: '#dcfce7',
+    color: ink('#16a34a'),
+    background: tint('#16a34a', '#dcfce7'),
   },
   UPDATE_CONTACT: {
     label: 'Update contact',
     description: "Sets or updates fields on the contact's profile.",
     icon: UserCog,
-    color: '#4f46e5',
-    background: '#e0e7ff',
+    color: ink('#4f46e5'),
+    background: tint('#4f46e5', '#e0e7ff'),
   },
   EXIT: {
     label: 'Exit',
     description: 'Ends the workflow for the contact.',
     icon: LogOut,
-    color: '#dc2626',
-    background: '#fee2e2',
+    color: ink('#dc2626'),
+    background: tint('#dc2626', '#fee2e2'),
   },
 };
 

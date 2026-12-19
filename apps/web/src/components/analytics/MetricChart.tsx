@@ -7,8 +7,8 @@ import {formatCompact} from '../../lib/format';
 import {formatBucket, formatBucketLong, formatValue, type MetricDefinition} from './metrics';
 
 const config = {
-  current: {label: 'This period', color: '#171717'},
-  previous: {label: 'Previous period', color: '#a3a3a3'},
+  current: {label: 'This period', color: 'var(--color-neutral-900)'},
+  previous: {label: 'Previous period', color: 'var(--color-neutral-400)'},
 } satisfies ChartConfig;
 
 interface Row {
@@ -66,14 +66,14 @@ export function MetricChart({
             <stop offset="100%" stopColor="var(--color-current)" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid vertical={false} stroke="#f5f5f5" />
+        <CartesianGrid vertical={false} stroke="var(--color-neutral-100)" />
         <XAxis
           dataKey="label"
           tickLine={false}
           axisLine={false}
           tickMargin={8}
           minTickGap={24}
-          tick={{fill: '#a3a3a3', fontSize: 11}}
+          tick={{fill: 'var(--color-neutral-400)', fontSize: 11}}
         />
         <YAxis
           tickLine={false}
@@ -81,7 +81,7 @@ export function MetricChart({
           width={def.kind === 'count' ? 44 : 56}
           tickMargin={4}
           tickFormatter={tickFormatter}
-          tick={{fill: '#a3a3a3', fontSize: 11}}
+          tick={{fill: 'var(--color-neutral-400)', fontSize: 11}}
           allowDecimals={def.kind === 'rate'}
         />
         {def.thresholds && (
@@ -93,12 +93,12 @@ export function MetricChart({
           />
         )}
         <ChartTooltip
-          cursor={{stroke: '#e5e5e5'}}
+          cursor={{stroke: 'var(--color-neutral-200)'}}
           content={({active, payload}) => {
             const row = payload?.[0]?.payload as Row | undefined;
             if (!active || !row) return null;
             return (
-              <div className="min-w-44 rounded-md border border-neutral-200 bg-white px-3 py-2 text-xs shadow-sm">
+              <div className="min-w-44 elevated rounded-md border border-neutral-200 bg-white px-3 py-2 text-xs shadow-sm">
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-neutral-500">{row.longLabel}</span>
                 </div>

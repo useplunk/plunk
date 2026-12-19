@@ -476,7 +476,7 @@ function DomainRow({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(value => !value)}
-        className="cursor-pointer flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:outline-none focus-visible:ring-inset sm:flex-row sm:items-center sm:gap-4"
+        className="cursor-pointer flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:outline-none focus-visible:ring-inset sm:flex-row sm:items-center sm:gap-4"
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <ChevronDown

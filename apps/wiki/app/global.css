@@ -2,6 +2,9 @@
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
 @import 'fumadocs-openapi/css/preset.css';
+@import '@plunk/ui/theme.css';
+
+@source '../../../packages/ui/src/components/molecules/ThemeSwitch.tsx';
 
 /*
  * Plunk's own palette, from apps/landing/DESIGN.md: ink on paper, neutral tiles and hairlines,
@@ -33,6 +36,13 @@
   --color-fd-idea: #525252;
 
   --fd-layout-width: 90rem;
+
+  --fragment-shade: oklch(0 0 0 / 0.04);
+  --prose-body: #404040;
+  --prose-bullets: #a3a3a3;
+  --code-edge: #ececec;
+  --code-ground: #fbfbfb;
+  --code-title: #ffffff;
 }
 
 @theme {
@@ -53,8 +63,63 @@
   --color-err: oklch(0.53 0.19 25);
   --color-err-surface: oklch(0.96 0.025 25);
 
-  --shadow-fragment: 0 1px 2px oklch(0 0 0 / 0.04), 0 2px 6px oklch(0 0 0 / 0.04);
+  --shadow-fragment: 0 1px 2px var(--fragment-shade), 0 2px 6px var(--fragment-shade);
+  /* A card on a tile, in the dark: the tile is lighter than the page, so the card is lighter again. */
+  --color-fragment: oklch(0.28 0 0);
   --radius-card: 16px;
+}
+
+/*
+ * Dark. The same ladder as the landing site: page, tile, then the card on the tile. The neutral scale
+ * itself is in packages/ui/src/theme.css.
+ */
+.dark {
+  --color-white: oklch(0.205 0 0);
+  --color-neutral-100: oklch(0.265 0 0);
+  --color-neutral-200: oklch(0.302 0 0);
+  --color-ink: oklch(0.915 0 0);
+  --color-graphite: oklch(0.76 0 0);
+  --color-slate-text: oklch(0.68 0 0);
+  --color-hairline: oklch(0.302 0 0);
+  --color-rule-strong: oklch(0.39 0 0);
+  --color-tile: oklch(0.24 0 0);
+  --color-ok: oklch(0.76 0.14 155);
+  --color-ok-surface: oklch(0.29 0.05 155);
+  --color-warn: oklch(0.8 0.125 78);
+  --color-warn-surface: oklch(0.295 0.05 72);
+  --color-err: oklch(0.735 0.15 23);
+  --color-err-surface: oklch(0.29 0.065 22);
+
+  --fragment-shade: oklch(0 0 0 / 0.22);
+  --prose-body: oklch(0.82 0 0);
+  --prose-bullets: oklch(0.57 0 0);
+  --code-edge: oklch(0.32 0 0);
+  --code-ground: oklch(0.228 0 0);
+  --code-title: oklch(0.25 0 0);
+
+  --color-fd-background: var(--color-white);
+  --color-fd-foreground: var(--color-ink);
+  --color-fd-muted: var(--color-tile);
+  --color-fd-muted-foreground: var(--color-slate-text);
+  --color-fd-popover: oklch(0.268 0 0);
+  --color-fd-popover-foreground: var(--color-ink);
+  --color-fd-card: oklch(0.228 0 0);
+  --color-fd-card-foreground: var(--color-ink);
+  --color-fd-border: var(--color-hairline);
+  --color-fd-primary: var(--color-ink);
+  --color-fd-primary-foreground: var(--color-white);
+  --color-fd-secondary: oklch(0.25 0 0);
+  --color-fd-secondary-foreground: var(--color-ink);
+  --color-fd-accent: oklch(0.317 0 0 / 0.75);
+  --color-fd-accent-foreground: var(--color-ink);
+  --color-fd-ring: oklch(0.6 0 0);
+  --color-fd-overlay: oklch(0 0 0 / 0.5);
+
+  --color-fd-info: var(--color-graphite);
+  --color-fd-warning: var(--color-warn);
+  --color-fd-error: var(--color-err);
+  --color-fd-success: var(--color-ok);
+  --color-fd-idea: var(--color-graphite);
 }
 
 html {
@@ -67,17 +132,23 @@ body {
   color: var(--color-ink);
 }
 
+/* Next's 404 page styles `body` by device, which ignores a theme someone picked */
+html body {
+  color: var(--color-ink);
+  background: var(--color-fd-background);
+}
+
 ::selection {
-  background: #171717;
-  color: #ffffff;
+  background: var(--color-ink);
+  color: var(--color-white);
 }
 
 :focus-visible {
-  outline-color: #171717;
+  outline-color: var(--color-ink);
 }
 
 * {
-  scrollbar-color: #d4d4d4 transparent;
+  scrollbar-color: var(--color-rule-strong) transparent;
   scrollbar-width: thin;
 }
 
@@ -102,19 +173,19 @@ body {
 /* ---------- Reading column ---------- */
 
 .prose {
-  --tw-prose-body: #404040;
-  --tw-prose-headings: #171717;
-  --tw-prose-links: #171717;
-  --tw-prose-bold: #171717;
-  --tw-prose-counters: #737373;
-  --tw-prose-bullets: #a3a3a3;
-  --tw-prose-hr: #e5e5e5;
-  --tw-prose-quotes: #171717;
-  --tw-prose-quote-borders: #e5e5e5;
-  --tw-prose-captions: #737373;
-  --tw-prose-code: #171717;
-  --tw-prose-th-borders: #e5e5e5;
-  --tw-prose-td-borders: #e5e5e5;
+  --tw-prose-body: var(--prose-body);
+  --tw-prose-headings: var(--color-ink);
+  --tw-prose-links: var(--color-ink);
+  --tw-prose-bold: var(--color-ink);
+  --tw-prose-counters: var(--color-slate-text);
+  --tw-prose-bullets: var(--prose-bullets);
+  --tw-prose-hr: var(--color-hairline);
+  --tw-prose-quotes: var(--color-ink);
+  --tw-prose-quote-borders: var(--color-hairline);
+  --tw-prose-captions: var(--color-slate-text);
+  --tw-prose-code: var(--color-ink);
+  --tw-prose-th-borders: var(--color-hairline);
+  --tw-prose-td-borders: var(--color-hairline);
   font-size: 1rem;
   line-height: 1.7;
 }
@@ -151,14 +222,14 @@ body {
 .prose :where(a):not(:where(.not-prose, .not-prose *)) {
   font-weight: 500;
   text-decoration-line: underline;
-  text-decoration-color: #d4d4d4;
+  text-decoration-color: var(--color-rule-strong);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   transition: text-decoration-color 120ms ease-out;
 }
 
 .prose :where(a):not(:where(.not-prose, .not-prose *)):hover {
-  text-decoration-color: #171717;
+  text-decoration-color: var(--color-ink);
 }
 
 .prose :where(strong):not(:where(.not-prose, .not-prose *)) {
@@ -171,8 +242,8 @@ body {
   font-weight: 450;
   padding: 0.125rem 0.375rem;
   border-radius: 6px;
-  background: oklch(0.968 0 0);
-  border: 1px solid #ececec;
+  background: var(--color-tile);
+  border: 1px solid var(--code-edge);
 }
 
 .prose :where(table):not(:where(.not-prose, .not-prose *)) {
@@ -182,7 +253,7 @@ body {
 
 .prose :where(thead th):not(:where(.not-prose, .not-prose *)) {
   font-weight: 600;
-  color: #171717;
+  color: var(--color-ink);
 }
 
 /* The first column names the row (a field, status or code); a wrapped name reads as two. */
@@ -195,8 +266,8 @@ body {
 .prose figure.shiki,
 figure.shiki {
   border-radius: 12px;
-  border-color: #e5e5e5;
-  background: #fbfbfb;
+  border-color: var(--color-hairline);
+  background: var(--code-ground);
   box-shadow: none;
 }
 
@@ -207,25 +278,32 @@ figure.shiki pre {
 
 figure.shiki [data-title] ,
 figure.shiki > div:first-child:has(> figcaption) {
-  background: #ffffff;
+  background: var(--code-title);
 }
 
 /* ---------- Sidebar ---------- */
 
 #nd-sidebar {
-  --color-fd-muted-foreground: #525252;
+  --color-fd-muted-foreground: var(--color-graphite);
+}
+
+/* Fumadocs lifts its dark sidebar with its own greys */
+.dark #nd-sidebar {
+  --color-fd-muted: var(--color-tile);
+  --color-fd-secondary: oklch(0.25 0 0);
+  --color-fd-muted-foreground: var(--color-graphite);
 }
 
 #nd-sidebar [data-separator],
 #nd-sidebar p:has(+ a) {
-  color: #171717;
+  color: var(--color-ink);
 }
 
 /* ---------- Home ---------- */
 
 /* The dashboard's auth-page dot grid, fading out behind the hero copy */
 .home-grid {
-  background-image: radial-gradient(#e5e5e5 1px, transparent 1px);
+  background-image: radial-gradient(var(--color-hairline) 1px, transparent 1px);
   background-size: 20px 20px;
   mask-image: radial-gradient(ellipse 70% 80% at 70% 40%, #000 20%, transparent 75%);
 }

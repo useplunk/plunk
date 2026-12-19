@@ -127,18 +127,18 @@ export default function Pricing() {
                 </motion.a>
               </div>
 
-              <div className={'hero-enter flex flex-col bg-neutral-900 p-10 text-white'} style={{animationDelay: '0.2s'}}>
-                <p className={'text-label font-semibold text-neutral-400'}>Pay as you grow</p>
+              <div className={'hero-enter flex flex-col bg-neutral-900 p-10 text-white dark:bg-neutral-100 dark:text-neutral-900 dark:ring-1 dark:ring-neutral-400/70 dark:ring-inset'} style={{animationDelay: '0.2s'}}>
+                <p className={'text-label font-semibold text-neutral-400 dark:text-neutral-500'}>Pay as you grow</p>
                 <div className={'mt-4 flex items-baseline gap-2'}>
-                  <span className={'font-display text-6xl font-extrabold tracking-[-0.03em] text-white'}>€0.001</span>
-                  <span className={'text-lg text-neutral-400'}>/ email</span>
+                  <span className={'font-display text-6xl font-extrabold tracking-[-0.03em] text-white dark:text-neutral-900'}>€0.001</span>
+                  <span className={'text-lg text-neutral-400 dark:text-neutral-500'}>/ email</span>
                 </div>
                 <p className={'mt-2 text-ui'}>&nbsp;</p>
 
                 <ul className={'mt-8 flex-1 space-y-3'}>
                   {['Everything in Free', 'No Plunk branding', 'Monthly spend cap', 'Unlimited emails'].map(item => (
-                    <li key={item} className={'flex items-center gap-3 text-ui text-neutral-300'}>
-                      <Check className={'h-4 w-4 flex-shrink-0 text-white'} />
+                    <li key={item} className={'flex items-center gap-3 text-ui text-neutral-300 dark:text-neutral-700'}>
+                      <Check className={'h-4 w-4 flex-shrink-0 text-white dark:text-neutral-900'} />
                       {item}
                     </li>
                   ))}
@@ -149,7 +149,7 @@ export default function Pricing() {
                   whileHover={{scale: 1.02}}
                   whileTap={{scale: 0.98}}
                   className={
-                    'mt-10 block w-full rounded-full bg-white px-6 py-3 text-center text-ui font-semibold text-neutral-900 transition hover:bg-neutral-100'
+                    'mt-10 block w-full rounded-full bg-white px-6 py-3 text-center text-ui font-semibold text-neutral-900 transition hover:bg-neutral-100 dark:bg-neutral-900 dark:text-white dark:hover:bg-neutral-800'
                   }
                 >
                   Get started

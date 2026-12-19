@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import '@plunk/ui/theme.css';
 
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
@@ -165,5 +166,111 @@
     .animate-ping,
     .animate-bounce {
         animation: none !important;
+    }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Theme
+   The palette is in packages/ui/src/theme.css. These are the dashboard's own
+   colours (see lib/tone.ts), and the libraries that bring a light stylesheet.
+   ────────────────────────────────────────────────────────────────────────── */
+
+:root,
+.dark .always-light {
+    --tone-ink: 100%;
+    --tone-code: 100%;
+    --tone-tint: 100%;
+    --dot-grid: #e5e7eb;
+    --dot-grid-strong: #dcdcdc;
+    --flow-line: #94a3b8;
+    --flow-minimap-mask: rgb(0 0 0 / 0.05);
+}
+
+.dark {
+    --tone-ink: 65%;
+    --tone-code: 48%;
+    --tone-tint: 0%;
+    --dot-grid: oklch(0.298 0 0);
+    --dot-grid-strong: oklch(0.335 0 0);
+    --flow-line: oklch(0.48 0 0);
+    --flow-minimap-mask: rgb(0 0 0 / 0.35);
+}
+
+.dark .react-flow {
+    --xy-controls-button-background-color: var(--color-white);
+    --xy-controls-button-background-color-hover: var(--color-neutral-100);
+    --xy-controls-button-color: var(--color-neutral-700);
+    --xy-controls-button-color-hover: var(--color-neutral-900);
+    --xy-controls-button-border-color: var(--color-neutral-200);
+    --xy-minimap-background-color: var(--color-white);
+}
+
+.dark .cm-editor {
+    .cm-content {
+        caret-color: var(--color-neutral-900);
+    }
+    .cm-cursor {
+        border-left-color: var(--color-neutral-900);
+    }
+    .cm-gutters {
+        background-color: var(--color-neutral-50);
+        border-right-color: var(--color-neutral-200);
+        color: var(--color-neutral-400);
+    }
+    .cm-activeLineGutter {
+        background-color: var(--color-neutral-100);
+        color: var(--color-neutral-700);
+    }
+    .cm-activeLine {
+        background-color: rgb(255 255 255 / 0.035);
+    }
+    .cm-selectionBackground,
+    ::selection {
+        background-color: oklch(0.42 0.07 258 / 0.7) !important;
+    }
+    .cm-matchingBracket,
+    .cm-selectionMatch {
+        background-color: oklch(0.42 0.06 150 / 0.6);
+    }
+    .cm-foldPlaceholder,
+    .cm-tooltip,
+    .cm-panels {
+        background-color: var(--color-neutral-100);
+        border-color: var(--color-neutral-300);
+        color: var(--color-neutral-800);
+    }
+    .cm-tooltip-autocomplete ul li[aria-selected] {
+        background-color: var(--color-neutral-300);
+        color: var(--color-neutral-900);
+    }
+    .cm-textfield,
+    .cm-button {
+        background: var(--color-white);
+        border-color: var(--color-neutral-300);
+        color: var(--color-neutral-900);
+    }
+}
+
+/* Next's 404 page styles `body` by device, which ignores a theme someone picked */
+html body {
+    color: var(--color-neutral-800);
+    background: var(--color-background);
+}
+
+/* The editor's {{ and {% menus, which tippy mounts on <body> from EditorStyles. */
+.dark .tippy-box[data-theme~='variable-suggestion'] {
+    background-color: oklch(0.268 0 0);
+    border-color: oklch(0.35 0 0);
+
+    .suggestion-row.is-selected {
+        background-color: oklch(0.317 0 0);
+    }
+    .suggestion-row-label {
+        color: var(--color-neutral-900);
+    }
+    .suggestion-row-meta,
+    .suggestion-row-syntax,
+    .suggestion-empty {
+        color: var(--color-neutral-500);
     }
 }

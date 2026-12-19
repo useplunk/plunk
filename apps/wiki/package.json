@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@fuma-translate/react": "^1.0.2",
+    "@plunk/ui": "workspace:*",
     "fumadocs-core": "16.19.9",
     "fumadocs-mdx": "15.6.5",
     "fumadocs-openapi": "12.6.9",

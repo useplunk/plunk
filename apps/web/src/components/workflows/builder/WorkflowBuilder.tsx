@@ -183,15 +183,15 @@ export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: Workf
           deleteKeyCode={null}
           proOptions={{hideAttribution: true}}
         >
-          <Background color="#e5e7eb" gap={16} size={1} />
+          <Background color="var(--dot-grid)" gap={16} size={1} />
           <Controls showInteractive={false} className="bg-white border border-neutral-200 rounded-lg shadow-md" />
           <MiniMap
             nodeColor={node => {
               const step = steps.find(s => s.id === node.id);
-              return step ? STEP_TYPES[step.type].color : '#6b7280';
+              return step ? STEP_TYPES[step.type].color : 'var(--flow-line)';
             }}
             className="bg-white border border-neutral-200 rounded-lg shadow-md"
-            maskColor="rgba(0, 0, 0, 0.05)"
+            maskColor="var(--flow-minimap-mask)"
           />
           <Panel position="top-left" className="bg-white px-4 py-2.5 rounded-lg shadow-md border border-neutral-200">
             <div className="flex items-center gap-3 text-sm">
@@ -205,7 +205,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: Workf
             <button
               type="button"
               onClick={() => setIsExpanded(e => !e)}
-              className="bg-white border border-neutral-200 rounded-lg shadow-md p-2 hover:bg-neutral-50 transition-colors"
+              className="bg-white border border-neutral-200 rounded-lg shadow-md p-2 hover:bg-hover transition-colors"
               title={isExpanded ? 'Exit fullscreen' : 'Expand to fullscreen'}
             >
               {isExpanded ? (

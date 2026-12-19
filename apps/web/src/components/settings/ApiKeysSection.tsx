@@ -336,7 +336,7 @@ function KeyItem({
 
   return (
     <li>
-      <div className="flex items-center gap-2 pr-2 transition-colors hover:bg-neutral-50">
+      <div className="flex items-center gap-2 pr-2 transition-colors hover:bg-hover">
         <button
           type="button"
           aria-expanded={expanded}
