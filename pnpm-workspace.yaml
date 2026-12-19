@@ -14,6 +14,12 @@ overrides:
   '@react-email/preview-server>react-dom': ^19.2.3
   '@react-email/preview-server>@types/react': ^19.2.7
   '@react-email/preview-server>@types/react-dom': ^19.2.3
+  # CodeMirror recognises its own objects by class, so a second copy breaks it: the HTML email editor
+  # crashes with "Unrecognized extension value". Nothing in the build or types shows it.
+  '@codemirror/state': ^6.7.6
+  '@codemirror/view': ^6.44.3
+  '@lezer/common': ^1.5.7
+  '@lezer/highlight': ^1.2.5
 
 # Download pre-built binaries for every platform we build on or for
 supportedArchitectures:
