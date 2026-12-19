@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import Image, {type StaticImageData} from 'next/image';
 import React from 'react';
 
@@ -17,17 +17,16 @@ export interface Quote {
 }
 
 export function QuoteWall({quotes}: {quotes: Quote[]}) {
-  const still = useReducedMotion();
 
   return (
     <div className={'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'}>
       {quotes.map((quote, i) => (
         <motion.figure
           key={quote.author}
-          initial={still ? undefined : {opacity: 0, y: 12}}
-          whileInView={still ? undefined : {opacity: 1, y: 0}}
+          initial={{opacity: 0, y: 12}}
+          whileInView={{opacity: 1, y: 0}}
           viewport={{once: true, margin: '-8%'}}
-          transition={{duration: 0.5, delay: still ? 0 : i * 0.06, ease: [0.22, 1, 0.36, 1]}}
+          transition={{duration: 0.5, delay: i * 0.06, ease: [0.22, 1, 0.36, 1]}}
           className={'flex flex-col justify-between gap-10 rounded-card bg-tile p-7 sm:p-8'}
         >
           <blockquote className={'text-lead text-pretty text-neutral-900'}>&ldquo;{quote.testimonial}&rdquo;</blockquote>

@@ -55,7 +55,7 @@ export function SwitchOffer({competitorName}: SwitchOfferProps) {
               as the only dark element. */}
           <div
             className={
-              'relative rounded-[1.25rem] border border-neutral-200 bg-white p-3 shadow-[0_12px_32px_-16px_rgba(23,23,23,0.28)]'
+              'elevated relative rounded-[1.25rem] border border-neutral-200 bg-white p-3 shadow-[0_12px_32px_-16px_rgba(23,23,23,0.28)] dark:shadow-panel'
             }
           >
             <button

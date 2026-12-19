@@ -68,10 +68,11 @@ export function FilterBuilder({total, conditions}: {total: number; conditions: C
             <div className={'mt-2 h-2 w-full overflow-hidden rounded-full bg-neutral-100'}>
               <motion.div
                 initial={{scaleX: 0}}
-                whileInView={{scaleX: width}}
+                whileInView={{scaleX: 1}}
                 viewport={{once: true}}
                 transition={{duration: 0.7, delay: 0.35 + i * 0.18, ease: [0.22, 1, 0.36, 1]}}
-                className={`h-full w-full origin-left rounded-full ${last ? 'bg-neutral-900' : 'bg-neutral-300'}`}
+                style={{width: `${width * 100}%`}}
+                className={`h-full origin-left rounded-full ${last ? 'bg-neutral-900' : 'bg-neutral-300'}`}
               />
             </div>
           </motion.div>

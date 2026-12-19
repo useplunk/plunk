@@ -114,7 +114,7 @@ export function RateTable<Row>({
               className={cn(
                 'border-neutral-100',
                 onRowClick && 'cursor-pointer',
-                active && 'bg-neutral-50 data-[state=selected]:bg-neutral-50',
+                active && 'bg-hover data-[state=selected]:bg-hover',
               )}
               title={muted ? `Fewer than ${minVolume} emails, so rates are not reliable` : undefined}
             >

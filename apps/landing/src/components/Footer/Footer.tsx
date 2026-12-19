@@ -1,3 +1,4 @@
+import {ThemeSwitch} from '@plunk/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
@@ -18,7 +19,7 @@ export default function Footer() {
           <div className="grid gap-12 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-3">
               <div className={'relative h-8 w-8'}>
-                <Image src={logo} alt={'Plunk logo'} fill className={'object-contain'} />
+                <Image src={logo} alt={'Plunk logo'} fill className={'object-contain dark:invert'} />
               </div>
               <p className="text-ui leading-relaxed text-neutral-600">
                 Open-source email platform for transactional, marketing, and automation. EU-hosted, GDPR compliant.
@@ -268,7 +269,10 @@ export default function Footer() {
           </div>
 
           <div className="mt-16 flex flex-col gap-2 border-t border-neutral-200 pt-8 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-ui text-neutral-500">&copy; {new Date().getFullYear()} Plunk. All rights reserved.</p>
+            <div className="-my-[4.5px] flex items-center gap-4">
+              <p className="text-ui text-neutral-500">&copy; {new Date().getFullYear()} Plunk. All rights reserved.</p>
+              <ThemeSwitch />
+            </div>
             {mdHref && (
               <p style={{fontFamily: 'var(--font-mono)'}} className="text-[11px] text-neutral-500">
                 Reading this with electronic eyes? This page has a{' '}

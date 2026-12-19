@@ -11,8 +11,8 @@ import {useOnboardingComplete} from '../../lib/hooks/useOnboardingComplete';
 const STEPS = [1, 2] as const;
 
 const backgroundStyle: CSSProperties = {
-  backgroundColor: '#fafafa',
-  backgroundImage: 'radial-gradient(#e5e7eb 1px, transparent 1px)',
+  backgroundColor: 'var(--color-neutral-50)',
+  backgroundImage: 'radial-gradient(var(--dot-grid) 1px, transparent 1px)',
   backgroundSize: '20px 20px',
 };
 
@@ -44,7 +44,7 @@ export function OnboardingLayout({
       <header className="flex items-center justify-between px-6 py-5 sm:px-10">
         <Link href="/" className="flex items-center gap-2.5">
           <div className="h-8 w-8 rounded-lg bg-white shadow-sm border border-neutral-200 flex items-center justify-center p-1">
-            <Image src="/assets/logo.svg" alt="" aria-hidden width={24} height={24} />
+            <Image src="/assets/logo.svg" alt="" aria-hidden width={24} height={24} className="dark:invert" />
           </div>
           <span className="text-lg font-bold tracking-tight text-neutral-900">Plunk</span>
         </Link>

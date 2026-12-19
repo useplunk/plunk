@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -236,7 +236,6 @@ export function ToolExplainer({
   subtitle?: string;
   items: {title: string; body: string}[];
 }) {
-  const still = useReducedMotion();
 
   return (
     <section className={'mx-auto max-w-[88rem] px-6 py-16 sm:px-10 sm:py-20'}>
@@ -245,10 +244,10 @@ export function ToolExplainer({
         {items.map((item, i) => (
           <motion.div
             key={item.title}
-            initial={still ? undefined : {opacity: 0, y: 10}}
-            whileInView={still ? undefined : {opacity: 1, y: 0}}
+            initial={{opacity: 0, y: 10}}
+            whileInView={{opacity: 1, y: 0}}
             viewport={{once: true, margin: '-10%'}}
-            transition={{duration: 0.45, delay: still ? 0 : (i % 3) * 0.06, ease: [0.22, 1, 0.36, 1]}}
+            transition={{duration: 0.45, delay: (i % 3) * 0.06, ease: [0.22, 1, 0.36, 1]}}
             className={'border-t border-neutral-200 pt-6'}
           >
             <h3 className={'font-display text-xl font-semibold tracking-[-0.01em] text-neutral-900'}>{item.title}</h3>

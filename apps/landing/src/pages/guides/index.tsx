@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {ArrowUpRight} from 'lucide-react';
 import Link from 'next/link';
 import {NextSeo} from 'next-seo';
@@ -39,7 +39,6 @@ function GuideTile({guide}: {guide: GuideInfo}) {
 }
 
 export default function GuidesIndex() {
-  const still = useReducedMotion();
 
   return (
     <>
@@ -68,8 +67,8 @@ export default function GuidesIndex() {
       <main className={'text-neutral-800'}>
         <section className={'mx-auto max-w-[88rem] px-6 pb-8 pt-14 sm:px-10 sm:pt-20'}>
           <motion.div
-            initial={still ? undefined : {opacity: 0, y: 12}}
-            animate={still ? undefined : {opacity: 1, y: 0}}
+            initial={{opacity: 0, y: 12}}
+            animate={{opacity: 1, y: 0}}
             transition={{duration: 0.6, ease: [0.22, 1, 0.36, 1]}}
             className={'mx-auto max-w-3xl text-center'}
           >
@@ -93,10 +92,10 @@ export default function GuidesIndex() {
               {GUIDES.filter(g => g.category === category.name).map((guide, i) => (
                 <motion.li
                   key={guide.slug}
-                  initial={still ? undefined : {opacity: 0, y: 10}}
-                  whileInView={still ? undefined : {opacity: 1, y: 0}}
+                  initial={{opacity: 0, y: 10}}
+                  whileInView={{opacity: 1, y: 0}}
                   viewport={{once: true, margin: '-10%'}}
-                  transition={{duration: 0.45, delay: still ? 0 : i * 0.06, ease: [0.22, 1, 0.36, 1]}}
+                  transition={{duration: 0.45, delay: i * 0.06, ease: [0.22, 1, 0.36, 1]}}
                 >
                   <GuideTile guide={guide} />
                 </motion.li>

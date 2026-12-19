@@ -1,4 +1,5 @@
 import '../styles/globals.css';
+import {watchTheme} from '@plunk/ui';
 import React, {useEffect} from 'react';
 import Head from 'next/head';
 import {AppProps} from 'next/app';
@@ -8,7 +9,7 @@ import {hasMarkdownVariant} from '../content/markdown-slugs';
 import {DefaultSeo} from 'next-seo';
 import Script from 'next/script';
 import {Funnel_Display, Funnel_Sans, JetBrains_Mono} from 'next/font/google';
-import {MotionConfig} from 'framer-motion';
+import {MotionConfig, MotionGlobalConfig} from 'framer-motion';
 
 const display = Funnel_Display({
   subsets: ['latin'],
@@ -31,10 +32,18 @@ const mono = JetBrains_Mono({
   weight: ['400', '500'],
 });
 
+// MotionConfig's "user" drops movement but still fades. With reduced motion, everything goes straight to
+// its end state; globals.css shows whatever has not been scrolled to yet.
+if (typeof window !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  MotionGlobalConfig.skipAnimations = true;
+}
+
 function App({Component, pageProps}: AppProps) {
   const router = useRouter();
   const pathname = (router.asPath.split('?')[0] ?? '').split('#')[0] ?? '/';
   const markdownHref = hasMarkdownVariant(pathname) ? `${pathname === '/' ? '/index' : pathname}.md` : null;
+
+  useEffect(watchTheme, []);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);

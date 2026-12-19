@@ -30,10 +30,10 @@ import {STEP_WIDTH} from './layout';
 export const TARGET_HANDLE_ID = 'in';
 
 const HANDLE_STYLE = {
-  background: '#94a3b8',
+  background: 'var(--flow-line)',
   width: 10,
   height: 10,
-  border: '2px solid white',
+  border: '2px solid var(--color-white)',
   boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
 };
 

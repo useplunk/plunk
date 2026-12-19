@@ -1,3 +1,4 @@
+import {useIsDark} from '@plunk/ui';
 import React, {forwardRef, useEffect, useImperativeHandle, useRef} from 'react';
 
 interface TurnstileApi {
@@ -62,6 +63,7 @@ export const Turnstile = forwardRef<TurnstileHandle, TurnstileProps>(function Tu
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const isDark = useIsDark();
   const widgetIdRef = useRef<string | null>(null);
   // Keep the latest callback without re-rendering the widget when the parent re-renders
   const onTokenRef = useRef(onToken);
@@ -85,7 +87,7 @@ export const Turnstile = forwardRef<TurnstileHandle, TurnstileProps>(function Tu
         widgetIdRef.current = turnstile.render(containerRef.current, {
           'sitekey': siteKey,
           action,
-          'theme': 'light',
+          'theme': isDark ? 'dark' : 'light',
           'size': 'flexible',
           'callback': token => onTokenRef.current(token),
           'expired-callback': () => onTokenRef.current(null),
@@ -102,8 +104,9 @@ export const Turnstile = forwardRef<TurnstileHandle, TurnstileProps>(function Tu
       cancelled = true;
       if (widgetIdRef.current && window.turnstile) window.turnstile.remove(widgetIdRef.current);
       widgetIdRef.current = null;
+      onTokenRef.current(null);
     };
-  }, [siteKey, action]);
+  }, [siteKey, action, isDark]);
 
   // Reserve the widget's 65px height so the form doesn't jump when it renders
   return <div ref={containerRef} className="min-h-[65px]" />;

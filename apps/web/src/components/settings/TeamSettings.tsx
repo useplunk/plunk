@@ -295,8 +295,8 @@ function AddMemberForm({projectId, onAdded}: {projectId: string; onAdded: () => 
                         className={cn(
                           'flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-neutral-900',
                           selected
-                            ? 'border-neutral-900 bg-neutral-50'
-                            : 'border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50',
+                            ? 'border-neutral-900 bg-hover'
+                            : 'border-neutral-200 hover:border-neutral-300 hover:bg-hover',
                         )}
                       >
                         <input

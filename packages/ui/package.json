@@ -41,6 +41,10 @@
     "tailwind-merge": "^3.4.0"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./theme": "./src/lib/theme.ts",
+    "./theme-script": "./src/lib/theme-script.ts",
+    "./theme-switch": "./src/components/molecules/ThemeSwitch.tsx",
+    "./theme.css": "./src/theme.css"
   }
 }

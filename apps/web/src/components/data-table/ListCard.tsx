@@ -22,7 +22,7 @@ export function ListCard({
       <Link
         href={href}
         data-card-link=""
-        className="flex-1 block p-6 pb-4 hover:bg-neutral-50/50 transition-colors rounded-t-xl focus-visible:outline-none"
+        className="flex-1 block p-6 pb-4 hover:bg-hover/50 transition-colors rounded-t-xl focus-visible:outline-none"
         aria-label={label}
       >
         {children}

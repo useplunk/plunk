@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@codemirror/lang-html": "^6.4.11",
+    "@codemirror/language": "^6.11.3",
     "@codemirror/view": "^6.39.0",
     "@hookform/resolvers": "^3.9.1",
     "@plunk/db": "workspace:*",

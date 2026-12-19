@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {ArrowUpRight} from 'lucide-react';
 import Link from 'next/link';
 import {NextSeo} from 'next-seo';
@@ -56,7 +56,6 @@ function ToolTile({tool}: {tool: ToolInfo}) {
 }
 
 export default function ToolsIndex() {
-  const still = useReducedMotion();
 
   return (
     <>
@@ -115,10 +114,10 @@ export default function ToolsIndex() {
                   return (
                     <motion.li
                       key={slug}
-                      initial={still ? undefined : {opacity: 0, y: 10}}
-                      whileInView={still ? undefined : {opacity: 1, y: 0}}
+                      initial={{opacity: 0, y: 10}}
+                      whileInView={{opacity: 1, y: 0}}
                       viewport={{once: true, margin: '-10%'}}
-                      transition={{duration: 0.45, delay: still ? 0 : i * 0.06, ease: [0.22, 1, 0.36, 1]}}
+                      transition={{duration: 0.45, delay: i * 0.06, ease: [0.22, 1, 0.36, 1]}}
                     >
                       <ToolTile tool={tool} />
                     </motion.li>

@@ -55,7 +55,7 @@ export function OverviewTab({filters}: {filters: AnalyticsFilters}) {
                 onClick={() => setSelected(m.key)}
                 className={cn(
                   'group relative bg-white px-4 py-3.5 text-left transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900',
-                  active ? 'bg-neutral-50' : 'hover:bg-neutral-50/60',
+                  active ? 'bg-hover' : 'hover:bg-hover/60',
                 )}
               >
                 <span

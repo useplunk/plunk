@@ -64,7 +64,7 @@ export function EmailPreviewModal({
         <div className="flex-1 overflow-y-auto bg-neutral-100 px-4 py-6 sm:px-8 sm:py-8">
           <article
             className={cn(
-              'mx-auto overflow-hidden border border-neutral-200 bg-white shadow-sm transition-[max-width] duration-200 ease-out motion-reduce:transition-none',
+              'always-light mx-auto overflow-hidden border border-neutral-200 bg-white shadow-sm transition-[max-width] duration-200 ease-out motion-reduce:transition-none',
               mobile ? 'max-w-[390px] rounded-[28px]' : 'max-w-3xl rounded-xl',
             )}
           >

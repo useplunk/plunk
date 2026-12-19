@@ -43,7 +43,7 @@ export function UpdateContactStepDialog(props: StepDialogProps) {
             <label
               key={option.value}
               htmlFor={`subscriptionAction-${option.value}`}
-              className="flex items-start gap-3 rounded-md border border-neutral-200 p-3 cursor-pointer hover:bg-neutral-50"
+              className="flex items-start gap-3 rounded-md border border-neutral-200 p-3 cursor-pointer hover:bg-hover"
             >
               <RadioGroupItem id={`subscriptionAction-${option.value}`} value={option.value} className="mt-0.5" />
               <div className="space-y-0.5">

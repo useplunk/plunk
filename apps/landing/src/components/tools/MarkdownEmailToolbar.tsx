@@ -321,7 +321,7 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
         </Button>
         {showColorPicker && (
           <div
-            className="absolute top-10 left-0 bg-white border border-neutral-200 rounded-lg shadow-lg p-3 z-50 max-h-96 overflow-y-auto"
+            className="elevated absolute top-10 left-0 bg-white border border-neutral-200 rounded-lg shadow-lg p-3 z-50 max-h-96 overflow-y-auto"
             style={{width: '280px'}}
           >
             <div className="mb-3 pb-3 border-b border-neutral-200">
@@ -399,7 +399,7 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
           <Link className="h-4 w-4" />
         </Button>
         {showLinkInput && (
-          <div className="absolute top-10 right-0 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 z-50 min-w-max">
+          <div className="elevated absolute top-10 right-0 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 z-50 min-w-max">
             <div className="flex gap-2 mb-2">
               <input
                 type="url"
@@ -450,7 +450,7 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
           <ImageIcon className="h-4 w-4" />
         </Button>
         {showImageInput && (
-          <div className="absolute top-10 right-0 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 z-50 min-w-max">
+          <div className="elevated absolute top-10 right-0 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 z-50 min-w-max">
             <div className="flex gap-2">
               <input
                 type="url"

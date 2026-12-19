@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import React from 'react';
 
 /**
@@ -46,16 +46,15 @@ export function SnippetTile({
  * nothing moves after that.
  */
 export function SnippetMosaic({children}: {children: React.ReactNode}) {
-  const still = useReducedMotion();
 
   return (
     <div className={'grid gap-4 sm:grid-cols-2'}>
       {React.Children.map(children, (child, i) => (
         <motion.div
-          initial={still ? undefined : {opacity: 0, y: 10}}
-          whileInView={still ? undefined : {opacity: 1, y: 0}}
+          initial={{opacity: 0, y: 10}}
+          whileInView={{opacity: 1, y: 0}}
           viewport={{once: true, margin: '-10%'}}
-          transition={{duration: 0.5, delay: still ? 0 : i * 0.08, ease: [0.23, 1, 0.32, 1]}}
+          transition={{duration: 0.5, delay: i * 0.08, ease: [0.23, 1, 0.32, 1]}}
           className={'grid'}
         >
           {child}

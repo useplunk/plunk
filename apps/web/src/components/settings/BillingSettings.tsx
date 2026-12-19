@@ -600,7 +600,7 @@ function InvoiceRow({invoice}: {invoice: BillingInvoice}) {
       : day(invoice.created);
 
   return (
-    <li className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-neutral-50 sm:gap-4">
+    <li className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-hover sm:gap-4">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-neutral-900">{period}</span>
         <span className="block truncate text-xs text-neutral-500">

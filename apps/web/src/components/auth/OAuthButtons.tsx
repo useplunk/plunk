@@ -23,7 +23,7 @@ export function LastUsedBadge({className}: {className?: string}) {
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center gap-1.5 rounded-full bg-white px-2 text-[11px] leading-none font-medium whitespace-nowrap text-neutral-700 shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_2px_rgba(0,0,0,0.04)]',
+        'inline-flex h-5 items-center gap-1.5 rounded-full bg-white px-2 text-[11px] leading-none font-medium whitespace-nowrap text-neutral-700 shadow-[inset_0_0_0_1px_var(--color-neutral-200),0_1px_2px_rgba(0,0,0,0.04)]',
         className,
       )}
     >

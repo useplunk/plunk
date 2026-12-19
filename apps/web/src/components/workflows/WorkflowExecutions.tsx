@@ -104,7 +104,7 @@ export function WorkflowExecutions({workflowId, activeCount}: {workflowId: strin
               </thead>
               <tbody className="bg-white divide-y divide-neutral-200">
                 {data.executions.map(execution => (
-                  <tr key={execution.id} className="hover:bg-neutral-50 transition-colors">
+                  <tr key={execution.id} className="hover:bg-hover transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-neutral-900">
                       {execution.contact.email}
                     </td>

@@ -40,7 +40,7 @@ export function EmailPreview({html, contact}: {html: string; contact: Contact}) 
       </div>
       <div className="flex min-h-[400px] items-start justify-center overflow-auto bg-neutral-50 p-4">
         <div
-          className="max-w-full overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-lg"
+          className="always-light max-w-full overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-lg"
           style={{width: WIDTHS[device]}}
         >
           <EmailFrame html={rendered} />

@@ -319,7 +319,7 @@ export default function ContactsPage() {
               <Card
                 key={contact.id}
                 data-state={rowSelection[contact.id] ? 'selected' : undefined}
-                className="flex flex-col transition-colors hover:border-neutral-300 data-[state=selected]:border-neutral-400 data-[state=selected]:bg-neutral-50/60"
+                className="flex flex-col transition-colors hover:border-neutral-300 data-[state=selected]:border-neutral-400 data-[state=selected]:bg-hover/60"
               >
                 <div className="flex items-start gap-3 p-4">
                   <Checkbox

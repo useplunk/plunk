@@ -227,7 +227,8 @@ export default function PrivacyPolicy() {
         <p>
           We use only what is strictly necessary to provide the Service: a cookie that keeps you signed in to the
           dashboard for up to seven days, a short-lived security cookie while you sign in with Google or GitHub, the bot
-          protection on our sign-in and sign-up pages, and browser storage for interface preferences. Our website
+          protection on our sign-in and sign-up pages, a cookie that remembers whether you chose the light or dark theme, for
+          up to one year and only if you choose one, and browser storage for other interface preferences. Our website
           analytics run on our own servers, without cookies and without tracking you across sites. We do not use
           advertising or third-party tracking cookies, so we do not ask for cookie consent.
         </p>

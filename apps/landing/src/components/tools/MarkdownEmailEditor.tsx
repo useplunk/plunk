@@ -70,7 +70,7 @@ export function MarkdownEmailEditor({value, onChange}: MarkdownEmailEditorProps)
     <div className="border border-neutral-200 rounded-lg bg-white">
       <MarkdownEmailToolbar editor={editor} />
       <div className="overflow-hidden">
-        <EditorContent editor={editor} className="bg-white" />
+        <EditorContent editor={editor} className="always-light rounded-b-lg bg-white" />
       </div>
     </div>
   );

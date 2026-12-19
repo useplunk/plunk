@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {Plus} from 'lucide-react';
 import React, {useState} from 'react';
 
@@ -13,7 +13,6 @@ interface FAQSectionProps {
 }
 
 export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
-  const still = useReducedMotion();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
@@ -73,10 +72,10 @@ export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
               return (
                 <motion.div
                   key={faq.question}
-                  initial={still ? undefined : {opacity: 0, y: 12}}
-                  whileInView={still ? undefined : {opacity: 1, y: 0}}
+                  initial={{opacity: 0, y: 12}}
+                  whileInView={{opacity: 1, y: 0}}
                   viewport={{once: true}}
-                  transition={{duration: 0.45, delay: still ? 0 : index * 0.04, ease: [0.22, 1, 0.36, 1]}}
+                  transition={{duration: 0.45, delay: index * 0.04, ease: [0.22, 1, 0.36, 1]}}
                   className={'border-b border-neutral-200 last:border-b-0'}
                 >
                   <h3>
@@ -105,14 +104,10 @@ export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
                     aria-hidden={!open}
                     initial={false}
                     animate={open ? {height: 'auto', opacity: 1} : {height: 0, opacity: 0}}
-                    transition={
-                      still
-                        ? {duration: 0}
-                        : {
-                            height: {duration: 0.35, ease: [0.22, 1, 0.36, 1]},
-                            opacity: {duration: 0.25, delay: open ? 0.08 : 0},
-                          }
-                    }
+                    transition={{
+                      height: {duration: 0.35, ease: [0.22, 1, 0.36, 1]},
+                      opacity: {duration: 0.25, delay: open ? 0.08 : 0},
+                    }}
                     className={'overflow-hidden'}
                   >
                     <p className={'max-w-[70ch] pb-6 pr-11 leading-relaxed text-neutral-600'}>{faq.answer}</p>

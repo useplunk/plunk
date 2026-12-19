@@ -281,7 +281,9 @@ function Heatmap({filters}: {filters: AnalyticsFilters}) {
                         title={`${DAY_NAMES[d]} ${hour(h)}: ${formatCount(value)} ${measure}`}
                         className="h-5 rounded-[3px] p-0"
                         style={{
-                          backgroundColor: value === 0 ? '#fafafa' : `rgba(23, 23, 23, ${0.06 + intensity * 0.86})`,
+                          backgroundColor: value === 0
+                              ? 'var(--color-neutral-50)'
+                              : `color-mix(in srgb, var(--color-neutral-900) ${6 + intensity * 86}%, transparent)`,
                         }}
                       >
                         <span className="sr-only">{`${DAY_NAMES[d]} ${hour(h)}: ${value}`}</span>

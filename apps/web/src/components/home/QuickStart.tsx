@@ -119,7 +119,7 @@ export function QuickStart({setupState}: {setupState: ProjectSetupState | undefi
             steps.map(step => (
               <div
                 key={step.title}
-                className="flex items-start gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 hover:bg-neutral-50 hover:border-neutral-300 transition-colors duration-200"
+                className="flex items-start gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 hover:bg-hover hover:border-neutral-300 transition-colors duration-200"
               >
                 <div className="h-10 w-10 rounded-lg bg-white border border-neutral-200 flex items-center justify-center flex-shrink-0">
                   <step.icon className="h-5 w-5 text-neutral-600" />

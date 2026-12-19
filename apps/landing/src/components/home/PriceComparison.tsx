@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import React from 'react';
 
 /**
@@ -40,7 +40,6 @@ function formatMultiple(multiple: number): string {
 }
 
 export function PriceComparison({rows, note}: {rows: PriceRow[]; note: string}) {
-  const still = useReducedMotion();
   const max = Math.max(...rows.map(inUsd));
   const base = Math.min(...rows.map(inUsd));
 
@@ -53,10 +52,10 @@ export function PriceComparison({rows, note}: {rows: PriceRow[]; note: string}) 
         return (
           <motion.div
             key={row.name}
-            initial={still ? undefined : {opacity: 0, y: 8}}
-            whileInView={still ? undefined : {opacity: 1, y: 0}}
+            initial={{opacity: 0, y: 8}}
+            whileInView={{opacity: 1, y: 0}}
             viewport={{once: true, margin: '-15%'}}
-            transition={{duration: 0.4, delay: still ? 0 : i * 0.09, ease: [0.22, 1, 0.36, 1]}}
+            transition={{duration: 0.4, delay: i * 0.09, ease: [0.22, 1, 0.36, 1]}}
             className={'grid grid-cols-[7.5rem_1fr] items-center gap-4 sm:grid-cols-[9rem_1fr] sm:gap-5'}
           >
             <div className={`flex items-center gap-2.5 ${us ? 'text-neutral-900' : 'text-neutral-400'}`}>
@@ -81,10 +80,10 @@ export function PriceComparison({rows, note}: {rows: PriceRow[]; note: string}) 
                 would push its own price label past the right edge. */}
             <div className={'flex items-center gap-3'}>
               <motion.div
-                initial={still ? undefined : {scaleX: 0}}
-                whileInView={still ? undefined : {scaleX: 1}}
+                initial={{scaleX: 0}}
+                whileInView={{scaleX: 1}}
                 viewport={{once: true, margin: '-15%'}}
-                transition={{duration: 0.75, delay: still ? 0 : 0.1 + i * 0.09, ease: [0.22, 1, 0.36, 1]}}
+                transition={{duration: 0.75, delay: 0.1 + i * 0.09, ease: [0.22, 1, 0.36, 1]}}
                 style={{width: `calc((100% - 7.5rem) * ${usd / max})`}}
                 className={`h-8 flex-shrink-0 origin-left rounded-md ${
                   us ? 'bg-neutral-900' : 'bg-neutral-200'

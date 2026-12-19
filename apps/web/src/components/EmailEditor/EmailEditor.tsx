@@ -11,6 +11,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  cn,
 } from '@plunk/ui';
 import {Color} from '@tiptap/extension-color';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -214,7 +215,7 @@ export function EmailEditor({value, onChange, segmentId}: EmailEditorProps) {
               canUploadImages={canUploadImages}
             />
           )}
-          <div className="max-h-[600px] min-h-[400px] overflow-y-auto">
+          <div className={cn('always-light max-h-[600px] min-h-[400px] overflow-y-auto bg-white', !previewContact && 'rounded-b-lg')}>
             <EditorContent editor={editor} />
           </div>
         </>

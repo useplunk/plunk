@@ -1,5 +1,5 @@
 import {PASSWORD_MIN_LENGTH} from '@plunk/shared';
-import {Button, cn, IconSpinner} from '@plunk/ui';
+import {Button, cn, IconSpinner, ThemeSwitch} from '@plunk/ui';
 import Image from 'next/image';
 import React from 'react';
 
@@ -7,7 +7,7 @@ import {invalidFieldClass} from '../FieldMessage';
 
 // The dot grid fades out behind the form: texture at the edges, a calm field where people type.
 const DOT_GRID: React.CSSProperties = {
-  backgroundImage: 'radial-gradient(#dcdcdc 1px, transparent 1px)',
+  backgroundImage: 'radial-gradient(var(--dot-grid-strong) 1px, transparent 1px)',
   backgroundSize: '20px 20px',
   maskImage: 'radial-gradient(circle at 50% 44%, transparent 300px, #000 620px)',
   WebkitMaskImage: 'radial-gradient(circle at 50% 44%, transparent 300px, #000 620px)',
@@ -32,10 +32,12 @@ export function AuthLayout({
     <div className="relative flex min-h-screen flex-col bg-neutral-50">
       <div aria-hidden className="pointer-events-none fixed inset-0" style={DOT_GRID} />
 
+      <ThemeSwitch className="absolute top-5 right-5 z-10 bg-white" />
+
       <main className="relative flex flex-1 justify-center px-6">
         <div className="w-full max-w-[360px] pt-[max(3rem,12vh)] pb-16 sm:pt-[max(4rem,24vh)]">
           <div className="mx-auto mb-6 flex h-11 w-11 items-center justify-center rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05),0_4px_12px_-4px_rgba(0,0,0,0.06)]">
-            <Image src="/assets/logo.svg" alt="" aria-hidden width={22} height={22} priority />
+            <Image src="/assets/logo.svg" alt="" aria-hidden width={22} height={22} className="dark:invert" priority />
           </div>
           <h1 className="text-center text-2xl font-semibold tracking-[-0.02em] text-balance text-neutral-900">
             {title}

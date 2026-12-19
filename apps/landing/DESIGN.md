@@ -162,6 +162,10 @@ Flat by default. Depth comes from tone: a white fragment card sits on a `tile` p
 ### Named Rules
 **The Tone-Not-Shadow Rule.** To separate layers, change the tone or add a hairline. Don't add a shadow.
 
+### Dark
+
+Dark keeps every rule here and changes only the values, in `src/styles/globals.css`. The ladder is page, tile, then the fragment on the tile, each a step lighter. Contrast stays soft: charcoal `#171717` for the page, light greys for text and buttons. Ink blocks flip to light grey with dark labels; the two that must not flip, code blocks and the paid pricing panel, stay dark, and the panel is set off by a brighter edge.
+
 ## Shapes
 
 There are two corner languages: full pills for actions (buttons, tags, chips) and a single 16px card radius for containers (tiles, fragments, panels). Borders are 1px hairlines. Nothing is clipped into decorative shapes.
@@ -184,7 +188,7 @@ Confident and restrained.
 A white sticky bar with a bottom hairline. Links are set in UI size and Ink, with a GitHub star count and a "Sign in" text link, and the primary pill CTA sits at the far right.
 
 ### Customer Logo Wall
-Customer marks are normalised on cap-height (28px, or 32px for marks with small x-height), rendered grayscale at 60% opacity and revealed to full colour on hover. A quiet Slate Text caption introduces them.
+Customer marks are normalised on cap-height (28px, or 32px for marks with small x-height), rendered grayscale at 60% opacity and revealed to full colour on hover. In the dark they are inverted and stay monochrome on hover, because several marks are near-black. A quiet Slate Text caption introduces them.
 
 ## Do's and Don'ts
 

@@ -147,7 +147,7 @@ export default function Index() {
                     height={64}
                   />
                   <div>
-                    <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="130.44000244140625" height="26.75">
+                    <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="130.44000244140625" height="26.75" className="dark:invert">
                       <defs />
                       <g transform="translate(-67.12593841552734,9.100006103515625)">
                         <rect

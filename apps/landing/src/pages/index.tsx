@@ -42,7 +42,7 @@ import {ArrowRight, ArrowUpRight} from 'lucide-react';
 
 /** Plunk's own mark, to sit beside the competitor glyphs in the price chart. */
 const PlunkMark = () => (
-  <Image src={plunkLogo} alt="" aria-hidden width={20} height={20} className={'h-5 w-5 flex-shrink-0'} />
+  <Image src={plunkLogo} alt="" aria-hidden width={20} height={20} className={'h-5 w-5 flex-shrink-0 dark:invert'} />
 );
 
 /**
@@ -376,7 +376,7 @@ export default function Index() {
                         <img
                           src={c.logo}
                           alt={c.name}
-                          className={`${c.imgClassName} w-auto max-w-none opacity-60 max-sm:scale-[0.82] grayscale transition-all duration-300 group-hover:opacity-100 group-hover:grayscale-0`}
+                          className={`${c.imgClassName} w-auto max-w-none opacity-60 max-sm:scale-[0.82] grayscale transition-all duration-300 group-hover:opacity-100 group-hover:grayscale-0 dark:invert dark:group-hover:grayscale`}
                         />
                       </a>
                     </li>

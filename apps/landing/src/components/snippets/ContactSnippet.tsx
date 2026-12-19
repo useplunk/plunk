@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import React from 'react';
 
 import {Avatar, SnippetRow, StatusPill, TimeAgo, UICard} from './fragments';
@@ -18,7 +18,6 @@ const history = [
 ];
 
 export function ContactSnippet() {
-  const still = useReducedMotion();
 
   return (
     <SnippetTile align={'bleed-bottom'} className={'min-h-96 sm:px-12 sm:pt-14'}>
@@ -37,10 +36,10 @@ export function ContactSnippet() {
           {history.map((item, i) => (
             <motion.li
               key={item.event}
-              initial={still ? undefined : {opacity: 0}}
-              whileInView={still ? undefined : {opacity: 1}}
+              initial={{opacity: 0}}
+              whileInView={{opacity: 1}}
               viewport={{once: true, margin: '-10%'}}
-              transition={{duration: 0.4, delay: still ? 0 : 0.15 + i * 0.08, ease: [0.23, 1, 0.32, 1]}}
+              transition={{duration: 0.4, delay: 0.15 + i * 0.08, ease: [0.23, 1, 0.32, 1]}}
               className={'flex items-center gap-3 px-5 py-3.5'}
             >
               <span className={'w-28 flex-shrink-0'}>

@@ -132,7 +132,7 @@ export default function Navbar() {
               <div className="flex flex-shrink-0 items-center">
                 <Link href={'/'} className={'flex items-center gap-x-3'}>
                   <div className={'relative h-8 w-8'}>
-                    <Image src={logo} alt={'Plunk logo'} fill className={'object-contain'} />
+                    <Image src={logo} alt={'Plunk logo'} fill className={'object-contain dark:invert'} />
                   </div>
                   <span className={'sr-only'}>Plunk</span>
                 </Link>
@@ -192,7 +192,7 @@ export default function Navbar() {
                       >
                         <div
                           className={
-                            'w-[38rem] max-w-[calc(100vw-3rem)] rounded-card border border-neutral-200 bg-white p-2 shadow-[0_12px_32px_-16px_rgba(23,23,23,0.22)]'
+                            'elevated w-[38rem] max-w-[calc(100vw-3rem)] rounded-card border border-neutral-200 bg-white p-2 shadow-[0_12px_32px_-16px_rgba(23,23,23,0.22)] dark:shadow-panel'
                           }
                         >
                           <ul className={'grid grid-cols-2 gap-1'}>
@@ -340,7 +340,7 @@ export default function Navbar() {
               animate={{height: 'auto', opacity: 1}}
               exit={{height: 0, opacity: 0}}
               transition={{duration: 0.2}}
-              className="absolute left-0 top-full z-50 w-full overflow-hidden border-t border-neutral-100 bg-white shadow-lg md:hidden"
+              className="elevated absolute left-0 top-full z-50 w-full overflow-hidden border-t border-neutral-100 bg-white shadow-lg md:hidden"
             >
               <motion.div
                 initial={{opacity: 0}}

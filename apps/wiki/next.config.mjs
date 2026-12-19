@@ -36,6 +36,7 @@ const movedToRoot = [
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  transpilePackages: ['@plunk/ui'],
   output: 'standalone', // Optimized for Docker
   async redirects() {
     return [
