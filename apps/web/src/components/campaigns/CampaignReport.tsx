@@ -2,16 +2,16 @@ import {SENDING_LIMITS} from '@plunk/shared';
 import type {CampaignListItem, CampaignRecipientType, CampaignStats} from '@plunk/types';
 import {Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton} from '@plunk/ui';
 import {AlertCircle, Archive, ArchiveRestore, Calendar, Send, Users, XCircle} from 'lucide-react';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import useSWR from 'swr';
 
 import {formatCount, formatFullDateTime, formatPercent, formatUTCDateTime, pluralize} from '../../lib/format';
 import {AnimatedNumber} from '../AnimatedNumber';
-import {CampaignRecipientsSheet} from '../CampaignRecipientsSheet';
 import {EmailFrame} from '../EmailFrame';
 import {PageHeader} from '../PageHeader';
 
 import {audienceLabel} from './CampaignAudience';
+import {CampaignRecipients} from './CampaignRecipients';
 import {CampaignStatusBadge} from './CampaignStatusBadge';
 import {CancelCampaignDialog} from './CancelCampaignDialog';
 
@@ -20,9 +20,8 @@ interface SupportingFigure {
   count: (s: CampaignStats) => number;
   rate: (s: CampaignStats) => number;
   /**
-   * Set where the contacts behind the figure are reachable by index, which makes the
-   * figure a button that opens them. Bounces, complaints and opt-outs are each stamped
-   * on the email row, so all three can be opened.
+   * The Recipients filter behind the figure. Set on every figure, which makes each one a
+   * button that shows the contacts it counts in the Recipients card below.
    */
   drillDown?: CampaignRecipientType;
   /**
@@ -43,8 +42,8 @@ interface SupportingFigure {
  * Every rate is measured against sentCount, the denominator the stats endpoint documents.
  */
 const SUPPORTING_FIGURES: SupportingFigure[] = [
-  {label: 'Delivered', count: s => s.deliveredCount, rate: s => s.deliveryRate},
-  {label: 'Clicked', count: s => s.clickedCount, rate: s => s.clickRate},
+  {label: 'Delivered', count: s => s.deliveredCount, rate: s => s.deliveryRate, drillDown: 'delivered'},
+  {label: 'Clicked', count: s => s.clickedCount, rate: s => s.clickRate, drillDown: 'clicked'},
   {
     label: 'Bounced',
     count: s => s.bouncedCount,
@@ -100,8 +99,14 @@ export function CampaignReport({
     refreshInterval: c.status === 'SENDING' ? 15000 : 0,
   });
 
-  // Which drill-down list is open, or null for none.
-  const [recipientList, setRecipientList] = useState<CampaignRecipientType | null>(null);
+  // Which recipients the Recipients card shows. The figures above it set this and scroll
+  // the reader down to it, so a number and the people behind it are one click apart.
+  const [recipientFilter, setRecipientFilter] = useState<CampaignRecipientType>('all');
+  const recipientsRef = useRef<HTMLDivElement>(null);
+  const setRecipientList = (filter: CampaignRecipientType) => {
+    setRecipientFilter(filter);
+    recipientsRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  };
   const [cancelling, setCancelling] = useState(false);
 
   const s = stats?.data;
@@ -250,22 +255,54 @@ export function CampaignReport({
             </CardHeader>
             <CardContent className="space-y-6">
               <div>
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-neutral-900">
-                    <AnimatedNumber value={s.openedCount} />
-                  </span>
-                  <span className="text-lg font-medium text-neutral-500">{s.openedCount === 1 ? 'open' : 'opens'}</span>
-                </div>
+                {/* The headline opens its own list, the same way the supporting figures do,
+                    and stays inert at zero for the same reason. */}
+                {s.openedCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setRecipientList('opened')}
+                    className="-m-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md p-1 text-left underline decoration-neutral-300 underline-offset-8 transition-colors hover:decoration-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+                  >
+                    <span className="text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-neutral-900">
+                      <AnimatedNumber value={s.openedCount} />
+                    </span>
+                    <span className="text-lg font-medium text-neutral-500">
+                      {s.openedCount === 1 ? 'open' : 'opens'}
+                    </span>
+                    <span className="sr-only">{`Show the ${formatCount(s.openedCount)} recipients who opened`}</span>
+                  </button>
+                ) : (
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-neutral-900">
+                      <AnimatedNumber value={s.openedCount} />
+                    </span>
+                    <span className="text-lg font-medium text-neutral-500">opens</span>
+                  </div>
+                )}
                 <p className="mt-2 text-sm text-neutral-500">
                   {s.sentCount > 0
                     ? `${formatPercent(s.openRate)} open rate, measured against the ${pluralize(s.sentCount, 'email')} sent`
                     : 'Nothing has been sent yet'}
+                  {/* Offered whenever anything was sent: the list itself says so when it is
+                      empty, and there is no counter here to decide that in advance. */}
+                  {s.sentCount > 0 && (
+                    <>
+                      {' · '}
+                      <button
+                        type="button"
+                        onClick={() => setRecipientList('unopened')}
+                        className="rounded-sm underline decoration-neutral-300 underline-offset-4 transition-colors hover:text-neutral-900 hover:decoration-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+                      >
+                        See who didn{"'"}t open
+                      </button>
+                    </>
+                  )}
                 </p>
               </div>
 
-              {/* Supporting figures, in funnel order. Bounced and Spam reports open the
-                  contacts behind them; a figure with nobody in it stays inert, because a
-                  button that opens an empty list is a button that wasted a click. */}
+              {/* Supporting figures, in funnel order. Each one filters the Recipients card
+                  to the contacts behind it; a figure with nobody in it stays inert, because
+                  a button that shows an empty list is a button that wasted a click. */}
               <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-t border-neutral-100 pt-5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-0">
                 {SUPPORTING_FIGURES.map(figure => {
                   const value = (
@@ -317,6 +354,16 @@ export function CampaignReport({
               )}
             </CardContent>
           </Card>
+        )}
+
+        {hasResults && s && (
+          <CampaignRecipients
+            ref={recipientsRef}
+            campaignId={c.id}
+            counts={s}
+            filter={recipientFilter}
+            onFilterChange={setRecipientFilter}
+          />
         )}
 
         <div className="grid gap-6 lg:grid-cols-3">
@@ -413,7 +460,6 @@ export function CampaignReport({
         </div>
       </div>
 
-      <CampaignRecipientsSheet campaignId={c.id} type={recipientList} onClose={() => setRecipientList(null)} />
       <CancelCampaignDialog
         campaign={cancelling ? c : null}
         sentCount={s?.sentCount ?? 0}

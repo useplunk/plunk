@@ -30,6 +30,50 @@ import {sendRawEmail} from './SESService.js';
 
 const BATCH_SIZE = 500; // Number of emails to process per batch
 
+/** What every recipient-list query selects: the email row's delivery facts plus the address. */
+interface RecipientRow {
+  id: string;
+  contactId: string;
+  email: string;
+  status: EmailStatus;
+  sentAt: Date | null;
+  deliveredAt: Date | null;
+  openedAt: Date | null;
+  clickedAt: Date | null;
+  bouncedAt: Date | null;
+  complainedAt: Date | null;
+  unsubscribedAt: Date | null;
+  opens: number;
+  clicks: number;
+  error: string | null;
+}
+
+/** Never the body, headers or attachments: those are the heavy columns and say nothing per recipient. */
+const RECIPIENT_COLUMNS = Prisma.sql`e."id", e."contactId", c."email", e."status", e."sentAt", e."deliveredAt",
+  e."openedAt", e."clickedAt", e."bouncedAt", e."complainedAt", e."unsubscribedAt", e."opens", e."clicks", e."error"`;
+
+const isoOrNull = (date: Date | null): string | null => (date ? date.toISOString() : null);
+
+function toRecipient(row: RecipientRow, occurredAt: Date): CampaignRecipient {
+  return {
+    emailId: row.id,
+    contactId: row.contactId,
+    email: row.email,
+    occurredAt: occurredAt.toISOString(),
+    status: row.status,
+    sentAt: isoOrNull(row.sentAt),
+    deliveredAt: isoOrNull(row.deliveredAt),
+    openedAt: isoOrNull(row.openedAt),
+    clickedAt: isoOrNull(row.clickedAt),
+    bouncedAt: isoOrNull(row.bouncedAt),
+    complainedAt: isoOrNull(row.complainedAt),
+    unsubscribedAt: isoOrNull(row.unsubscribedAt),
+    opens: row.opens,
+    clicks: row.clicks,
+    error: row.error,
+  };
+}
+
 export class CampaignService {
   public static async create(projectId: string, data: z.input<typeof CampaignSchemas.create>): Promise<Campaign> {
     if (data.audienceType === CampaignAudienceType.SEGMENT) {
@@ -1316,7 +1360,15 @@ export class CampaignService {
   }
 
   /**
-   * List the recipients a campaign lost to a bounce, a spam complaint or an opt-out.
+   * List the recipients behind one of a campaign's figures: those it lost to a bounce, a
+   * spam complaint or an opt-out, those who opened or clicked it, and those who did not.
+   *
+   * Opens and clicks select on `openedAt` / `clickedAt IS NOT NULL`, the same predicate
+   * `reconcileStats` counts with, so each list agrees with its figure. Each is served by a
+   * partial index (background-index-builder.ts) that carries the sort, like opt-outs below.
+   *
+   * `unopened`, `all` and `delivered` have no event time worth ordering by, and on a
+   * typical campaign each is most of the rows, so they must not sort. See listByContact.
    *
    * Bounces and complaints select on `status`, which is served by the (campaignId, status) index, so
    * finding a campaign's few thousand bounces never reads its million sent rows. That is
@@ -1349,6 +1401,10 @@ export class CampaignService {
     // below can key on campaignId alone.
     const campaign = await this.get(projectId, campaignId);
 
+    if (type === 'unopened' || type === 'all' || type === 'delivered') {
+      return this.listByContact(campaignId, type, {limit, cursor, deliveredCount: campaign.deliveredCount});
+    }
+
     const {column, filter, total} = {
       bounced: {
         column: Prisma.raw('"bouncedAt"'),
@@ -1367,14 +1423,26 @@ export class CampaignService {
         filter: Prisma.sql`e."unsubscribedAt" IS NOT NULL`,
         total: campaign.unsubscribedCount,
       },
+      opened: {
+        column: Prisma.raw('"openedAt"'),
+        // Must stay character-for-character the partial index's predicate.
+        filter: Prisma.sql`e."openedAt" IS NOT NULL`,
+        total: campaign.openedCount,
+      },
+      clicked: {
+        column: Prisma.raw('"clickedAt"'),
+        // Must stay character-for-character the partial index's predicate.
+        filter: Prisma.sql`e."clickedAt" IS NOT NULL`,
+        total: campaign.clickedCount,
+      },
     }[type];
 
     const decoded = this.decodeRecipientCursor(cursor);
 
     // One row over the page size: the presence of the extra row is what `hasMore` reports,
     // which costs one index entry instead of a second count query.
-    const rows = await prisma.$queryRaw<{id: string; contactId: string; email: string; occurredAt: Date}[]>`
-      SELECT e."id", e."contactId", c."email", e.${column} AS "occurredAt"
+    const rows = await prisma.$queryRaw<(RecipientRow & {occurredAt: Date})[]>`
+      SELECT ${RECIPIENT_COLUMNS}, e.${column} AS "occurredAt"
       FROM "emails" e
       JOIN "contacts" c ON c."id" = e."contactId"
       WHERE e."campaignId" = ${campaignId}::text
@@ -1393,16 +1461,95 @@ export class CampaignService {
     const last = page[page.length - 1];
 
     return {
-      data: page.map(row => ({
-        emailId: row.id,
-        contactId: row.contactId,
-        email: row.email,
-        occurredAt: row.occurredAt.toISOString(),
-      })),
+      data: page.map(row => toRecipient(row, row.occurredAt)),
       cursor: hasMore && last ? this.encodeRecipientCursor(last.occurredAt, last.id) : undefined,
       hasMore,
       total,
     };
+  }
+
+  /**
+   * The lists with no event time to order by: everyone (`all`), everyone SES confirmed
+   * delivery to (`delivered`), and everyone reached who neither opened nor clicked
+   * (`unopened`). On a typical campaign each of these is most of the rows, so sorting them
+   * for every page is not an option.
+   *
+   * Instead the page is an ordered walk of `emails_campaignId_contactId_key` --
+   * (campaignId, contactId), one row per contact -- that skips non-matching rows as it
+   * goes. With most rows matching, a page reads little more than its own length. No new
+   * index, so nothing to build or maintain. The price is an order that means nothing to a
+   * reader; the timestamp-ordered lists are there for "most recent first".
+   *
+   * "Reached and nothing since" is exactly `status IN (SENT, DELIVERED)`: `nextStatus` only
+   * moves an email forwards, so an open, click, bounce or complaint takes it out of those
+   * two for good. An email clicked with images blocked has no `openedAt` but is CLICKED,
+   * so it is rightly left out. Opt-outs stay in when nothing else happened -- they did not
+   * open it -- and have their own list besides.
+   *
+   * `delivered` selects on `deliveredAt IS NOT NULL`, the predicate `reconcileStats` counts
+   * with, so it carries `deliveredCount` as its total. `all` and `unopened` have no counter,
+   * and computing one is a count over the campaign on every first page, which is what the
+   * counters exist to avoid, so they have no total.
+   */
+  private static async listByContact(
+    campaignId: string,
+    type: 'all' | 'delivered' | 'unopened',
+    {limit, cursor, deliveredCount}: {limit: number; cursor?: string; deliveredCount: number},
+  ): Promise<CursorPaginatedResponse<CampaignRecipient>> {
+    const decoded = this.decodeContactCursor(cursor);
+
+    const filter = {
+      all: Prisma.empty,
+      delivered: Prisma.sql`AND e."deliveredAt" IS NOT NULL`,
+      unopened: Prisma.sql`AND e."status" IN (${EmailStatus.SENT}::"EmailStatus", ${EmailStatus.DELIVERED}::"EmailStatus")`,
+    }[type];
+
+    const rows = await prisma.$queryRaw<(RecipientRow & {createdAt: Date})[]>`
+      SELECT ${RECIPIENT_COLUMNS}, e."createdAt"
+      FROM "emails" e
+      JOIN "contacts" c ON c."id" = e."contactId"
+      WHERE e."campaignId" = ${campaignId}::text
+        ${filter}
+        ${
+          decoded
+            ? Prisma.sql`AND (e."contactId", e."id") < (${decoded.contactId}::text, ${decoded.id}::text)`
+            : Prisma.empty
+        }
+      ORDER BY e."contactId" DESC, e."id" DESC
+      LIMIT ${limit + 1}
+    `;
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const last = page[page.length - 1];
+
+    return {
+      // An email that never left (still pending, or failed) has no sentAt; when it was
+      // created is the closest honest answer to "when".
+      data: page.map(row => toRecipient(row, row.sentAt ?? row.createdAt)),
+      cursor: hasMore && last ? this.encodeContactCursor(last.contactId, last.id) : undefined,
+      hasMore,
+      ...(type === 'delivered' ? {total: deliveredCount} : {}),
+    };
+  }
+
+  /**
+   * The keyset a contact-ordered page (listByContact) resumes from. Prefixed so a cursor from one of the
+   * timestamp-ordered lists is never mistaken for one of these, and vice versa: either
+   * mix-up decodes to undefined and returns the first page.
+   */
+  private static encodeContactCursor(contactId: string, id: string): string {
+    return Buffer.from(`contact|${contactId}|${id}`).toString('base64url');
+  }
+
+  private static decodeContactCursor(cursor?: string): {contactId: string; id: string} | undefined {
+    if (!cursor) {
+      return undefined;
+    }
+
+    const [prefix, contactId, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+
+    return prefix === 'contact' && contactId && id ? {contactId, id} : undefined;
   }
 
   /**
