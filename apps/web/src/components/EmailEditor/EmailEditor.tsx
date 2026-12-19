@@ -1,6 +1,6 @@
 import 'tippy.js/dist/tippy.css';
 
-import {detectCustomHtmlPatterns} from '@plunk/shared';
+import {detectEditorCustomHtmlPatterns} from '@plunk/shared';
 import {
   Button,
   ConfirmDialog,
@@ -75,7 +75,7 @@ interface EmailEditorProps {
 
 export function EmailEditor({value, onChange, segmentId}: EmailEditorProps) {
   // Custom HTML would be rewritten by the visual editor, so it opens as code.
-  const [mode, setMode] = useState<'visual' | 'html'>(() => (detectCustomHtmlPatterns(value) ? 'html' : 'visual'));
+  const [mode, setMode] = useState<'visual' | 'html'>(() => (detectEditorCustomHtmlPatterns(value) ? 'html' : 'visual'));
   // What this editor last took in or wrote, to tell a change made outside it from its own.
   const [html, setHtml] = useState(value);
   const [dialog, setDialog] = useState<'variable' | 'image' | 'leaveHtml' | null>(null);
@@ -123,7 +123,7 @@ export function EmailEditor({value, onChange, segmentId}: EmailEditorProps) {
     if (!editor || value === html) return;
 
     setHtml(value);
-    if (detectCustomHtmlPatterns(value)) {
+    if (detectEditorCustomHtmlPatterns(value)) {
       setMode('html');
     } else if (mode === 'visual') {
       editor.commands.setContent(value, {emitUpdate: false});
@@ -159,7 +159,7 @@ export function EmailEditor({value, onChange, segmentId}: EmailEditorProps) {
             aria-label="Visual"
             onClick={() => {
               if (mode === 'visual') return;
-              if (detectCustomHtmlPatterns(html)) setDialog('leaveHtml');
+              if (detectEditorCustomHtmlPatterns(html)) setDialog('leaveHtml');
               else showVisual();
             }}
           >
