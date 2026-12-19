@@ -161,6 +161,30 @@ describe('detectEditorCustomHtmlPatterns', () => {
     ).toBe(true);
   });
 
+  it.each([
+    '<ul style="margin: 0"><li>x</li></ul>',
+    '<ol><li style="margin: 0">x</li></ol>',
+    '<blockquote style="margin: 0"><p>x</p></blockquote>',
+    '<p><strong style="color: red">x</strong></p>',
+    '<p><em style="font-size: 20px">x</em></p>',
+    '<img src="https://example.com/a.png" style="width: 50px">',
+    '<hr style="margin: 0">',
+    '<h4 style="text-align: center">x</h4>',
+  ])('returns true for a style on any other element, without changing how it is sent: %s', html => {
+    expect(detectEditorCustomHtmlPatterns(html)).toBe(true);
+    expect(detectCustomHtmlPatterns(html)).toBe(false);
+  });
+
+  it('leaves an unquoted span style to the editor check only', () => {
+    expect(detectEditorCustomHtmlPatterns('<span style=font-size:20px>x</span>')).toBe(true);
+    expect(detectCustomHtmlPatterns('<span style=font-size:20px>x</span>')).toBe(false);
+  });
+
+  it('returns false for empty content and unstyled markup', () => {
+    expect(detectEditorCustomHtmlPatterns('')).toBe(false);
+    expect(detectEditorCustomHtmlPatterns('<h1>Hi</h1><ul><li><a href="https://example.com">x</a></li></ul>')).toBe(false);
+  });
+
   it('returns true for a heading with font-size', () => {
     expect(detectEditorCustomHtmlPatterns('<h2 style="font-size: 20px">Title</h2>')).toBe(true);
   });
