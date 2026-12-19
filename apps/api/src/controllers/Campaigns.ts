@@ -12,6 +12,7 @@ import {DomainService} from '../services/DomainService.js';
 import {parseListSort} from '../utils/listSort.js';
 import {assertValidTemplateSyntax} from '../utils/templateValidation.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {parseIntParam} from '../utils/intParam.js';
 
 @Controller('campaigns')
 export class Campaigns {
@@ -69,8 +70,8 @@ export class Campaigns {
     // Opt-in only: anything other than the literal 'true' lists active campaigns, so a
     // malformed value can never accidentally hide a project's whole campaign list.
     const archived = req.query.archived === 'true';
-    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
-    const pageSize = Math.min(Math.max(1, parseInt(req.query.pageSize as string, 10) || 20), 100);
+    const page = parseIntParam(req.query.page, {default: 1});
+    const pageSize = parseIntParam(req.query.pageSize, {default: 20, max: 100});
     const sort = parseListSort(req.query.sort, req.query.dir, {field: 'createdAt', direction: 'desc'});
 
     if (status && !Object.values(CampaignStatus).includes(status)) {
@@ -362,7 +363,7 @@ export class Campaigns {
     // Capped at 100 for the same reason every other list here is: one page is what a
     // reader can look at, and an uncapped limit turns a cheap range scan into a way to
     // pull a campaign's whole bounce list in one request.
-    const limit = Math.min(Math.max(1, Number.parseInt(req.query.limit as string, 10) || 50), 100);
+    const limit = parseIntParam(req.query.limit, {default: 50, max: 100});
     const cursor = req.query.cursor as string | undefined;
 
     const result = await CampaignService.listRecipients(auth.projectId, id!, type, {limit, cursor});

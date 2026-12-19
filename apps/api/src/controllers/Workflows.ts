@@ -10,6 +10,7 @@ import {requirePermission} from '../middleware/permissions.js';
 import {WorkflowService} from '../services/WorkflowService.js';
 import {parseListSort} from '../utils/listSort.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {parseIntParam} from '../utils/intParam.js';
 
 @Controller('workflows')
 export class Workflows {
@@ -30,8 +31,8 @@ export class Workflows {
   @CatchAsync
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
-    const pageSize = Math.min(Math.max(1, parseInt(req.query.pageSize as string, 10) || 20), 100);
+    const page = parseIntParam(req.query.page, {default: 1});
+    const pageSize = parseIntParam(req.query.pageSize, {default: 20, max: 100});
     const search = req.query.search as string | undefined;
     // `steps` is a workflow-specific sortable column (orders by step count).
     const sort = parseListSort(req.query.sort, req.query.dir, {field: 'createdAt', direction: 'desc'}, ['steps']);
@@ -381,8 +382,8 @@ export class Workflows {
   public async listExecutions(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const workflowId = req.params.id;
-    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
-    const pageSize = Math.min(Math.max(1, parseInt(req.query.pageSize as string, 10) || 20), 100);
+    const page = parseIntParam(req.query.page, {default: 1});
+    const pageSize = parseIntParam(req.query.pageSize, {default: 20, max: 100});
     const status = req.query.status as WorkflowExecutionStatus | undefined;
 
     if (!workflowId) {
