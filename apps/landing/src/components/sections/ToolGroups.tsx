@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import React from 'react';
 
 export interface ToolGroup {
@@ -23,7 +23,6 @@ export interface ToolGroup {
  * them look interchangeable.
  */
 export function ToolGroups({groups, writeNote}: {groups: ToolGroup[]; writeNote: string}) {
-  const still = useReducedMotion();
   const readCount = groups.reduce((n, g) => n + g.read.length, 0);
   const writeCount = groups.reduce((n, g) => n + g.write.length, 0);
 
@@ -47,10 +46,10 @@ export function ToolGroups({groups, writeNote}: {groups: ToolGroup[]; writeNote:
         {groups.map((group, i) => (
           <motion.li
             key={group.title}
-            initial={still ? undefined : {opacity: 0, y: 8}}
-            whileInView={still ? undefined : {opacity: 1, y: 0}}
+            initial={{opacity: 0, y: 8}}
+            whileInView={{opacity: 1, y: 0}}
             viewport={{once: true, margin: '-10%'}}
-            transition={{duration: 0.45, delay: still ? 0 : i * 0.06, ease: [0.22, 1, 0.36, 1]}}
+            transition={{duration: 0.45, delay: i * 0.06, ease: [0.22, 1, 0.36, 1]}}
             className={'grid grid-cols-1 gap-x-8 gap-y-5 py-8 lg:grid-cols-12'}
           >
             <div className={'lg:col-span-4'}>

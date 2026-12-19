@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {Check, Copy, Minus, X} from 'lucide-react';
 import React, {ReactNode, useState} from 'react';
 
@@ -44,12 +44,11 @@ export function GuideFigure({
   className?: string;
   children: ReactNode;
 }) {
-  const still = useReducedMotion();
 
   return (
     <motion.figure
-      initial={still ? undefined : {opacity: 0, y: 10}}
-      whileInView={still ? undefined : {opacity: 1, y: 0}}
+      initial={{opacity: 0, y: 10}}
+      whileInView={{opacity: 1, y: 0}}
       viewport={{once: true, margin: '-10%'}}
       transition={{duration: 0.5, ease: [0.23, 1, 0.32, 1]}}
       className={'!my-10'}

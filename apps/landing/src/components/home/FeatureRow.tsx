@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import Link from 'next/link';
 import React from 'react';
 import {ArrowRight} from 'lucide-react';
@@ -29,12 +29,11 @@ export function FeatureRow({
   artifact: React.ReactNode;
   reversed?: boolean;
 }) {
-  const still = useReducedMotion();
 
   return (
     <motion.section
-      initial={still ? undefined : {opacity: 0, y: 20}}
-      whileInView={still ? undefined : {opacity: 1, y: 0}}
+      initial={{opacity: 0, y: 20}}
+      whileInView={{opacity: 1, y: 0}}
       viewport={{once: true, margin: '-12%'}}
       transition={{duration: 0.6, ease: [0.22, 1, 0.36, 1]}}
       className={'grid items-center gap-10 lg:grid-cols-12 lg:gap-16'}

@@ -9,7 +9,7 @@ import {hasMarkdownVariant} from '../content/markdown-slugs';
 import {DefaultSeo} from 'next-seo';
 import Script from 'next/script';
 import {Funnel_Display, Funnel_Sans, JetBrains_Mono} from 'next/font/google';
-import {MotionConfig} from 'framer-motion';
+import {MotionConfig, MotionGlobalConfig} from 'framer-motion';
 
 const display = Funnel_Display({
   subsets: ['latin'],
@@ -31,6 +31,12 @@ const mono = JetBrains_Mono({
   display: 'swap',
   weight: ['400', '500'],
 });
+
+// MotionConfig's "user" drops movement but still fades. With reduced motion, everything goes straight to
+// its end state; globals.css shows whatever has not been scrolled to yet.
+if (typeof window !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  MotionGlobalConfig.skipAnimations = true;
+}
 
 function App({Component, pageProps}: AppProps) {
   const router = useRouter();

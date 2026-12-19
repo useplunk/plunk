@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import Link from 'next/link';
 import React from 'react';
 import {ArrowRight} from 'lucide-react';
@@ -29,14 +29,13 @@ export function FeatureCTA({
   /** Defaults to pricing. Pages whose natural next step is docs override it. */
   secondary?: {href: string; label: string; external?: boolean};
 }) {
-  const still = useReducedMotion();
   const second = secondary ?? {href: '/pricing', label: 'View pricing'};
 
   return (
     <section className={'mx-auto max-w-[88rem] px-6 pb-16 pt-8 sm:px-10 sm:pb-24'}>
       <motion.div
-        initial={still ? undefined : {opacity: 0, y: 16}}
-        whileInView={still ? undefined : {opacity: 1, y: 0}}
+        initial={{opacity: 0, y: 16}}
+        whileInView={{opacity: 1, y: 0}}
         viewport={{once: true, margin: '-10%'}}
         transition={{duration: 0.6, ease: [0.23, 1, 0.32, 1]}}
         className={'flex flex-col items-center rounded-card bg-tile px-6 py-16 text-center sm:px-14 sm:py-24'}

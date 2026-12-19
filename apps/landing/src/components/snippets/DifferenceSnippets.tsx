@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {ArrowUpRight, Check, Clock, Globe, Mail, Megaphone, Users, Zap} from 'lucide-react';
 import Link from 'next/link';
 import React from 'react';
@@ -273,17 +273,16 @@ export interface Claim {
  * is for the people who stop.
  */
 export function ClaimTiles({items, tileClassName = 'min-h-80'}: {items: Claim[]; tileClassName?: string}) {
-  const still = useReducedMotion();
 
   return (
     <div className={'grid gap-10 md:grid-cols-3 md:gap-6'}>
       {items.map((item, i) => (
         <motion.div
           key={item.title}
-          initial={still ? undefined : {opacity: 0, y: 10}}
-          whileInView={still ? undefined : {opacity: 1, y: 0}}
+          initial={{opacity: 0, y: 10}}
+          whileInView={{opacity: 1, y: 0}}
           viewport={{once: true, margin: '-10%'}}
-          transition={{duration: 0.5, delay: still ? 0 : i * 0.08, ease: [0.23, 1, 0.32, 1]}}
+          transition={{duration: 0.5, delay: i * 0.08, ease: [0.23, 1, 0.32, 1]}}
         >
           {item.href ? (
             <Link

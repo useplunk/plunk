@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {ArrowUpRight} from 'lucide-react';
 import Link from 'next/link';
 import {NextSeo} from 'next-seo';
@@ -9,7 +9,6 @@ import {COMPARISONS as competitors} from '../../content/comparisons';
 import {WIKI_URI} from '../../lib/constants';
 
 export default function CompetitorsIndex() {
-  const still = useReducedMotion();
 
   return (
     <>
@@ -55,10 +54,10 @@ export default function CompetitorsIndex() {
             {competitors.map((c, i) => (
               <motion.li
                 key={c.slug}
-                initial={still ? undefined : {opacity: 0, y: 8}}
-                whileInView={still ? undefined : {opacity: 1, y: 0}}
+                initial={{opacity: 0, y: 8}}
+                whileInView={{opacity: 1, y: 0}}
                 viewport={{once: true, margin: '-5%'}}
-                transition={{duration: 0.4, delay: still ? 0 : (i % 8) * 0.04, ease: [0.22, 1, 0.36, 1]}}
+                transition={{duration: 0.4, delay: (i % 8) * 0.04, ease: [0.22, 1, 0.36, 1]}}
                 className={'border-b border-neutral-200'}
               >
                 <Link

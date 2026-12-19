@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import React from 'react';
 
 export interface Step {
@@ -35,19 +35,18 @@ export function StepMarker({n}: {n: number}) {
  * stack and the line runs down the left instead.
  */
 export function StepSequence({steps}: {steps: Step[]}) {
-  const still = useReducedMotion();
 
   return (
     <ol className={'grid gap-10 sm:grid-cols-3 sm:gap-8'}>
       {steps.map((step, i) => {
         const last = i === steps.length - 1;
-        const delay = still ? 0 : i * 0.12;
+        const delay = i * 0.12;
 
         return (
           <motion.li
             key={step.title}
-            initial={still ? undefined : {opacity: 0, y: 12}}
-            whileInView={still ? undefined : {opacity: 1, y: 0}}
+            initial={{opacity: 0, y: 12}}
+            whileInView={{opacity: 1, y: 0}}
             viewport={{once: true, margin: '-10%'}}
             transition={{duration: 0.5, delay, ease: [0.22, 1, 0.36, 1]}}
             className={'relative flex gap-5 sm:block'}
@@ -57,8 +56,8 @@ export function StepSequence({steps}: {steps: Step[]}) {
                 {/* Across, to the next column's marker. */}
                 <motion.span
                   aria-hidden
-                  initial={still ? undefined : {scaleX: 0}}
-                  whileInView={still ? undefined : {scaleX: 1}}
+                  initial={{scaleX: 0}}
+                  whileInView={{scaleX: 1}}
                   viewport={{once: true, margin: '-10%'}}
                   transition={{duration: 0.6, delay: delay + 0.25, ease: [0.22, 1, 0.36, 1]}}
                   className={

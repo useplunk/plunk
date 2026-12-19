@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {Check} from 'lucide-react';
 import {BreadcrumbJsonLd, NextSeo} from 'next-seo';
 import Link from 'next/link';
@@ -69,7 +69,6 @@ function ChooseColumn({title, items, strong}: {title: string; items: string[]; s
  * hierarchy is not.
  */
 export function ComparisonPage({comparison: c}: {comparison: Comparison}) {
-  const still = useReducedMotion();
   const url = `https://www.useplunk.com/vs/${c.slug}`;
 
   return (
@@ -115,8 +114,8 @@ export function ComparisonPage({comparison: c}: {comparison: Comparison}) {
         <section className={'mx-auto max-w-[88rem] px-6 pb-24 sm:px-10 sm:pb-32'}>
           <SectionHeader title={'Which one is right for you?'} />
           <motion.div
-            initial={still ? undefined : {opacity: 0, y: 12}}
-            whileInView={still ? undefined : {opacity: 1, y: 0}}
+            initial={{opacity: 0, y: 12}}
+            whileInView={{opacity: 1, y: 0}}
             viewport={{once: true, margin: '-10%'}}
             transition={{duration: 0.5, ease: [0.23, 1, 0.32, 1]}}
             className={'mt-14 grid gap-4 md:grid-cols-2'}

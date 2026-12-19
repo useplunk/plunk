@@ -280,4 +280,15 @@
     .hero-enter {
         animation: none;
     }
+    /* The server cannot know this setting, so its HTML holds every entrance at its hidden start.
+       These match the inline styles framer-motion writes for that start, with and without hydration. */
+    [style*='opacity:0;'],
+    [style$='opacity:0'],
+    [style*='opacity: 0;'] {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+    [style*='scaleX(0)'] {
+        transform: none !important;
+    }
 }

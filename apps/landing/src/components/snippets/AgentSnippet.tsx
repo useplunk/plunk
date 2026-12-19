@@ -1,4 +1,4 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {Sparkles} from 'lucide-react';
 import React from 'react';
 
@@ -22,12 +22,11 @@ export interface AgentExchangeCopy {
  * work and you decide.
  */
 export function AgentSnippet({copy}: {copy: AgentExchangeCopy}) {
-  const still = useReducedMotion();
   const step = (i: number) => ({
-    initial: still ? undefined : {opacity: 0, y: 8},
-    whileInView: still ? undefined : {opacity: 1, y: 0},
+    initial: {opacity: 0, y: 8},
+    whileInView: {opacity: 1, y: 0},
     viewport: {once: true, margin: '-10%'} as const,
-    transition: {duration: 0.45, delay: still ? 0 : i * 0.35, ease: [0.23, 1, 0.32, 1] as const},
+    transition: {duration: 0.45, delay: i * 0.35, ease: [0.23, 1, 0.32, 1] as const},
   });
 
   return (
