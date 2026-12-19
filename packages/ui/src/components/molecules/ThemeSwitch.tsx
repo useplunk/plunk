@@ -6,7 +6,7 @@ import * as React from 'react';
 import {cn} from '../../lib';
 import {setThemePreference, type ThemePreference, useThemePreference} from '../../lib/theme';
 
-const OPTIONS = [
+export const THEME_OPTIONS = [
   {value: 'system', label: 'System', icon: Monitor},
   {value: 'light', label: 'Light', icon: Sun},
   {value: 'dark', label: 'Dark', icon: Moon},
@@ -24,7 +24,7 @@ export function ThemeSwitch({className}: {className?: string}) {
       onKeyDown={event => event.key.startsWith('Arrow') && event.stopPropagation()}
     >
       <legend className="sr-only">Theme</legend>
-      {OPTIONS.map(({value, label, icon: Icon}) => (
+      {THEME_OPTIONS.map(({value, label, icon: Icon}) => (
         <label
           key={value}
           title={label}

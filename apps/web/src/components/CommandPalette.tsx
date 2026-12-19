@@ -9,6 +9,9 @@ import {
   CommandList,
   CommandSeparator,
   Kbd,
+  setThemePreference,
+  THEME_OPTIONS,
+  useThemePreference,
 } from '@plunk/ui';
 import {
   BookOpen,
@@ -131,6 +134,7 @@ function Palette({close}: {close: () => void}) {
   const router = useRouter();
   const {activeProject, availableProjects, setActiveProject} = useActiveProject();
   const {copy} = useCopy();
+  const theme = useThemePreference();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounced(query);
   const [recentPages] = useState(getRecentPages);
@@ -288,6 +292,21 @@ function Palette({close}: {close: () => void}) {
     {heading: 'Go to', items: PAGES.filter(page => isFound(`${page.name} ${page.keywords}`)).map(toItem)},
     {heading: 'Create', items: CREATE_ACTIONS.filter(a => isFound(`${a.name} ${a.keywords}`)).map(toItem)},
     {heading: 'Developer', items: developer.filter(item => isFound(item.keywords))},
+    {
+      heading: 'Theme',
+      items: THEME_OPTIONS.filter(({label}) => isFound(`${label} theme ${label} mode appearance`)).map(
+        ({value, label, icon}) => ({
+          value: `${value} theme ${value} mode appearance`,
+          icon,
+          label,
+          trailing: theme === value && <Check className="ml-auto h-4 w-4 text-neutral-400 shrink-0" />,
+          onSelect: () => {
+            setThemePreference(value);
+            close();
+          },
+        }),
+      ),
+    },
   ].filter(group => group.items.length > 0);
 
   return (
