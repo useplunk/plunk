@@ -12,6 +12,7 @@ import {ContactFieldService} from '../services/ContactFieldService.js';
 import {ContactService} from '../services/ContactService.js';
 import {QueueService} from '../services/QueueService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {parseIntParam} from '../utils/intParam.js';
 
 // Configure multer for file uploads (memory storage)
 const upload = multer({
@@ -52,7 +53,7 @@ export class Contacts {
   @CatchAsync
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
+    const limit = parseIntParam(req.query.limit, {default: 20, max: 100});
     const cursor = req.query.cursor as string | undefined;
     const search = req.query.search as string | undefined;
 
@@ -106,7 +107,7 @@ export class Contacts {
   public async getFieldValues(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const field = req.params.field;
-    const limit = Math.min(parseInt(req.query.limit as string) || 100, 200);
+    const limit = parseIntParam(req.query.limit, {default: 100, max: 200});
 
     if (!field) {
       throw new HttpException(400, 'Field is required');
