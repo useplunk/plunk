@@ -39,11 +39,16 @@ if [ -z "$API_DOMAIN" ] || [ -z "$DASHBOARD_DOMAIN" ] || [ -z "$LANDING_DOMAIN" 
     echo "   WIKI_DOMAIN=${WIKI_DOMAIN}"
 fi
 
+# Every app appends paths to these, and the API compares them with the Origin header, which has no trailing slash
+strip_trailing_slashes() {
+    printf '%s' "$1" | sed 's|/*$||'
+}
+
 # Auto-configure API URIs based on domains and protocol
-export API_URI="${API_URI:-${PROTOCOL}://${API_DOMAIN}}"
-export DASHBOARD_URI="${DASHBOARD_URI:-${PROTOCOL}://${DASHBOARD_DOMAIN}}"
-export LANDING_URI="${LANDING_URI:-${PROTOCOL}://${LANDING_DOMAIN}}"
-export WIKI_URI="${WIKI_URI:-${PROTOCOL}://${WIKI_DOMAIN}}"
+export API_URI="$(strip_trailing_slashes "${API_URI:-${PROTOCOL}://${API_DOMAIN}}")"
+export DASHBOARD_URI="$(strip_trailing_slashes "${DASHBOARD_URI:-${PROTOCOL}://${DASHBOARD_DOMAIN}}")"
+export LANDING_URI="$(strip_trailing_slashes "${LANDING_URI:-${PROTOCOL}://${LANDING_DOMAIN}}")"
+export WIKI_URI="$(strip_trailing_slashes "${WIKI_URI:-${PROTOCOL}://${WIKI_DOMAIN}}")"
 
 # Generate nginx configuration from template
 echo "📝 Generating nginx configuration..."
