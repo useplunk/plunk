@@ -35,6 +35,8 @@ interface NtfyNotification {
   message: string;
   priority?: NtfyPriority;
   tags?: NtfyTag[];
+  /** Signups, payments and fraud. Everything else is stored on the server without an iOS push. */
+  essential?: boolean;
 }
 
 /**
@@ -66,6 +68,12 @@ export class NtfyService {
         headers.Tags = notification.tags.join(',');
       }
 
+      if (!notification.essential) {
+        // A self-hosted ntfy server reaches iPhones through its upstream (ntfy.sh), where every
+        // message counts towards a daily limit. It stores UnifiedPush messages but never forwards them.
+        headers.UnifiedPush = '1';
+      }
+
       const response = await fetch(this.ntfyUrl, {
         method: 'POST',
         headers,
@@ -83,19 +91,21 @@ export class NtfyService {
     }
   }
 
-  public static async sendHigh(title: string, message: string, tags?: NtfyTag[]): Promise<void> {
+  public static async sendHigh(title: string, message: string, tags?: NtfyTag[], essential = false): Promise<void> {
     await this.send({
       title,
       message,
+      essential,
       priority: NtfyPriority.HIGH,
       tags,
     });
   }
 
-  public static async sendUrgent(title: string, message: string, tags?: NtfyTag[]): Promise<void> {
+  public static async sendUrgent(title: string, message: string, tags?: NtfyTag[], essential = false): Promise<void> {
     await this.send({
       title,
       message,
+      essential,
       priority: NtfyPriority.MAX,
       tags,
     });
@@ -136,6 +146,7 @@ export class NtfyService {
       'Subscription Started',
       `Project "${projectName}" (${projectId}) started a paid subscription (${subscriptionId})`,
       [NtfyTag.MONEY, NtfyTag.SUCCESS],
+      true,
     );
   }
 
@@ -148,6 +159,7 @@ export class NtfyService {
       'Subscription Cancelled',
       `Project "${projectName}" (${projectId}) cancelled their subscription (${subscriptionId})`,
       [NtfyTag.WARNING, NtfyTag.MONEY],
+      true,
     );
   }
 
@@ -161,6 +173,7 @@ export class NtfyService {
       'Project Disabled - Security Risk',
       `Project "${projectName}" (${projectId}) was automatically disabled due to: ${violationText}`,
       [NtfyTag.SHIELD, NtfyTag.ERROR, NtfyTag.SKULL],
+      true,
     );
   }
 
@@ -169,14 +182,17 @@ export class NtfyService {
       'Phishing Suspected - Review Needed',
       `Project "${projectName}" (${projectId}) was flagged for phishing but not disabled, because it is an established project. Review it and disable it by hand if needed. ${finding}`,
       [NtfyTag.SHIELD, NtfyTag.WARNING],
+      true,
     );
   }
 
   public static async notifyPaymentFailed(projectName: string, projectId: string): Promise<void> {
-    await this.sendHigh('Payment Failed', `Payment failed for project "${projectName}" (${projectId})`, [
-      NtfyTag.WARNING,
-      NtfyTag.MONEY,
-    ]);
+    await this.sendHigh(
+      'Payment Failed',
+      `Payment failed for project "${projectName}" (${projectId})`,
+      [NtfyTag.WARNING, NtfyTag.MONEY],
+      true,
+    );
   }
 
   public static async notifyProjectDisabledForPayment(projectName: string, projectId: string): Promise<void> {
@@ -184,6 +200,7 @@ export class NtfyService {
       'Project Disabled - Payment Failed',
       `Project "${projectName}" (${projectId}) was automatically disabled due to a failed recurring payment`,
       [NtfyTag.WARNING, NtfyTag.MONEY, NtfyTag.ERROR],
+      true,
     );
   }
 
@@ -199,6 +216,7 @@ export class NtfyService {
       'Project Disabled - Card Verification Failed',
       `Project "${projectName}" (${projectId}) was paused: the card refused an off-session charge (${declineCode}). Sending resumes if the customer adds a card that passes.`,
       [NtfyTag.SHIELD, NtfyTag.MONEY, NtfyTag.ERROR],
+      true,
     );
   }
 
@@ -219,6 +237,7 @@ export class NtfyService {
       message: `Project "${projectName}" (${projectId}) could not complete card verification: ${reason}. Sending paused until the customer updates the card.`,
       priority: NtfyPriority.LOW,
       tags: [NtfyTag.WARNING, NtfyTag.MONEY],
+      essential: true,
     });
   }
 
@@ -231,6 +250,7 @@ export class NtfyService {
       message: `Project "${projectName}" (${projectId}) passed card verification on a new card. Sending resumed.`,
       priority: NtfyPriority.LOW,
       tags: [NtfyTag.MONEY],
+      essential: true,
     });
   }
 
@@ -250,11 +270,12 @@ export class NtfyService {
     const message = `Project "${projectName}" (${projectId}) has been ${status} for ${stalledForMinutes} minute(s) and is still able to send. Verify the card manually or disable the project.`;
 
     if (beyondEscalation) {
-      await this.sendUrgent('Card Verification Stalled', message, [
-        NtfyTag.SHIELD,
-        NtfyTag.WARNING,
-        NtfyTag.ERROR,
-      ]);
+      await this.sendUrgent(
+        'Card Verification Stalled',
+        message,
+        [NtfyTag.SHIELD, NtfyTag.WARNING, NtfyTag.ERROR],
+        true,
+      );
       return;
     }
 
@@ -263,6 +284,7 @@ export class NtfyService {
       message,
       priority: NtfyPriority.DEFAULT,
       tags: [NtfyTag.WARNING, NtfyTag.MONEY],
+      essential: true,
     });
   }
 
@@ -275,6 +297,7 @@ export class NtfyService {
       message: `Invoice paid for project "${projectName}" (${projectId})`,
       priority: NtfyPriority.MIN,
       tags: [NtfyTag.MONEY, NtfyTag.SUCCESS],
+      essential: true,
     });
   }
 
@@ -401,6 +424,7 @@ export class NtfyService {
       message: `New user registered: ${userEmail} (${userId})`,
       priority: NtfyPriority.LOW,
       tags: [NtfyTag.ROCKET, NtfyTag.SUCCESS],
+      essential: true,
     });
   }
 
@@ -436,6 +460,7 @@ export class NtfyService {
       message: `New user registered via ${provider}: ${userEmail} (${userId})`,
       priority: NtfyPriority.LOW,
       tags: [NtfyTag.ROCKET, NtfyTag.SUCCESS],
+      essential: true,
     });
   }
 
@@ -835,11 +860,12 @@ export class NtfyService {
       .filter(Boolean)
       .join(' | ');
 
-    await this.sendUrgent('Stripe Early Fraud Warning', `Refunded and blocklisted. ${details}`, [
-      NtfyTag.SHIELD,
-      NtfyTag.MONEY,
-      NtfyTag.SKULL,
-    ]);
+    await this.sendUrgent(
+      'Stripe Early Fraud Warning',
+      `Refunded and blocklisted. ${details}`,
+      [NtfyTag.SHIELD, NtfyTag.MONEY, NtfyTag.SKULL],
+      true,
+    );
   }
 
   private static initialize(): void {
