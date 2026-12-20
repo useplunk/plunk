@@ -2,6 +2,8 @@ import {defineConfig} from 'vitest/config';
 import path from 'path';
 
 const alias = {
+  // From source, so the API's tests don't need the MCP server built first
+  '@plunk/mcp/http': path.resolve(__dirname, './apps/mcp/src/http.ts'),
   '@plunk/db': path.resolve(__dirname, './packages/db/src'),
   '@plunk/shared': path.resolve(__dirname, './packages/shared/src'),
   '@plunk/types': path.resolve(__dirname, './packages/types/src'),

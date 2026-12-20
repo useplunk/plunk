@@ -55,6 +55,21 @@ export async function runTool(fn: () => Promise<ToolResult>): Promise<ToolResult
   }
 }
 
+/** The part of the SDK's request context the confirmation needs. */
+export interface RequestContext {
+  mcpReq?: {inputResponses?: unknown; envelope?: unknown};
+}
+
+/**
+ * Whether the client said it can show a confirmation. Only 2026-07-28 clients say so on each
+ * request; a 2025 client cannot be asked over stateless HTTP at all.
+ */
+function canElicit(ctx: RequestContext): boolean {
+  const envelope = ctx.mcpReq?.envelope as Record<string, unknown> | undefined;
+  const capabilities = envelope?.['io.modelcontextprotocol/clientCapabilities'] as {elicitation?: unknown} | undefined;
+  return Boolean(capabilities?.elicitation);
+}
+
 /**
  * Requires a human to confirm before an irreversible action proceeds.
  *
@@ -64,13 +79,17 @@ export async function runTool(fn: () => Promise<ToolResult>): Promise<ToolResult
  *
  * Clients that cannot elicit therefore cannot send. That is the safe direction
  * for mass email, and `PLUNK_ALLOW_UNCONFIRMED_SENDS=true` exists as a
- * documented escape hatch for headless automation.
+ * documented escape hatch for headless automation. On the hosted server the user
+ * gets a link instead, to the page where they can do it themselves.
  */
 export function requireConfirmation(
-  ctx: {mcpReq?: {inputResponses?: unknown}},
+  {dashboardUrl}: ToolContext,
+  ctx: RequestContext,
   key: string,
   message: string,
-): InputRequiredResult | undefined {
+  /** The dashboard page where the user can do this themselves, such as `/campaigns/<id>`. */
+  dashboardPath?: string,
+): ToolResult | undefined {
   if (process.env.PLUNK_ALLOW_UNCONFIRMED_SENDS === 'true') {
     return undefined;
   }
@@ -82,6 +101,23 @@ export function requireConfirmation(
 
   if (answer?.confirm === true) {
     return undefined;
+  }
+
+  if (dashboardUrl && !canElicit(ctx)) {
+    if (!dashboardPath) {
+      return errorResult(
+        'Nothing was done: this needs the user to confirm, and their app cannot show a confirmation. ' +
+          'To reach several people, create a campaign and let the user send it from the Plunk dashboard.',
+      );
+    }
+
+    const projectId = activeProject()?.projectId;
+    const link = `${dashboardUrl}${dashboardPath}${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`;
+
+    return errorResult(
+      `Nothing was done yet: this needs the user to confirm, and their app cannot show a confirmation. ` +
+        `Give the user this link so they can review it and do it themselves: ${link}`,
+    );
   }
 
   // With several projects configured, the prompt is the user's last chance to
@@ -109,6 +145,8 @@ export function requireConfirmation(
 
 /** Registration context handed to each tool module. */
 export interface ToolContext {
+  /** See `PlunkMcpConfig.dashboardUrl`. */
+  dashboardUrl?: string;
   server: McpServer;
   readOnly: boolean;
   projects: ProjectRouter;
@@ -144,7 +182,7 @@ export function register<InputArgs extends StandardSchemaWithJSON>(
 
   const names = projects.names;
 
-  if (names.length === 0) {
+  if (names.length === 0 && !projects.account) {
     server.registerTool(name, config, handler);
     return;
   }
@@ -153,9 +191,13 @@ export function register<InputArgs extends StandardSchemaWithJSON>(
   // makes extending it safe here.
   const baseSchema = (config.inputSchema as unknown as z.ZodObject | undefined) ?? z.object({});
   const inputSchema = baseSchema.extend({
-    project: z
-      .enum(names as [string, ...string[]])
-      .describe(`Which Plunk project to act on: ${names.join(', ')}. Ask the user if it is unclear.`),
+    // Not an enum for a signed-in user: clients cache this schema, and a project created during
+    // the conversation has to work straight away. The API refuses IDs they have no access to.
+    project: projects.account
+      ? z.string().describe('ID of the Plunk project to act on, from plunk_list_projects. Ask the user if it is unclear.')
+      : z
+          .enum(names as [string, ...string[]])
+          .describe(`Which Plunk project to act on: ${names.join(', ')}. Ask the user if it is unclear.`),
   });
 
   // A schema-less handler is called as `(extra)`; one with a schema as `(args, extra)`.
@@ -164,6 +206,18 @@ export function register<InputArgs extends StandardSchemaWithJSON>(
   server.registerTool(name, {...config, inputSchema}, ({project, ...args}, extra) =>
     projects.run(project, () => (config.inputSchema ? call(args, extra) : call(extra))),
   );
+}
+
+/** Registers a tool about the signed-in user's account, which takes no `project`. */
+export function registerAccountTool<InputArgs extends StandardSchemaWithJSON>(
+  {server, readOnly}: ToolContext,
+  name: string,
+  config: {title: string; description: string; inputSchema?: InputArgs; annotations: ToolAnnotations},
+  handler: ToolCallback<InputArgs>,
+): void {
+  if (!readOnly || config.annotations.readOnlyHint === true) {
+    server.registerTool(name, config, handler);
+  }
 }
 
 /** Truncation notice steering the agent to filter rather than page blindly. */

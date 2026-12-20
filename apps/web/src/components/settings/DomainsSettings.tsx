@@ -1,5 +1,12 @@
 import type {Domain} from '@plunk/db';
-import {DomainSchemas} from '@plunk/shared';
+import {
+  buildDnsRecordGroups,
+  type DnsRecord,
+  type DnsRecordGroup,
+  DomainSchemas,
+  quoteTxt,
+  toZoneFile,
+} from '@plunk/shared';
 import type {DomainAuthentication, DomainAuthenticationResponse, DomainVerificationStatus} from '@plunk/types';
 import {Button, cn, ConfirmDialog, FormDialog, FormDialogBody, IconSpinner, Input, Label} from '@plunk/ui';
 import {
@@ -22,7 +29,6 @@ import {
 import {type ReactNode, useEffect, useId, useState} from 'react';
 import {toast} from 'sonner';
 
-import {buildDnsRecordGroups, type DnsRecord, type DnsRecordGroup, quoteTxt, toZoneFile} from '../../lib/dnsRecords';
 import {downloadText} from '../../lib/downloadText';
 import {useConfig} from '../../lib/hooks/useConfig';
 import {useCopy, useTransientFlag} from '../../lib/hooks/useCopy';

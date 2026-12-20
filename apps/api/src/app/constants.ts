@@ -35,6 +35,10 @@ export const DASHBOARD_URI = stripTrailingSlashes(validateEnv('DASHBOARD_URI'));
 export const LANDING_URI = stripTrailingSlashes(validateEnv('LANDING_URI'));
 // Optional: an install without the documentation site leaves it unset
 export const WIKI_URI = stripTrailingSlashes(validateEnv('WIKI_URI', ''));
+// Optional: the address of the hosted MCP server, such as https://mcp.example.com. Served by this
+// API, and off when unset. Connected apps are tied to it, so changing it disconnects all of them.
+export const MCP_URI = stripTrailingSlashes(validateEnv('MCP_URI', ''));
+export const MCP_ENABLED = MCP_URI !== '';
 
 // S3-compatible storage (Minio)
 export const S3_ENDPOINT = validateEnv('S3_ENDPOINT', 'http://minio:9000');

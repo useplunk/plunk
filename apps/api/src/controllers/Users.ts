@@ -24,12 +24,13 @@ import {
   ProjectDisabled,
   RateLimitError,
 } from '../exceptions/index.js';
-import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
+import {isAuthenticated, isAuthenticatedOrConnected, requireEmailVerified} from '../middleware/auth.js';
 import {sessionUserId} from '../middleware/authContext.js';
 import {BillingLimitService} from '../services/BillingLimitService.js';
 import {BillingService, CHECKOUT} from '../services/BillingService.js';
 import {MfaService} from '../services/MfaService.js';
 import {VERIFICATION_AMOUNT} from '../services/CardVerificationService.js';
+import {McpConnectionService} from '../services/McpConnectionService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {NtfyService} from '../services/NtfyService.js';
 import {OutstandingInvoiceService} from '../services/OutstandingInvoiceService.js';
@@ -182,19 +183,43 @@ export class Users {
     return res.json(response);
   }
 
+  /** GET /users/@me/connections: the AI apps this user connected. */
+  @Get('@me/connections')
+  @Middleware([isAuthenticated])
+  @CatchAsync
+  public async connections(_req: Request, res: Response, _next: NextFunction) {
+    return res.status(200).json(await McpConnectionService.list(sessionUserId(res)));
+  }
+
+  @Delete('@me/connections/:id')
+  @Middleware([isAuthenticated])
+  @CatchAsync
+  public async disconnect(req: Request, res: Response, _next: NextFunction) {
+    const {id} = UtilitySchemas.id.parse(req.params);
+    await McpConnectionService.revoke(sessionUserId(res), id);
+
+    return res.status(204).send();
+  }
+
   @Get('@me/projects')
-  @Middleware([isAuthenticated, requireEmailVerified])
+  @Middleware([isAuthenticatedOrConnected, requireEmailVerified])
   @CatchAsync
   public async meProjects(req: Request, res: Response, _next: NextFunction) {
     const projects = await UserService.projects(sessionUserId(res));
+    const allowed = res.locals.auth.connection?.projectIds;
 
-    return res.status(200).json(projects);
+    return res.status(200).json(allowed ? projects.filter(project => allowed.includes(project.id)) : projects);
   }
 
   @Post('@me/projects')
-  @Middleware([isAuthenticated, requireEmailVerified])
+  @Middleware([isAuthenticatedOrConnected, requireEmailVerified])
   @CatchAsync
   public async createProject(req: Request, res: Response, _next: NextFunction) {
+    const {connection} = res.locals.auth;
+    if (connection) {
+      await McpConnectionService.assertCanCreateProject(sessionUserId(res), connection);
+    }
+
     const {hasDisabledProject} = await MembershipService.userHasDisabledProject(sessionUserId(res));
     if (hasDisabledProject) {
       throw new HttpException(
@@ -221,6 +246,10 @@ export class Users {
         },
       },
     });
+
+    if (connection?.projectIds) {
+      await McpConnectionService.allowProject(connection.id, project.id);
+    }
 
     await NtfyService.notifyProjectCreated(project.name, project.id, sessionUserId(res));
 

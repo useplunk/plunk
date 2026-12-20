@@ -96,7 +96,10 @@ describe('landing site', () => {
       [...match[1]!.matchAll(/'(\w+)'/g)].map(name => name[1]!),
     );
 
+    // Only on the hosted server, which the page doesn't offer yet
+    const hostedOnly = ['add_domain', 'create_project', 'get_setup_status', 'list_projects'];
+
     expect(tools.length).toBeGreaterThan(40);
-    expect(shown.sort()).toEqual(tools.sort());
+    expect([...shown, ...hostedOnly].sort()).toEqual(tools.sort());
   });
 });

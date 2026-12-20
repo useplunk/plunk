@@ -174,6 +174,24 @@ export const Keys = {
       return `project:public:${key}`;
     },
   },
+  Mcp: {
+    /** Requests by one AI app connection in the current minute. */
+    requests(connectionId: string): string {
+      return `mcp:requests:${connectionId}`;
+    },
+    /** Client registrations from one address in the current hour. */
+    registrations(ip: string): string {
+      return `mcp:registrations:${ip}`;
+    },
+    /** Projects created through AI apps by one user in the current day. */
+    projectsCreated(userId: string): string {
+      return `mcp:projects_created:${userId}`;
+    },
+    /** Set for 5 minutes after lastUsedAt is written, so it is written at most that often. */
+    used(connectionId: string): string {
+      return `mcp:used:${connectionId}`;
+    },
+  },
   ApiKey: {
     /** What authentication needs about a secret key, by the key's sha256. Never the plaintext key. */
     hash(hash: string): string {

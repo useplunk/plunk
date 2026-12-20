@@ -731,6 +731,23 @@ export const BillingLimitSchemas = {
   }),
 } as const;
 
+export const McpSchemas = {
+  /** What a user allows an AI app when they connect it. */
+  connect: z
+    .object({
+      allProjects: z.boolean(),
+      projectIds: z.array(uuid).max(1000).default([]),
+      readOnly: z.boolean(),
+      canCreateProjects: z.boolean(),
+    })
+    .refine(access => access.allProjects || access.projectIds.length > 0 || access.canCreateProjects, {
+      message: 'Choose at least one project',
+      path: ['projectIds'],
+    }),
+} as const;
+
+export type McpConnectionInput = z.infer<typeof McpSchemas.connect>;
+
 export const MembershipSchemas = {
   addMember: z.object({
     email,

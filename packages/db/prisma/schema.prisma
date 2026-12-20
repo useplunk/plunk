@@ -32,6 +32,7 @@ model User {
   mfaRecoveryCodes MfaRecoveryCode[]
   apiKeysCreated   ApiKey[]          @relation("ApiKeyCreatedBy")
   apiKeysRevoked   ApiKey[]          @relation("ApiKeyRevokedBy")
+  mcpConnections   McpConnection[]
 
   // Timestamps
   createdAt DateTime @default(now())
@@ -130,6 +131,8 @@ model Project {
   domains     Domain[]
   apiRequests ApiRequest[]
   apiKeys     ApiKey[]
+
+  mcpConnections McpConnectionProject[]
 
   idempotencyKeys IdempotencyKey[]
   throttleClaims  ThrottleClaim[]
@@ -995,6 +998,63 @@ model ApiKeyDomain {
 }
 
 // ============================================
+// HOSTED MCP SERVER
+// ============================================
+
+/// What the OAuth server behind the hosted MCP endpoint stores: clients, grants, codes and tokens.
+/// `id` is "<model>:<sha256 of the token or id>", so a copy of this table contains no usable token.
+model OauthRecord {
+  id         String    @id
+  model      String
+  payload    Json
+  grantId    String?
+  expiresAt  DateTime?
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([grantId])
+  @@index([expiresAt])
+  @@map("oauth_records")
+}
+
+/// An AI app a user signed in to Plunk from, and what they allowed it to do. Their own role in each
+/// project still applies on top, and is checked on every request.
+model McpConnection {
+  id      String @id @default(uuid())
+  grantId String @unique // The OauthRecord grant its tokens belong to
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  String
+
+  clientId   String
+  clientName String
+
+  /// allProjects includes projects the user joins or creates later. Otherwise only `projects`.
+  allProjects       Boolean                @default(false)
+  projects          McpConnectionProject[]
+  readOnly          Boolean                @default(false)
+  canCreateProjects Boolean                @default(false)
+
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([userId, revokedAt])
+  @@index([clientId])
+  @@map("mcp_connections")
+}
+
+model McpConnectionProject {
+  connectionId String
+  connection   McpConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  projectId    String
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([connectionId, projectId])
+  @@index([projectId])
+  @@map("mcp_connection_projects")
+}
+
+// ============================================
 // API REQUEST LOGGING
 // ============================================
 
@@ -1011,10 +1071,12 @@ model ApiRequest {
   projectId String? // Project that made the request (if authenticated)
   project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
   userId    String? // User that made the request (if JWT auth)
-  authType  String? // "apiKey" or "jwt"
+  authType  String? // "apiKey", "jwt" or "oauth"
   /// Secret key that made the request. No foreign key: key rows are never deleted. Its index
   /// (apiKeyId, createdAt DESC) is built by the background index builder.
   apiKeyId  String?
+  /// AI app connection that made the request. No foreign key, like apiKeyId.
+  mcpConnectionId String?
 
   // Request details
   ip        String? // Client IP address

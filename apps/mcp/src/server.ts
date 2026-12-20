@@ -15,6 +15,7 @@ import {registerContactTools} from './tools/contacts.js';
 import {registerDomainTools} from './tools/domains.js';
 import {registerEmailTools} from './tools/email.js';
 import {registerEventTools} from './tools/events.js';
+import {registerProjectTools} from './tools/projects.js';
 import {registerSegmentTools} from './tools/segments.js';
 import {registerTemplateTools} from './tools/templates.js';
 import {registerWorkflowTools} from './tools/workflows.js';
@@ -61,6 +62,17 @@ function projectInstructions(names: string[]): string {
   ].join('\n');
 }
 
+const ACCOUNT_INSTRUCTIONS = [
+  '',
+  'The user signed in with their Plunk account, which can hold several projects. Every tool except',
+  '`plunk_list_projects` and `plunk_create_project` takes a `project` ID. Start with `plunk_list_projects`, and',
+  'if the user has not made clear which project they mean, ask rather than guessing.',
+  '',
+  'To set someone up from scratch: create or pick a project, add their domain with `plunk_add_domain`, give them',
+  'the DNS records it returns, and build templates or workflows while DNS propagates. Nothing can be sent until',
+  'the domain is verified. `plunk_get_setup_status` says what is left.',
+].join('\n');
+
 export function buildServer(config: PlunkMcpConfig): McpServer {
   const projects = new ProjectRouter(config);
   const names = projects.names;
@@ -69,15 +81,18 @@ export function buildServer(config: PlunkMcpConfig): McpServer {
     {name: SERVER_NAME, version: SERVER_VERSION},
     {
       capabilities: {tools: {}},
-      instructions: names.length > 0 ? INSTRUCTIONS + projectInstructions(names) : INSTRUCTIONS,
+      instructions:
+        INSTRUCTIONS +
+        (projects.account ? ACCOUNT_INSTRUCTIONS : names.length > 0 ? projectInstructions(names) : ''),
     },
   );
 
-  const client = new PlunkClient(config.apiUrl, () => projects.current());
-  const ctx: ToolContext = {server, readOnly: config.readOnly, projects};
+  const client = new PlunkClient(config.apiUrl, () => projects.current(), config.headers);
+  const ctx: ToolContext = {server, readOnly: config.readOnly, projects, dashboardUrl: config.dashboardUrl};
 
   // Registration order is stable, which keeps `tools/list` deterministic as the
   // spec asks and keeps client-side prompt caches warm across restarts.
+  registerProjectTools(ctx, client);
   registerContactTools(ctx, client);
   registerEmailTools(ctx, client);
   registerEventTools(ctx, client);

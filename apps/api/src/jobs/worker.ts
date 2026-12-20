@@ -22,6 +22,7 @@ import {emailJob} from './email-processor.js';
 import {idempotencyKeyCleanupJob} from './idempotency-key-cleanup-processor.js';
 import {importJob} from './import-processor.js';
 import {type AnyJobDefinition, registerSchedule, startWorker} from './job.js';
+import {mcpCleanupJob} from './mcp-cleanup-processor.js';
 import {meterJob} from './meter-processor.js';
 import {scheduledEmailSweepJob} from './scheduled-email-sweep-processor.js';
 import {scheduledCampaignJob} from './scheduled-processor.js';
@@ -50,6 +51,7 @@ const jobs: AnyJobDefinition[] = [
   apiRequestCleanupJob,
   idempotencyKeyCleanupJob,
   emailBodyCleanupJob,
+  mcpCleanupJob,
 ];
 
 const workers: Worker[] = [];

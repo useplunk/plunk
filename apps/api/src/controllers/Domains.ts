@@ -1,7 +1,8 @@
 import {Controller, Delete, Get, Middleware, Post} from '@overnightjs/core';
-import {DomainSchemas, UtilitySchemas} from '@plunk/shared';
+import {buildDnsRecordGroups, DomainSchemas, UtilitySchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 
+import {AWS_SES_REGION, MAIL_FROM_SUBDOMAIN} from '../app/constants.js';
 import {HttpException, NotAllowed, NotFound} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {sessionUserId} from '../middleware/authContext.js';
@@ -51,8 +52,8 @@ export class Domains {
     const {domain} = DomainSchemas.create.parse(req.body);
     const {projectId} = auth;
 
-    // Require admin role for JWT users (API keys bypass — project-scoped by design)
-    if (auth.type === 'jwt') {
+    // Users need the admin role, in an AI app too (API keys bypass — project-scoped by design)
+    if (auth.type !== 'apiKey') {
       await MembershipService.requireAdminAccess(sessionUserId(res), projectId);
     }
 
@@ -90,7 +91,16 @@ export class Domains {
     try {
       const newDomain = await DomainService.addDomain(projectId, domain);
 
-      return res.status(201).json(newDomain);
+      const dnsRecords = buildDnsRecordGroups({
+        dkimTokens: (newDomain.dkimTokens ?? []) as string[],
+        mailFromSubdomain: MAIL_FROM_SUBDOMAIN,
+        sesRegion: AWS_SES_REGION,
+      })
+        // Inbound is optional, and its MX on the domain itself would compete with the user's mail provider
+        .filter(group => group.key !== 'inbound')
+        .flatMap(group => group.records.map(({key: _key, ...record}) => record));
+
+      return res.status(201).json({...newDomain, dnsRecords});
     } catch (error) {
       if (error instanceof Error) {
         throw new HttpException(400, error.message);
@@ -136,8 +146,8 @@ export class Domains {
       throw new NotFound('domain');
     }
 
-    // Require admin role for JWT users (API keys bypass — project-scoped by design)
-    if (auth.type === 'jwt') {
+    // Users need the admin role, in an AI app too (API keys bypass — project-scoped by design)
+    if (auth.type !== 'apiKey') {
       await MembershipService.requireAdminAccess(sessionUserId(res), domain.projectId);
     }
 

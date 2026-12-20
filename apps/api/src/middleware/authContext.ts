@@ -7,10 +7,10 @@ import {NotAuthenticated} from '../exceptions/index.js';
  * Contains authentication context for the current request
  */
 export interface AuthResponse {
-  /** Authentication method used (JWT cookie or API key) */
-  type: 'jwt' | 'apiKey';
+  /** Dashboard session, project key, or an AI app a user signed in from (see McpConnectionService) */
+  type: 'jwt' | 'apiKey' | 'oauth';
 
-  /** User ID (only present for JWT authentication) */
+  /** The user, for a dashboard session and an AI app connection */
   userId?: string;
 
   /** Missing behind isAuthenticated: those routes are about the account, or name their project in the URL. */
@@ -19,11 +19,22 @@ export interface AuthResponse {
   /** The secret key that authenticated the request. Absent for dashboard sessions and the public key. */
   apiKeyId?: string;
 
-  /** What that secret key may do. Absent for dashboard sessions and the public key. */
+  /** The AI app connection that authenticated the request (`oauth` only). */
+  connection?: McpConnectionAccess;
+
+  /** What the secret key or connection may do. Absent for dashboard sessions and the public key. */
   permissions?: ApiKeyGrant;
 
   /** Verified sending domains the key is limited to; null when it may send from any. */
   domainRestriction?: ApiKeyDomainRestriction | null;
+}
+
+export interface McpConnectionAccess {
+  id: string;
+  readOnly: boolean;
+  canCreateProjects: boolean;
+  /** null: every project the user is in */
+  projectIds: string[] | null;
 }
 
 export interface ApiKeyGrant {
@@ -36,7 +47,7 @@ export interface ApiKeyDomainRestriction {
   domainIds: string[];
 }
 
-/** The signed-in user's id, on a route only a dashboard session can reach. */
+/** The user's id, for a dashboard session or an AI app connection. Throws for API keys, which have no user. */
 export function sessionUserId(res: Response): string {
   const {userId} = res.locals.auth;
   if (!userId) {

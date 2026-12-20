@@ -140,7 +140,8 @@ export function registerEmailTools(ctx: ToolContext, client: PlunkClient): void 
             .join(', ');
 
           const pending = requireConfirmation(
-            context as {mcpReq?: {inputResponses?: unknown}},
+            ctx,
+            context,
             'confirm_send',
             `Send this email to ${recipients.length} recipients (${addresses}${
               recipients.length > 10 ? ', …' : ''

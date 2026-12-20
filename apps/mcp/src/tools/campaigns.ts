@@ -202,10 +202,12 @@ export function registerCampaignTools(ctx: ToolContext, client: PlunkClient): vo
         const when = scheduledFor ? `scheduled for ${scheduledFor}` : 'sent immediately';
 
         const pending = requireConfirmation(
-          context as {mcpReq?: {inputResponses?: unknown}},
+          ctx,
+          context,
           'confirm_campaign_send',
           `Send campaign "${campaign.name ?? id}" (subject: "${campaign.subject ?? '—'}") to ${audience}? ` +
             `It will be ${when}. This cannot be undone.`,
+          `/campaigns/${encodeURIComponent(id)}`,
         );
 
         if (pending) {
