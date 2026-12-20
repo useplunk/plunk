@@ -3,7 +3,7 @@ import {
   AlertCircle,
   CalendarClock,
   CheckCheck,
-  CheckCircle,
+  CircleCheck,
   Clock,
   Eye,
   Inbox,
@@ -151,7 +151,7 @@ export function getActivityDisplay(activity: Activity): ActivityDisplay {
 
     case 'email.delivered':
       return {
-        icon: CheckCircle,
+        icon: CircleCheck,
         tile: TILE.emerald,
         title: subject ?? 'Email delivered',
         badge: {label: 'Delivered', variant: 'default'},
