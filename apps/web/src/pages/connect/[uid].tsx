@@ -30,12 +30,13 @@ import {logout} from '../../lib/session';
 /** Where an AI app sends the user to let it use their Plunk account (the hosted MCP server's OAuth consent). */
 export default function Connect() {
   const router = useRouter();
-  const uid = typeof router.query.uid === 'string' ? router.query.uid : null;
+  // It becomes part of an address, so a link with slashes or dots in it could call any other endpoint
+  const uid = /^[\w-]+$/.exec(String(router.query.uid ?? ''))?.[0] ?? null;
   const {data: config} = useConfig();
   const mcpUrl = config?.features.mcp.url;
 
   // On the MCP server's own address: it recognises this browser by a cookie it set there
-  const endpoint = uid && mcpUrl ? `${mcpUrl}/oauth/interaction/${uid}` : null;
+  const endpoint = uid && mcpUrl ? `${mcpUrl}/oauth/interaction/${encodeURIComponent(uid)}` : null;
   const {data: request, error} = useSWR<ConnectionRequest, unknown>(endpoint && `${endpoint}/details`, {
     revalidateOnFocus: false,
   });
@@ -47,7 +48,7 @@ export default function Connect() {
     else if (request || error) forgetConnection();
   }, [uid, request, error]);
 
-  if (error || (config && !mcpUrl)) {
+  if (error || (config && !mcpUrl) || (router.isReady && !uid)) {
     return (
       <Page
         title="This request has expired"
