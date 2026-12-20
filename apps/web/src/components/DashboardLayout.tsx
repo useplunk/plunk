@@ -4,6 +4,10 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
   ThemeSwitch,
 } from '@plunk/ui';
 import {ArrowUpRight, BookOpen, ChevronDown, ChevronsUpDown, Heart, LogOut, Menu, Plus, UserCog} from 'lucide-react';
@@ -211,32 +215,20 @@ export function DashboardLayout({children}: {children: ReactNode}) {
     <div className="flex h-screen bg-neutral-50">
       <div className="hidden lg:flex w-64 bg-white border-r border-neutral-200 flex-col">{getSidebarContent()}</div>
 
-      {/* Mobile Sidebar Overlay: always mounted so it can fade out with the drawer instead of vanishing. */}
-      <div
-        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 ease-drawer lg:hidden ${
-          showMobileMenu ? 'opacity-100' : 'pointer-events-none opacity-0'
-        }`}
-        onClick={() => setShowMobileMenu(false)}
-        aria-hidden="true"
-      />
-
-      <div
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white transition-transform duration-300 ease-drawer motion-reduce:transition-none lg:hidden ${
-          showMobileMenu ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="flex flex-col h-full">{getSidebarContent()}</div>
-      </div>
-
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="lg:hidden h-16 bg-white border-b border-neutral-200 flex items-center px-4">
-          <button
-            onClick={() => setShowMobileMenu(true)}
-            className="p-2 rounded-lg hover:bg-neutral-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            aria-label="Open menu"
-          >
-            <Menu className="h-6 w-6 text-neutral-900" />
-          </button>
+          <Sheet open={showMobileMenu} onOpenChange={setShowMobileMenu}>
+            <SheetTrigger
+              className="p-2 rounded-lg hover:bg-neutral-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              aria-label="Open menu"
+            >
+              <Menu className="h-6 w-6 text-neutral-900" />
+            </SheetTrigger>
+            <SheetContent side="left" aria-describedby={undefined}>
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              {getSidebarContent()}
+            </SheetContent>
+          </Sheet>
           <div className="flex items-center gap-2 ml-4">
             <Image src="/assets/logo.png" alt="Plunk" width={24} height={24} className="rounded dark:invert" />
             <h1 className="text-lg font-bold text-neutral-900">Plunk</h1>

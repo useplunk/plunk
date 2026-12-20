@@ -2,7 +2,7 @@ import '@xyflow/react/dist/style.css';
 
 import type {WorkflowStep} from '@plunk/db';
 import type {WorkflowSchemas} from '@plunk/shared';
-import {ConfirmDialog} from '@plunk/ui';
+import {ConfirmDialog, Dialog, DialogContent, DialogTitle} from '@plunk/ui';
 import {
   Background,
   type Connection,
@@ -14,7 +14,7 @@ import {
   ReactFlow,
 } from '@xyflow/react';
 import {GitBranch, Lightbulb, Maximize2, Minimize2, Unlink} from 'lucide-react';
-import {useEffect, useMemo, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {errorText, network} from '../../../lib/network';
@@ -52,15 +52,7 @@ interface WorkflowBuilderProps {
 export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: WorkflowBuilderProps) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
-
-  useEffect(() => {
-    if (!isExpanded) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsExpanded(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isExpanded]);
+  const expandButton = useRef<HTMLButtonElement>(null);
 
   const {nodes, edges} = useMemo(
     () =>
@@ -157,78 +149,98 @@ export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: Workf
     );
   }
 
+  const canvas = (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      fitView
+      fitViewOptions={{padding: 0.3, minZoom: 0.5, maxZoom: 1.2}}
+      minZoom={0.1}
+      maxZoom={2}
+      nodesDraggable={false}
+      onConnect={handleConnect}
+      isValidConnection={isValidConnection}
+      connectionLineType={ConnectionLineType.SmoothStep}
+      deleteKeyCode={null}
+      proOptions={{hideAttribution: true}}
+    >
+      <Background color="var(--dot-grid)" gap={16} size={1} />
+      <Controls showInteractive={false} className="bg-white border border-neutral-200 rounded-lg shadow-md" />
+      <MiniMap
+        nodeColor={node => {
+          const step = steps.find(s => s.id === node.id);
+          return step ? STEP_TYPES[step.type].color : 'var(--flow-line)';
+        }}
+        className="bg-white border border-neutral-200 rounded-lg shadow-md"
+        maskColor="var(--flow-minimap-mask)"
+      />
+      <Panel position="top-left" className="bg-white px-4 py-2.5 rounded-lg shadow-md border border-neutral-200">
+        <div className="flex items-center gap-3 text-sm">
+          <GitBranch className="h-4 w-4 text-neutral-700" />
+          <Total count={steps.length} noun="step" />
+          <span className="text-neutral-400">·</span>
+          <Total count={transitions.length} noun="connection" />
+        </div>
+      </Panel>
+      <Panel position="top-right">
+        <button
+          ref={expandButton}
+          type="button"
+          onClick={() => setIsExpanded(e => !e)}
+          className="bg-white border border-neutral-200 rounded-lg shadow-md p-2 hover:bg-hover transition-colors"
+          title={isExpanded ? 'Exit fullscreen' : 'Expand to fullscreen'}
+          aria-label={isExpanded ? 'Exit fullscreen' : 'Expand to fullscreen'}
+        >
+          {isExpanded ? (
+            <Minimize2 className="h-4 w-4 text-neutral-600" />
+          ) : (
+            <Maximize2 className="h-4 w-4 text-neutral-600" />
+          )}
+        </button>
+      </Panel>
+      <Panel position="bottom-center" className="bg-white border border-neutral-200 px-4 py-2.5 rounded-lg shadow-sm">
+        <div className="flex items-center gap-2 text-sm text-neutral-600">
+          <Lightbulb className="h-4 w-4" />
+          <span>
+            Click a + to add a step, hover a connection to insert or disconnect, or drag between the dots to connect two
+            steps.
+          </span>
+        </div>
+      </Panel>
+    </ReactFlow>
+  );
+
   return (
     <>
-      {isExpanded && <div className="fixed inset-0 z-40 bg-black/40" onClick={() => setIsExpanded(false)} />}
-      <div
-        className={
-          isExpanded
-            ? 'fixed inset-[5%] z-50 bg-neutral-50 rounded-xl border border-neutral-200 shadow-2xl'
-            : 'w-full h-[800px] bg-neutral-50 rounded-lg border border-neutral-200 shadow-inner relative'
-        }
-      >
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          fitView
-          fitViewOptions={{padding: 0.3, minZoom: 0.5, maxZoom: 1.2}}
-          minZoom={0.1}
-          maxZoom={2}
-          nodesDraggable={false}
-          onConnect={handleConnect}
-          isValidConnection={isValidConnection}
-          connectionLineType={ConnectionLineType.SmoothStep}
-          deleteKeyCode={null}
-          proOptions={{hideAttribution: true}}
-        >
-          <Background color="var(--dot-grid)" gap={16} size={1} />
-          <Controls showInteractive={false} className="bg-white border border-neutral-200 rounded-lg shadow-md" />
-          <MiniMap
-            nodeColor={node => {
-              const step = steps.find(s => s.id === node.id);
-              return step ? STEP_TYPES[step.type].color : 'var(--flow-line)';
+      {isExpanded ? (
+        <Dialog open onOpenChange={setIsExpanded}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            // No zoom on opening: the diagram measures itself then, and would come out at the wrong scale
+            className="block h-[90vh] w-[90vw] max-w-none overflow-hidden rounded-xl bg-neutral-50 p-0 shadow-2xl outline-none data-[state=open]:zoom-in-100 sm:rounded-xl"
+            // The first control is a step, which would scroll the diagram to it
+            onOpenAutoFocus={event => {
+              event.preventDefault();
+              (event.currentTarget as HTMLElement).focus();
             }}
-            className="bg-white border border-neutral-200 rounded-lg shadow-md"
-            maskColor="var(--flow-minimap-mask)"
-          />
-          <Panel position="top-left" className="bg-white px-4 py-2.5 rounded-lg shadow-md border border-neutral-200">
-            <div className="flex items-center gap-3 text-sm">
-              <GitBranch className="h-4 w-4 text-neutral-700" />
-              <Total count={steps.length} noun="step" />
-              <span className="text-neutral-400">·</span>
-              <Total count={transitions.length} noun="connection" />
-            </div>
-          </Panel>
-          <Panel position="top-right">
-            <button
-              type="button"
-              onClick={() => setIsExpanded(e => !e)}
-              className="bg-white border border-neutral-200 rounded-lg shadow-md p-2 hover:bg-hover transition-colors"
-              title={isExpanded ? 'Exit fullscreen' : 'Expand to fullscreen'}
-            >
-              {isExpanded ? (
-                <Minimize2 className="h-4 w-4 text-neutral-600" />
-              ) : (
-                <Maximize2 className="h-4 w-4 text-neutral-600" />
-              )}
-            </button>
-          </Panel>
-          <Panel
-            position="bottom-center"
-            className="bg-white border border-neutral-200 px-4 py-2.5 rounded-lg shadow-sm"
+            // The button that opened it was replaced by the one in the page
+            onCloseAutoFocus={event => {
+              event.preventDefault();
+              expandButton.current?.focus();
+            }}
           >
-            <div className="flex items-center gap-2 text-sm text-neutral-600">
-              <Lightbulb className="h-4 w-4" />
-              <span>
-                Click a + to add a step, hover a connection to insert or disconnect, or drag between the dots to connect
-                two steps.
-              </span>
-            </div>
-          </Panel>
-        </ReactFlow>
-      </div>
+            <DialogTitle className="sr-only">Workflow builder</DialogTitle>
+            {canvas}
+          </DialogContent>
+        </Dialog>
+      ) : (
+        <div className="relative h-[800px] w-full rounded-lg border border-neutral-200 bg-neutral-50 shadow-inner">
+          {canvas}
+        </div>
+      )}
 
       {dialog?.type === 'add' && (
         <AddStepDialog

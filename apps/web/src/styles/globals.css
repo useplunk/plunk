@@ -37,8 +37,6 @@
     /* Decelerating curves for overlay motion: arrive with confidence, no bounce. */
     --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
-    /* Edge drawers: fast start, long soft landing (iOS sheet curve). */
-    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {

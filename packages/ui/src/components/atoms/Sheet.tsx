@@ -14,6 +14,8 @@ import {cn} from '../../lib';
  */
 const Sheet = DialogPrimitive.Root;
 
+const SheetTrigger = DialogPrimitive.Trigger;
+
 function SheetOverlay({className, ref, ...props}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
@@ -28,20 +30,31 @@ function SheetOverlay({className, ref, ...props}: React.ComponentProps<typeof Di
 }
 SheetOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
-function SheetContent({className, children, ref, ...props}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+const SIDE = {
+  // Pinned to the right edge and sized by its own width, so the entrance is a
+  // plain slide with no centering transform to fight. (The shadcn
+  // `slide-in-from-*` helpers assume a translate-based centre and double up on a
+  // panel like this one.)
+  right:
+    'right-0 w-full border-l sm:max-w-md transition-transform duration-200 ease-out data-[state=closed]:translate-x-full data-[state=open]:translate-x-0 motion-reduce:transition-none',
+  left: 'left-0 w-64 border-r data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left motion-reduce:animate-none',
+};
+
+function SheetContent({
+  className,
+  children,
+  ref,
+  side = 'right',
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {side?: keyof typeof SIDE}) {
   return (
     <DialogPrimitive.Portal>
       <SheetOverlay />
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          // Pinned to the right edge and sized by its own width, so the entrance is a
-          // plain slide with no centering transform to fight. (The shadcn
-          // `slide-in-from-*` helpers assume a translate-based centre and double up on a
-          // panel like this one.)
-          'elevated fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col border-l border-neutral-200 bg-white shadow-lg sm:max-w-md',
-          'transition-transform duration-200 ease-out data-[state=closed]:translate-x-full data-[state=open]:translate-x-0',
-          'motion-reduce:transition-none',
+          'elevated fixed inset-y-0 z-50 flex h-full flex-col border-neutral-200 bg-white shadow-lg',
+          SIDE[side],
           className,
         )}
         {...props}
@@ -78,4 +91,4 @@ function SheetDescription({className, ref, ...props}: React.ComponentProps<typeo
 }
 SheetDescription.displayName = DialogPrimitive.Description.displayName;
 
-export {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle};
+export {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger};
