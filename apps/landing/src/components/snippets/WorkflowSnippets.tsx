@@ -1,4 +1,4 @@
-import {ArrowRight, Clock, Mail, Play, Split, Webhook, Zap} from 'lucide-react';
+import {ArrowRight, Clock, Mail, Split, Webhook, Workflow, Zap} from 'lucide-react';
 import React from 'react';
 
 import {Avatar, SnippetRow, StatusPill, TimeAgo, UICard} from './fragments';
@@ -75,7 +75,7 @@ export function WorkflowEventFragment() {
       <span aria-hidden className={'h-5 w-px bg-neutral-300'} />
       <UICard className={'w-full p-3'}>
         <SnippetRow
-          icon={Play}
+          icon={Workflow}
           label={'Workflow started'}
           title={'Onboarding'}
           trailing={<StatusPill tone={'ok'}>Running</StatusPill>}

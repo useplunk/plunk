@@ -1,17 +1,17 @@
 import {Button} from '@plunk/ui';
 import {Handle, type Node, type NodeProps, Position} from '@xyflow/react';
 import {
+  Clock,
   ExternalLink,
-  GitBranch,
   Hourglass,
-  Lightbulb,
   Link as LinkIcon,
   type LucideIcon,
   Mail,
   Plus,
   Settings,
-  Timer,
+  Split,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import type {ReactNode} from 'react';
 
@@ -181,7 +181,7 @@ function StepSummary({step}: {step: WorkflowStepDetails}) {
     case 'DELAY':
       return (
         Boolean(config.amount) && (
-          <SummaryLine icon={Timer}>
+          <SummaryLine icon={Clock}>
             Wait {String(config.amount)} {String(config.unit)}
           </SummaryLine>
         )
@@ -194,7 +194,7 @@ function StepSummary({step}: {step: WorkflowStepDetails}) {
         Boolean(field) && (
           <Summary>
             <div className="flex items-center gap-1 mb-1">
-              <GitBranch className="h-3 w-3" />
+              <Split className="h-3 w-3" />
               <span className="font-mono text-[10px] truncate">{field}</span>
             </div>
             <div className="text-[10px] text-neutral-500 ml-4 truncate">
@@ -211,7 +211,7 @@ function StepSummary({step}: {step: WorkflowStepDetails}) {
     case 'TRIGGER':
       return (
         Boolean(config.eventName) && (
-          <SummaryLine icon={step.type === 'TRIGGER' ? Lightbulb : Hourglass}>{String(config.eventName)}</SummaryLine>
+          <SummaryLine icon={step.type === 'TRIGGER' ? Zap : Hourglass}>{String(config.eventName)}</SummaryLine>
         )
       );
 

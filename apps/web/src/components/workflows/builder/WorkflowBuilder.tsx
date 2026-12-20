@@ -13,7 +13,7 @@ import {
   Panel,
   ReactFlow,
 } from '@xyflow/react';
-import {GitBranch, Lightbulb, Maximize2, Minimize2, Unlink} from 'lucide-react';
+import {Lightbulb, Maximize2, Minimize2, Unlink, Workflow} from 'lucide-react';
 import {useMemo, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -142,7 +142,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: Workf
   if (steps.length === 0) {
     return (
       <div className="bg-neutral-50 border-2 border-dashed border-neutral-300 rounded-lg p-12 text-center">
-        <GitBranch className="h-16 w-16 text-neutral-400 mx-auto mb-4" />
+        <Workflow className="h-16 w-16 text-neutral-400 mx-auto mb-4" />
         <p className="text-neutral-600 font-medium">No workflow steps yet</p>
         <p className="text-sm text-neutral-500 mt-2">Add your first step to get started</p>
       </div>
@@ -178,7 +178,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: Workf
       />
       <Panel position="top-left" className="bg-white px-4 py-2.5 rounded-lg shadow-md border border-neutral-200">
         <div className="flex items-center gap-3 text-sm">
-          <GitBranch className="h-4 w-4 text-neutral-700" />
+          <Workflow className="h-4 w-4 text-neutral-700" />
           <Total count={steps.length} noun="step" />
           <span className="text-neutral-400">·</span>
           <Total count={transitions.length} noun="connection" />

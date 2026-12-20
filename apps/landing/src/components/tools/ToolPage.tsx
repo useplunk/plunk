@@ -6,7 +6,7 @@ import {
   CheckCircle2,
   Code2,
   FileText,
-  Key,
+  KeyRound,
   Mail,
   Search,
   Shield,
@@ -47,7 +47,7 @@ export const TOOLS: ToolInfo[] = [
     name: 'DKIM checker',
     slug: 'dkim-checker',
     description: 'Find a DKIM key by selector and check it is valid.',
-    icon: Key,
+    icon: KeyRound,
   },
   {
     name: 'DMARC checker',

@@ -1,5 +1,5 @@
 import {LoadingState, Tabs, TabsContent, TabsList, TabsTrigger} from '@plunk/ui';
-import {CreditCard, Database, Globe, Mail, Settings as SettingsIcon, Shield, Users} from 'lucide-react';
+import {CreditCard, Database, Globe, Server, Settings as SettingsIcon, Shield, Users} from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import {useRouter} from 'next/router';
 
@@ -64,7 +64,7 @@ export default function Settings() {
       content: <BillingSettings project={project} />,
     },
     {id: 'domains', label: 'Domains', icon: Globe, content: <DomainsSettings projectId={project.id} />},
-    smtp?.enabled && {id: 'smtp', label: 'SMTP', icon: Mail, content: <SmtpSettings smtp={smtp} />},
+    smtp?.enabled && {id: 'smtp', label: 'SMTP', icon: Server, content: <SmtpSettings smtp={smtp} />},
     {id: 'data', label: 'Data', icon: Database, content: <DataSettings />},
   ].filter(tab => !!tab);
 

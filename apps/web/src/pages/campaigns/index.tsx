@@ -2,7 +2,7 @@ import {ARCHIVABLE_CAMPAIGN_STATUSES, type CampaignSchemas} from '@plunk/shared'
 import type {CampaignListItem, CampaignListResponse} from '@plunk/types';
 import {Button, DropdownMenuSeparator, EmptyState} from '@plunk/ui';
 import dayjs from 'dayjs';
-import {Archive, ArchiveRestore, Ban, Copy, Mail, Trash2} from 'lucide-react';
+import {Archive, ArchiveRestore, CircleStop, Copy, Megaphone, Trash2} from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import {useState} from 'react';
 import {toast} from 'sonner';
@@ -267,7 +267,7 @@ export default function CampaignsPage() {
               </RowMenuItem>
             )}
             {canCancel && (
-              <RowMenuItem icon={Ban} destructive onSelect={() => setCancelling(campaign)}>
+              <RowMenuItem icon={CircleStop} destructive onSelect={() => setCancelling(campaign)}>
                 {campaign.status === 'SCHEDULED' ? 'Stop' : 'Cancel sending'}
               </RowMenuItem>
             )}
@@ -428,7 +428,7 @@ export default function CampaignsPage() {
 
           <ListResults
             list={list}
-            icon={Mail}
+            icon={Megaphone}
             itemNoun="campaigns"
             onClearFilters={isFiltered ? clearFilters : undefined}
             empty={
@@ -445,7 +445,7 @@ export default function CampaignsPage() {
                 />
               ) : (
                 <EmptyState
-                  icon={Mail}
+                  icon={Megaphone}
                   title="No campaigns yet"
                   description="Send one-off emails to groups of contacts."
                   action={<CreateCampaignMenu onStartFrom={openStartFrom} />}

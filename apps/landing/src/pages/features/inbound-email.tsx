@@ -1,4 +1,4 @@
-import {Inbox, Megaphone, Reply, UserPlus, Webhook, Zap} from 'lucide-react';
+import {Inbox, Megaphone, Reply, UserPlus, Webhook, Workflow} from 'lucide-react';
 
 import {
   ClaimTiles,
@@ -76,7 +76,7 @@ const recipes: Claim[] = [
         steps={[
           {icon: Inbox, label: 'Email to', title: 'sales@acme.com'},
           {icon: UserPlus, label: 'New contact', title: 'Ana Ruiz'},
-          {icon: Zap, label: 'Workflow started', title: 'Nurture'},
+          {icon: Workflow, label: 'Workflow started', title: 'Nurture'},
         ]}
       />
     ),

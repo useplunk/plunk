@@ -5,13 +5,14 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  CreditCard,
   type LucideIcon,
   Mail,
+  Megaphone,
   MessageCircle,
-  Shield,
   ShieldCheck,
   Users,
-  Zap,
+  Workflow,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -57,7 +58,7 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
     },
     hasContacts &&
       quietDays === null && {
-        icon: Mail,
+        icon: Megaphone,
         title: 'Send your first campaign',
         description: 'Write it, preview it, send it.',
         href: '/campaigns',
@@ -65,7 +66,7 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
       },
     hasContacts &&
       !setup.hasEnabledWorkflow && {
-        icon: Zap,
+        icon: Workflow,
         title: 'Set up automation',
         description: 'Send email automatically when contacts trigger an event.',
         href: '/workflows',
@@ -73,7 +74,7 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
       },
     billingEnabled &&
       !setup.hasSubscription && {
-        icon: Shield,
+        icon: CreditCard,
         title: 'Upgrade your plan',
         description: 'Remove Plunk branding from your emails.',
         href: '/settings?tab=billing',
@@ -81,7 +82,7 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
       },
     quietDays !== null &&
       quietDays > QUIET_DAYS && {
-        icon: Mail,
+        icon: Megaphone,
         title: 'Re-engage your contacts',
         description: `${quietDays} days since your last campaign.`,
         href: '/campaigns',

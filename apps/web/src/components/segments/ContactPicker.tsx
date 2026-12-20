@@ -1,8 +1,8 @@
 import type {Contact} from '@plunk/db';
 import type {ContactSchemas} from '@plunk/shared';
 import type {CursorPaginatedResponse} from '@plunk/types';
-import {Button, Input, Label, Popover, PopoverContent, PopoverTrigger, Switch, Textarea} from '@plunk/ui';
-import {Check, ChevronsUpDown, Loader2, MailCheck, Search, Sparkles, X} from 'lucide-react';
+import {Button, IconSpinner, Input, Label, Popover, PopoverContent, PopoverTrigger, Switch, Textarea} from '@plunk/ui';
+import {Check, ChevronsUpDown, MailCheck, Search, Sparkles, X} from 'lucide-react';
 import {useState} from 'react';
 import useSWR from 'swr';
 
@@ -218,9 +218,9 @@ function PasteEmails({existing, onAdd}: {existing: string[]; onAdd: ContactPicke
           {pasted.length > 0 ? 'All detected emails are already added' : 'No valid emails detected'}
         </p>
       ) : !preview ? (
-        <p className="flex items-center gap-1.5 text-xs text-neutral-500">
-          <Loader2 className="h-3 w-3 animate-spin" /> Checking…
-        </p>
+        <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+          <IconSpinner size="sm" className="h-3 w-3" /> Checking…
+        </div>
       ) : (
         <div className="rounded-md border border-neutral-200 divide-y divide-neutral-100 text-sm overflow-hidden">
           {preview.found > 0 && (

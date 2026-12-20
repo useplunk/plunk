@@ -2,7 +2,7 @@ import type {Contact} from '@plunk/db';
 import type {BulkContactActionSelector, ContactSubscriptionStatus, CursorPaginatedResponse} from '@plunk/types';
 import {Button, Card, Checkbox, EmptyState} from '@plunk/ui';
 import type {RowSelectionState, SortingState} from '@tanstack/react-table';
-import {Edit, Mail, MailCheck, MailX, Plus, Trash2, Upload} from 'lucide-react';
+import {Edit, MailCheck, MailX, Plus, Trash2, Upload, Users} from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import {useState} from 'react';
@@ -299,12 +299,12 @@ export default function ContactsPage() {
                 isLoading,
               },
             }}
-            icon={Mail}
+            icon={Users}
             itemNoun="contacts"
             onClearFilters={isFiltered ? clearFilters : undefined}
             empty={
               <EmptyState
-                icon={Mail}
+                icon={Users}
                 title="No contacts yet"
                 description="Add contacts to start tracking engagement."
                 action={

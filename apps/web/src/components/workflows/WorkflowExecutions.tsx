@@ -11,7 +11,7 @@ import {
   EmptyState,
   LoadingState,
 } from '@plunk/ui';
-import {CircleStop, Users} from 'lucide-react';
+import {CircleStop, Workflow} from 'lucide-react';
 import {type ComponentProps, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -80,7 +80,7 @@ export function WorkflowExecutions({workflowId, activeCount}: {workflowId: strin
           <LoadingState />
         ) : !data?.executions.length ? (
           <EmptyState
-            icon={Users}
+            icon={Workflow}
             title="No executions yet"
             description="This workflow hasn't been executed yet. Enable it to start processing contacts."
           />

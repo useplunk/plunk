@@ -102,7 +102,7 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
       },
       {
         id: 'campaign',
-        icon: Mail,
+        icon: Megaphone,
         title: 'Draft your first campaign',
         description: 'Compose in the editor, preview, and schedule — or send when you are ready.',
         action: {text: 'Draft campaign', href: '/campaigns/create'},

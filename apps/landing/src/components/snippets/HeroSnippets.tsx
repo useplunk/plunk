@@ -1,5 +1,5 @@
 import {motion} from 'framer-motion';
-import {Mail, Megaphone, Users, Workflow} from 'lucide-react';
+import {Layers, Mail, Megaphone, Workflow} from 'lucide-react';
 import React from 'react';
 
 import {Avatar, SnippetRow, StatusPill, UICard} from './fragments';
@@ -50,7 +50,7 @@ export function HeroSnippets() {
     },
     {
       offset: 'mt-12',
-      node: <SnippetRow icon={Users} label={'Segment'} title={'Pro customers'} />,
+      node: <SnippetRow icon={Layers} label={'Segment'} title={'Pro customers'} />,
     },
   ];
 

@@ -11,7 +11,7 @@ import {
   EmptyState,
   LoadingState,
 } from '@plunk/ui';
-import {ArrowLeft, FileText, Mail} from 'lucide-react';
+import {ArrowLeft, FileText, Megaphone} from 'lucide-react';
 import {useRouter} from 'next/router';
 import {useState} from 'react';
 import useSWR from 'swr';
@@ -40,7 +40,7 @@ const KINDS = {
   },
   campaign: {
     endpoint: '/campaigns',
-    icon: Mail,
+    icon: Megaphone,
     description: 'Choose a previous campaign to use as a starting point',
     filter: {title: 'Status', param: 'status', options: CAMPAIGN_STATUS_OPTIONS},
     emptyDescription: 'Create your first campaign to get started.',
