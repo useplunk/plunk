@@ -1,18 +1,18 @@
 import type {Activity} from '@plunk/types';
 import {
   AlertCircle,
-  Calendar,
+  CalendarClock,
   CheckCheck,
   CheckCircle,
   Clock,
   Eye,
   Inbox,
   type LucideIcon,
+  MailCheck,
+  MailX,
   MousePointerClick,
   Send,
   ShieldAlert,
-  UserMinus,
-  UserPlus,
   Workflow,
   XCircle,
   Zap,
@@ -225,7 +225,7 @@ export function getActivityDisplay(activity: Activity): ActivityDisplay {
     case 'contact.subscribed': {
       const resumed = getSnoozeReason(metadata) === 'snooze_expired';
       return {
-        icon: resumed ? Clock : UserPlus,
+        icon: resumed ? Clock : MailCheck,
         tile: TILE.emerald,
         title: str(metadata.sourceSubject) ?? (resumed ? 'Snooze ended' : 'Contact subscribed'),
         badge: {label: resumed ? 'Resumed' : 'Subscribed', variant: 'default'},
@@ -236,7 +236,7 @@ export function getActivityDisplay(activity: Activity): ActivityDisplay {
     case 'contact.unsubscribed': {
       const snoozed = getSnoozeReason(metadata) === 'snooze';
       return {
-        icon: snoozed ? Clock : UserMinus,
+        icon: snoozed ? Clock : MailX,
         tile: TILE.neutral,
         title: str(metadata.sourceSubject) ?? (snoozed ? 'Contact snoozed' : 'Contact unsubscribed'),
         // `outline` is this feed's marker for scheduled, not-yet-happened items; a past
@@ -249,7 +249,7 @@ export function getActivityDisplay(activity: Activity): ActivityDisplay {
     case 'campaign.scheduled': {
       const recipients = num(metadata.totalRecipients);
       return {
-        icon: Calendar,
+        icon: CalendarClock,
         tile: TILE.sky,
         title: str(metadata.campaignName) ?? 'Campaign scheduled',
         badge: {label: 'Scheduled', variant: 'outline'},
@@ -259,7 +259,7 @@ export function getActivityDisplay(activity: Activity): ActivityDisplay {
 
     case 'workflow.email.scheduled':
       return {
-        icon: Calendar,
+        icon: CalendarClock,
         tile: TILE.amber,
         title: str(metadata.stepName) ?? 'Workflow email scheduled',
         badge: {label: 'Scheduled', variant: 'outline'},
@@ -268,7 +268,7 @@ export function getActivityDisplay(activity: Activity): ActivityDisplay {
 
     case SCHEDULED_EMAIL:
       return {
-        icon: Calendar,
+        icon: CalendarClock,
         tile: TILE.neutral,
         title: subject ?? 'Email scheduled',
         badge: {label: 'Scheduled', variant: 'outline'},

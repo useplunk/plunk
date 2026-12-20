@@ -1,7 +1,7 @@
 import {SENDING_LIMITS} from '@plunk/shared';
 import type {CampaignListItem, CampaignRecipientType, CampaignStats} from '@plunk/types';
 import {Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton} from '@plunk/ui';
-import {AlertCircle, Archive, ArchiveRestore, Calendar, Send, Users, XCircle} from 'lucide-react';
+import {AlertCircle, Archive, ArchiveRestore, CalendarClock, CircleStop, Send} from 'lucide-react';
 import {useState} from 'react';
 import useSWR from 'swr';
 
@@ -11,7 +11,7 @@ import {CampaignRecipientsSheet} from '../CampaignRecipientsSheet';
 import {EmailFrame} from '../EmailFrame';
 import {PageHeader} from '../PageHeader';
 
-import {audienceLabel} from './CampaignAudience';
+import {AUDIENCE_ICON, audienceLabel} from './CampaignAudience';
 import {CampaignStatusBadge} from './CampaignStatusBadge';
 import {CancelCampaignDialog} from './CancelCampaignDialog';
 
@@ -113,6 +113,7 @@ export function CampaignReport({
   const sendProgress = s && s.totalRecipients > 0 ? Math.min((s.sentCount / s.totalRecipients) * 100, 100) : 0;
   // A scheduled campaign has stats, but they are all zero until it starts sending.
   const hasResults = c.status === 'SENDING' || c.status === 'SENT';
+  const AudienceIcon = AUDIENCE_ICON[c.audienceType];
 
   return (
     <>
@@ -137,7 +138,7 @@ export function CampaignReport({
         >
           {c.status === 'SCHEDULED' || c.status === 'SENDING' ? (
             <Button variant="destructive" onClick={() => setCancelling(true)} className="w-full sm:w-auto">
-              <XCircle />
+              <CircleStop />
               Cancel campaign
             </Button>
           ) : (
@@ -367,7 +368,7 @@ export function CampaignReport({
               <div className="pb-3 border-b border-neutral-100">
                 <p className="text-xs font-medium text-neutral-500 uppercase tracking-wide mb-2">Audience</p>
                 <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-neutral-400" />
+                  <AudienceIcon className="h-4 w-4 text-neutral-400" />
                   <div>
                     <p className="text-sm font-medium text-neutral-900">{audienceLabel(c, c.segment)}</p>
                     {c.audienceType === 'SEGMENT' && c.segment && (
@@ -381,7 +382,7 @@ export function CampaignReport({
                 <div className="pb-3 border-b border-neutral-100">
                   <p className="text-xs font-medium text-neutral-500 uppercase tracking-wide mb-2">Scheduled for</p>
                   <div className="flex items-start gap-2">
-                    <Calendar className="h-4 w-4 text-neutral-400 mt-0.5" />
+                    <CalendarClock className="h-4 w-4 text-neutral-400 mt-0.5" />
                     <div className="space-y-2">
                       <div>
                         <p className="text-sm font-medium text-neutral-900">

@@ -5,7 +5,7 @@ import type {
   DeliverabilitySource,
 } from '@plunk/types';
 import {Button, cn, ConfirmDialog, Skeleton} from '@plunk/ui';
-import {ChevronDown, CircleCheck, UserMinus} from 'lucide-react';
+import {ChevronDown, CircleCheck, MailX} from 'lucide-react';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
 import {useState} from 'react';
@@ -242,7 +242,7 @@ export function DeliveryIssues({projectId}: {projectId: string}) {
                 for a full mailbox or an unreachable domain, 3 times or more.
               </p>
               <Button type="button" variant="outline" size="sm" onClick={() => setConfirming(true)}>
-                <UserMinus />
+                <MailX />
                 Unsubscribe {repeat === 1 ? 'it' : 'them'}
               </Button>
             </div>
@@ -256,7 +256,7 @@ export function DeliveryIssues({projectId}: {projectId: string}) {
         onConfirm={unsubscribe}
         title={`Unsubscribe ${pluralize(repeat, 'contact')}?`}
         description="They stop getting campaigns and marketing workflow emails. Transactional email still goes out. You can subscribe them again from Contacts."
-        icon={UserMinus}
+        icon={MailX}
         confirmText="Unsubscribe"
         loadingText="Unsubscribing…"
       />

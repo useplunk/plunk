@@ -2,7 +2,7 @@ import type {Workflow} from '@plunk/db';
 import type {WorkflowSchemas} from '@plunk/shared';
 import type {WorkflowListItem} from '@plunk/types';
 import {Button, DropdownMenuSeparator, EmptyState} from '@plunk/ui';
-import {Clock, Copy, Plus, Power, PowerOff, Trash2, Webhook, Workflow as WorkflowIcon, Zap} from 'lucide-react';
+import {CalendarClock, Code2, Copy, Plus, Power, PowerOff, Trash2, Workflow as WorkflowIcon, Zap} from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import {useRouter} from 'next/router';
 import {useState} from 'react';
@@ -47,11 +47,11 @@ function Trigger({workflow}: {workflow: WorkflowListItem}) {
   let label: string;
   let code: string | null = null;
   if (workflow.triggerType === 'SCHEDULE') {
-    Icon = Clock;
+    Icon = CalendarClock;
     label = 'On schedule';
     code = 'schedule' in config ? String(config.schedule) : null;
   } else if (workflow.triggerType === 'MANUAL') {
-    Icon = Webhook;
+    Icon = Code2;
     label = 'Started via API';
   } else {
     label = 'On';

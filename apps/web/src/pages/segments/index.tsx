@@ -1,7 +1,7 @@
 import type {Segment} from '@plunk/db';
 import {Button, cn, EmptyState} from '@plunk/ui';
 import type {SortingState} from '@tanstack/react-table';
-import {Filter, Plus, RefreshCw, Trash2} from 'lucide-react';
+import {Layers, Plus, RefreshCw, Trash2} from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import {useMemo, useState} from 'react';
@@ -188,12 +188,12 @@ export default function SegmentsPage() {
 
           <ListResults
             list={{...list, isLoading}}
-            icon={Filter}
+            icon={Layers}
             itemNoun="segments"
             onClearFilters={isFiltered ? clearFilters : undefined}
             empty={
               <EmptyState
-                icon={Filter}
+                icon={Layers}
                 title="No segments yet"
                 description="Group contacts by attributes to target specific audiences."
                 action={createButton}

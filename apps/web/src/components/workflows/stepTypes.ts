@@ -1,5 +1,5 @@
 import type {WorkflowStep} from '@plunk/db';
-import {Clock, GitBranch, LogOut, type LucideIcon, Mail, UserCog, Webhook} from 'lucide-react';
+import {Clock, Hourglass, LogOut, type LucideIcon, Mail, Split, UserCog, Webhook, Zap} from 'lucide-react';
 
 import {ink, tint} from '../../lib/tone';
 
@@ -18,7 +18,7 @@ export const STEP_TYPES: Record<StepType, StepTypeInfo> = {
   TRIGGER: {
     label: 'Trigger',
     description: 'Starts the workflow when a specific event is received.',
-    icon: GitBranch,
+    icon: Zap,
     color: ink('#9333ea'),
     background: tint('#9333ea', '#f3e8ff'),
   },
@@ -39,14 +39,14 @@ export const STEP_TYPES: Record<StepType, StepTypeInfo> = {
   WAIT_FOR_EVENT: {
     label: 'Wait for event',
     description: 'Waits until the contact triggers a specific event, then continues.',
-    icon: Clock,
+    icon: Hourglass,
     color: ink('#ca8a04'),
     background: tint('#ca8a04', '#fef3c7'),
   },
   CONDITION: {
     label: 'Condition',
     description: 'Splits the flow based on contact data — each path leads to different steps.',
-    icon: GitBranch,
+    icon: Split,
     color: ink('#9333ea'),
     background: tint('#9333ea', '#f3e8ff'),
   },

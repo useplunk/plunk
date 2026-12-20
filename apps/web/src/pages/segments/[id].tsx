@@ -3,7 +3,18 @@ import {conditionFilters, type SegmentSchemas} from '@plunk/shared';
 import type {PaginatedResponse} from '@plunk/types';
 import type {FilterCondition} from '@plunk/shared';
 import {Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, LoadingState} from '@plunk/ui';
-import {Database, Filter, Layers, type LucideIcon, RefreshCw, Save, Trash2, UserMinus, Users} from 'lucide-react';
+import {
+  Database,
+  Filter,
+  Group,
+  Layers,
+  type LucideIcon,
+  RefreshCw,
+  Save,
+  Trash2,
+  UserMinus,
+  Users,
+} from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
@@ -41,7 +52,7 @@ export default function SegmentPage() {
     return (
       <DashboardLayout>
         <EmptyState
-          icon={Filter}
+          icon={Layers}
           title="Segment not found"
           description="The segment you're looking for doesn't exist or has been deleted."
           action={
@@ -122,7 +133,7 @@ function SegmentDetails({segment, refresh}: {segment: Segment; refresh: () => Pr
                 {isDynamic && (
                   <>
                     <Stat icon={Filter} label="Filters" value={conditionFilters(condition).length} />
-                    <Stat icon={Layers} label="Groups" value={condition?.groups.length ?? 0} />
+                    <Stat icon={Group} label="Groups" value={condition?.groups.length ?? 0} />
                   </>
                 )}
               </CardContent>
