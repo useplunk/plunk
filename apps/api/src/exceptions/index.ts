@@ -1,6 +1,15 @@
 import {ErrorCode, type ErrorResponse, type FieldError} from '@plunk/types';
+import type {ZodError} from 'zod';
 
 export {ErrorCode, type ErrorResponse, type FieldError};
+
+/**
+ * Whether a request failed validation. Not `instanceof ZodError`: the schemas live in @plunk/shared, and an install
+ * can give it a copy of zod of its own, as the production image does, where the MCP server's zod 4 is the shared one.
+ */
+export function isZodError(error: unknown): error is ZodError {
+  return error instanceof Error && error.name === 'ZodError' && Array.isArray((error as ZodError).issues);
+}
 
 /** The code an error gets when it was thrown without one. */
 function codeForStatus(status: number): ErrorCode {
