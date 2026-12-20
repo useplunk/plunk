@@ -2,7 +2,7 @@ import type {Template} from '@plunk/db';
 import type {PaginatedResponse} from '@plunk/types';
 import {Command, CommandGroup, CommandItem, CommandList, Input} from '@plunk/ui';
 import {ChevronDown} from 'lucide-react';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import useSWR from 'swr';
 
 import {useDebounced} from '../lib/hooks/useDebounced';
@@ -23,6 +23,7 @@ export function TemplateSearchPicker({value, initialName, onChange}: TemplateSea
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(initialName ?? '');
   const [picked, setPicked] = useState<Template | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const search = useDebounced(query);
 
   const {data, isLoading} = useSWR<PaginatedResponse<Template>>(
@@ -35,6 +36,7 @@ export function TemplateSearchPicker({value, initialName, onChange}: TemplateSea
   return (
     <div className="relative">
       <Input
+        ref={inputRef}
         type="text"
         value={open ? query : value ? selectedName : ''}
         onChange={e => {
@@ -53,7 +55,11 @@ export function TemplateSearchPicker({value, initialName, onChange}: TemplateSea
       <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
 
       {open && (
-        <div className="absolute z-50 w-full mt-1 rounded-md border border-neutral-200 bg-white shadow-md max-h-60 overflow-y-auto">
+        // Pressing inside the list must not blur the input, or the blur timer can unmount the option before its click
+        <div
+          onMouseDown={e => e.preventDefault()}
+          className="absolute z-50 w-full mt-1 rounded-md border border-neutral-200 bg-white shadow-md max-h-60 overflow-y-auto"
+        >
           {isLoading ? (
             <div className="px-3 py-2 text-sm text-neutral-500">Searching…</div>
           ) : !data?.data.length ? (
@@ -70,6 +76,8 @@ export function TemplateSearchPicker({value, initialName, onChange}: TemplateSea
                         onChange(t.id);
                         setPicked(t);
                         setOpen(false);
+                        // Release focus so that clicking the input again reopens the list
+                        inputRef.current?.blur();
                       }}
                     >
                       <span className="flex-1 truncate">{t.name}</span>
