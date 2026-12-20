@@ -14,6 +14,8 @@ import {
   GITHUB_OAUTH_ENABLED,
   GOOGLE_OAUTH_ENABLED,
   LANDING_URI,
+  MCP_ENABLED,
+  MCP_URI,
   NODE_ENV,
   PLUNK_ENABLED,
   PORT,
@@ -45,6 +47,7 @@ import {Templates} from './controllers/Templates.js';
 import {Unsubscribe} from './controllers/Unsubscribe.js';
 import {Uploads} from './controllers/Uploads.js';
 import {Mfa} from './controllers/Mfa.js';
+import {McpConsent} from './controllers/McpConsent.js';
 import {Users} from './controllers/Users.js';
 import {Webhooks} from './controllers/Webhooks.js';
 import {Workflows} from './controllers/Workflows.js';
@@ -53,6 +56,7 @@ import {prisma} from './database/prisma.js';
 import {ErrorCode, type FieldError, HttpException, toErrorResponse, ValidationError} from './exceptions/index.js';
 import * as S3Service from './services/S3Service.js';
 import {verifyConfigurationSets} from './services/SESService.js';
+import {serveMcp} from './mcp/index.js';
 import {requestIdMiddleware} from './middleware/requestId.js';
 import {databaseRequestLogger} from './middleware/requestLogger.js';
 import {logger, requestLogger} from './utils/logger.js';
@@ -80,6 +84,8 @@ const server = new (class extends Server {
       }
       next();
     });
+
+    this.app.use(serveMcp());
 
     this.app.use(json({limit: Math.max(MIN_BODY_LIMIT, maxMessageBytes())}));
     this.app.use(cookies());
@@ -154,6 +160,7 @@ const server = new (class extends Server {
       new Oauth(),
       new Users(),
       new Mfa(),
+      new McpConsent(),
       new Contacts(),
       new Domains(),
       new Emails(),
@@ -310,6 +317,11 @@ void prisma.$connect().then(async () => {
       name: 'Two-factor authentication',
       enabled: TWO_FACTOR_ENABLED,
       details: TWO_FACTOR_ENABLED ? 'Authenticator apps for password logins' : 'TWO_FACTOR_ENABLED not set',
+    },
+    {
+      name: 'Hosted MCP server',
+      enabled: MCP_ENABLED,
+      details: MCP_ENABLED ? `AI apps connect to ${MCP_URI}/mcp` : 'MCP_URI not set',
     },
     {
       name: 'Tracking toggle',

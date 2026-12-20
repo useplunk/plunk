@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {buildDnsRecordGroups, quoteTxt, toZoneFile} from '../dnsRecords';
+import {buildDnsRecordGroups, quoteTxt, toZoneFile} from '../dns-records';
 
 const TOKENS = ['tok1', 'tok2', 'tok3'];
 

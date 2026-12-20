@@ -10,3 +10,4 @@ export {DomainUnverifiedEmail} from './DomainUnverified';
 export {TwoFactorChangedEmail} from './TwoFactorChanged';
 export {ProjectSecurityNoticeEmail} from './ProjectSecurityNotice';
 export type {ProjectSecurityEvent} from './ProjectSecurityNotice';
+export {AppConnectedEmail} from './AppConnected';

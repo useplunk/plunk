@@ -14,3 +14,4 @@ export * from './campaign.js';
 export * from './sending-limits.js';
 export * from './events.js';
 export * from './attachments.js';
+export * from './dns-records.js';

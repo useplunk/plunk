@@ -100,6 +100,7 @@ export const idempotencyKeyCleanupQueue = defineQueue<ScheduledJobData>(
   'idempotency-key-cleanup',
   CLEANUP,
 );
+export const mcpCleanupQueue = defineQueue<ScheduledJobData>('mcp-cleanup', CLEANUP);
 export const emailBodyCleanupQueue = defineQueue<ScheduledJobData>('email-body-cleanup', CLEANUP);
 
 export const campaignCancelCleanupQueue = defineQueue<CampaignCancelCleanupJobData>('campaign-cancel-cleanup', {

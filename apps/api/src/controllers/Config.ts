@@ -12,6 +12,8 @@ import {
   GOOGLE_OAUTH_ENABLED,
   LANDING_URI,
   MAIL_FROM_SUBDOMAIN,
+  MCP_ENABLED,
+  MCP_URI,
   NODE_ENV,
   S3_ENABLED,
   SHOW_SPONSOR,
@@ -68,6 +70,9 @@ export class Config {
         },
         email: {
           trackingToggleEnabled: TRACKING_TOGGLE_ENABLED,
+        },
+        mcp: {
+          url: MCP_ENABLED ? `${MCP_URI}/mcp` : null,
         },
         sponsor: {
           enabled: SHOW_SPONSOR,

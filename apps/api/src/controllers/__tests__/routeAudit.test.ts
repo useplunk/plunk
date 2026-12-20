@@ -67,6 +67,15 @@ describe('route audit', () => {
     expect(misplaced.map(r => `${r.file} ${r.route}: ${r.middleware.join(', ')}`)).toEqual([]);
   });
 
+  // These have no permission to check, so the route itself has to apply what the user allowed
+  it('lets connected AI apps use two account routes only', () => {
+    const connected = all.filter(r => r.middleware.includes('isAuthenticatedOrConnected'));
+    expect(connected.map(r => `${r.file} ${r.route}`)).toEqual([
+      "Users.ts Get '@me/projects'",
+      "Users.ts Post '@me/projects'",
+    ]);
+  });
+
   it('keeps team members dashboard-only', () => {
     const members = keyRoutes.filter(r => r.file === 'Projects.ts' && r.route.includes('members'));
     expect(members).toHaveLength(4);

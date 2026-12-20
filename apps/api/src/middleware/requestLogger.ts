@@ -119,7 +119,7 @@ async function logRequestToDatabase(
 ): Promise<void> {
   try {
     const requestId = res.locals.requestId;
-    const auth = res.locals.auth as {type?: string; userId?: string; projectId?: string; apiKeyId?: string} | undefined;
+    const auth = res.locals.auth as {type?: string; userId?: string; projectId?: string; apiKeyId?: string; connection?: {id: string}} | undefined;
 
     const duration = Date.now() - startTime;
     const statusCode = res.statusCode;
@@ -158,6 +158,7 @@ async function logRequestToDatabase(
         userId: auth?.userId || null,
         authType: auth?.type || null,
         apiKeyId: auth?.apiKeyId || null,
+        mcpConnectionId: auth?.connection?.id || null,
         ip: req.ip || req.socket.remoteAddress || null,
         userAgent: req.get('user-agent') || null,
         errorCode: errorCode || null,

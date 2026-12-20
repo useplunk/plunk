@@ -18,10 +18,11 @@ function keyHas(auth: Response['locals']['auth'], [resource, level]: Grant): boo
   );
 }
 
-function denied(grants: readonly Grant[]): HttpException {
+function denied(type: string | undefined, grants: readonly Grant[]): HttpException {
   const needed = grants.map(([resource, level]) => `${resource}: ${level}`).join(' or ');
   const [resource, level] = grants[0]!;
-  return new HttpException(403, `This API key needs ${needed}.`, ErrorCode.API_KEY_PERMISSION_DENIED, {
+  const who = type === 'oauth' ? 'This connection is read-only. Reconnect with full access: it' : 'This API key';
+  return new HttpException(403, `${who} needs ${needed}.`, ErrorCode.API_KEY_PERMISSION_DENIED, {
     resource,
     level,
   });
@@ -29,17 +30,17 @@ function denied(grants: readonly Grant[]): HttpException {
 
 /**
  * For a check that depends on the request body rather than the route, such as `subscribed` on a
- * send. Dashboard sessions pass; a key without the grant throws the same 403 as requirePermission.
+ * send. Dashboard sessions pass; a key or AI app connection without the grant throws the same 403 as requirePermission.
  */
 export function assertApiKeyPermission(res: Response, resource: ApiKeyResource, level: ApiKeyLevel): void {
   const auth = res.locals.auth;
-  if (auth?.type === 'apiKey' && !keyHas(auth, [resource, level])) {
-    throw denied([[resource, level]]);
+  if (auth?.type !== 'jwt' && !keyHas(auth, [resource, level])) {
+    throw denied(auth?.type, [[resource, level]]);
   }
 }
 
 /**
- * Refuses a secret key that has none of the given grants. Dashboard sessions pass straight through:
+ * Refuses a secret key or AI app connection that has none of the given grants. Dashboard sessions pass straight through:
  * their access is decided by membership. Goes right after requireAuth / requireSecretKey and before
  * rate limits and idempotency, so a refused key spends neither.
  */
@@ -47,11 +48,11 @@ export function requireAnyPermission(...grants: readonly Grant[]) {
   return function requirePermission(_req: Request, res: Response, next: NextFunction) {
     const auth = res.locals.auth;
 
-    if (auth?.type !== 'apiKey' || grants.some(grant => keyHas(auth, grant))) {
+    if (auth?.type === 'jwt' || grants.some(grant => keyHas(auth, grant))) {
       return next();
     }
 
-    next(denied(grants));
+    next(denied(auth?.type, grants));
   };
 }
 
@@ -69,15 +70,15 @@ export function anySecretKey(_req: Request, _res: Response, next: NextFunction) 
 }
 
 /**
- * Routes no API key may call, whatever its permissions: team members, key management, step-up.
- * A stolen key must not be able to add people or mint more keys.
+ * Routes no API key or AI app may call, whatever its permissions: team members, key management,
+ * step-up. A stolen key must not be able to add people or mint more keys.
  */
 export function dashboardOnly(_req: Request, res: Response, next: NextFunction) {
-  if (res.locals.auth?.type === 'apiKey') {
+  if (res.locals.auth?.type !== 'jwt') {
     return next(
       new HttpException(
         403,
-        'This endpoint is only available from the Plunk dashboard. API keys cannot call it.',
+        'This endpoint is only available from the Plunk dashboard. API keys and connected apps cannot call it.',
         ErrorCode.DASHBOARD_ONLY,
       ),
     );

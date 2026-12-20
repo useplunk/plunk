@@ -25,6 +25,7 @@ import {toast} from 'sonner';
 import {z} from 'zod';
 
 import {AccountRow, AccountRows, AccountSection} from '../../components/account/AccountSection';
+import {ConnectedApps} from '../../components/account/ConnectedApps';
 import {TwoFactorRows} from '../../components/account/TwoFactorRows';
 import {PASSWORD_HINT} from '../../components/auth/AuthLayout';
 import {Avatar} from '../../components/Avatar';
@@ -258,6 +259,8 @@ export default function Account() {
                 </AccountRows>
               </AccountSection>
             )}
+
+            <ConnectedApps />
 
             <AccountSection title="Danger zone" description="Actions here can’t be undone.">
               <AccountRows>

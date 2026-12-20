@@ -13,3 +13,4 @@ export * from './workflow.js';
 export * from './apiKey.js';
 export * from './errors.js';
 export * from './emailEvents.js';
+export * from './connection.js';

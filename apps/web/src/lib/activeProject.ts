@@ -1,5 +1,17 @@
 const STORAGE_KEY = 'activeProjectId';
 
+// A link to something in a project says which one (?project=), as the MCP server's links do. Stored before
+// anything is fetched, then dropped from the address so that reloading doesn't undo a later switch.
+if (typeof window !== 'undefined') {
+  const url = new URL(window.location.href);
+  const linked = url.searchParams.get('project');
+  if (linked) {
+    localStorage.setItem(STORAGE_KEY, linked);
+    url.searchParams.delete('project');
+    window.history.replaceState(window.history.state, '', url);
+  }
+}
+
 /** The project every API request is made for. network.ts sends it as X-Project-Id. */
 export function getActiveProjectId(): string | null {
   return typeof window === 'undefined' ? null : localStorage.getItem(STORAGE_KEY);

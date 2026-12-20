@@ -9,9 +9,48 @@ project: sending transactional email, managing contacts and segments, drafting a
 campaigns, and building automation workflows. It works with both the hosted product and self-hosted
 instances.
 
-The package is published as [`@plunk/mcp`](https://www.npmjs.com/package/@plunk/mcp).
+There are two ways to connect:
 
-## Setup
+- **Sign in to Plunk.** Give your app one address and approve it in your browser. It can work in all your
+  projects, create new ones and add sending domains. Nothing to install.
+- **Run the package with a secret key.** [`@plunk/mcp`](https://www.npmjs.com/package/@plunk/mcp) runs on
+  your own computer or server and works in the projects you give it a key for.
+
+## Sign in to Plunk
+
+Add this address to any app that supports remote MCP servers:
+
+```
+https://mcp.useplunk.com/mcp
+```
+
+In Claude, go to **Settings → Connectors** and add a custom connector. In Claude Code, run this command, then
+type `/mcp` to sign in:
+
+```bash
+claude mcp add --transport http plunk https://mcp.useplunk.com/mcp
+```
+
+Your browser opens Plunk, where you choose:
+
+- **Projects:** all of them, including ones you create later, or only the ones you pick.
+- **Access:** full access, or read-only.
+- **New projects:** whether the app can create projects for you.
+
+You need a Plunk account with a verified email address. If you don't have one yet, you can create it on the
+way and continue where you left off.
+
+You can then ask for a whole setup at once: "Create a project for Acme, add the domain example.com, and
+welcome everyone who signs up." Plunk returns the DNS records for the domain, and you add those at your
+domain provider.
+
+**Disconnecting an app.** Go to **Account → Connected apps**. The app loses access immediately. An app you
+don't use for 60 days has to ask you again.
+
+**Self-hosting.** Set [`MCP_URI`](/self-hosting/environment-variables) to turn this on for your own instance,
+then use your own address followed by `/mcp`.
+
+## Use a secret key
 
 You need a **secret key** (`sk_plunk_…`). Create one in **Settings → General → API keys** and give it
 only the permissions the agent needs: a read-only agent can use a custom key with read access, and the
@@ -115,9 +154,9 @@ prompts name the project too.
   combined with named keys.
 - All projects share one API URL and one read-only setting.
 
-## Running over HTTP
+## Running the package over HTTP
 
-Remote MCP clients (browser-based assistants, shared team setups) connect to a URL instead of spawning a
+You only need this to host the package yourself with secret keys. Remote MCP clients (browser-based assistants, shared team setups) connect to a URL instead of spawning a
 process. `--http` serves the same tools over the Streamable HTTP transport:
 
 ```bash
@@ -184,6 +223,9 @@ yours, so the server starts with it only when `--allow-unconfirmed-sends` is pas
 `plunk_disconnect_workflow_steps`, `plunk_set_workflow_enabled`, `plunk_start_workflow_execution`,
 `plunk_cancel_workflow_executions`
 
+**Only when you sign in to Plunk:** `plunk_list_projects`, `plunk_get_setup_status`, `plunk_create_project`,
+`plunk_add_domain`. Every other tool then takes the ID of the project it works in.
+
 ## Safety
 
 A full-access secret key can do anything the API allows in its project, so the server adds its own limits on top:
@@ -191,11 +233,12 @@ A full-access secret key can do anything the API allows in its project, so the s
 - **Sends ask for confirmation.** Sending a campaign, or an email to more than one recipient, prompts
   you first and tells you how many people will receive it. Enabling a workflow that sends email prompts
   you too, as do changing the trigger of an enabled one and starting one for a contact. Confirmation is not something the model can supply itself — it comes from you, through your
-  MCP client. A client that cannot show a prompt cannot send.
+  MCP client. A client that cannot show a prompt cannot send. If you signed in to Plunk, it gives you a link to
+  do it in the dashboard instead.
 - **Read-only mode is structural.** With `PLUNK_READ_ONLY=true` the mutating tools are never
   registered, so they cannot be invoked even by name.
 - **Account-level actions are out of reach.** Billing, project deletion, team members and API keys all
-  require a dashboard session rather than an API key, so no tool can reach them.
+  require a dashboard session, so no tool can reach them.
 
 Give the agent a custom key with only the permissions it needs, limit its sending domains, and use a
 separate project for anything you would rather it could not change. If you stop trusting a machine that
@@ -216,9 +259,9 @@ out. See [Scheduling](/scheduling) and [Throttling](/throttling).
 
 **Verified domains.** Sender addresses must be on a domain verified for the project, or the send is
 rejected. `plunk_list_domains` lets the agent check before it sends, and `plunk_check_domain` re-runs
-the DNS check after you add records. Adding and removing domains stays in the dashboard — those
-endpoints skip the admin-role check for API keys, so exposing them would give an agent authority a
-non-admin member does not have. See [Verifying domains](/verifying-domains).
+the DNS check after you add records. An app you signed in to Plunk with can also add a domain, if you are an
+admin or owner of the project. With a secret key, adding domains stays in the dashboard, because a key does
+not say who is using it. Removing domains always happens in the dashboard. See [Verifying domains](/verifying-domains).
 
 **Unsubscribing someone.** `plunk_unsubscribe_contact` takes an email address directly, so "unsubscribe
 ada@example.com" is a single call. It matches exactly and case-insensitively rather than patching the

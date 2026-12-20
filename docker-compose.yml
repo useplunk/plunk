@@ -152,6 +152,9 @@ services:
       LANDING_URI: ${LANDING_URI:-}
       WIKI_URI: ${WIKI_URI:-}
 
+      # Optional: lets AI apps connect to Plunk by signing in
+      MCP_URI: ${MCP_URI:-}
+
       # AWS SES (for sending emails)
       AWS_SES_REGION: ${AWS_SES_REGION}
       AWS_SES_ACCESS_KEY_ID: ${AWS_SES_ACCESS_KEY_ID}

@@ -22,11 +22,14 @@ export function AuthLayout({
   description,
   children,
   footer,
+  tall = false,
 }: {
   title: string;
   description?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Starts higher on the page, for a form that would otherwise push its buttons off a laptop screen. */
+  tall?: boolean;
 }) {
   return (
     <div className="relative flex min-h-screen flex-col bg-neutral-50">
@@ -35,7 +38,12 @@ export function AuthLayout({
       <ThemeSwitch className="absolute top-5 right-5 z-10 bg-white" />
 
       <main className="relative flex flex-1 justify-center px-6">
-        <div className="w-full max-w-[360px] pt-[max(3rem,12vh)] pb-16 sm:pt-[max(4rem,24vh)]">
+        <div
+          className={cn(
+            'w-full max-w-[360px] pb-16',
+            tall ? 'pt-[max(3rem,7vh)]' : 'pt-[max(3rem,12vh)] sm:pt-[max(4rem,24vh)]',
+          )}
+        >
           <div className="mx-auto mb-6 flex h-11 w-11 items-center justify-center rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05),0_4px_12px_-4px_rgba(0,0,0,0.06)]">
             <Image src="/assets/logo.svg" alt="" aria-hidden width={22} height={22} className="dark:invert" priority />
           </div>

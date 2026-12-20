@@ -67,6 +67,7 @@ RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
 # Copy only the manifests API and SMTP need, see the install step below
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/
+COPY apps/mcp/package.json ./apps/mcp/
 COPY apps/smtp/package.json ./apps/smtp/
 COPY packages/db/package.json ./packages/db/
 COPY packages/shared/package.json ./packages/shared/
@@ -128,16 +129,17 @@ RUN chmod +x /usr/local/bin/generate-url-manifest.sh
 # Step 1: Copy and build shared packages (these change less frequently)
 # Shared packages are dependencies for apps, so build them first.
 #
-# Note on @plunk/mcp: despite the name it lives in apps/, and no stage copies
-# apps/mcp source into the builder, but its package.json is there, so filter by
-# path below: "@plunk/*" would match it and fail. The MCP server is an stdio binary users run via
-# `npx @plunk/mcp`; it is published to npm by npm-publish.yml, not shipped here.
+# Note on @plunk/mcp: despite the name it lives in apps/, and its source is only copied in
+# step 2, but its package.json is already there, so filter by path below: "@plunk/*" would
+# match it and fail.
 COPY packages ./packages
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     pnpm turbo build --filter="./packages/*"
 
 # Step 2: Copy and build API (backend services)
 COPY apps/api ./apps/api
+# The API serves it when MCP_URI is set; npm-publish.yml publishes the version users run themselves
+COPY apps/mcp ./apps/mcp
 COPY apps/smtp ./apps/smtp
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     pnpm turbo build --filter=api --filter=smtp
@@ -200,6 +202,7 @@ RUN mkdir -p /var/log/nginx /var/lib/nginx /run/nginx && \
 
 # Copy built API and SMTP services
 COPY --from=builder --chown=plunk:nodejs /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=plunk:nodejs /app/apps/mcp/dist ./apps/mcp/dist
 COPY --from=builder --chown=plunk:nodejs /app/apps/smtp/dist ./apps/smtp/dist
 
 # Copy ONLY production dependencies for API/SMTP (excludes dev deps and frontend packages),
