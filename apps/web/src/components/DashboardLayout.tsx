@@ -187,28 +187,48 @@ export function DashboardLayout({children}: {children: ReactNode}) {
   const getSidebarContent = ({isMobile, collapsed}: {isMobile: boolean; collapsed: boolean}) => (
     // Not hoverable: on the way to a tooltip, Radix ignores the rows the pointer crosses, so they'd show none
     <TooltipProvider delayDuration={300} disableHoverableContent>
-      {/* In the slide-in menu, room for its close button */}
-      <div className={`flex h-16 shrink-0 items-center gap-1 pl-3 ${isMobile ? 'pr-14' : 'pr-3'}`}>
+      <div className="flex h-14 shrink-0 items-center justify-between pr-3 pl-[23px]">
+        <Image
+          src="/assets/logo.png"
+          alt="Plunk"
+          width={20}
+          height={20}
+          className="max-w-none shrink-0 rounded-sm dark:invert"
+        />
+        {!isMobile && !collapsed && (
+          <RowTooltip name="Search" show label={searchLabel}>
+            <button
+              onClick={openCommandPalette}
+              aria-label="Search"
+              aria-keyshortcuts="Meta+K Control+K"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${idleRowClass}`}
+            >
+              <Search className={rowIconClass} />
+            </button>
+          </RowTooltip>
+        )}
+      </div>
+
+      {/* Taller than the links and outlined like a select, so it stands out as the choice they all depend on */}
+      <div className="shrink-0 px-3 pb-3">
         <DropdownMenu>
           <RowTooltip name="Project" show={collapsed} label={`Switch project: ${projectName}`}>
-            {/* Outlined like a select, so it reads as a choice. The border comes out of the padding */}
             <DropdownMenuTrigger
               aria-label={`Switch project: ${projectName}`}
               className={cn(
                 rowClass,
-                'group min-w-0 border border-neutral-200 px-[11px] hover:bg-hover aria-expanded:bg-neutral-100',
+                // Puts the tile on the icons' centre line and the name in line with their labels
+                'group h-11 gap-[7px] border border-neutral-200 px-1.5 hover:bg-hover aria-expanded:bg-neutral-100',
               )}
             >
-              {/* 20px in the space of an 18px icon, to keep the row's alignment */}
-              <Image
-                src="/assets/logo.png"
-                alt=""
-                width={20}
-                height={20}
-                className="-mx-px max-w-none shrink-0 rounded-sm dark:invert"
-              />
+              <span
+                aria-hidden
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-xs font-medium text-neutral-700 group-hover:bg-neutral-200 group-aria-expanded:bg-neutral-200"
+              >
+                {projectName.charAt(0).toUpperCase()}
+              </span>
               <span className="min-w-0 flex-1 truncate text-left text-neutral-900">{projectName}</span>
-              <ChevronsUpDown className="-mr-1 -ml-2 h-4 w-4 text-neutral-500 transition-colors group-hover:text-neutral-600" />
+              <ChevronsUpDown className="mr-1 h-4 w-4 text-neutral-500 transition-colors group-hover:text-neutral-600" />
             </DropdownMenuTrigger>
           </RowTooltip>
           <DropdownMenuContent
@@ -240,18 +260,6 @@ export function DashboardLayout({children}: {children: ReactNode}) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {!isMobile && !collapsed && (
-          <RowTooltip name="Search" show label={searchLabel}>
-            <button
-              onClick={openCommandPalette}
-              aria-label="Search"
-              aria-keyshortcuts="Meta+K Control+K"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${idleRowClass}`}
-            >
-              <Search className={rowIconClass} />
-            </button>
-          </RowTooltip>
-        )}
       </div>
 
       {/* A thin scrollbar leaves room for the icons, where scrollbars take up space */}
@@ -285,7 +293,7 @@ export function DashboardLayout({children}: {children: ReactNode}) {
 
       {/* What isn't about the project: the docs, the sidebar itself and the signed-in person */}
       <div className="shrink-0 border-t border-neutral-200 p-3 space-y-1">
-        {/* The header has no room for search beside the logo, or beside the slide-in menu's close button */}
+        {/* The header has no room for search once collapsed, or beside the slide-in menu's close button */}
         {(isMobile || collapsed) && (
           <RowTooltip name="Search" show={collapsed} label={searchLabel}>
             <button
@@ -334,14 +342,12 @@ export function DashboardLayout({children}: {children: ReactNode}) {
           <RowTooltip name="Account" show={collapsed} label={user?.email ?? 'Account'}>
             <DropdownMenuTrigger
               aria-label={user ? `Account: ${user.email}` : 'Account'}
-              className={`group ${rowClass} hover:bg-hover aria-expanded:bg-neutral-100 ${
-                router.pathname.startsWith('/account') ? 'bg-neutral-100' : ''
+              className={`group ${rowClass} aria-expanded:bg-neutral-100 ${
+                router.pathname.startsWith('/account') ? 'bg-neutral-100 text-neutral-900' : idleRowClass
               }`}
             >
               <Avatar seed={user?.email ?? ''} size={20} className="-mx-px" />
-              <span className="flex-1 min-w-0 text-left truncate text-neutral-900">
-                {user?.email.split('@')[0] ?? 'Account'}
-              </span>
+              <span className="flex-1 text-left">Account</span>
               <ChevronsUpDown className="h-4 w-4 shrink-0 text-neutral-400 transition-colors group-hover:text-neutral-600" />
             </DropdownMenuTrigger>
           </RowTooltip>
@@ -353,9 +359,10 @@ export function DashboardLayout({children}: {children: ReactNode}) {
           >
             {user && (
               <>
-                <p className="truncate px-2.5 py-2 text-xs text-neutral-500" title={user.email}>
-                  {user.email}
-                </p>
+                <div className="px-2.5 py-2">
+                  <p className="text-xs text-neutral-500">Signed in as</p>
+                  <p className="text-sm break-words text-neutral-900">{user.email}</p>
+                </div>
                 <DropdownMenuSeparator />
               </>
             )}
