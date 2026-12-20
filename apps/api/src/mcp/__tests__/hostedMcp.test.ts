@@ -6,7 +6,7 @@ import cookies from 'cookie-parser';
 import type {NextFunction, Request, Response} from 'express';
 import {json} from 'express';
 import {ZodError} from 'zod';
-import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 // Read once by constants.ts, so they have to be set before anything imports it
 const PORT = vi.hoisted(() => {
@@ -27,10 +27,12 @@ import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {DASHBOARD_URI} from '../../app/constants.js';
 import {Campaigns} from '../../controllers/Campaigns.js';
 import {Contacts} from '../../controllers/Contacts.js';
+import {Domains} from '../../controllers/Domains.js';
 import {McpConsent} from '../../controllers/McpConsent.js';
 import {Projects} from '../../controllers/Projects.js';
 import {Users} from '../../controllers/Users.js';
 import {redis} from '../../database/redis.js';
+import {DomainService} from '../../services/DomainService.js';
 import {HttpException} from '../../exceptions/index.js';
 import {cleanUpMcp} from '../../jobs/mcp-cleanup-processor.js';
 import {McpConnectionService} from '../../services/McpConnectionService.js';
@@ -47,7 +49,7 @@ class TestServer extends Server {
     this.app.use(serveMcp());
     this.app.use(json());
     this.app.use(cookies());
-    this.addControllers([new Campaigns(), new Contacts(), new McpConsent(), new Projects(), new Users()]);
+    this.addControllers([new Campaigns(), new Contacts(), new Domains(), new McpConsent(), new Projects(), new Users()]);
     this.app.use((error: Error, _req: Request, res: Response, _next: NextFunction) => {
       const status = error instanceof HttpException ? error.code : error instanceof ZodError ? 422 : 500;
       res.status(status).json({error: {message: error.message}});
@@ -62,6 +64,9 @@ beforeAll(async () => {
   });
 });
 afterAll(() => new Promise(resolve => server.close(resolve)));
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 beforeEach(async () => {
   const keys = await redis.keys('mcp:*');
   if (keys.length > 0) await redis.del(...keys);
@@ -351,6 +356,31 @@ describe('using a connection', () => {
     const foreign = await factories.createProject();
     const {access_token} = await connect(user.id);
     expect((await call(access_token, 'plunk_list_contacts', {project: foreign.id})).isError).toBe(true);
+  });
+
+  it('adds a domain and returns the records to set', async () => {
+    const {user, project} = await member();
+    const {access_token} = await connect(user.id);
+    vi.spyOn(DomainService, 'addDomain').mockImplementation((projectId, domain) =>
+      factories.createDomain({projectId, domain, dkimTokens: ['token1', 'token2', 'token3']}),
+    );
+
+    const added = await call(access_token, 'plunk_add_domain', {project: project.id, domain: 'Example.org'});
+    expect(added.isError).toBe(false);
+    expect(added.text).toContain('token1._domainkey');
+    expect(await prisma.domain.count({where: {projectId: project.id, domain: 'example.org'}})).toBe(1);
+  });
+
+  it('explains why a domain from another of the user’s projects cannot be added', async () => {
+    const {user, project} = await member();
+    const {project: owner} = await member();
+    await prisma.membership.create({data: {userId: user.id, projectId: owner.id, role: 'OWNER'}});
+    await factories.createDomain({projectId: owner.id, domain: 'taken.example'});
+    const {access_token} = await connect(user.id);
+
+    const added = await call(access_token, 'plunk_add_domain', {project: project.id, domain: 'taken.example'});
+    expect(added.isError).toBe(true);
+    expect(added.text).toContain('already linked to project');
   });
 
   it('cannot change anything when read-only, whatever the API is asked', async () => {
