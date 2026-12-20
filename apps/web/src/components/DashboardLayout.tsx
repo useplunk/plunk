@@ -16,9 +16,9 @@ import {
   TooltipTrigger,
 } from '@plunk/ui';
 import {
-  ArrowUpRight,
   BookOpen,
   ChevronsUpDown,
+  ExternalLink,
   Heart,
   LogOut,
   Menu,
@@ -299,7 +299,7 @@ export function DashboardLayout({children}: {children: ReactNode}) {
           <a href={WIKI_URI} target="_blank" rel="noopener noreferrer" className={`${rowClass} ${idleRowClass}`}>
             <BookOpen className={rowIconClass} />
             <span className="flex-1">Documentation</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-neutral-400" />
+            <ExternalLink className="h-3.5 w-3.5 text-neutral-400" />
           </a>
         </RowTooltip>
         {!isMobile && (
@@ -364,7 +364,7 @@ export function DashboardLayout({children}: {children: ReactNode}) {
                 <a href="https://github.com/sponsors/driaug" target="_blank" rel="noopener noreferrer">
                   <Heart className="h-4 w-4 text-neutral-500" />
                   <span className="flex-1">Sponsor</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-neutral-400" />
+                  <ExternalLink className="h-3.5 w-3.5 text-neutral-400" />
                 </a>
               </DropdownMenuItem>
             )}
