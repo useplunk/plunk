@@ -165,8 +165,10 @@ export function collectReferences(source: string): References {
     const remainder = rest.join(' ');
 
     if (tag === 'assign') {
-      const [target, value = ''] = remainder.split('=');
-      const name = target?.trim();
+      const separator = remainder.indexOf('=');
+      const target = separator === -1 ? remainder : remainder.slice(0, separator);
+      const value = separator === -1 ? '' : remainder.slice(separator + 1);
+      const name = target.trim();
       if (name) {
         bound.add(name);
       }
