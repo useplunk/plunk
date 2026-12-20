@@ -130,7 +130,9 @@ export function registerDomainTools(ctx: ToolContext, client: PlunkClient): void
     },
     async ({domain}) =>
       runTool(async () => {
-        const added = await client.request<Domain>({method: 'POST', path: '/domains', body: {domain}});
+        // The API checks it against the project of the request, which the client sends in a header
+        const projectId = ctx.projects.current().projectId;
+        const added = await client.request<Domain>({method: 'POST', path: '/domains', body: {projectId, domain}});
         return jsonResult(`Added ${added.domain}. It can send once these DNS records are live:`, added);
       }),
   );

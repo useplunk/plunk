@@ -136,7 +136,7 @@ describe('account tools', () => {
     );
 
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toMatchObject({url: `${API}/domains`, method: 'POST', body: {domain: 'example.com'}});
+    expect(seen[0]).toMatchObject({url: `${API}/domains`, method: 'POST', body: {projectId: 'p-new', domain: 'example.com'}});
     expect(seen[0]?.headers.get('x-project-id')).toBe('p-new');
     expect(seen[0]?.headers.get('authorization')).toBe('Bearer credential');
     expect(seen[0]?.headers.get('x-forwarded-for')).toBe('203.0.113.7');
