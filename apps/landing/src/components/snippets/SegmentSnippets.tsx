@@ -1,4 +1,4 @@
-import {Filter} from 'lucide-react';
+import {Layers} from 'lucide-react';
 import React from 'react';
 
 import {Avatar, SnippetRow, TimeAgo, UICard} from './fragments';
@@ -14,7 +14,7 @@ export function SegmentSnippets() {
     <SnippetMosaic>
       <SnippetTile align={'bleed-right'} className={'min-h-56'}>
         <UICard className={'p-4'}>
-          <SnippetRow icon={Filter} label={'Segment'} title={'Pro, gone quiet'} />
+          <SnippetRow icon={Layers} label={'Segment'} title={'Pro, gone quiet'} />
           <ul className={'mt-3 flex flex-col gap-1.5 border-t border-neutral-100 pt-3 text-ui text-neutral-700'}>
             <li>Plan is Pro</li>
             <li>Last seen over 30 days ago</li>

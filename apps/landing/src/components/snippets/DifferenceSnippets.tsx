@@ -1,5 +1,5 @@
 import {motion} from 'framer-motion';
-import {ArrowUpRight, Check, Clock, Globe, Mail, Megaphone, Users, Zap} from 'lucide-react';
+import {ArrowUpRight, Check, Clock, Globe, Layers, Mail, Megaphone, Zap} from 'lucide-react';
 import Link from 'next/link';
 import React from 'react';
 
@@ -146,7 +146,7 @@ function WorkflowsFragment() {
 function SegmentsFragment() {
   return (
     <UICard className={'w-full max-w-xs p-4'}>
-      <SnippetRow icon={Users} label={'Segment'} title={'Pro customers'} />
+      <SnippetRow icon={Layers} label={'Segment'} title={'Pro customers'} />
       <p className={'mt-4 rounded-lg bg-neutral-100 px-3 py-2 text-ui text-neutral-700'}>Plan is Pro</p>
       <div className={'mt-4 flex items-baseline justify-between gap-4 border-t border-neutral-100 pt-4'}>
         <span className={'font-display text-lead font-bold text-neutral-900 tabular-nums'}>2,455 contacts</span>

@@ -1,4 +1,4 @@
-import {Inbox, UserPlus, Zap} from 'lucide-react';
+import {Inbox, UserPlus, Workflow} from 'lucide-react';
 import React from 'react';
 
 import {Avatar, SnippetRow, TimeAgo, UICard} from './fragments';
@@ -46,7 +46,7 @@ export function InboundSnippets() {
 
       <SnippetTile align={'bleed-right'} className={'min-h-56'}>
         <UICard className={'p-4'}>
-          <SnippetRow icon={Zap} label={'Workflow started'} title={'Support reply'} />
+          <SnippetRow icon={Workflow} label={'Workflow started'} title={'Support reply'} />
         </UICard>
       </SnippetTile>
     </SnippetMosaic>

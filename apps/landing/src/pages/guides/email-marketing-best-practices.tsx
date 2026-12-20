@@ -1,4 +1,4 @@
-import {Filter, MailCheck} from 'lucide-react';
+import {Layers, MailCheck} from 'lucide-react';
 import Link from 'next/link';
 import React from 'react';
 
@@ -223,7 +223,7 @@ export default function EmailMarketingBestPractices() {
         >
           <div className={'flex w-full max-w-xl flex-col items-center gap-3 sm:flex-row sm:items-start'}>
             <UICard className={'w-full max-w-xs p-4'}>
-              <SnippetRow icon={Filter} label={'Segment'} title={'Pro customers'} />
+              <SnippetRow icon={Layers} label={'Segment'} title={'Pro customers'} />
               <ul className={'mt-3 flex flex-col gap-1.5 border-t border-neutral-100 pt-3 text-ui text-neutral-700'}>
                 <li>Plan is Pro</li>
                 <li>Opened an email in the last 90 days</li>

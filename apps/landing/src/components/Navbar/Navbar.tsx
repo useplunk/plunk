@@ -5,14 +5,27 @@ import {FEATURES, featureHref, type Feature} from '../../content/features';
 import {DASHBOARD_URI, WIKI_URI} from '../../lib/constants';
 import Image from 'next/image';
 import logo from '../../../public/assets/logo.svg';
-import {ArrowRight, Bot, ChevronDown, GitBranch, Inbox, Mail, Megaphone, Send, Server, Timer, Users, type LucideIcon} from 'lucide-react';
+import {
+  ArrowRight,
+  Bot,
+  ChevronDown,
+  Inbox,
+  Layers,
+  type LucideIcon,
+  Mail,
+  Megaphone,
+  Send,
+  Server,
+  Timer,
+  Workflow,
+} from 'lucide-react';
 
 const FEATURE_ICONS: Record<Feature['slug'], LucideIcon> = {
   'transactional-email': Send,
   'scheduling-and-throttling': Timer,
   campaigns: Megaphone,
-  workflows: GitBranch,
-  segments: Users,
+  workflows: Workflow,
+  segments: Layers,
   'email-editor': Mail,
   'inbound-email': Inbox,
   smtp: Server,

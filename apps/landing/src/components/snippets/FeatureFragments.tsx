@@ -2,16 +2,16 @@ import {
   AlertCircle,
   Ban,
   Check,
+  Code2,
   FileText,
+  Layers,
   Lock,
   Mail,
   Megaphone,
-  Play,
   Reply,
   ShieldCheck,
-  Users,
   Webhook,
-  Zap,
+  Workflow,
 } from 'lucide-react';
 import React from 'react';
 
@@ -65,8 +65,8 @@ export function EditorClientsFragment() {
 /** One template, and the three places it is in use. */
 export function EditorReuseFragment() {
   const uses = [
-    {icon: Zap, label: 'API', title: 'Order confirmation'},
-    {icon: Play, label: 'Workflow', title: 'Onboarding, step 2'},
+    {icon: Code2, label: 'API', title: 'Order confirmation'},
+    {icon: Workflow, label: 'Workflow', title: 'Onboarding, step 2'},
     {icon: Megaphone, label: 'Campaign', title: 'Black Friday'},
   ];
 
@@ -108,7 +108,7 @@ export function SegmentTriggerFragment() {
       <span aria-hidden className={'h-5 w-px bg-neutral-300'} />
       <UICard className={'w-full p-3'}>
         <SnippetRow
-          icon={Play}
+          icon={Workflow}
           label={'Workflow started'}
           title={'Win-back'}
           trailing={<StatusPill tone={'ok'}>Running</StatusPill>}
@@ -149,7 +149,7 @@ export function SegmentStaticFragment() {
   return (
     <UICard className={'w-full max-w-xs'}>
       <div className={'p-4'}>
-        <SnippetRow icon={Users} label={'Static list'} title={'Beta testers'} />
+        <SnippetRow icon={Layers} label={'Static list'} title={'Beta testers'} />
       </div>
       <ul className={'divide-y divide-neutral-100 border-t border-neutral-100'}>
         {['Ana Ruiz', 'Priya Nair'].map(name => (
@@ -308,7 +308,7 @@ export function McpCheckFragment() {
   return (
     <UICard className={'w-full max-w-xs p-4'}>
       <SnippetRow
-        icon={Play}
+        icon={Workflow}
         label={'Workflow'}
         title={'Onboarding'}
         trailing={<StatusPill tone={'err'}>1 problem</StatusPill>}
