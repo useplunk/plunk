@@ -14,6 +14,7 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  cn,
 } from '@plunk/ui';
 import {
   BookOpen,
@@ -189,9 +190,14 @@ export function DashboardLayout({children}: {children: ReactNode}) {
       {/* In the slide-in menu, room for its close button */}
       <div className={`flex h-16 shrink-0 items-center gap-1 pl-3 ${isMobile ? 'pr-14' : 'pr-3'}`}>
         <DropdownMenu>
-          <RowTooltip name="Project" show={collapsed} label={projectName}>
+          <RowTooltip name="Project" show={collapsed} label={`Switch project: ${projectName}`}>
+            {/* Outlined like a select, so it reads as a choice. The border comes out of the padding */}
             <DropdownMenuTrigger
-              className={`group ${rowClass} min-w-0 pr-2 hover:bg-hover aria-expanded:bg-neutral-100`}
+              aria-label={`Switch project: ${projectName}`}
+              className={cn(
+                rowClass,
+                'group min-w-0 border border-neutral-200 px-[11px] hover:bg-hover aria-expanded:bg-neutral-100',
+              )}
             >
               {/* 20px in the space of an 18px icon, to keep the row's alignment */}
               <Image
@@ -201,8 +207,8 @@ export function DashboardLayout({children}: {children: ReactNode}) {
                 height={20}
                 className="-mx-px max-w-none shrink-0 rounded-sm dark:invert"
               />
-              <span className="min-w-0 truncate text-neutral-900">{projectName}</span>
-              <ChevronsUpDown className="-ml-1.5 h-4 w-4 text-neutral-400 transition-colors group-hover:text-neutral-600" />
+              <span className="min-w-0 flex-1 truncate text-left text-neutral-900">{projectName}</span>
+              <ChevronsUpDown className="-mr-1 -ml-2 h-4 w-4 text-neutral-500 transition-colors group-hover:text-neutral-600" />
             </DropdownMenuTrigger>
           </RowTooltip>
           <DropdownMenuContent
