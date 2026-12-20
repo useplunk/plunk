@@ -7,7 +7,6 @@ import {json, raw} from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import signale from 'signale';
-import {ZodError} from 'zod';
 
 import {
   AUTHENTIK_OAUTH_ENABLED,
@@ -53,7 +52,14 @@ import {Webhooks} from './controllers/Webhooks.js';
 import {Workflows} from './controllers/Workflows.js';
 import {Config} from './controllers/Config.js';
 import {prisma} from './database/prisma.js';
-import {ErrorCode, type FieldError, HttpException, toErrorResponse, ValidationError} from './exceptions/index.js';
+import {
+  ErrorCode,
+  type FieldError,
+  HttpException,
+  isZodError,
+  toErrorResponse,
+  ValidationError,
+} from './exceptions/index.js';
 import * as S3Service from './services/S3Service.js';
 import {verifyConfigurationSets} from './services/SESService.js';
 import {serveMcp} from './mcp/index.js';
@@ -209,8 +215,8 @@ server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) 
     );
   }
 
-  if (error instanceof ZodError) {
-    const fieldErrors: FieldError[] = error.errors.map(err => ({
+  if (isZodError(error)) {
+    const fieldErrors: FieldError[] = error.issues.map(err => ({
       field: err.path.join('.'),
       message: err.message,
       code: err.code,
