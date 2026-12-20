@@ -21,7 +21,7 @@ import {
   Underline as UnderlineIcon,
   Undo,
 } from 'lucide-react';
-import {Button, Input} from '@plunk/ui';
+import {Button, Input, Popover, PopoverContent, PopoverTrigger} from '@plunk/ui';
 import {useCallback, useState} from 'react';
 import {EDITOR_COLOR_GROUPS} from '../../lib/editorColors';
 
@@ -80,18 +80,6 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
       setShowColorPicker(false);
     }
   }, [customColor, setColor]);
-
-  const toggleLinkInput = useCallback(() => {
-    if (!editor) return;
-    if (editor.isActive('link')) {
-      const previousUrl = editor.getAttributes('link').href || '';
-      setLinkUrl(previousUrl);
-      setShowLinkInput(true);
-    } else {
-      setShowLinkInput(!showLinkInput);
-      setLinkUrl('');
-    }
-  }, [editor, showLinkInput]);
 
   const addImage = useCallback(() => {
     if (!editor || !imageUrl) return;
@@ -308,22 +296,21 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
         </Button>
       </div>
 
-      <div className="relative pr-2 border-r border-neutral-200">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onMouseDown={e => e.preventDefault()}
-          onClick={() => setShowColorPicker(!showColorPicker)}
-          className="h-8 w-8"
-        >
-          <Palette className="h-4 w-4" />
-        </Button>
-        {showColorPicker && (
-          <div
-            className="elevated absolute top-10 left-0 bg-white border border-neutral-200 rounded-lg shadow-lg p-3 z-50 max-h-96 overflow-y-auto"
-            style={{width: '280px'}}
-          >
+      <div className="pr-2 border-r border-neutral-200">
+        <Popover open={showColorPicker} onOpenChange={setShowColorPicker}>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Text color"
+              onMouseDown={e => e.preventDefault()}
+              className="h-8 w-8"
+            >
+              <Palette className="h-4 w-4" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="max-h-96 w-[280px] overflow-y-auto p-3">
             <div className="mb-3 pb-3 border-b border-neutral-200">
               <label className="text-xs font-medium text-neutral-600 mb-1 block">Custom color</label>
               <div className="flex gap-2">
@@ -382,24 +369,32 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          </PopoverContent>
+        </Popover>
       </div>
 
-      <div className="relative pr-2 border-r border-neutral-200">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onMouseDown={e => e.preventDefault()}
-          onClick={toggleLinkInput}
-          data-active={editor.isActive('link')}
-          className="h-8 w-8 data-[active=true]:bg-neutral-200"
+      <div className="pr-2 border-r border-neutral-200">
+        <Popover
+          open={showLinkInput}
+          onOpenChange={next => {
+            if (next) setLinkUrl(editor.getAttributes('link').href || '');
+            setShowLinkInput(next);
+          }}
         >
-          <Link className="h-4 w-4" />
-        </Button>
-        {showLinkInput && (
-          <div className="elevated absolute top-10 right-0 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 z-50 min-w-max">
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Link"
+              onMouseDown={e => e.preventDefault()}
+              data-active={editor.isActive('link')}
+              className="h-8 w-8 data-[active=true]:bg-neutral-200"
+            >
+              <Link className="h-4 w-4" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-auto p-2">
             <div className="flex gap-2 mb-2">
               <input
                 type="url"
@@ -410,9 +405,6 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
                 onKeyDown={e => {
                   if (e.key === 'Enter') {
                     addLink();
-                  } else if (e.key === 'Escape') {
-                    setShowLinkInput(false);
-                    setLinkUrl('');
                   }
                 }}
                 autoFocus
@@ -434,23 +426,31 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
                 </Button>
               </div>
             )}
-          </div>
-        )}
+          </PopoverContent>
+        </Popover>
       </div>
 
-      <div className="relative">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onMouseDown={e => e.preventDefault()}
-          onClick={() => setShowImageInput(!showImageInput)}
-          className="h-8 w-8"
+      <div>
+        <Popover
+          open={showImageInput}
+          onOpenChange={next => {
+            if (next) setImageUrl('');
+            setShowImageInput(next);
+          }}
         >
-          <ImageIcon className="h-4 w-4" />
-        </Button>
-        {showImageInput && (
-          <div className="elevated absolute top-10 right-0 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 z-50 min-w-max">
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Image"
+              onMouseDown={e => e.preventDefault()}
+              className="h-8 w-8"
+            >
+              <ImageIcon className="h-4 w-4" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-auto p-2">
             <div className="flex gap-2">
               <input
                 type="url"
@@ -461,9 +461,6 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
                 onKeyDown={e => {
                   if (e.key === 'Enter') {
                     addImage();
-                  } else if (e.key === 'Escape') {
-                    setShowImageInput(false);
-                    setImageUrl('');
                   }
                 }}
                 autoFocus
@@ -472,8 +469,8 @@ export function MarkdownEmailToolbar({editor}: ToolbarProps) {
                 Add
               </Button>
             </div>
-          </div>
-        )}
+          </PopoverContent>
+        </Popover>
       </div>
     </div>
   );
