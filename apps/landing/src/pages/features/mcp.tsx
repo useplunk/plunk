@@ -19,10 +19,14 @@ import {WIKI_URI} from '../../lib/constants';
 import React, {useState} from 'react';
 import {NextSeo} from 'next-seo';
 
+/** Plunk Cloud's hosted server. A self-hosted instance serves its own at MCP_URI, which the docs cover. */
+const MCP_URL = 'https://mcp.useplunk.com/mcp';
+
 /**
- * Every tool @plunk/mcp registers, grouped the way the dashboard is. Names drop
+ * Every tool the server registers when you sign in, grouped the way the dashboard is. Names drop
  * the plunk_ prefix; the intro says so once rather than every chip repeating it. Read and write are kept apart because read-only mode
- * registers the read tools and nothing else.
+ * registers the read tools and nothing else. A secret key belongs to one project, so the Projects
+ * group and add_domain exist only for a signed-in account; their descriptions say so.
  */
 const toolGroups: ToolGroup[] = [
   {
@@ -84,15 +88,20 @@ const toolGroups: ToolGroup[] = [
   {
     title: 'Domains',
     description:
-      'See which sending domains are verified, and re-run the DNS check after you add records.',
+      'Add a sending domain when you sign in and get its DNS records, then check them once they are live. Removing a domain stays in the dashboard.',
     read: ['list_domains', 'check_domain'],
-    write: [],
-    writeElsewhere: 'Adding and removing domains stays in the dashboard.',
+    write: ['add_domain'],
+  },
+  {
+    title: 'Projects',
+    description:
+      'When you sign in, the agent can work across your projects, start a new one and see what each still needs before it can send.',
+    read: ['list_projects', 'get_setup_status'],
+    write: ['create_project'],
   },
 ];
 
-const READ_TOOLS = toolGroups.flatMap(group => group.read).length;
-const WRITE_TOOLS = toolGroups.flatMap(group => group.write).length;
+const TOOL_COUNT = toolGroups.flatMap(group => [...group.read, ...group.write]).length;
 
 /**
  * The hero: a workflow built by an agent, then held until you enable it. The
@@ -111,7 +120,12 @@ const faqs: FAQ[] = [
   {
     question: 'Which clients does the Plunk MCP server work with?',
     answer:
-      'Any client that speaks the Model Context Protocol. Claude Code, Claude Desktop and Cursor are the common ones, and the setup is the same npx command or mcp.json block for all of them.',
+      `Any app that connects to remote MCP servers, such as Claude and Claude Code, signs in at ${MCP_URL}. Any other client runs the @plunk/mcp package with a secret key.`,
+  },
+  {
+    question: 'Can it set up a new project for me?',
+    answer:
+      'Yes, when you sign in. Ask for "a project for Acme that sends from example.com and welcomes everyone who signs up" and the agent creates the project, adds the domain, builds the workflow and gives you the DNS records to add at your domain provider.',
   },
   {
     question: 'Can an agent send email without asking me?',
@@ -121,26 +135,33 @@ const faqs: FAQ[] = [
   {
     question: 'How do I stop an agent writing to my project at all?',
     answer:
-      `Set PLUNK_READ_ONLY=true. The ${WRITE_TOOLS} mutating tools are then never registered with the client, so they cannot be invoked even by name. The agent is left with ${READ_TOOLS} read tools.`,
+      `Choose Read only when you sign in, or set PLUNK_READ_ONLY=true with a secret key. The tools that make changes are then never registered with the client, so they cannot be invoked even by name.`,
   },
   {
     question: 'Does it work with a self-hosted Plunk instance?',
     answer:
-      'Yes. Set PLUNK_API_URL to your own API and the same server talks to your infrastructure instead of Plunk Cloud.',
+      'Yes. Set MCP_URI on your instance to sign in through your own address, or point the @plunk/mcp package at your API with PLUNK_API_URL.',
   },
 ];
 
 const clients = [
   {
+    id: 'claude',
+    label: 'Claude',
+    language: 'text',
+    title: 'Settings → Connectors → Add custom connector',
+    code: MCP_URL,
+  },
+  {
     id: 'claude-code',
     label: 'Claude Code',
     language: 'bash',
-    title: 'Terminal',
-    code: 'claude mcp add plunk --env PLUNK_API_KEY=sk_your_key -- npx -y @plunk/mcp',
+    title: 'Terminal, then /mcp to sign in',
+    code: `claude mcp add --transport http plunk ${MCP_URL}`,
   },
   {
-    id: 'claude-desktop',
-    label: 'Claude Desktop / Cursor',
+    id: 'secret-key',
+    label: 'With a secret key',
     language: 'json',
     title: 'mcp.json',
     code: `{
@@ -197,9 +218,9 @@ const guardrails: Claim[] = [
 ];
 
 const guardrailExtras: ChecklistItem[] = [
-  {title: 'Read-only mode', description: `PLUNK_READ_ONLY=true registers only the ${READ_TOOLS} read tools.`},
-  {title: 'The account stays put', description: 'Billing, keys and domains need a dashboard session.'},
-  {title: 'Self-hosted too', description: 'Point PLUNK_API_URL at your own instance.'},
+  {title: 'Read-only mode', description: 'Choose Read only when you sign in, and only the read tools exist.'},
+  {title: 'Only the projects you pick', description: 'Grant all of them or a few, and disconnect the app at any time.'},
+  {title: 'The account stays put', description: 'Billing, team members and API keys need the dashboard.'},
 ];
 
 export default function MCPFeature() {
@@ -214,7 +235,7 @@ export default function MCPFeature() {
         openGraph={{
           title: 'MCP Server - Plunk for AI Agents | Plunk',
           description:
-            `Connect Plunk to Claude, Cursor, and any MCP client. ${READ_TOOLS + WRITE_TOOLS} tools for email, contacts, campaigns, segments, and workflows, with read-only mode and send confirmations built in.`,
+            `Connect Plunk to Claude, Cursor, and any MCP client. ${TOOL_COUNT} tools for email, contacts, campaigns, segments, and workflows, with read-only mode and send confirmations built in.`,
           url: 'https://www.useplunk.com/features/mcp',
           images: [
             {
@@ -238,7 +259,7 @@ export default function MCPFeature() {
               an email platform.
             </>
           }
-          subtitle={'Forty-five tools for email, contacts, segments, campaigns and workflows. Sends still ask you first.'}
+          subtitle={`${TOOL_COUNT} tools for email, contacts, campaigns, workflows and domains. Sends still ask you first.`}
           docsHref={`${WIKI_URI}/mcp-server`}
           docsLabel={'MCP docs'}
           artifact={<AgentSnippet copy={exchange} />}
@@ -248,7 +269,7 @@ export default function MCPFeature() {
         <FeatureSection
           title={'What your agent can do'}
           intro={
-            'Forty-five tools, grouped the way the dashboard is. Each is prefixed plunk_ in your client. Read-only mode registers the read column and nothing else.'
+            `${TOOL_COUNT} tools, grouped the way the dashboard is. Each is prefixed plunk_ in your client. Read-only mode registers the read column and nothing else.`
           }
         >
           <ToolGroups groups={toolGroups} writeNote={'off in read-only mode'} />
@@ -256,7 +277,7 @@ export default function MCPFeature() {
 
         <FeatureSection
           title={'Connected in a minute'}
-          intro={'Create a secret key in Settings, then point your client at @plunk/mcp.'}
+          intro={'Add one address to your app and approve it in your browser. You choose which projects it can use and whether it can make changes.'}
         >
           <div className={'flex flex-wrap gap-2'}>
             {clients.map(client => {
@@ -286,7 +307,7 @@ export default function MCPFeature() {
 
         <FeatureHighlights
           title={'Guardrails'}
-          intro={'Give the agent a key with only the permissions it needs. The server adds its own limits on top.'}
+          intro={'Give the agent only the projects and access it needs. The server adds its own limits on top.'}
           claims={guardrails}
           extras={guardrailExtras}
         />

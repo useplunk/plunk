@@ -289,6 +289,13 @@ Bounce rate = (150 ÷ 10,000) × 100 = 1.5%`}
         <GuideFigure caption={'When bounces cluster on one domain, look for a block rather than bad addresses.'}>
           <BounceLog />
         </GuideFigure>
+        <InfoBox type={'success'} title={'Bounce reasons in Plunk'}>
+          <p>
+            Settings → Security groups the last 30 days of bounces and spam reports by cause, such as a full mailbox or
+            failed authentication, with what to do about each and what the receiving server replied. Contacts that keep
+            bouncing for a full mailbox or a dead domain can be unsubscribed in one step.
+          </p>
+        </InfoBox>
       </GuideSection>
     </GuideLayout>
   );

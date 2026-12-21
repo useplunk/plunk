@@ -8,9 +8,13 @@ Verifying your domain is a requirement to send emails through Plunk. Domain veri
 
 ## Verifying a domain
 
-You can verify a domain by adding it in the domain tab of the project settings. Once added, Plunk will provide you with the necessary DNS records to add to your domain's DNS settings.
+Add the domain in **Settings → Domains**. Plunk shows the DNS records to add at your domain provider, with a copy button on each value.
 
-Once you have added the DNS records, it may take some time for the changes to propagate. You can check the verification status in the domain tab of the project settings.
+Once you have added the DNS records, it may take some time for the changes to propagate. The domain shows its status while Plunk checks, and collapses to a single row once it's verified.
+
+### Import the records in one go
+
+If your DNS provider can import a BIND zone file (Cloudflare, Route 53 and most others can), click **Download example.com.zone** under the records and import that file instead of adding each record by hand. Importing adds the DKIM and MAIL FROM records and keeps the records already in your zone. The inbound MX record for [receiving emails](/receiving-emails) isn't in the file, because importing it next to your current MX record would split your incoming mail between two providers. Add it by hand if you need it.
 
 ## DNS Records
 

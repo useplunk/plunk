@@ -342,7 +342,7 @@ Plunk provides SMTP credentials so you can send emails from any application or f
 
 - **Host**: SMTP endpoint provided in your dashboard
 - **Port**: 587 (TLS) or 465 (SSL)
-- **Authentication**: Username and password from your Plunk project
+- **Authentication**: Username \`plunk\`, and a secret key from your project as the password. Limit the key to sending email and to the domains it may send from.
 - **Compatible with**: Any language, framework, or tool that supports SMTP
 
 [Home](/index.md) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com)
@@ -350,7 +350,7 @@ Plunk provides SMTP credentials so you can send emails from any application or f
 
   'features/mcp': `# MCP Server — Plunk
 
-Connect Plunk to Claude, Cursor, and any Model Context Protocol client. Tools for transactional email, contacts, segments, campaigns, and workflows.
+Connect Plunk to Claude, Cursor, and any Model Context Protocol client by signing in. Tools for transactional email, contacts, segments, campaigns, workflows, domains, and projects.
 
 [Get started free](https://next-app.useplunk.com/auth/signup) | [Documentation](https://docs.useplunk.com/mcp-server)
 
@@ -358,13 +358,21 @@ Connect Plunk to Claude, Cursor, and any Model Context Protocol client. Tools fo
 
 ## Setup
 
-The server is published as \`@plunk/mcp\`. You need a secret key (\`sk_plunk_…\`). Create one in Settings → General → API keys, with only the permissions the agent needs.
+Add this address to any app that connects to remote MCP servers, then approve it in your browser. You choose which projects the app can use, whether it can make changes, and whether it can create projects.
 
-\`\`\`bash
-claude mcp add plunk --env PLUNK_API_KEY=sk_your_key -- npx -y @plunk/mcp
+\`\`\`
+https://mcp.useplunk.com/mcp
 \`\`\`
 
-For Claude Desktop, Cursor, or any other client, add it to your MCP config:
+In Claude, add it under Settings → Connectors. In Claude Code, run this, then type \`/mcp\` to sign in:
+
+\`\`\`bash
+claude mcp add --transport http plunk https://mcp.useplunk.com/mcp
+\`\`\`
+
+### With a secret key
+
+Any other client runs the \`@plunk/mcp\` package with a secret key (\`sk_plunk_…\`). Create one in Settings → General → API keys, with only the permissions the agent needs, and add it to your MCP config:
 
 \`\`\`json
 {
@@ -380,20 +388,23 @@ For Claude Desktop, Cursor, or any other client, add it to your MCP config:
 }
 \`\`\`
 
-Self-hosting? Set \`PLUNK_API_URL\` to your own API domain.
+Self-hosting? Set \`MCP_URI\` on your instance to sign in through your own address, or set \`PLUNK_API_URL\` to your own API domain for the package.
 
 ## Tools
 
-**Read-only** — the only tools registered when \`PLUNK_READ_ONLY=true\`: \`plunk_list_contacts\`, \`plunk_get_contact\`, \`plunk_get_email\`, \`plunk_verify_email\`, \`plunk_list_templates\`, \`plunk_list_campaigns\`, \`plunk_get_campaign\`, \`plunk_get_campaign_stats\`, \`plunk_list_segments\`, \`plunk_list_domains\`, \`plunk_check_domain\`, \`plunk_list_workflows\`, \`plunk_get_workflow\`, \`plunk_check_workflow\`, \`plunk_list_workflow_fields\`, \`plunk_list_workflow_executions\`, \`plunk_get_workflow_execution\`
+**Read-only** — the only tools registered when \`PLUNK_READ_ONLY=true\`: \`plunk_list_contacts\`, \`plunk_get_contact\`, \`plunk_get_email\`, \`plunk_verify_email\`, \`plunk_list_templates\`, \`plunk_list_campaigns\`, \`plunk_get_campaign\`, \`plunk_get_campaign_stats\`, \`plunk_list_segments\`, \`plunk_list_domains\`, \`plunk_check_domain\`, \`plunk_list_projects\`, \`plunk_get_setup_status\`, \`plunk_list_workflows\`, \`plunk_get_workflow\`, \`plunk_check_workflow\`, \`plunk_list_workflow_fields\`, \`plunk_list_workflow_executions\`, \`plunk_get_workflow_execution\`
 
-**Writing**: \`plunk_create_contact\`, \`plunk_update_contact\`, \`plunk_subscribe_contact\`, \`plunk_unsubscribe_contact\`, \`plunk_delete_contact\`, \`plunk_send_email\`, \`plunk_reschedule_email\`, \`plunk_cancel_email\`, \`plunk_track_event\`, \`plunk_create_template\`, \`plunk_create_campaign\`, \`plunk_test_campaign\`, \`plunk_send_campaign\`, \`plunk_cancel_campaign\`, \`plunk_create_segment\`, \`plunk_create_workflow\`, \`plunk_update_workflow\`, \`plunk_duplicate_workflow\`, \`plunk_delete_workflow\`, \`plunk_add_workflow_step\`, \`plunk_add_workflow_steps\`, \`plunk_update_workflow_step\`, \`plunk_delete_workflow_step\`, \`plunk_connect_workflow_steps\`, \`plunk_disconnect_workflow_steps\`, \`plunk_set_workflow_enabled\`, \`plunk_start_workflow_execution\`, \`plunk_cancel_workflow_executions\`
+**Writing**: \`plunk_create_contact\`, \`plunk_update_contact\`, \`plunk_subscribe_contact\`, \`plunk_unsubscribe_contact\`, \`plunk_delete_contact\`, \`plunk_send_email\`, \`plunk_reschedule_email\`, \`plunk_cancel_email\`, \`plunk_track_event\`, \`plunk_create_template\`, \`plunk_create_campaign\`, \`plunk_test_campaign\`, \`plunk_send_campaign\`, \`plunk_cancel_campaign\`, \`plunk_create_segment\`, \`plunk_add_domain\`, \`plunk_create_project\`, \`plunk_create_workflow\`, \`plunk_update_workflow\`, \`plunk_duplicate_workflow\`, \`plunk_delete_workflow\`, \`plunk_add_workflow_step\`, \`plunk_add_workflow_steps\`, \`plunk_update_workflow_step\`, \`plunk_delete_workflow_step\`, \`plunk_connect_workflow_steps\`, \`plunk_disconnect_workflow_steps\`, \`plunk_set_workflow_enabled\`, \`plunk_start_workflow_execution\`, \`plunk_cancel_workflow_executions\`
+
+The project tools and \`plunk_add_domain\` exist only when you sign in, since a secret key belongs to one project.
 
 Workflows are created disabled. The agent adds steps (emails, delays, yes/no and multi-branch conditions), and \`plunk_check_workflow\` reports anything that would fail at run time; enabling is refused while such errors remain.
 
 ## Safety
 
 - **Sends ask you first.** Sending a campaign, or an email to more than one recipient, prompts you and shows the recipient count. Enabling a workflow that sends email asks too. The confirmation comes from you through your MCP client, not from the model.
-- **Read-only mode is structural.** With \`PLUNK_READ_ONLY=true\` the mutating tools are never registered, so they cannot be invoked at all.
+- **Read-only mode is structural.** Choose Read only when you sign in, or set \`PLUNK_READ_ONLY=true\` with a key, and the mutating tools are never registered, so they cannot be invoked at all.
+- **You pick the projects.** Grant every project or only some, and disconnect an app at any time under Account → Connected apps.
 - **Account actions are out of reach.** Billing, project deletion, team members and API keys require a dashboard session, so no tool can touch them.
 
 [Home](/index.md) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com/mcp-server)

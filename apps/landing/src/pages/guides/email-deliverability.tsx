@@ -284,6 +284,13 @@ export default function EmailDeliverability() {
             ],
           ]}
         />
+        <InfoBox type={'success'} title={'Delivery problems in Plunk'}>
+          <p>
+            Plunk groups the last 30 days of bounces and spam reports by cause, such as blocked as spam or failed
+            authentication, and says what to change for each. You see which campaigns and which providers are involved
+            before your rates reach a limit.
+          </p>
+        </InfoBox>
       </GuideSection>
 
       <GuideSection id={'monitoring'} title={'What to monitor'}>

@@ -72,7 +72,7 @@ const delivery: Claim[] = [
 
 const extras: ChecklistItem[] = [
   {title: 'Attachments', description: 'Up to 10 files and 10 MB per email, inline images included.'},
-  {title: 'Multiple recipients', description: 'One address, a name and address, or a list.'},
+  {title: 'A key per app', description: 'Limit each key to what it does and the domains it sends from.'},
   {title: 'Custom headers', description: 'Your own headers pass straight through.'},
   {title: 'Reply-to and sender name', description: 'Set per email, from any verified domain.'},
   {title: 'SMTP as well', description: 'Frameworks that already speak SMTP work unchanged.'},

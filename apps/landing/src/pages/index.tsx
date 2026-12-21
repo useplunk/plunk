@@ -11,7 +11,7 @@ import {
   HeroSnippets,
   EditorVariablesFragment,
   InboundFragment,
-  ReputationFragment,
+  DeliveryIssuesFragment,
   SmtpClientsFragment,
   ValidationFragment,
   MailchimpMark,
@@ -131,8 +131,8 @@ const moreFeatures: Claim[] = [
   },
   {
     title: 'Reputation monitoring',
-    copy: 'Bounce and complaint rates tracked for you, with a warning before they become a problem.',
-    fragment: <ReputationFragment />,
+    copy: 'See why emails bounced or landed in spam, and what to fix, before your rates reach a limit.',
+    fragment: <DeliveryIssuesFragment />,
   },
 ];
 
