@@ -14,6 +14,10 @@ overrides:
 importers:
 
   .:
+    dependencies:
+      zod:
+        specifier: ^3.23.8
+        version: 3.25.76
     devDependencies:
       '@plunk/db':
         specifier: workspace:*
@@ -60,9 +64,6 @@ importers:
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@types/node@25.0.1)(@vitest/coverage-v8@4.0.15)(@vitest/ui@4.0.15)(vite@8.3.4(@types/node@25.0.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))
-      zod:
-        specifier: ^3.23.8
-        version: 3.25.76
 
   apps/api:
     dependencies:
