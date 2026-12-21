@@ -19,9 +19,10 @@ import {DURATION_UNITS, durationToMs, WORKFLOW_CONDITION_OPERATORS} from '../ope
 const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 type Literal = z.infer<typeof literalSchema>;
 export type Json = Literal | {[key: string]: Json} | Json[];
-const jsonSchema: z.ZodType<Json> = z.lazy(() => z.union([literalSchema, z.array(jsonSchema), z.record(jsonSchema)]));
+const jsonSchema: z.ZodType<Json> = z.lazy(() => z.union([literalSchema, z.array(jsonSchema), z.record(z.string(), jsonSchema)]));
 
-const uuid = z.string().uuid();
+// Any 8-4-4-4-12 hex id, as zod 3 accepted; zod 4's uuid() also checks the version and variant bits
+const uuid = z.guid({error: issue => (issue.code === 'invalid_format' ? 'Invalid UUID' : undefined)});
 const email = z.string().email();
 const required = z.string().min(1);
 
@@ -32,9 +33,8 @@ const optionalFlag = z
   .transform(value => value ?? undefined);
 
 /** A switch that takes any value callers send for "yes", such as the string "true". */
-const lenientFlag = z.preprocess(value => (value == null ? undefined : Boolean(value)), z.boolean().optional()) as z.ZodType<
+const lenientFlag = z.preprocess(value => (value == null ? undefined : Boolean(value)), z.boolean().optional()) as unknown as z.ZodType<
   boolean | undefined,
-  z.ZodTypeDef,
   boolean | null | undefined
 >;
 
@@ -284,7 +284,7 @@ const workflowThrottle = z
       })
       .transform(({window, key}) => ({windowSeconds: window ?? null, key: key ?? null}))
       .nullable(),
-  ) as z.ZodType<WorkflowThrottleOptions | null, z.ZodTypeDef, string | {window?: string; key?: string} | null>;
+  ) as z.ZodType<WorkflowThrottleOptions | null, string | {window?: string; key?: string} | null>;
 
 /** A step's position or config: any JSON value but an empty one. */
 const stepJson = jsonSchema.refine(Boolean, 'Required');
@@ -424,12 +424,12 @@ export const WorkflowStepConfigSchemas = {
   webhook: z.object({
     url: z.string().url(),
     method: z.enum(WEBHOOK_METHODS).default('POST'),
-    headers: z.record(z.string()).optional(),
+    headers: z.record(z.string(), z.string()).optional(),
     body: jsonSchema.optional(),
   }),
   updateContact: z
     .object({
-      updates: z.record(z.any()).optional(),
+      updates: z.record(z.string(), z.any()).optional(),
       subscriptionAction: z.enum(['none', 'subscribe', 'unsubscribe']).optional(),
     })
     .refine(
@@ -511,12 +511,21 @@ export const CampaignSchemas = {
 } as const;
 
 /**
+ * The dates the API has always accepted (zod 3's datetime check, with leap years): seconds are
+ * optional and the offset may leave out its colon. zod 4's own check refuses both.
+ */
+const ISO_DATETIME = new RegExp(
+  '^((\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|(02)-(0[1-9]|1\\d|2[0-8])))' +
+    'T([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})$',
+);
+
+/**
  * `delivery.at`: an ISO 8601 date with a timezone, at most MAX_SCHEDULE_DAYS ahead. Parses to
  * a Date, or to undefined when it is not in the future, so the email goes out now.
  */
 const scheduledAt = z
   .string()
-  .datetime({offset: true, message: 'Use an ISO 8601 date with a timezone, e.g. 2026-11-01T09:00:00Z'})
+  .regex(ISO_DATETIME, 'Use an ISO 8601 date with a timezone, e.g. 2026-11-01T09:00:00Z')
   .transform((value, ctx) => {
     const at = new Date(value);
     // A minute of leeway so a client clock slightly ahead of ours is not refused at the limit
@@ -618,15 +627,10 @@ export const ActionSchemas = {
             }),
           ],
           {
-            errorMap: (issue, ctx) => {
-              if (issue.code === z.ZodIssueCode.invalid_union) {
-                return {
-                  message:
-                    'Invalid "from" field. Expected a valid email string (e.g., "hello@example.com") or an object with an email field and optional name (e.g., {email: "hello@example.com", name: "My App"})',
-                };
-              }
-              return {message: ctx.defaultError};
-            },
+            error: issue =>
+              issue.code === 'invalid_union'
+                ? 'Invalid "from" field. Expected a valid email string (e.g., "hello@example.com") or an object with an email field and optional name (e.g., {email: "hello@example.com", name: "My App"})'
+                : undefined,
           },
         )
         .optional(),
@@ -698,8 +702,8 @@ export const ActionSchemas = {
         const maxCount = maxAttachmentCount();
         if (data.attachments.length > maxCount) {
           ctx.addIssue({
-            code: z.ZodIssueCode.too_big,
-            type: 'array',
+            code: 'too_big',
+            origin: 'array',
             maximum: maxCount,
             inclusive: true,
             message: `Array must contain at most ${maxCount} element(s)`,

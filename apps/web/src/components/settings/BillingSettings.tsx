@@ -44,7 +44,9 @@ const CATEGORIES = [
 ] as const;
 
 type CategoryKey = (typeof CATEGORIES)[number]['key'];
-type LimitsFormValues = z.infer<typeof BillingLimitSchemas.update>;
+// The fields hold what was typed; the schema turns it into numbers on submit
+type LimitsFormInput = z.input<typeof BillingLimitSchemas.update>;
+type LimitsFormValues = z.output<typeof BillingLimitSchemas.update>;
 
 /** €0.001 per email, in cents. */
 const CENTS_PER_EMAIL = 0.1;
@@ -348,7 +350,7 @@ function PaidUsage({
   const credits = consumption?.credits?.hasCredits ? consumption.credits : null;
 
   // Follows the saved limits while the fields are closed.
-  const form = useForm<LimitsFormValues>({
+  const form = useForm<LimitsFormInput, unknown, LimitsFormValues>({
     resolver: zodResolver(BillingLimitSchemas.update),
     values: {
       workflows: limits.workflows.limit,
@@ -474,7 +476,7 @@ function CategoryRow({
   usage: CategoryUsage;
   currency: string;
   editing: boolean;
-  register: ReturnType<typeof useForm<LimitsFormValues>>['register'];
+  register: ReturnType<typeof useForm<LimitsFormInput, unknown, LimitsFormValues>>['register'];
   error?: string;
 }) {
   return (

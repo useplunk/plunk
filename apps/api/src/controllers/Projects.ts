@@ -194,7 +194,7 @@ export class Projects {
 
     const parseResult = MembershipSchemas.addMember.safeParse(req.body);
     if (!parseResult.success) {
-      throw new HttpException(400, parseResult.error.errors[0]?.message || 'Invalid request body');
+      throw new HttpException(400, parseResult.error.issues[0]?.message || 'Invalid request body');
     }
 
     const {email, role} = parseResult.data;
@@ -246,7 +246,7 @@ export class Projects {
 
     const parseResult = MembershipSchemas.updateRole.safeParse(req.body);
     if (!parseResult.success) {
-      throw new HttpException(400, parseResult.error.errors[0]?.message || 'Invalid request body');
+      throw new HttpException(400, parseResult.error.issues[0]?.message || 'Invalid request body');
     }
 
     const {role} = parseResult.data;

@@ -18,10 +18,6 @@
     "test:run": "vitest run",
     "check-types": "turbo check-types"
   },
-  "//zod": "apps/mcp needs zod 4 (the MCP SDK requires it) while the rest of the monorepo is on zod 3. Declaring zod 3 here keeps it as the hoisted root copy so packages that import zod without declaring it — @hookform/resolvers in web, and anything else that relies on hoisting — keep resolving 3. zod 4 nests under apps/mcp. A dependency rather than a devDependency, so the production install (--prod, which includes apps/mcp) keeps one copy for the API and @plunk/shared too. Remove this only when the whole repo moves to zod 4.",
-  "dependencies": {
-    "zod": "^3.23.8"
-  },
   "devDependencies": {
     "@plunk/db": "workspace:*",
     "@plunk/email": "workspace:*",

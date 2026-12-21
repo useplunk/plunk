@@ -399,7 +399,7 @@ describe('EmailService', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.errors.some(e => e.path.includes('attachments'))).toBe(true);
+        expect(result.error.issues.some(e => e.path.includes('attachments'))).toBe(true);
       }
     });
 
