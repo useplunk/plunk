@@ -373,6 +373,35 @@ export function ValidationFragment() {
   );
 }
 
+/**
+ * Settings → Security's causes list: failures grouped by cause, the largest opened in place with
+ * what to fix. One fix line stands in for the dashboard's longer advice.
+ */
+export function DeliveryIssuesFragment() {
+  const causes = [
+    {label: 'Blocked as spam', value: '1.4%', fix: 'Remove the link shortener.'},
+    {label: 'Mailbox full', value: '0.3%'},
+    {label: 'Address doesn’t exist', value: '0.2%'},
+  ];
+
+  return (
+    <UICard className={'w-full max-w-xs'}>
+      <p className={'px-4 py-3 text-ui font-semibold text-neutral-900'}>Why emails didn’t arrive</p>
+      <ul className={'divide-y divide-neutral-100 border-t border-neutral-100'}>
+        {causes.map(cause => (
+          <li key={cause.label} className={`px-4 py-3 ${cause.fix ? 'bg-neutral-50' : ''}`}>
+            <div className={'flex items-baseline justify-between gap-3 text-ui'}>
+              <span className={cause.fix ? 'font-medium text-neutral-900' : 'text-neutral-600'}>{cause.label}</span>
+              <span className={'font-semibold text-neutral-900 tabular-nums'}>{cause.value}</span>
+            </div>
+            {cause.fix && <p className={'mt-1 text-label text-neutral-500'}>{cause.fix}</p>}
+          </li>
+        ))}
+      </ul>
+    </UICard>
+  );
+}
+
 /** Bounce and complaint rates against their limits, as the dashboard shows them. */
 export function ReputationFragment() {
   const rates = [

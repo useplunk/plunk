@@ -44,14 +44,14 @@ const extras: ChecklistItem[] = [
   {title: 'Attachments', description: 'Full MIME support, files included.'},
   {title: 'Custom headers', description: 'Your own headers pass straight through.'},
   {title: 'Multiple recipients', description: 'Send to several people in one message.'},
-  {title: 'Same verified domains', description: 'Send from the domains you already verified.'},
+  {title: 'Locked to your domains', description: 'Give each key only the sending domains it needs.'},
   {title: 'Same price', description: '€0.001 per email, like the API.'},
   {title: 'No SDK to adopt', description: 'Any language with an SMTP transport works.'},
 ];
 
 /** Both send through the same pipeline; these are the differences. */
 const comparison: ComparisonRow[] = [
-  {feature: 'Setup', plunk: 'Credentials', competitor: 'API key'},
+  {feature: 'Setup', plunk: 'Key as password', competitor: 'Key in a header'},
   {feature: 'Works with mail clients', plunk: true, competitor: false},
   {feature: 'Open and click tracking', plunk: true, competitor: true},
   {feature: 'Attachments', plunk: true, competitor: true},
