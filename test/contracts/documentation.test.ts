@@ -91,15 +91,12 @@ describe('landing site', () => {
     const tools = readdirSync(path.join(root, 'apps/mcp/src/tools')).flatMap(file =>
       file.endsWith('.ts') ? [...read(`apps/mcp/src/tools/${file}`).matchAll(/^\s*'plunk_(\w+)',$/gm)].map(match => match[1]!) : [],
     );
-    const groups = read('apps/landing/src/pages/features/mcp.tsx').split('const READ_TOOLS')[0]!;
+    const groups = read('apps/landing/src/pages/features/mcp.tsx').split('const TOOL_COUNT')[0]!;
     const shown = [...groups.matchAll(/(?:read|write): \[([^\]]*)\]/g)].flatMap(match =>
       [...match[1]!.matchAll(/'(\w+)'/g)].map(name => name[1]!),
     );
 
-    // Only on the hosted server, which the page doesn't offer yet
-    const hostedOnly = ['add_domain', 'create_project', 'get_setup_status', 'list_projects'];
-
     expect(tools.length).toBeGreaterThan(40);
-    expect([...shown, ...hostedOnly].sort()).toEqual(tools.sort());
+    expect(shown.sort()).toEqual(tools.sort());
   });
 });
