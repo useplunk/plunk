@@ -14,12 +14,21 @@ import {domainVerificationQueue} from './queues.js';
 /** SES answers at most 100 identities per lookup. */
 const BATCH_SIZE = 99;
 
+/**
+ * SES throttles GetIdentityVerificationAttributes at one request per second per account. Back to
+ * back lookups get "Throttling: Rate exceeded" and end the sweep, so later domains never update.
+ */
+export const LOOKUP_INTERVAL_MS = 1100;
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 async function checkDomainVerifications() {
   signale.info('[DOMAIN-VERIFICATION] Starting domain verification check...');
 
   // Ordered by id with a cursor: offset paging over an unordered query can skip or repeat domains
   let cursor: string | undefined;
   let checked = 0;
+  let lastLookup = 0;
 
   for (;;) {
     const domains = await prisma.domain.findMany({
@@ -33,6 +42,12 @@ async function checkDomainVerifications() {
       break;
     }
     cursor = domains[domains.length - 1]!.id;
+
+    const wait = lastLookup + LOOKUP_INTERVAL_MS - Date.now();
+    if (wait > 0) {
+      await sleep(wait);
+    }
+    lastLookup = Date.now();
 
     const statuses = new Map(
       (await getIdentities(domains.map(d => d.domain))).map(identity => [identity.domain, identity.status]),

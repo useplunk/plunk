@@ -3,7 +3,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {MembershipService} from '../../services/MembershipService.js';
 import * as SESService from '../../services/SESService.js';
-import {domainVerificationJob} from '../domain-verification.js';
+import {domainVerificationJob, LOOKUP_INTERVAL_MS} from '../domain-verification.js';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 describe('domain verification sweep', () => {
@@ -20,9 +20,11 @@ describe('domain verification sweep', () => {
     for (let i = 0; i < 205; i++) {
       await factories.createDomain({projectId: project.id, domain: `sweep-${i}.test`, verified: false});
     }
-    const lookup = vi
-      .spyOn(SESService, 'getIdentities')
-      .mockImplementation(async domains => domains.map(domain => ({domain, status: 'Success'})));
+    const lookedUpAt: number[] = [];
+    const lookup = vi.spyOn(SESService, 'getIdentities').mockImplementation(async domains => {
+      lookedUpAt.push(Date.now());
+      return domains.map(domain => ({domain, status: 'Success'}));
+    });
 
     await domainVerificationJob.process({} as Job);
 
@@ -30,6 +32,8 @@ describe('domain verification sweep', () => {
     expect(seen).toHaveLength(205);
     expect(new Set(seen).size).toBe(205);
     expect(lookup.mock.calls.every(([domains]) => domains.length <= 100)).toBe(true);
+    // SES allows one lookup per second
+    expect(lookedUpAt.slice(1).every((at, i) => at - lookedUpAt[i]! >= LOOKUP_INTERVAL_MS)).toBe(true);
     expect(await prisma.domain.count({where: {projectId: project.id, verified: true}})).toBe(205);
   });
 
