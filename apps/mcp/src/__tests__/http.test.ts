@@ -156,6 +156,30 @@ describe('plunk-mcp --http', () => {
       body: '{}',
     });
     expect(allowed.status).not.toBe(403);
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('https://app.example.com/');
+  });
+
+  it('lets an allowed web page call the endpoint, including the sign-in challenge', async () => {
+    const base = await listen({allowedOrigins: '*'});
+    const origin = 'https://chat.example';
+
+    const preflight = await fetch(`${base}/mcp`, {
+      method: 'OPTIONS',
+      headers: {Origin: origin, 'Access-Control-Request-Method': 'POST'},
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('access-control-allow-origin')).toBe(origin);
+    expect(preflight.headers.get('access-control-allow-headers')).toContain('Mcp-Protocol-Version');
+
+    const refused = await fetch(`${base}/mcp`, {method: 'POST', headers: {Origin: origin}, body: '{}'});
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get('access-control-allow-origin')).toBe(origin);
+    expect(refused.headers.get('access-control-expose-headers')).toContain('WWW-Authenticate');
+
+    const listed = await listen({allowedOrigins: ['https://app.example.com']});
+    const other = await fetch(`${listed}/mcp`, {method: 'OPTIONS', headers: {Origin: origin}});
+    expect(other.status).toBe(403);
+    expect(other.headers.get('access-control-allow-origin')).toBeNull();
   });
 
   it('serves /health without a key and 404s other paths', async () => {
