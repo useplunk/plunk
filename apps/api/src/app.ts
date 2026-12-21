@@ -220,7 +220,6 @@ server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) 
       field: err.path.join('.'),
       message: err.message,
       code: err.code,
-      received: err.code !== 'invalid_type' ? undefined : 'received' in err ? err.received : undefined,
     }));
 
     let suggestion = 'Please check the API documentation for the correct request format.';

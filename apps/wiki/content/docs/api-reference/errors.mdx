@@ -18,8 +18,8 @@ Every failed request returns the same JSON shape, from every endpoint: a machine
     "errors": [
       {
         "field": "email",
-        "message": "Invalid email",
-        "code": "invalid_string"
+        "message": "Invalid email address",
+        "code": "invalid_format"
       }
     ],
     "suggestion": "One or more fields have incorrect types. Check that strings are quoted, numbers are unquoted, and booleans are true/false."
@@ -170,8 +170,8 @@ Provide a valid email address. The `errors` array shows which fields failed vali
     "errors": [
       {
         "field": "email",
-        "message": "Invalid email",
-        "code": "invalid_string"
+        "message": "Invalid email address",
+        "code": "invalid_format"
       }
     ],
     "suggestion": "One or more fields have incorrect types. Check that strings are quoted, numbers are unquoted, and booleans are true/false."
@@ -197,12 +197,12 @@ Include all required fields in your request body.
     "errors": [
       {
         "field": "event",
-        "message": "Required",
+        "message": "Invalid input: expected string, received undefined",
         "code": "invalid_type"
       },
       {
         "field": "email",
-        "message": "Required",
+        "message": "Invalid input: expected string, received undefined",
         "code": "invalid_type"
       }
     ],

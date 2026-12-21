@@ -15,7 +15,7 @@
     "@codemirror/lang-html": "^6.4.11",
     "@codemirror/language": "^6.11.3",
     "@codemirror/view": "^6.39.0",
-    "@hookform/resolvers": "^3.9.1",
+    "@hookform/resolvers": "^5.2.2",
     "@plunk/db": "workspace:*",
     "@plunk/shared": "workspace:*",
     "@plunk/types": "workspace:*",
@@ -49,7 +49,7 @@
     "sonner": "^2.0.6",
     "swr": "^2.2.5",
     "tippy.js": "^6.3.7",
-    "zod": "^3.23.8"
+    "zod": "^4.2.0"
   },
   "devDependencies": {
     "@plunk/eslint-config": "workspace:*",

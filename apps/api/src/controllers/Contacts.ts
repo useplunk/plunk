@@ -524,7 +524,7 @@ async function queueBulkAction(
 
   const parsed = ContactSchemas.bulkAction.safeParse(req.body);
   if (!parsed.success) {
-    throw new HttpException(400, parsed.error.errors[0]?.message ?? 'Invalid bulk action payload');
+    throw new HttpException(400, parsed.error.issues[0]?.message ?? 'Invalid bulk action payload');
   }
 
   const selector: BulkContactActionSelector =

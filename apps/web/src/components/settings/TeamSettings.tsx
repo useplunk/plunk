@@ -43,7 +43,8 @@ import {FieldMessage} from '../FieldMessage';
 import {isStepUpCancelled, useStepUp} from '../StepUp';
 import {useRequest} from '../useRequest';
 
-type AddMemberValues = z.infer<typeof MembershipSchemas.addMember>;
+type AddMemberInput = z.input<typeof MembershipSchemas.addMember>;
+type AddMemberValues = z.output<typeof MembershipSchemas.addMember>;
 
 const ROLE_CHOICES = [
   {
@@ -233,7 +234,7 @@ function RemoveMemberForm({
 
 function AddMemberForm({projectId, onAdded}: {projectId: string; onAdded: () => void}) {
   const request = useRequest();
-  const form = useForm<AddMemberValues>({
+  const form = useForm<AddMemberInput, unknown, AddMemberValues>({
     resolver: zodResolver(MembershipSchemas.addMember),
     defaultValues: {email: '', role: 'MEMBER'},
   });
