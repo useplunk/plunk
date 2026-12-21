@@ -42,9 +42,9 @@ export interface HttpServerOptions {
   /** When true only read-only tools are registered. */
   readOnly: boolean;
   /**
-   * Browser origins allowed to call the endpoint. A request carrying an `Origin`
-   * header that is not listed is refused (the spec's DNS-rebinding guard);
-   * requests without one, which is every non-browser client, are unaffected.
+   * Browser origins allowed to call the endpoint, which get the CORS headers a web page needs. A
+   * request carrying an `Origin` header that is not listed is refused (the spec's DNS-rebinding
+   * guard); requests without one, which is every non-browser client, are unaffected.
    */
   allowedOrigins?: string[] | '*';
   /**
@@ -111,6 +111,23 @@ function jsonResponse(status: number, body: unknown, headers: Record<string, str
   });
 }
 
+// What a browser client sends and needs to read: the session and protocol headers of Streamable HTTP,
+// and the challenge that tells it where to sign in
+const CORS_PREFLIGHT_HEADERS = {
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID',
+  'Access-Control-Max-Age': '86400',
+};
+const CORS_EXPOSED_HEADERS = 'WWW-Authenticate, Mcp-Session-Id, Mcp-Protocol-Version';
+
+function withCors(response: Response, origin: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin', origin);
+  headers.set('Access-Control-Expose-Headers', CORS_EXPOSED_HEADERS);
+  headers.append('Vary', 'Origin');
+  return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
+}
+
 function unauthorized(message: string, challenge = 'Bearer realm="plunk-mcp"'): Response {
   return jsonResponse(
     401,
@@ -172,6 +189,57 @@ export function createPlunkHttpHandler(options: HttpServerOptions): PlunkHttpHan
     {onerror: options.onerror},
   );
 
+  /** The response to a request whose origin, if it has one, is allowed. */
+  async function handle(request: Request): Promise<Response> {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {status: 204, headers: CORS_PREFLIGHT_HEADERS});
+    }
+
+    const header = request.headers.get('authorization');
+    const credentials = readBearerKey(header);
+
+    if (!('error' in credentials)) {
+      return mcp.fetch(request, {
+        authInfo: {
+          token: credentials.key,
+          clientId: 'plunk-api-key',
+          scopes: [],
+          extra: {access: {apiKey: credentials.key, readOnly: options.readOnly}},
+        },
+      });
+    }
+
+    if (!options.authenticate) {
+      return unauthorized(credentials.error);
+    }
+
+    const metadata = `resource_metadata="${options.resourceMetadataUrl}"`;
+    const token = /^Bearer\s+(\S+)$/i.exec(header?.trim() ?? '')?.[1];
+
+    if (!token) {
+      return unauthorized('Sign in to Plunk to use this server.', `Bearer ${metadata}`);
+    }
+
+    const access = await options.authenticate(token);
+
+    if (access instanceof Response) {
+      return access;
+    }
+
+    if (!access) {
+      return unauthorized('This sign-in has expired or was revoked.', `Bearer error="invalid_token", ${metadata}`);
+    }
+
+    return mcp.fetch(request, {
+      authInfo: {
+        token,
+        clientId: 'plunk-account',
+        scopes: [],
+        extra: {access: {...access, readOnly: access.readOnly || options.readOnly}},
+      },
+    });
+  }
+
   return {
     async fetch(request) {
       const url = new URL(request.url);
@@ -188,53 +256,15 @@ export function createPlunkHttpHandler(options: HttpServerOptions): PlunkHttpHan
       // which compares hostnames only and so lets http:// and any port through.
       const origin = request.headers.get('origin');
 
-      if (origin && allowedOrigins !== '*' && !allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+      if (!origin) {
+        return handle(request);
+      }
+
+      if (allowedOrigins !== '*' && !allowedOrigins.includes(origin.replace(/\/$/, ''))) {
         return jsonResponse(403, {error: 'Origin not allowed.'});
       }
 
-      const header = request.headers.get('authorization');
-      const credentials = readBearerKey(header);
-
-      if (!('error' in credentials)) {
-        return mcp.fetch(request, {
-          authInfo: {
-            token: credentials.key,
-            clientId: 'plunk-api-key',
-            scopes: [],
-            extra: {access: {apiKey: credentials.key, readOnly: options.readOnly}},
-          },
-        });
-      }
-
-      if (!options.authenticate) {
-        return unauthorized(credentials.error);
-      }
-
-      const metadata = `resource_metadata="${options.resourceMetadataUrl}"`;
-      const token = /^Bearer\s+(\S+)$/i.exec(header?.trim() ?? '')?.[1];
-
-      if (!token) {
-        return unauthorized('Sign in to Plunk to use this server.', `Bearer ${metadata}`);
-      }
-
-      const access = await options.authenticate(token);
-
-      if (access instanceof Response) {
-        return access;
-      }
-
-      if (!access) {
-        return unauthorized('This sign-in has expired or was revoked.', `Bearer error="invalid_token", ${metadata}`);
-      }
-
-      return mcp.fetch(request, {
-        authInfo: {
-          token,
-          clientId: 'plunk-account',
-          scopes: [],
-          extra: {access: {...access, readOnly: access.readOnly || options.readOnly}},
-        },
-      });
+      return withCors(await handle(request), origin);
     },
     close: () => mcp.close(),
   };

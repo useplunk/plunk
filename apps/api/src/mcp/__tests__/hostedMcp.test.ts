@@ -226,6 +226,9 @@ describe('discovery', () => {
     expect((issuer as {token_endpoint_auth_methods_supported: string[]}).token_endpoint_auth_methods_supported).toContain(
       'none',
     );
+    // Only advertise what the endpoint supports: apps that see these use them, and would fail
+    expect(issuer).not.toHaveProperty('pushed_authorization_request_endpoint');
+    expect(issuer).not.toHaveProperty('dpop_signing_alg_values_supported');
   });
 
   it('is served on its own host only', async () => {

@@ -70,6 +70,9 @@ export function createOauthProvider(): Provider {
       userinfo: {enabled: false},
       rpInitiatedLogout: {enabled: false},
       revocation: {enabled: true},
+      // On by default, but the MCP endpoint only takes plain bearer tokens and the routes are not served
+      dPoP: {enabled: false},
+      pushedAuthorizationRequests: {enabled: false},
       // Newer apps identify themselves with the address of a document about them; the rest register
       clientIdMetadataDocument: {enabled: true, ack: 'draft-03'},
       registration: {enabled: true, issueRegistrationAccessToken: false},
