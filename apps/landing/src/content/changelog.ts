@@ -41,7 +41,10 @@ export type ChangelogArtifact =
   | 'analytics'
   | 'opens'
   | 'delivery'
-  | 'twoFactor';
+  | 'twoFactor'
+  | 'mcpSignIn'
+  | 'apiKeys'
+  | 'deliveryIssues';
 
 interface BaseEntry {
   /** ISO date, `YYYY-MM-DD`. */
@@ -58,6 +61,74 @@ export type ChangelogEntry =
 
 export const CHANGELOG: ChangelogEntry[] = [
   // December 2026
+  {
+    kind: 'major',
+    date: '2026-12-20',
+    title: 'Connect AI apps by signing in',
+    description:
+      'Add one address to Claude, Claude Code, or any app that supports remote MCP servers, and approve it in your browser. You choose which projects it can use and whether it can make changes. The app can create projects and add sending domains for you, and you can disconnect it from your account at any time.',
+    href: `${WIKI_URI}/mcp-server#sign-in-to-plunk`,
+    artifact: 'mcpSignIn',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-19',
+    title: 'Dark mode',
+    description:
+      'The dashboard, the docs, and this site now come in a dark theme. Pick Light, Dark, or System from the account menu or the command palette.',
+    tag: 'Theme: Dark',
+  },
+  {
+    kind: 'major',
+    date: '2026-12-11',
+    title: "See why emails didn't arrive",
+    description:
+      "The Security tab groups the last 30 days of bounces and spam reports by cause, such as blocked as spam, failed authentication, or mailbox full. Each cause says what to do, which campaigns or templates sent the emails, and what the receiving server said. Contacts that keep bouncing can be unsubscribed in one step.",
+    href: `${WIKI_URI}/list-hygiene#why-emails-didnt-arrive`,
+    artifact: 'deliveryIssues',
+  },
+  {
+    kind: 'major',
+    date: '2026-12-10',
+    title: 'Multiple API keys with permissions',
+    description:
+      'Give each app its own secret key, with access to only what it needs and only the sending domains you choose. Start from a template like Send emails or Read only, set an expiry, and roll a key without downtime. Plunk shows when each key was last used.',
+    href: `${WIKI_URI}/api-keys`,
+    artifact: 'apiKeys',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-10',
+    title: 'Arabic and Turkish translations',
+    description: 'Unsubscribe and preference pages are now available in Arabic and Turkish.',
+    href: `${WIKI_URI}/localization#supported-languages`,
+    tag: 'ar  tr',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-10',
+    title: 'Sign in with Authentik',
+    description: 'Self-hosted instances can let people sign in with their Authentik account.',
+    href: `${WIKI_URI}/self-hosting/environment-variables`,
+    tag: 'AUTHENTIK_OAUTH_URL',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-07',
+    title: 'SMTP keeps your headers',
+    description:
+      'Emails sent over SMTP keep their List-Unsubscribe, List-Id, and Sender headers, and inline images arrive in place instead of as attachments.',
+    tag: 'List-Id',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-05',
+    title: 'Add DNS records in one go',
+    description:
+      'Domain setup now walks you through adding the records and waiting for verification. Download them as a zone file and import it at providers like Cloudflare or Route 53.',
+    href: `${WIKI_URI}/verifying-domains#import-the-records-in-one-go`,
+    tag: 'example.com.zone',
+  },
   {
     kind: 'major',
     date: '2026-12-03',
