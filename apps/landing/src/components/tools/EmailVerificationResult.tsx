@@ -5,6 +5,8 @@ import type {ToolTone} from './ToolPage';
 
 interface EmailVerificationResultProps {
   result: VerificationResult;
+  /** Check the suggested address; without it the suggestion is plain text. */
+  onCheckSuggestion?: (email: string) => void;
 }
 
 interface Check {
@@ -73,7 +75,7 @@ function getVerdict(result: VerificationResult): {tone: ToolTone; title: string}
   return {tone: 'ok', title: 'This address looks valid'};
 }
 
-export function EmailVerificationResult({result}: EmailVerificationResultProps) {
+export function EmailVerificationResult({result, onCheckSuggestion}: EmailVerificationResultProps) {
   const verdict = getVerdict(result);
 
   return (
@@ -86,7 +88,20 @@ export function EmailVerificationResult({result}: EmailVerificationResultProps) 
 
       {result.suggestedEmail && (
         <ToolResult title={'Did you mean'}>
-          <p className={'break-all font-code text-ui font-medium text-neutral-900'}>{result.suggestedEmail}</p>
+          <div className={'flex flex-wrap items-center justify-between gap-3'}>
+            <p className={'break-all font-code text-ui font-medium text-neutral-900'}>{result.suggestedEmail}</p>
+            {onCheckSuggestion && (
+              <button
+                type={'button'}
+                onClick={() => onCheckSuggestion(result.suggestedEmail!)}
+                className={
+                  'rounded-full border border-neutral-300 px-4 py-1.5 text-ui font-semibold text-neutral-900 transition hover:border-neutral-900'
+                }
+              >
+                Check this one
+              </button>
+            )}
+          </div>
         </ToolResult>
       )}
 

@@ -23,9 +23,10 @@ export default function EmailClickThroughRate() {
       heading={'Email click-through rate'}
       description="Learn what affects email click-through rates, industry benchmarks, and proven tactics to optimize CTAs and boost engagement."
       lead={
-        'Click-through rate is the share of delivered emails that get at least one click. Most industries average 2-5%, and it shows how well your content and calls to action work.'
+        'Click-through rate is the share of delivered emails that get at least one click. Mailchimp’s users average 2.62%, and it shows how well your content and calls to action work.'
       }
-      lastUpdated="2025-12-20"
+      lastUpdated="2026-12-21"
+      published="2025-12-20"
       readTime="7 min"
       canonical="https://www.useplunk.com/guides/email-click-through-rate"
       cta={'Send email people click.'}
@@ -37,7 +38,7 @@ export default function EmailClickThroughRate() {
               label={'Click rate'}
               value={'4.2%'}
               fill={42}
-              marker={{at: 25, label: 'Industry average 2-3%'}}
+              marker={{at: 26, label: 'Mailchimp average 2.6%'}}
               className={'ml-10 w-full max-w-xs'}
             />
           </div>
@@ -102,21 +103,28 @@ CTOR = (294 ÷ 2,450) × 100 = 12.0%`}
       </GuideSection>
 
       <GuideSection id={'benchmarks'} title={'Click-through rate benchmarks by industry'}>
+        <p>
+          These averages come from{' '}
+          <a href={'https://mailchimp.com/resources/email-marketing-benchmarks/'} target={'_blank'} rel={'noopener noreferrer'}>
+            Mailchimp’s published benchmarks
+          </a>
+          , based on campaigns sent to at least 1,000 subscribers, with data as of December 2023.
+        </p>
+        {/* Figures read from the Mailchimp page on 2026-12-21; it states its data is from December 2023. */}
         <GuideTable
-          head={['Industry', 'Average CTR', 'Good CTR', 'Average CTOR']}
+          head={['Industry', 'Average click rate', 'Average open rate']}
           rows={[
-            ['SaaS / Technology', '2-3%', '4%+', '10-15%'],
-            ['E-commerce / Retail', '3-5%', '6%+', '12-18%'],
-            ['Media / Publishing', '4-6%', '7%+', '15-20%'],
-            ['Financial services', '2-4%', '5%+', '10-14%'],
-            ['Non-profit', '2-4%', '5%+', '10-16%'],
-            ['Education', '3-5%', '6%+', '12-17%'],
+            ['All Mailchimp users', '2.62%', '35.63%'],
+            ['Non-profits', '3.27%', '40.04%'],
+            ['Education and training', '3.02%', '35.64%'],
+            ['Business and finance', '2.78%', '31.35%'],
+            ['E-commerce', '1.74%', '29.81%'],
           ]}
         />
         <InfoBox type={'tip'} title={'Compare the same kind of email'}>
           <p>
-            CTR depends heavily on the type of email: promotional 2-3%, newsletters 4-6%, transactional 10-15% and
-            triggered emails 15-30%. Benchmark each type separately.
+            A password reset or a receipt gets clicked far more often than a promotion. Benchmark each type of email
+            separately, and against your own history.
           </p>
         </InfoBox>
       </GuideSection>
@@ -139,7 +147,7 @@ CTOR = (294 ÷ 2,450) × 100 = 12.0%`}
             },
             {
               title: 'Mobile',
-              body: 'Over 60% of email is read on mobile. Small links and broken layouts see 50% lower CTR there.',
+              body: 'Much of your list reads on a phone. Make buttons big enough to tap and check the layout at phone width.',
             },
             {
               title: 'Scannability',
@@ -147,7 +155,7 @@ CTOR = (294 ÷ 2,450) × 100 = 12.0%`}
             },
             {
               title: 'Number of CTAs',
-              body: 'Emails with one primary CTA convert 371% better than those with several competing ones.',
+              body: 'Give each email one main action. Several competing links split the clicks.',
             },
           ]}
         />
@@ -171,7 +179,7 @@ CTOR = (294 ÷ 2,450) × 100 = 12.0%`}
             },
             {
               title: 'Personalize the content',
-              body: 'Go beyond “Hi Name” with behavior, purchase history or preferences. Personalized CTAs see 202% higher CTR.',
+              body: 'Go beyond “Hi Name” with behavior, purchase history or preferences. A link that matches what the reader did gets clicked.',
             },
             {
               title: 'Design for mobile',

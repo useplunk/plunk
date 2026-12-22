@@ -118,8 +118,8 @@ function parseAuthResults(authHeader: string): AuthResult[] {
 }
 
 function parseReceivedHop(receivedValue: string): ReceivedHop {
-  const fromMatch = /from\s+([^\s]+)/i.exec(receivedValue);
-  const byMatch = /by\s+([^\s]+)/i.exec(receivedValue);
+  const fromMatch = /from\s+([^\s;]+)/i.exec(receivedValue);
+  const byMatch = /by\s+([^\s;]+)/i.exec(receivedValue);
 
   const datePattern = /;\s*(.+)$/;
   const dateMatch = datePattern.exec(receivedValue);
@@ -231,11 +231,11 @@ const explainer = [
   },
   {
     title: 'Received chain',
-    body: 'Received headers trace the path of your email from origin to inbox. Read them bottom-to-top. Large time gaps reveal where delays happened — useful for diagnosing why an email arrived late.',
+    body: 'Received headers trace the path of your email from origin to inbox. Read them bottom-to-top. Large time gaps reveal where delays happened, which shows why an email arrived late.',
   },
   {
     title: 'Return-Path & Reply-To',
-    body: 'Return-Path is where bounces go — it must pass SPF. Reply-To overrides where replies are sent. A mismatch between From, Return-Path, and Reply-To can trigger spam filters or indicate phishing.',
+    body: 'Return-Path is where bounces go, and it must pass SPF. Reply-To overrides where replies are sent. A mismatch between From, Return-Path, and Reply-To can trigger spam filters or indicate phishing.',
   },
 ];
 
@@ -297,7 +297,7 @@ export default function EmailHeadersPage() {
     <>
       <NextSeo
         title="Email Headers Analyzer | Parse & Debug Email Headers | Plunk"
-        description="Free email headers analyzer. Paste raw email headers and get a parsed breakdown of SPF, DKIM, and DMARC results, routing hops, and authentication chain. No sign-up required."
+        description='Free email headers analyzer. Paste raw headers to see SPF, DKIM and DMARC results and every routing hop, parsed in your browser. No sign-up required.'
         canonical="https://www.useplunk.com/tools/email-headers"
         openGraph={{
           title: 'Email Headers Analyzer | Parse & Debug Email Headers | Plunk',
@@ -482,9 +482,9 @@ export default function EmailHeadersPage() {
           <FAQSection faqs={faqs} schemaId="faq-email-headers" />
 
           <FeatureCTA
-            title={'Never debug deliverability again.'}
+            title={'Every email, in one log.'}
             body={
-              'Plunk sets up authentication correctly from day one and gives you the analytics to catch deliverability issues before your users do.'
+              'Plunk logs every email it sends with its delivery status, opens and clicks, and checks your SPF, DKIM and DMARC records.'
             }
             secondary={{href: '/tools/dkim-checker', label: 'Check DKIM record'}}
           />

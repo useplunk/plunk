@@ -20,6 +20,8 @@ interface GuideLayoutProps {
   description: string;
   lead?: ReactNode;
   lastUpdated: string;
+  /** First publication, for `datePublished`; defaults to `lastUpdated` until the guide is revised. */
+  published?: string;
   readTime: string;
   canonical: string;
   /** The graphic beside the heading: one SnippetTile that carries the guide's answer. */
@@ -43,6 +45,7 @@ export function GuideLayout({
   description,
   lead,
   lastUpdated,
+  published = lastUpdated,
   readTime,
   canonical,
   figure,
@@ -66,7 +69,7 @@ export function GuideLayout({
           url: canonical,
           type: 'article',
           images: [{url: ogImage, alt: guide.name, width: 1200, height: 630}],
-          article: {publishedTime: lastUpdated, modifiedTime: lastUpdated, authors: ['Plunk']},
+          article: {publishedTime: published, modifiedTime: lastUpdated, authors: ['Plunk']},
         }}
       />
       <ArticleJsonLd
@@ -74,7 +77,7 @@ export function GuideLayout({
         url={canonical}
         title={title}
         images={[ogImage]}
-        datePublished={lastUpdated}
+        datePublished={published}
         dateModified={lastUpdated}
         authorName="Plunk"
         description={description}

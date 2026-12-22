@@ -32,7 +32,8 @@ export default function EmailMarketingBestPractices() {
       lead={
         'Mail people who asked for it, send each segment something worth opening, test one change at a time and follow the law. Done well, email returns an average of $36 to $42 for every $1 spent.'
       }
-      lastUpdated="2025-12-20"
+      lastUpdated="2026-12-21"
+      published="2025-12-20"
       readTime="10 min"
       canonical="https://www.useplunk.com/guides/email-marketing-best-practices"
       cta={'Campaigns your subscribers asked for.'}
@@ -166,7 +167,7 @@ export default function EmailMarketingBestPractices() {
           items={[
             {
               title: 'Mobile first',
-              body: 'Over 60% of emails are opened on a phone. Use responsive templates and tap targets of at least 44×44px.',
+              body: 'Much of your list reads on a phone. Use responsive templates and tap targets of at least 44×44px.',
             },
             {
               title: 'Light images with alt text',
@@ -215,8 +216,8 @@ export default function EmailMarketingBestPractices() {
 
       <GuideSection id={'segmentation'} title={'Segment your list'}>
         <p>
-          Segmented campaigns get 30% more opens and 50% more clicks than sending the same email to everyone. Group
-          contacts by what you know about them, then write for each group.
+          The same email sent to everyone is relevant to few of them. Group contacts by what you know about them, then
+          write for each group.
         </p>
         <GuideFigure
           caption={'A segment is a rule, and the campaign goes to the people who match it, not the whole list.'}
@@ -328,8 +329,8 @@ export default function EmailMarketingBestPractices() {
         <GuideTable
           head={['Metric', 'Benchmark']}
           rows={[
-            ['Open rate', '15 to 25% (industry average)'],
-            ['Click-through rate', '2 to 5% (industry average)'],
+            ['Open rate', 'About 36% (Mailchimp average)'],
+            ['Click-through rate', 'About 2.6% (Mailchimp average)'],
             [
               <Link key={'bounce'} href={'/guides/email-bounce-rate'}>
                 Bounce rate

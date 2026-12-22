@@ -112,16 +112,16 @@ function analyzeSpam(subject: string, body: string): SpamResult {
     checks.push({type: 'warning', label: 'Subject line too long', detail: `${subject.length} characters. Subject lines over 70 characters are truncated and may reduce opens.`});
     deductions += 5;
   } else {
-    checks.push({type: 'pass', label: 'Good subject line length', detail: `${subject.length} characters — within the recommended 30–70 character range.`});
+    checks.push({type: 'pass', label: 'Good subject line length', detail: `${subject.length} characters, within the recommended 30–70 character range.`});
   }
 
   const subjectWords = subject.split(' ').filter(w => w.length > 2);
   const capsWords = subjectWords.filter(w => w === w.toUpperCase() && /[A-Z]/.test(w));
   if (capsWords.length > 2) {
-    checks.push({type: 'error', label: 'Excessive capitalization in subject', detail: `"${capsWords.join('", "')}" — all-caps words look like shouting and trigger spam filters.`});
+    checks.push({type: 'error', label: 'Excessive capitalization in subject', detail: `"${capsWords.join('", "')}": all-caps words look like shouting and trigger spam filters.`});
     deductions += 15;
   } else if (capsWords.length > 0) {
-    checks.push({type: 'warning', label: 'Capitalized words in subject', detail: `"${capsWords.join('", "')}" — use sentence case for a more professional appearance.`});
+    checks.push({type: 'warning', label: 'Capitalized words in subject', detail: `"${capsWords.join('", "')}": use sentence case for a more professional appearance.`});
     deductions += 5;
   } else {
     checks.push({type: 'pass', label: 'No excessive capitalization', detail: 'Subject line uses normal capitalization.'});
@@ -190,7 +190,7 @@ const explainer = [
   },
   {
     title: 'Missing authentication',
-    body: 'Without SPF, DKIM, and DMARC configured, receiving servers cannot verify your email is legitimate. Authentication failures are the leading cause of spam classification.',
+    body: 'Without SPF, DKIM, and DMARC configured, receiving servers cannot verify your email is legitimate.',
   },
   {
     title: 'Poor sender reputation',
@@ -224,7 +224,7 @@ const faqs: FAQ[] = [
   {
     question: 'How do I check if my email will be spam?',
     answer:
-      'Use a spam checker tool like this one to analyze your subject line and content. Also check your email authentication setup—verify that SPF, DKIM, and DMARC are correctly configured for your domain. Send test emails to spam testing services, and monitor your deliverability metrics (bounce rate, spam complaint rate) over time.',
+      'Use a spam checker tool like this one to analyze your subject line and content. Also check your email authentication setup: verify that SPF, DKIM, and DMARC are correctly configured for your domain. Send test emails to spam testing services, and monitor your deliverability metrics (bounce rate, spam complaint rate) over time.',
   },
   {
     question: 'What are spam trigger words?',
@@ -234,7 +234,7 @@ const faqs: FAQ[] = [
   {
     question: 'Is email authentication important for avoiding spam?',
     answer:
-      'Yes—email authentication (SPF, DKIM, DMARC) is critical. Without proper authentication, receiving mail servers have no way to verify your email is legitimate, making it more likely to be treated as spam. Since 2024, Gmail and Yahoo require DMARC authentication for bulk senders. Properly authenticated emails with a clean sender reputation reach the inbox far more reliably than unauthenticated emails.',
+      'Yes. Email authentication (SPF, DKIM, DMARC) is critical. Without proper authentication, receiving mail servers have no way to verify your email is legitimate, making it more likely to be treated as spam. Since 2024, Gmail and Yahoo require DMARC authentication for bulk senders. Properly authenticated emails with a clean sender reputation reach the inbox far more reliably than unauthenticated emails.',
   },
 ];
 
@@ -360,7 +360,7 @@ export default function SpamCheckerPage() {
           <FeatureCTA
             title={'Send emails that reach the inbox.'}
             body={
-              'Plunk automatically handles SPF, DKIM, and DMARC authentication, the most critical deliverability factor. Start free, no credit card required.'
+              'Plunk sets up SPF and DKIM with you, checks your DMARC record, and sends at €0.001 per email.'
             }
             secondary={{href: '/guides/email-deliverability', label: 'Deliverability guide'}}
           />

@@ -52,7 +52,8 @@ export default function EmailDeliverability() {
       lead={
         'Deliverability is the share of your email that reaches the inbox instead of spam or a block. It comes down to four things: authentication, sender reputation, list quality and content.'
       }
-      lastUpdated="2025-12-20"
+      lastUpdated="2026-12-21"
+      published="2025-12-20"
       readTime="7 min"
       canonical="https://www.useplunk.com/guides/email-deliverability"
       cta={'Land in the inbox, not in spam.'}
@@ -221,7 +222,7 @@ export default function EmailDeliverability() {
             },
             {
               title: 'Balance text and images',
-              body: 'Never send image-only emails. Keep at least 60% text and add alt text to every image.',
+              body: 'Never send image-only emails. Keep real text in every email and add alt text to every image.',
             },
             {
               title: 'Write honest subject lines',

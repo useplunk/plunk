@@ -129,18 +129,18 @@ const explainer = [
   },
   {
     title: 'Reject with p=reject',
-    body: 'Full enforcement. Failing messages are rejected by receiving servers. This is the goal — it completely prevents domain spoofing.',
+    body: 'Full enforcement. Failing messages are rejected by receiving servers. This is the goal: receivers that check DMARC refuse mail that spoofs your domain.',
   },
 ];
 
 const faqs: FAQ[] = [
   {
     question: 'What is DMARC?',
-    answer: 'DMARC (Domain-based Message Authentication, Reporting & Conformance) is an email authentication policy that builds on SPF and DKIM. It tells receiving mail servers what to do when an email fails authentication — none (monitor), quarantine (spam folder), or reject (block). DMARC also enables reporting so you can see who is sending email from your domain.',
+    answer: 'DMARC (Domain-based Message Authentication, Reporting & Conformance) is an email authentication policy that builds on SPF and DKIM. It tells receiving mail servers what to do when an email fails authentication: none (monitor), quarantine (spam folder), or reject (block). DMARC also enables reporting so you can see who is sending email from your domain.',
   },
   {
     question: 'What is the difference between p=none, quarantine, and reject?',
-    answer: 'p=none means DMARC is in monitoring mode — failures are reported but emails are still delivered. p=quarantine instructs receiving servers to put failing messages in the spam/junk folder. p=reject instructs servers to reject failing messages entirely. The recommended path is to start at p=none, review reports, then progress to quarantine and finally reject.',
+    answer: 'p=none means DMARC is in monitoring mode: failures are reported but emails are still delivered. p=quarantine instructs receiving servers to put failing messages in the spam/junk folder. p=reject instructs servers to reject failing messages entirely. The recommended path is to start at p=none, review reports, then progress to quarantine and finally reject.',
   },
   {
     question: 'What are DMARC aggregate reports?',
