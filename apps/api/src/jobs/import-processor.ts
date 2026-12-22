@@ -209,6 +209,11 @@ export function coerceCustomValue(value: string): string | boolean | number {
   const lower = trimmed.toLowerCase();
   if (BOOLEAN_TRUE.has(lower)) return true;
   if (BOOLEAN_FALSE.has(lower)) return false;
-  if (NUMERIC_RE.test(trimmed)) return Number(trimmed);
+  if (NUMERIC_RE.test(trimmed)) {
+    const num = Number(trimmed);
+    if (trimmed.includes('.') ? Number.isFinite(num) : Number.isSafeInteger(num)) {
+      return num;
+    }
+  }
   return value;
 }
