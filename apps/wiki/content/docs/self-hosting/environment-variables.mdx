@@ -252,6 +252,7 @@ Plunk can use AI to detect and block phishing and cold outreach before it's sent
 | `PHISHING_CONFIDENCE_THRESHOLD`  | No       | Minimum confidence percentage (0-100) required to auto-disable a project from a single detection. | `95`                       |
 | `PHISHING_CUMULATIVE_THRESHOLD`  | No       | Number of phishing detections within the time window required to auto-disable a project.          | `3`                        |
 | `PHISHING_CUMULATIVE_WINDOW_MS`  | No       | Time window in milliseconds for cumulative phishing tracking.                                     | `3600000` (1 hour)         |
+| `PHISHING_DISABLE_ESTABLISHED`   | No       | Also disable established projects sending at their usual volume on a confirmed verdict.           | `false`                    |
 
 **How it works:**
 
@@ -261,5 +262,6 @@ Plunk can use AI to detect and block phishing and cold outreach before it's sent
 - Projects are automatically disabled if **either**:
   1. A single email is detected with confidence ≥ `PHISHING_CONFIDENCE_THRESHOLD`, **or**
   2. `PHISHING_CUMULATIVE_THRESHOLD` or more different kinds of email are flagged within the `PHISHING_CUMULATIVE_WINDOW_MS` time window. The same kind flagged again (a campaign, a recurring alert) counts once.
-- Projects older than 30 days are never disabled by the content check alone. They are flagged for review instead, with an ntfy notification (set `NTFY_URL`) that includes the model's reasoning.
+- A project older than 30 days counts as new again while it sends more than 10 times its busiest day of the last 60 (and over 1,000 emails in 24 hours), so it gets the new-project checks and can be disabled.
+- Otherwise a project older than 30 days is not disabled by the content check alone unless `PHISHING_DISABLE_ESTABLISHED` is `true`. It is flagged for review instead, with an ntfy notification (set `NTFY_URL`) that includes the model's reasoning.
 - Detection history is stored in Redis and shared across all worker instances.

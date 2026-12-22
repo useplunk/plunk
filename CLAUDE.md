@@ -167,6 +167,7 @@ Required for builds and deployment (see turbo.json and `apps/api/.env.example`):
   - `PHISHING_CONFIDENCE_THRESHOLD` (default: 95) - Minimum confidence percentage (0-100) to auto-disable project for single detection
   - `PHISHING_CUMULATIVE_THRESHOLD` (default: 3) - Number of phishing detections within time window to trigger auto-disable
   - `PHISHING_CUMULATIVE_WINDOW_MS` (default: 3600000) - Time window in milliseconds for cumulative tracking (default 1 hour)
+  - `PHISHING_DISABLE_ESTABLISHED` (default: false) - Disable established projects at their usual volume on a confirmed verdict, instead of flagging them for review and recording the verdict in the backoffice shadow list
 
 **Important Notes:**
 

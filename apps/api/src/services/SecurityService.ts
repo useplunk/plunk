@@ -32,6 +32,7 @@ import {
   PHISHING_CUMULATIVE_WINDOW_MS,
   PHISHING_DETECTION_ENABLED,
   PHISHING_DETECTION_SAMPLE_RATE,
+  PHISHING_DISABLE_ESTABLISHED,
   PHISHING_NEW_PROJECT_SAMPLE_RATE,
 } from '../app/constants.js';
 
@@ -41,6 +42,24 @@ import {
  */
 /** Content checks a new project gets per hour for content it has not sent before (see shouldCheckContent) */
 const CONTENT_CHECK_FIRST_SIGHTING_BUDGET = 30;
+
+/**
+ * When an old project still counts as new for the content check (see assessTrust). Measured on
+ * production in December 2026: 10x the busiest day of the last 60, with a floor of 1,000 a day,
+ * flagged 36 of 1,922 established senders in 30 days (mostly Black Friday sends) and every
+ * project of an attack that warmed up for a week, waited out the 30 days and then sent 33k.
+ */
+const TRUST_SPIKE = {
+  HISTORY_DAYS: 60,
+  MULTIPLIER: 10,
+  FLOOR: 1000,
+  /** The history only changes once a day; the last 24 hours are read fresh on every check */
+  HISTORY_CACHE_SECONDS: 60 * 60,
+} as const;
+
+/** Shadow verdicts kept for review: one per project per cumulative window, newest first */
+const PHISHING_SHADOW_MAX = 1000;
+const PHISHING_SHADOW_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 const SECURITY_THRESHOLDS = {
   // Minimum emails required before enforcing rate-based limits (prevents false positives)
@@ -119,6 +138,28 @@ async function clearPhishingHistory(projectId: string): Promise<void> {
  * The two things a reputation threshold can measure, and the two events that move them.
  */
 type SecurityMetric = 'bounce' | 'complaint';
+
+/** What the content check's trust decision is made from. */
+export interface TrustFacts {
+  ageDays: number;
+  /** Emails on the project's busiest UTC day in the 60 days before today */
+  historyDailyMax: number;
+  /** Emails sent in the last 24 hours, from the hourly counters */
+  sentLast24h: number;
+}
+
+/**
+ * - `young`: under NEW_PROJECT_AGE_DAYS
+ * - `spike`: old enough, but sending far above its own history
+ * - `unknown`: the facts could not be loaded
+ * - `steady`: old enough and within its usual volume; the only established case
+ */
+export type TrustReason = 'young' | 'spike' | 'unknown' | 'steady';
+
+export interface TrustAssessment {
+  level: 'new' | 'established';
+  reason: TrustReason;
+}
 
 interface CounterTotals {
   sent: number;
@@ -518,6 +559,96 @@ export class SecurityService {
   }
 
   /**
+   * Whether the content check may treat a project as established. Age alone is not enough: an
+   * abuser can warm a project up, wait out the age limit and then blast. A project sending far
+   * above its own history is new again until its volume is back in range, and missing facts
+   * count as new, which only means more checks.
+   *
+   * Only the content check uses this. The bounce/complaint ceilings stay on age: applied to a
+   * spike they would disable legitimate senders on their biggest send of the year.
+   */
+  public static assessTrust(facts: TrustFacts | null): TrustAssessment {
+    if (!facts) {
+      return {level: 'new', reason: 'unknown'};
+    }
+    if (facts.ageDays < SECURITY_THRESHOLDS.NEW_PROJECT_AGE_DAYS) {
+      return {level: 'new', reason: 'young'};
+    }
+    const ceiling = Math.max(TRUST_SPIKE.MULTIPLIER * facts.historyDailyMax, TRUST_SPIKE.FLOOR);
+    if (facts.sentLast24h > ceiling) {
+      return {level: 'new', reason: 'spike'};
+    }
+    return {level: 'established', reason: 'steady'};
+  }
+
+  /** Never throws: on any failure it answers null, which assessTrust reads as new. */
+  public static async loadTrustFacts(project: {id: string; createdAt: Date}): Promise<TrustFacts | null> {
+    try {
+      const [historyDailyMax, sentLast24h] = await Promise.all([
+        this.historyDailyMax(project.id),
+        this.sentLast24h(project.id),
+      ]);
+      return {
+        ageDays: (Date.now() - project.createdAt.getTime()) / (1000 * 60 * 60 * 24),
+        historyDailyMax,
+        sentLast24h,
+      };
+    } catch (error) {
+      signale.warn(`[PHISHING] Failed to load trust facts for project ${project.id}, treating it as new:`, error);
+      return null;
+    }
+  }
+
+  /**
+   * The busiest UTC day in the HISTORY_DAYS before today, counted the way calculateRates
+   * counts (no simulator mail, no inbound). Today is left out so a spike cannot raise its own
+   * ceiling. Deleted rows lower it, which only makes the check stricter.
+   */
+  private static async historyDailyMax(projectId: string): Promise<number> {
+    const cacheKey = Keys.Security.historyDailyMax(projectId);
+    const cached = await redis.get(cacheKey);
+    if (cached !== null) {
+      return Number(cached);
+    }
+
+    const [row] = await prisma.$queryRaw<[{max: number | null}]>`
+      SELECT max(n)::int AS max
+      FROM (
+        SELECT count(*) AS n
+        FROM emails
+        WHERE "projectId" = ${projectId}
+          AND "createdAt" >= date_trunc('day', now()) - ${TRUST_SPIKE.HISTORY_DAYS}::int * interval '1 day'
+          AND "createdAt" < date_trunc('day', now())
+          AND simulated = false
+          AND "sourceType" <> 'INBOUND'
+        GROUP BY date_trunc('day', "createdAt")
+      ) days`;
+    const max = row?.max ?? 0;
+
+    await redis.setex(cacheKey, TRUST_SPIKE.HISTORY_CACHE_SECONDS, String(max));
+    return max;
+  }
+
+  /** Sent in the last 24 clock hours, from the hourly counters recordSent keeps. */
+  private static async sentLast24h(projectId: string): Promise<number> {
+    const currentHour = Math.floor(Date.now() / 3_600_000);
+    const pipeline = redis.pipeline();
+    for (let i = 0; i < 24; i++) {
+      pipeline.hget(Keys.Security.counters(projectId, currentHour - i), 'sent');
+    }
+    const results = (await pipeline.exec()) ?? [];
+
+    let sent = 0;
+    for (const [error, value] of results) {
+      if (error) {
+        throw error;
+      }
+      sent += Number(value ?? 0);
+    }
+    return sent;
+  }
+
+  /**
    * Calculate security status without caching
    */
   private static async calculateSecurityStatus(projectId: string): Promise<ComputedSecurityStatus> {
@@ -782,14 +913,15 @@ export class SecurityService {
         return safeResponse;
       }
 
-      const isNew = this.isNewProject(project.createdAt);
+      const trust = this.assessTrust(await this.loadTrustFacts(project));
+      const isNew = trust.level === 'new';
       const fingerprint = contentFingerprint(email.templateSubject, html);
       const checkReason = await this.shouldCheckContent(projectId, isNew, fingerprint);
       if (!checkReason) {
         return safeResponse;
       }
 
-      signale.info(`[PHISHING] Checking email for project ${projectId} (${checkReason})`);
+      signale.info(`[PHISHING] Checking email for project ${projectId} (${checkReason}, trust: ${trust.reason})`);
 
       const senderDomain = senderDomainOf(fromEmail);
 
@@ -846,7 +978,7 @@ export class SecurityService {
         `[PHISHING] Project ${projectId} has ${recentCount} distinct detection(s) in the last ${PHISHING_CUMULATIVE_WINDOW_MS / 1000 / 60} minutes`,
       );
 
-      const finding = `${category} per ${OPENROUTER_MODEL}, ${confidence}% confident, subject "${subject}": ${reason}`;
+      const finding = `${category} per ${OPENROUTER_MODEL}, ${confidence}% confident, trust ${trust.reason}, subject "${subject}": ${reason}`;
       const meetsConfidenceThreshold = confidence >= PHISHING_CONFIDENCE_THRESHOLD;
       const meetsCumulativeThreshold = recentCount >= PHISHING_CUMULATIVE_THRESHOLD;
 
@@ -876,17 +1008,19 @@ export class SecurityService {
         return {category, confidence, shouldDisable: false, finding};
       }
 
-      // The model's verdict alone never takes down an established project: a misread template or
-      // a model swap would disable real customers. Those go to a person instead. Abusive projects
-      // are nearly always new; established ones that turn bad also trip the bounce/complaint checks.
-      if (!isNew) {
+      // An established project sending at its usual volume is not disabled on the model's verdict
+      // until PHISHING_DISABLE_ESTABLISHED is on: a misread template would take down a real
+      // customer. Until then it goes to a person, and the shadow list shows what the flag would do.
+      // New projects and projects in a volume spike, where abuse comes from, are disabled.
+      if (!isNew && !PHISHING_DISABLE_ESTABLISHED) {
         signale.warn(`[PHISHING] Project ${projectId} is established - flagged for review instead of disabled`);
 
-        // One alert per project per window, so a flagged campaign doesn't page for every sample
+        // One alert and shadow record per project per window, so a flagged campaign doesn't page for every sample
         const reviewKey = `phishing:review:${projectId}`;
         const windowSeconds = Math.ceil(PHISHING_CUMULATIVE_WINDOW_MS / 1000);
         if (await redis.set(reviewKey, '1', 'EX', windowSeconds, 'NX')) {
           await NtfyService.notifyPhishingReview(project.name, projectId, finding);
+          await this.recordShadowVerdict(project, category, finding);
         }
 
         return {category, confidence, shouldDisable: false, finding};
@@ -911,6 +1045,32 @@ export class SecurityService {
       // Better to let an abusive email through than to break legitimate emails
       signale.error(`[PHISHING] Failed to check content for project ${projectId}:`, error);
       return safeResponse;
+    }
+  }
+
+  /** Never throws: the review alert has gone out, and a lost record only shortens the review list. */
+  private static async recordShadowVerdict(
+    project: {id: string; name: string},
+    category: Exclude<ContentCategory, 'legitimate'>,
+    finding: string,
+  ): Promise<void> {
+    try {
+      const key = Keys.Security.phishingShadow();
+      const entry = JSON.stringify({
+        projectId: project.id,
+        projectName: project.name,
+        category,
+        finding,
+        at: new Date().toISOString(),
+      });
+      await redis
+        .multi()
+        .lpush(key, entry)
+        .ltrim(key, 0, PHISHING_SHADOW_MAX - 1)
+        .expire(key, PHISHING_SHADOW_TTL_SECONDS)
+        .exec();
+    } catch (error) {
+      signale.warn(`[PHISHING] Failed to record shadow verdict for project ${project.id}:`, error);
     }
   }
 

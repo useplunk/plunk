@@ -87,6 +87,17 @@ export const Keys = {
     counters(projectId: string, hour: number): string {
       return `security:${projectId}:counters:${hour}`;
     },
+    /** The project's busiest UTC day in the 60 days before today, cached for the content check's trust assessment. */
+    historyDailyMax(projectId: string): string {
+      return `security:${projectId}:history-daily-max`;
+    },
+    /**
+     * Capped list (newest first) of confirmed verdicts that would have disabled an established
+     * project had PHISHING_DISABLE_ESTABLISHED been on. Read by the backoffice; mirrored there.
+     */
+    phishingShadow(): string {
+      return 'phishing:shadow';
+    },
     /** Set once a bounce or complaint for this SES message has been counted, so SNS redeliveries are not. */
     suppressionCounted(messageId: string, metric: string): string {
       return `security:counted:${metric}:${messageId}`;

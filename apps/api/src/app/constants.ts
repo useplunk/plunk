@@ -238,3 +238,7 @@ export const PHISHING_DETECTION_ENABLED = OPENROUTER_API_KEY !== '';
 export const PHISHING_CONFIDENCE_THRESHOLD = Number(validateEnv('PHISHING_CONFIDENCE_THRESHOLD', '95')); // Confidence % required to auto-disable project from a single detection
 export const PHISHING_CUMULATIVE_THRESHOLD = Number(validateEnv('PHISHING_CUMULATIVE_THRESHOLD', '3')); // Number of phishing detections before auto-disable (default 3)
 export const PHISHING_CUMULATIVE_WINDOW_MS = Number(validateEnv('PHISHING_CUMULATIVE_WINDOW_MS', '3600000')); // Time window for cumulative tracking in ms (default 1 hour)
+// Whether a confirmed verdict disables an established project that is sending at its usual volume.
+// Off: it is flagged for review and recorded in the shadow list (Keys.Security.phishingShadow) instead.
+// New projects, and established ones in a volume spike, are disabled either way.
+export const PHISHING_DISABLE_ESTABLISHED = validateEnv<string>('PHISHING_DISABLE_ESTABLISHED', 'false') === 'true';
