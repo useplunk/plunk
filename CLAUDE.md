@@ -69,6 +69,7 @@ to run them separately (e.g., for debugging), use `dev:server` and `dev:worker` 
   - **Worker process** (separate): BullMQ worker for processing email, campaign, and workflow queues
 - **web**: Next.js app (Pages Router) - Main platform (next-app.useplunk.com)
 - **landing**: Next.js app (Pages Router) - Marketing site (www.useplunk.com)
+  - Before writing or redesigning any landing page, read `.agents/landing-playbook.md` (process, copy and layout rules, facts we may publish, checks) and `.agents/product-marketing.md`
 - **wiki**: Next.js app - Documentation site (docs.useplunk.com)
 
 ### Background Job Architecture
