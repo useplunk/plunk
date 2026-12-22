@@ -2,12 +2,12 @@ import {CHANGELOG, formatDay, groupByMonth} from './changelog';
 import type {MarkdownSlug} from './markdown-slugs';
 
 export const MARKDOWN_PAGES: Record<MarkdownSlug, string> = {
-  index: `# Plunk — The Open-Source Email Platform
+  index: `# Plunk: The Open-Source Email Platform
 
-Transactional emails, marketing campaigns, and workflow automation — in one platform.
-Self-hostable, €0.001 per email, no contact limits.
+Transactional email, campaigns and workflows. One contact list, €1 per 1,000 emails.
+No credit card needed to start.
 
-[Get started free](https://next-app.useplunk.com/auth/signup) | [Read the docs](https://docs.useplunk.com)
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Read the docs](https://docs.useplunk.com)
 
 ---
 
@@ -16,6 +16,7 @@ Self-hostable, €0.001 per email, no contact limits.
 | Metric | Value |
 |--------|-------|
 | Price | €0.001 / email |
+| Products sending with Plunk | 2,500+ |
 | GitHub stars | 5,000+ |
 | Contacts | Unlimited, always free |
 | Setup time | < 5 minutes |
@@ -25,58 +26,51 @@ Self-hostable, €0.001 per email, no contact limits.
 
 ## Replace your email stack
 
-One tool in place of Resend, SendGrid, Mailchimp, Customer.io, and Mailgun.
+Most teams pay for two of these at once.
 
-- [Plunk vs Resend](/vs/resend)
-- [Plunk vs SendGrid](/vs/sendgrid)
-- [Plunk vs Mailchimp](/vs/mailchimp)
-- [Plunk vs Customer.io](/vs/customerio)
-- [Plunk vs Mailgun](/vs/mailgun)
+- [Plunk vs Resend](/vs/resend): One plan for transactional and marketing email, with contacts free.
+- [Plunk vs SendGrid](/vs/sendgrid): Campaigns and automation on every account, billed per email.
+- [Plunk vs Customer.io](/vs/customerio): Event-driven workflows, sending within minutes of signing up.
+- [Plunk vs useSend](/vs/usesend): Both open source. Plunk adds workflows, segments and EU hosting.
 
----
-
-## Why Plunk
-
-### Setup — < 5 min
-Most email platforms take days to configure. Plunk is running in under five minutes — domain, DKIM, and first send included.
-
-### Pricing — 0 limits
-Other platforms charge more as your list grows. Plunk stores unlimited contacts for free and bills only on send.
-
-### Ownership — AGPL-3.0
-Closed-source platforms own your stack. Plunk is fully inspectable, forkable, and self-hostable on your own infra.
+[All comparisons](/vs)
 
 ---
 
-## Features
+## 2,500+ products send with Plunk
 
-### Workflow Automation
-Visual builder for complex email sequences with triggers, delays, and conditional logic. No code required.
+### First email in five minutes
+Add your domain, copy the DNS records, send.
 
-### Dynamic Segments
-Real-time audience segmentation based on contact data and behavior.
+### Pay for what you send
+€1 per 1,000 emails. Contacts are free.
 
-### Campaign Management
-Broadcast emails with scheduling and performance tracking.
-
-### Analytics
-Detailed metrics on opens, clicks, bounces, and conversions across campaigns.
-
-### Inbound Email
-Receive and process incoming emails with webhook notifications.
-
-### Custom Domains
-Brand consistency with DKIM authentication and custom sending domains.
+### 5K+ stars on GitHub
+Open source under AGPL-3.0. Run it yourself whenever you want.
 
 ---
 
-## Data model
+## More than an email API
 
-Every interaction flows into a single contact record — transactional, campaign, and workflow events unified in one source of truth.
+All of it is included, from your first email.
 
-- **Transactional** — Receipts, password resets, event-driven sends
-- **Campaigns** — Newsletters, product launches, announcements
-- **Workflows** — Onboarding sequences, drip campaigns
+- **One history per contact.** Receipts, campaigns and replies on one timeline.
+- **[Campaigns](/features/campaigns).** Send to everyone or one segment, and see who opened.
+- **[Audiences that stay current](/features/segments).** Tomorrow's campaign reaches whoever matches tomorrow.
+- **[Sequences that start in your product](/features/workflows).** Someone signs up. Plunk sends the welcome, waits three days and checks whether they came back.
+- **[Inbound email](/features/inbound-email).** Mail to support@ becomes a contact and can start a workflow.
+- **[Email validation](/tools/verify-email).** Catch typos before they bounce.
+- **Reputation monitoring.** See why emails didn't arrive, and what to fix.
+
+Also included: a visual and HTML [email editor](/features/email-editor), and [SMTP](/features/smtp) for tools that only take a mail server, like WordPress or Supabase Auth.
+
+---
+
+## Skip the dashboard
+
+Connect Claude, Cursor or any MCP client. Your agent creates the project, adds your domain, writes the templates and builds the workflows. Sign in once and you can reach your first email without opening the dashboard. Anything that sends to several people waits for your approval.
+
+[Explore the MCP server](/features/mcp)
 
 ---
 
@@ -85,7 +79,6 @@ Every interaction flows into a single contact record — transactional, campaign
 - **License**: AGPL-3.0
 - **Hosting**: EU-hosted, GDPR compliant
 - **Deployment**: Self-hostable via Docker Compose
-- **Community**: 5,000+ GitHub stars
 
 [View on GitHub](https://github.com/useplunk/plunk)
 
@@ -95,14 +88,14 @@ Every interaction flows into a single contact record — transactional, campaign
 
 **Plunk: €0.001 / email**
 
-| Provider | Price / email |
-|----------|--------------|
-| Plunk | €0.001 |
-| Mailgun | $0.003 |
-| SendGrid | $0.002 |
-| Mailchimp | $0.004 |
+A month of 10,000 emails:
 
-*Based on plans matching Plunk at 10,000 emails per month. Other providers' prices are as published in USD.*
+| Provider | Monthly price |
+|----------|--------------|
+| Plunk | €10 |
+| Resend | $20 |
+| SendGrid | $19.95 |
+| Mailchimp | $26.50 |
 
 [Full pricing details](/pricing)
 
@@ -110,17 +103,17 @@ Every interaction flows into a single contact record — transactional, campaign
 
 ## Testimonials
 
+> "We’ve tried all the big email sender services. All of them were expensive and complicated. We wanted a simple, fairly-priced solution, and then we found Plunk. We switched from day one and have never looked back!"
+> — Malte Prüser, CEO at Krater.ai
+
 > "Transparent and intuitive UI, extremely easy setup & automation and great support."
 > — Artur Czemiel, Founder at GraphQL Editor
 
-> "I've been using Plunk for building & sending out marketing emails and genuinely love it!"
+> "I’ve been using Plunk for building & sending out marketing emails and genuinely love it!"
 > — Joe Ashwell, Founder at UnwindHR
 
 > "I loved the ease of use, beautiful UI and great UX. Everything simply works."
 > — Alisson Leal, Founder at Brapi
-
-> "Clean design, easy to understand, fair pricing."
-> — Pierre Jacquel, Founder at Landingly
 
 > "Simple to use, efficient and no regrets!"
 > — Noah Di Gesu, Founder at Smoothey
@@ -128,33 +121,39 @@ Every interaction flows into a single contact record — transactional, campaign
 > "Lots of care put into Plunk"
 > — Jonni Lundy, Founding Operations Manager at Resend
 
+> "Clean design, easy to understand, fair pricing."
+> — Pierre Jacquel, Founder at Landingly
+
 ---
 
 ## FAQ
 
-**How is Plunk different from other email automation tools?**
-Plunk is built for SaaS businesses, indie hackers, and developers. Create complex automated email flows and trigger them from anywhere through a single API call.
+**How is Plunk different from other email tools?**
+Most email tools do one of transactional email, campaigns or automation, so teams run two side by side. Plunk does all three on one contact list, and the code is open source.
 
-**Can I use Plunk for transactional emails?**
-Yes. Plunk handles transactional emails — sign-ups, cancellations, plan changes — alongside marketing emails in the same platform.
+**Do I have to host Plunk myself?**
+No. We run it for you in the EU, and that is where most teams start. The code is public, so you can also run it on your own servers.
 
-**Can I use Plunk for newsletters?**
-Yes. Plunk lets you send newsletters and broadcast emails to your full list or any segment.
+**Can I use Plunk for transactional email?**
+Yes. Signup confirmations, password resets, receipts and any other one-off message go out through the same API and the same verified domains as your campaigns.
 
-**What programming languages does Plunk support?**
-Any language capable of HTTP requests. Plunk provides a REST API that works with any HTTP client, plus SMTP for frameworks that already send mail.
+**Can I send newsletters and broadcasts?**
+Yes. Build a campaign against your whole list or any segment, schedule it, and track opens, clicks and bounces per send.
 
-**How much does Plunk cost?**
-Free plan includes 1,000 emails/month. Paid plan is €0.001 per email with no contact limits.
+**Which languages and frameworks does Plunk support?**
+Any language that can make an HTTP request can use the REST API. Frameworks with built-in mail, like Laravel, Rails or Django, can send through Plunk by pointing their SMTP settings at it.
+
+**What does Plunk cost?**
+There are two plans. The free one covers 1,000 emails a month and carries Plunk branding. The paid one is €0.001 per email with no branding and no feature tiers. Contacts are unlimited on both, so storing a million you never mail costs nothing.
 
 ---
 
-Start sending in 5 minutes. Free plan available. No contact limits, no surprises.
+Start sending in 5 minutes. Create an account, verify your domain and send. No credit card needed to start.
 
-[Create free account](https://next-app.useplunk.com/auth/signup) | [Read the docs](https://docs.useplunk.com)
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Read the docs](https://docs.useplunk.com)
 `,
 
-  pricing: `# Plunk Pricing — Simple, Transparent
+  pricing: `# Plunk Pricing
 
 Free plan: 1,000 emails/month. Paid plan: €0.001/email. Unlimited contacts, no hidden fees.
 
@@ -162,20 +161,20 @@ Free plan: 1,000 emails/month. Paid plan: €0.001/email. Unlimited contacts, no
 
 ## Plans
 
-### Free forever
+### Free
 
-**1,000 emails / month** — No credit card required
+**1,000 emails / month**. No credit card required.
 
 Includes:
-- Transactional emails
-- Workflow automation
-- Campaign broadcasts
+- Transactional email and SMTP
+- Campaigns and newsletters
+- Event-triggered workflows
+- Dynamic segments
 - Inbound email
-- Email validation
-- Custom domains
-- Click & open tracking
+- MCP server for AI agents
+- Custom domains and tracking
 - Unlimited contacts
-- Plunk branding on emails (removed on paid)
+- A Plunk badge on every email (removed on paid)
 
 [Start for free](https://next-app.useplunk.com/auth/signup)
 
@@ -183,12 +182,12 @@ Includes:
 
 ### Pay as you grow
 
-**€0.001 / email** — No base fee
+**€0.001 / email**. No base fee.
 
-Includes everything in Free, plus:
-- No Plunk branding
-- Monthly spend cap
-- Unlimited emails
+Billed monthly for what you send. Includes everything in Free, plus:
+- No Plunk badge
+- No monthly send limit
+- Spend limits per email type
 
 [Get started](https://next-app.useplunk.com/auth/signup)
 
@@ -198,217 +197,430 @@ Includes everything in Free, plus:
 
 No feature tiers, no add-ons, no surprises.
 
-| Feature | Description |
-|---------|-------------|
-| Transactional emails | API and SMTP delivery for receipts, password resets, and event-driven email. |
-| Workflow automation | Event-triggered sequences with delays, conditions, and branching logic. |
-| Campaign broadcasts | Send newsletters and announcements to your full list or a targeted segment. |
-| Inbound email | Receive email on your domain and get every message delivered to your app as a webhook. |
-| Email validation | Catch typos, disposable domains, and missing MX records before you send. |
-| Unlimited contacts | Store as many contacts as you need. Growing your list never costs more. |
-| Full API access | REST API and SMTP, usable from any language. |
-| Custom domains | Send from your own domain with DKIM, SPF, and DMARC set up automatically. |
-| Audience segmentation | Dynamic segments built on behavior, attributes, and engagement data. |
-| Analytics & tracking | Opens, clicks, bounces, and unsubscribes. Real data, no guessing. |
-| Open source | AGPL-3.0 licensed. Inspect the code, self-host it, or contribute. |
+### Sending
+- Transactional email
+- Campaigns and newsletters
+- SMTP relay
+- Custom domains with DKIM
+- Open and click tracking
+
+### Audience
+- Unlimited contacts
+- Dynamic segments
+- Email validation
+- Unsubscribe handling
+- Inbound email
+
+### Automation
+- Event-triggered workflows
+- Delays and conditions
+- Webhook steps
+- Segment entry triggers
+
+### Building
+- Visual and HTML editor
+- REST API
+- MCP server for agents
+- Open source, self-hostable
 
 ---
 
-## Self-host for free
+## Self-hostable
 
-Run Plunk on your own infrastructure — full data ownership, no per-email costs, GDPR compliance by default.
-Deploy with Docker Compose in minutes.
+Run it on your own infrastructure. The same code under AGPL-3.0, on your own servers. You pay for the server and for Amazon SES.
 
 [View on GitHub](https://github.com/useplunk/plunk)
 
 ---
 
-Start sending in 5 minutes. Free plan, no credit card required.
+## Frequently asked questions
 
-[Create free account](https://next-app.useplunk.com/auth/signup) | [Self-host for free](https://github.com/useplunk/plunk)
-`,
+### What counts as an email?
+Every email Plunk sends, whether it is transactional, part of a campaign or sent by a workflow, and every email you receive. An email with attachments counts as two. Emails that fail or are cancelled before sending are not billed.
 
-  'features/workflows': `# Workflow Automation — Plunk
+### Do contacts cost anything?
+No. You can store as many contacts as you like on either plan, and you pay only for email.
 
-Visual builder for complex email sequences with triggers, delays, and conditional logic. No code required.
+### Is there a monthly fee?
+No. On the paid plan you pay €0.001 for each email and nothing else.
 
-[Get started free](https://next-app.useplunk.com/auth/signup) | [Documentation](https://docs.useplunk.com)
+### Can I limit what I spend?
+Yes. Set a monthly limit for transactional, campaign and workflow email in your project settings, and a separate cap for inbound email.
+
+### What is different on the free plan?
+It includes 1,000 emails a month, and each email carries a small Plunk badge. The features are the same.
 
 ---
 
-## What are workflows?
+Start sending in 5 minutes. Start free. No credit card required.
 
-Workflows are automated email sequences that trigger based on events in your application. Define who receives emails, when they receive them, and what conditions must be met — all without writing code.
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Self-host for free](https://github.com/useplunk/plunk)
+`,
 
-## Key capabilities
+  'features/transactional-email': `# Transactional Email API — Plunk
 
-- **Event-triggered**: Start workflows from any API event
-- **Delays**: Wait minutes, hours, or days between steps
-- **Conditional branching**: Branch paths based on contact data or behavior
-- **Visual builder**: Drag-and-drop interface, no code required
-- **Unlimited steps**: As complex as your use case demands
+Send email with one API call. Password resets, receipts and alerts: send a template by ID with the data that fills it, and see when each one is delivered, opened or bounced. €0.001 per email.
 
-## Use cases
+[Start for free](https://next-app.useplunk.com/auth/signup) | [API docs](https://docs.useplunk.com/transactional-emails)
 
-- **Onboarding sequences**: Welcome new users and guide them to activation
-- **Drip campaigns**: Nurture leads over time with educational content
-- **Re-engagement**: Win back inactive contacts automatically
-- **Lifecycle emails**: Upgrades, renewals, cancellations
+---
+
+## What you get
+
+- **Every email has a record**: See when each one was sent, delivered, opened, clicked or bounced, on the email and on the contact.
+- **Retry without sending twice**: Retry a request with the same key and Plunk won't send it again, so a timeout never emails a customer twice.
+- **Later, or at most once a day**: Schedule an email up to 30 days ahead, or let a usage warning go out once per window. The repeats are skipped and not billed.
+- **Bounces reach your systems**: A bounce, complaint or delivery can start a workflow that calls your webhook, so your app knows straight away.
+- **Unsubscribes never block a password reset**: Transactional sends reach every contact. Templates you mark as marketing skip anyone who opted out.
+
+## Every send builds your contact list
+
+Every address you send to becomes a contact, so the same people can get campaigns and workflows later without an import. Plunk is open source, and 2,500+ products send with it.
+
+## FAQ
+
+**Which languages and frameworks can I use?**
+Anything that can make an HTTP request, from Node.js and Python to PHP, Ruby and Go. If your framework already sends over SMTP, point it at Plunk's SMTP server instead and change nothing else.
+
+**Do transactional emails respect unsubscribes?**
+No, and that is on purpose: a password reset should not depend on a newsletter preference. Emails sent with a subject and body, or with a transactional template, reach every contact. A template marked as marketing is not sent to anyone who unsubscribed.
+
+**Can I use SMTP instead of the API?**
+Yes. Plunk runs an SMTP server with the same tracking and the same price, for apps and tools that already send over SMTP.
+
+**What does it cost?**
+Every email is €0.001, with no monthly fee and unlimited contacts. Transactional, campaign and workflow emails all count the same way.
+
+**Where is my data stored?**
+Plunk Cloud stores contacts, templates and email history in the EU, in Germany. Plunk is also open source, so you can run the same platform on your own servers.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
 
-  'features/segments': `# Dynamic Segments — Plunk
+  'features/campaigns': `# Email Campaigns — Plunk
 
-Real-time audience segmentation based on contact data and behavior.
+Send updates to the right people. Write it in the same editor as your templates, pick everyone or a segment, and send now or at a set time.
 
-[Get started free](https://next-app.useplunk.com/auth/signup)
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Campaign docs](https://docs.useplunk.com/campaigns)
 
 ---
 
-## What are segments?
+## What a campaign does
 
-Segments are dynamic groups of contacts that update automatically as contact data changes. Target campaigns and workflows to exactly the right audience without manual list management.
+- **Everyone, or just a segment**: Send to your whole list, to a segment that stays up to date, or to a filter for this send only.
+- **Sends when you say**: Send now or pick a time, and cancel any time before it goes out.
+- **Unsubscribes handled**: Plunk adds a footer to every campaign, and anyone who opts out is skipped from then on.
+- **See who you lost**: Unsubscribes, bounces and spam reports for each campaign, with the people behind every number.
+- **Or send it from code**: Create, test, schedule and send campaigns through the API, and read the results back.
 
-## Capabilities
+## One list for product and marketing email
 
-- **Attribute-based**: Filter by any contact property
-- **Behavior-based**: Segment by email opens, clicks, and engagement
-- **Real-time**: Segments update instantly as contact data changes
-- **Combinable**: AND/OR logic for complex targeting
-- **Unlimited contacts**: No per-segment contact limits
+Campaigns go to the contacts your app already creates, so there is no export and no sync. Plunk is open source, and 2,500+ products send with it.
+
+## FAQ
+
+**What is the difference between a campaign and a workflow?**
+A campaign is one email to many people at once, like a product update. A workflow sends to one person at a time, when they do something in your product.
+
+**Can I send a test first?**
+Yes. Send a test to anyone on your project before the campaign goes out.
+
+**Can I send campaigns from code?**
+Yes. The API can create a campaign, send a test, schedule or send it, and read its results.
+
+**What does it cost?**
+Campaigns are part of every plan. You pay €0.001 per email you send, with unlimited contacts, so a large list you rarely mail costs nothing to keep.
+
+[Home](/index.md) | [Pricing](/pricing)
+`,
+
+  'features/workflows': `# Workflow Automation — Plunk
+
+Sequences that start in your app. Your app sends one event, like a signup. Plunk sends the welcome, waits a few days and checks what changed before the next email.
+
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Workflow docs](https://docs.useplunk.com/workflows)
+
+---
+
+## What a workflow does
+
+- **One event starts it**: Send an event from your app, like a signup, and that contact starts the workflow on their own.
+- **It stops when it worked**: Wait for an event like an upgrade, and end the sequence for anyone who does it.
+- **It reaches your other tools**: A step can call a webhook, so a sequence can update your CRM or your own API.
+- **See where everyone is**: Every contact in a workflow, with the step they are on and whether they are waiting or done.
+- **Starts when someone joins a segment**: When a contact starts matching a segment, like inactive for 30 days, the workflow starts for them.
+
+## Same contacts, same templates
+
+Workflows send the templates you already write in Plunk to the contacts you already have. Plunk is open source, and 2,500+ products send with it.
+
+## FAQ
+
+**What can start a workflow?**
+An event from your app, a call to the API, a schedule, or a contact joining or leaving a segment. If your product can make an HTTP request when something happens, it can start a workflow.
+
+**Can someone go through a workflow twice?**
+Not by default, which suits onboarding. Turn on re-entry for things like abandoned carts, and limit it to once a day or once a week if the event fires often.
+
+**Can a workflow branch?**
+Yes. A condition checks a contact field or the data sent with the event, such as the plan someone is on, and sends each answer down its own path.
+
+**What does it cost?**
+Workflows are part of every plan. You pay €0.001 per email you send, with unlimited contacts.
+
+[Home](/index.md) | [Pricing](/pricing)
+`,
+
+  'features/segments': `# Segments — Plunk
+
+Group contacts by what they do. Filter on plan, events and email activity, like Pro users who haven't opened an email in 30 days. Use the group as a campaign audience, or let joining it start a workflow.
+
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Segment docs](https://docs.useplunk.com/segments)
+
+---
+
+## What a segment does
+
+- **Filter on what they did**: Contact fields, events from your app and email activity, with windows like "in the last 14 days".
+- **Joining starts a workflow**: Turn on membership tracking, and a contact who joins or leaves can start a workflow for them.
+- **Send a campaign to it**: Pick the segment as the audience, and the campaign goes to exactly that group.
+- **And, or, and groups**: Combine conditions, nest groups, or build on another segment: Pro users who opened or clicked in the last 14 days.
+- **Or keep a list by hand**: Static segments hold a fixed group, like beta testers or event attendees. Add and remove people in the dashboard or through the API.
+
+## Built on the contacts you already send to
+
+Every email and event in Plunk is already on the contact, so segments need no import and no sync. Plunk is open source, and 2,500+ products send with it.
+
+## FAQ
+
+**How up to date is a segment?**
+Plunk recalculates membership in the background, so the count can trail by a few minutes. Refresh it from the dashboard or the API when you need the exact number.
+
+**What can I filter on?**
+The contact's email, subscription and sign-up date, any field you store on the contact, events your app tracks, email activity such as opens, clicks and bounces, and membership of another segment.
+
+**What is the difference between a dynamic and a static segment?**
+A dynamic segment follows its filters, so people join and leave as their data changes. A static segment only changes when you add or remove someone, in the dashboard or through the API.
+
+**What does it cost?**
+Segments are part of every plan, with unlimited contacts. You pay €0.001 per email you send, and nothing for the contacts you keep.
+
+[Home](/index.md) | [Pricing](/pricing)
+`,
+
+  'features/scheduling-and-throttling': `# Scheduling and Throttling — Plunk
+
+Send it later, or once a day at most. Add a time to hold an email for up to 30 days, or a window to send it once per period and skip the repeats. Both are fields on the send call you already make.
+
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Read the guide](https://docs.useplunk.com/throttling)
+
+---
+
+## Example
+
+\`\`\`json
+POST /v1/send
+{
+  "to": "ana@acme.com",
+  "template": "your-template-id",
+  "delivery": { "throttle": "24h" }
+}
+\`\`\`
+
+Use \`"delivery": { "at": "2027-01-15T09:00:00Z" }\` to schedule instead. A throttled call returns \`"status": "throttled"\` with \`nextAllowedAt\`.
+
+## What you can do
+
+- **Hold it for later**: Add a time up to 30 days ahead, and what you scheduled is what goes out.
+- **Move it or cancel it**: Until it goes out, move it with the API or cancel it from the dashboard.
+- **Skipped sends cost nothing**: Call it on every request. A recipient gets one email per window, and the skipped calls aren't billed or stored.
+- **Per organisation, or for the whole team**: Hold a usage warning per organisation, or send an outage alert to the on-call team once an hour.
+- **Workflows too**: Set "At most once per period" on who can enter a workflow, and repeated events start nothing.
+
+## Same send call, same price
+
+Scheduling and throttling are part of every plan, and a skipped send is never billed. Plunk is open source, and 2,500+ products send with it.
+
+## FAQ
+
+**What if two requests arrive at the same moment?**
+Only one of them sends. The other is answered as throttled, so a burst of calls still means one email.
+
+**What if someone unsubscribes while a marketing email waits?**
+Plunk checks again when the time comes. A marketing email to someone who unsubscribed in the meantime is cancelled instead of sent.
+
+**Can I schedule further than 30 days ahead?**
+Not on a single send. For anything further out, or anything with conditions, use a workflow with a wait step.
+
+**How is this different from retrying with the same key?**
+A retry key makes one request safe to repeat. A throttle spaces out many different requests for the same notification. You can use both on the same call.
+
+**What does it cost?**
+Scheduling and throttling are part of every plan. A scheduled email costs €0.001 when it goes out, and a throttled send costs nothing.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
 
   'features/inbound-email': `# Inbound Email — Plunk
 
-Receive and process incoming emails with webhook notifications.
+Receive email at your own domain. Mail to any address at your domain lands in Plunk, the sender becomes a contact, and a workflow can reply, forward or file it.
 
-[Get started free](https://next-app.useplunk.com/auth/signup)
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Inbound docs](https://docs.useplunk.com/receiving-emails)
 
 ---
 
-## What is inbound email?
+## What happens to a message
 
-Inbound email lets your application receive emails sent to your Plunk domain. When a message arrives, Plunk parses it and delivers the content to your webhook endpoint in real time.
+- **Every address at once**: One MX record, and support@, billing@ and anything else at the domain arrive.
+- **Senders become contacts**: Whoever writes in is added or updated, ready for workflows and campaigns.
+- **Reply straight away**: Each message starts a workflow, which can send an auto-reply.
+- **Forward it to your tools**: A webhook step sends the sender, subject and body to your help desk, CRM or API.
+- **Route by address and by checks**: Branch on who it was sent to, and on the spam, virus, SPF, DKIM and DMARC results Plunk records for every message.
 
-## Capabilities
+## Same contacts, same workflows
 
-- **Webhook delivery**: Parsed email payload posted to your endpoint
-- **Security checks**: Spam, virus, SPF, DKIM and DMARC results on every message
-- **Custom addresses**: Route different addresses to different webhooks
-- **Workflow triggers**: Start an automation from any inbound message
+Inbound mail lands on the contacts and workflows you already use for sending, next to the emails you sent them. Plunk is open source, and 2,500+ products send with it.
+
+## FAQ
+
+**Will this break my existing mailbox?**
+It would if you point your main domain at Plunk: a domain has one place its mail goes, so Google Workspace or Microsoft 365 would stop receiving. Use a subdomain such as support.acme.com for Plunk and keep your mailbox where it is.
+
+**Is spam filtered out?**
+Plunk checks every message for spam and viruses, and records its SPF, DKIM and DMARC results, but delivers everything. Your workflow drops what fails with one condition.
+
+**Are attachments kept?**
+No. Plunk keeps the sender, the recipients, the subject and the cleaned-up body. Attachments and the original raw message are not stored.
+
+**What does it cost?**
+Each received email counts like a sent one: €0.001. You can cap inbound per project so a flood of mail never runs up a bill.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
 
   'features/email-editor': `# Email Editor — Plunk
 
-Design emails visually or write the HTML yourself, in one editor.
+Write it visually, or paste your HTML. Templates and campaigns share one editor. Personalise with your contact data and see what each person gets before it sends.
 
-[Get started free](https://next-app.useplunk.com/auth/signup)
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Template docs](https://docs.useplunk.com/template-language)
 
 ---
 
-## What is the email editor?
+## What the editor does
 
-Plunk's email editor opens every template two ways: as a visual page you type in, or as the HTML behind it. Switch at any time. Markup the visual editor can't show stays in code mode, so your code is never rewritten.
+- **Bring your own HTML**: Paste what React Email, MJML or your designer made. The HTML mode keeps it exactly as you wrote it.
+- **Copy changes without a deploy**: Your code sends the template. The words live in Plunk, where whoever writes your emails can change them.
+- **See it as they will**: Preview the email as any contact, at phone, tablet or desktop width.
+- **Different content for different contacts**: Show a block only to some people, pick a version per plan, or repeat a section for each item in a list.
 
-## Capabilities
+## One editor for every email
 
-- **Visual and HTML**: Switch any time without losing your markup
-- **Variables**: Pick a contact field from a list, with a fallback for when it is empty
-- **Preview as any contact**: See exactly what one person will receive
-- **Three screen widths**: Check desktop, tablet and mobile before sending
-- **Reusable templates**: The same template backs an API call, a workflow step and a campaign
+Receipts from your API, steps in a workflow and campaigns to your list are all written here, with the same contact fields. Plunk is open source, and 2,500+ products send with it.
+
+## FAQ
+
+**Can I use HTML from React Email or MJML?**
+Yes. Paste the rendered HTML into the HTML mode and it stays as you wrote it. If you switch to the visual mode, the editor warns you first, because the visual mode only keeps simple formatting.
+
+**Is there a drag-and-drop layout builder?**
+No. The visual mode is for writing: headings, text, lists, links and images. For columns and custom layouts, write the HTML yourself or bring it from a tool like React Email.
+
+**Can different contacts see different content?**
+Yes. Type {{ to insert a contact field, with a fallback for when it is empty. Type {% to show a block only to some contacts, pick a version per plan, or repeat a section for each item in a list.
+
+**What does it cost?**
+The editor is part of every plan. You pay €0.001 per email you send, with unlimited contacts.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
 
   'features/smtp': `# SMTP — Plunk
 
-Send emails through Plunk using standard SMTP — no API changes required.
+Send from any SMTP client. WordPress, Supabase Auth, Nodemailer or an app you can't change: enter four settings and its email goes out through Plunk.
 
-[Get started free](https://next-app.useplunk.com/auth/signup)
+[Start for free](https://next-app.useplunk.com/auth/signup) | [Set up your domain](https://docs.useplunk.com/verifying-domains)
 
 ---
 
-## SMTP access
+## Settings
 
-Plunk provides SMTP credentials so you can send emails from any application or framework that supports standard SMTP. Drop in your Plunk credentials and start sending immediately — no code changes needed beyond configuration.
+- **Host**: \`next-smtp.useplunk.com\`
+- **Port**: 465 (TLS) or 587 (STARTTLS)
+- **Username**: \`plunk\`
+- **Password**: a secret key from your project (\`sk_...\`)
 
-## Details
+## What you get over SMTP
 
-- **Host**: SMTP endpoint provided in your dashboard
-- **Port**: 587 (TLS) or 465 (SSL)
-- **Authentication**: Username \`plunk\`, and a secret key from your project as the password. Limit the key to sending email and to the domains it may send from.
-- **Compatible with**: Any language, framework, or tool that supports SMTP
+- **Tracked like the API**: SMTP mail goes out the same way as API mail, so opens, clicks and bounces show up on the contact.
+- **A key that can only send**: Give WordPress a key that can send email and nothing else, from the domains you pick.
+- **Attachments included**: Invoices and other files go through as they are, up to 10 MB per email.
+- **Works with what you already run**: Anything that can send through a mail server can send through Plunk, such as WordPress, Supabase Auth, Nodemailer, Laravel, Django, Ghost, n8n and Rails.
 
-[Home](/index.md) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com)
+## One bill for every route
+
+SMTP, the API and campaigns use the same domains and contacts, at the same price. Plunk is open source, and 2,500+ products send with it.
+
+## FAQ
+
+**Should I use SMTP or the API?**
+Use SMTP when something already sends mail and you do not want to change it. Use the API when you want Plunk templates or want the send to start a workflow.
+
+**Which ports and encryption are supported?**
+Port 465 with TLS from the start, and port 587 with STARTTLS. Both are encrypted in transit.
+
+**Can one message go to several people?**
+Yes, up to 5 recipients per message, counting To, CC and BCC together.
+
+**What does it cost?**
+SMTP is part of every plan. You pay €0.001 per email you send, the same as the API, with unlimited contacts.
+
+[Home](/index.md) | [Pricing](/pricing)
 `,
 
   'features/mcp': `# MCP Server — Plunk
 
-Connect Plunk to Claude, Cursor, and any Model Context Protocol client by signing in. Tools for transactional email, contacts, segments, campaigns, workflows, domains, and projects.
+Set up email from Claude or Cursor. Connect any MCP client and your agent creates the project, adds your domain, writes the templates and builds the workflows. Anything that sends to several people waits for your approval.
 
-[Get started free](https://next-app.useplunk.com/auth/signup) | [Documentation](https://docs.useplunk.com/mcp-server)
+[Start for free](https://next-app.useplunk.com/auth/signup) | [MCP docs](https://docs.useplunk.com/mcp-server)
 
 ---
 
-## Setup
+## Connect
 
-Add this address to any app that connects to remote MCP servers, then approve it in your browser. You choose which projects the app can use, whether it can make changes, and whether it can create projects.
+Add \`https://mcp.useplunk.com/mcp\` to any client that supports remote MCP servers (in Claude: Settings → Connectors; in Claude Code: \`claude mcp add --transport http plunk https://mcp.useplunk.com/mcp\`), sign in in your browser and pick the projects it may use. Other clients, Cursor included, run the \`@plunk/mcp\` package with a secret key.
 
-\`\`\`
-https://mcp.useplunk.com/mcp
-\`\`\`
+## What your agent can do
 
-In Claude, add it under Settings → Connectors. In Claude Code, run this, then type \`/mcp\` to sign in:
+- **Sends wait for you**: Campaigns, emails to several people and workflows that send ask you first, with the number of people they reach.
+- **It can check delivery**: Ask whether an email arrived and the agent reads its status: delivered, opened or bounced.
+- **Read-only when you want it**: Choose Read only when you sign in, and your agent can look at everything but change nothing.
+- **Broken workflows stay off**: Steps are checked before they're saved, and a workflow that would fail can't be switched on.
+- **One address, nothing to install**: Add the address to your client, sign in in your browser and pick the projects it may use.
 
-\`\`\`bash
-claude mcp add --transport http plunk https://mcp.useplunk.com/mcp
-\`\`\`
+## Everything it builds is yours to edit
 
-### With a secret key
+The projects, templates and workflows your agent makes are ordinary Plunk objects in your dashboard. Plunk is open source, and 2,500+ products send with it.
 
-Any other client runs the \`@plunk/mcp\` package with a secret key (\`sk_plunk_…\`). Create one in Settings → General → API keys, with only the permissions the agent needs, and add it to your MCP config:
+## FAQ
 
-\`\`\`json
-{
-  "mcpServers": {
-    "plunk": {
-      "command": "npx",
-      "args": ["-y", "@plunk/mcp"],
-      "env": {
-        "PLUNK_API_KEY": "sk_your_key"
-      }
-    }
-  }
-}
-\`\`\`
+**Which clients does the Plunk MCP server work with?**
+Any app that connects to remote MCP servers, such as Claude and Claude Code, signs in at https://mcp.useplunk.com/mcp. Any other client, Cursor included, runs the @plunk/mcp package with a secret key.
 
-Self-hosting? Set \`MCP_URI\` on your instance to sign in through your own address, or set \`PLUNK_API_URL\` to your own API domain for the package.
+**What can't the agent do?**
+Billing, team members and API keys stay in the dashboard, and so does editing a template or campaign that already exists. The agent can create them, send, and read results.
 
-## Tools
+**Can an agent send email without asking me?**
+Not to more than one person. Sending a campaign or an email to several recipients asks you through your MCP client first, with the number of people it reaches, and so does turning on a workflow that sends. A single email to one address goes out without a prompt.
 
-**Read-only** — the only tools registered when \`PLUNK_READ_ONLY=true\`: \`plunk_list_contacts\`, \`plunk_get_contact\`, \`plunk_get_email\`, \`plunk_verify_email\`, \`plunk_list_templates\`, \`plunk_list_campaigns\`, \`plunk_get_campaign\`, \`plunk_get_campaign_stats\`, \`plunk_list_segments\`, \`plunk_list_domains\`, \`plunk_check_domain\`, \`plunk_list_projects\`, \`plunk_get_setup_status\`, \`plunk_list_workflows\`, \`plunk_get_workflow\`, \`plunk_check_workflow\`, \`plunk_list_workflow_fields\`, \`plunk_list_workflow_executions\`, \`plunk_get_workflow_execution\`
+**Does it work with a self-hosted Plunk instance?**
+Yes. Set MCP_URI on your instance to sign in through your own address, or point the @plunk/mcp package at your API with PLUNK_API_URL.
 
-**Writing**: \`plunk_create_contact\`, \`plunk_update_contact\`, \`plunk_subscribe_contact\`, \`plunk_unsubscribe_contact\`, \`plunk_delete_contact\`, \`plunk_send_email\`, \`plunk_reschedule_email\`, \`plunk_cancel_email\`, \`plunk_track_event\`, \`plunk_create_template\`, \`plunk_create_campaign\`, \`plunk_test_campaign\`, \`plunk_send_campaign\`, \`plunk_cancel_campaign\`, \`plunk_create_segment\`, \`plunk_add_domain\`, \`plunk_create_project\`, \`plunk_create_workflow\`, \`plunk_update_workflow\`, \`plunk_duplicate_workflow\`, \`plunk_delete_workflow\`, \`plunk_add_workflow_step\`, \`plunk_add_workflow_steps\`, \`plunk_update_workflow_step\`, \`plunk_delete_workflow_step\`, \`plunk_connect_workflow_steps\`, \`plunk_disconnect_workflow_steps\`, \`plunk_set_workflow_enabled\`, \`plunk_start_workflow_execution\`, \`plunk_cancel_workflow_executions\`
+**What does it cost?**
+The MCP server is free on every plan. Emails your agent sends cost the same as any other, €0.001 each.
 
-The project tools and \`plunk_add_domain\` exist only when you sign in, since a secret key belongs to one project.
-
-Workflows are created disabled. The agent adds steps (emails, delays, yes/no and multi-branch conditions), and \`plunk_check_workflow\` reports anything that would fail at run time; enabling is refused while such errors remain.
-
-## Safety
-
-- **Sends ask you first.** Sending a campaign, or an email to more than one recipient, prompts you and shows the recipient count. Enabling a workflow that sends email asks too. The confirmation comes from you through your MCP client, not from the model.
-- **Read-only mode is structural.** Choose Read only when you sign in, or set \`PLUNK_READ_ONLY=true\` with a key, and the mutating tools are never registered, so they cannot be invoked at all.
-- **You pick the projects.** Grant every project or only some, and disconnect an app at any time under Account → Connected apps.
-- **Account actions are out of reach.** Billing, project deletion, team members and API keys require a dashboard session, so no tool can touch them.
-
-[Home](/index.md) | [Pricing](/pricing) | [Documentation](https://docs.useplunk.com/mcp-server)
+[Home](/index.md) | [Pricing](/pricing)
 `,
+
   changelog: changelogMarkdown(),
 };
 

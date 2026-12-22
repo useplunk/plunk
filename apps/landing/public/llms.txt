@@ -1,6 +1,6 @@
 # Plunk
 
-> Plunk is an open-source, all-in-one email platform for developers. It unifies marketing, transactional, and broadcast email behind a single API — built to handle millions of contacts with workflows, segments, templates, and deliverability tooling out of the box.
+> Plunk is an open-source email platform for transactional email, campaigns and workflows, on one contact list. It costs €0.001 per email with unlimited contacts, and the hosted version runs in the EU.
 
 Plunk can be used as a hosted service at useplunk.com or self-hosted via Docker. Source code lives at https://github.com/useplunk/plunk.
 
@@ -11,23 +11,23 @@ For full product documentation, see the docs site: https://docs.useplunk.com/llm
 ## Product
 
 - [Plunk home](https://www.useplunk.com/index.md): Product overview, features, and positioning
-- [Pricing](https://www.useplunk.com/pricing.md): Plans, included volume, and overage pricing
+- [Pricing](https://www.useplunk.com/pricing.md): The free plan, the price per email, and what counts as an email
 - [Changelog](https://www.useplunk.com/changelog.md): Features and improvements, newest first
-- [Made by humans](https://www.useplunk.com/made-by-humans): The team and story behind Plunk
+- [Made by humans](https://www.useplunk.com/made-by-humans): The person behind Plunk and why it exists
 - [EU hosting and GDPR](https://www.useplunk.com/eu): Where data is stored, sub-processors, and the DPA
 - [Open-source email platform](https://www.useplunk.com/open-source-email-platform): License, self-hosting with Docker, and how Plunk compares to other open-source email tools
 - [Amazon SES dashboard](https://www.useplunk.com/aws-ses): Plunk as the dashboard and platform on top of Amazon SES
 
 ## Features
 
-- [Transactional email](https://www.useplunk.com/features/transactional-email): Send email from your app with one API call
-- [Scheduling and throttling](https://www.useplunk.com/features/scheduling-and-throttling): Send later, or at most once a day
-- [Campaigns](https://www.useplunk.com/features/campaigns): Newsletters and product updates to a list, segment, or filter
+- [Transactional email](https://www.useplunk.com/features/transactional-email.md): Send email from your app with one API call
+- [Scheduling and throttling](https://www.useplunk.com/features/scheduling-and-throttling.md): Send later, or at most once a day
+- [Campaigns](https://www.useplunk.com/features/campaigns.md): Newsletters and product updates to a list, segment, or filter
 - [Email editor](https://www.useplunk.com/features/email-editor.md): Visual and HTML template editor
 - [Workflows](https://www.useplunk.com/features/workflows.md): Event- and segment-triggered automation flows
 - [Segments](https://www.useplunk.com/features/segments.md): Dynamic and static contact segments
 - [SMTP](https://www.useplunk.com/features/smtp.md): Send through Plunk over standard SMTP
-- [Inbound email](https://www.useplunk.com/features/inbound-email.md): Receive email at your verified domain and turn it into events
+- [Inbound email](https://www.useplunk.com/features/inbound-email.md): Receive email at your domain; the sender becomes a contact and can start a workflow
 - [MCP server](https://www.useplunk.com/features/mcp.md): Run your email from Claude, Cursor, or any MCP client
 
 ## Comparisons
