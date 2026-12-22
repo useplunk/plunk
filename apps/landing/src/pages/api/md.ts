@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { markdownSlug } from '../../content/markdown-slugs';
 import { MARKDOWN_PAGES } from '../../content/pages';
 
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -9,7 +10,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
     return;
   }
 
-  const slug = pathname.replace(/^\/+|\/+$/g, '') || 'index';
+  const slug = markdownSlug(pathname);
 
   res.setHeader('Vary', 'Accept');
 

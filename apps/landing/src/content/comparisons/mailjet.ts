@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const mailjet: Comparison = {
   slug: 'mailjet',
   name: 'Mailjet',
+  category: 'Email API and newsletters',
   seo: {
     title: 'Open-Source Mailjet Alternative with Automation | Plunk',
     description:
       'Mailjet keeps automation to its Premium plan. Plunk is open source and pay-as-you-go at €0.001/email, with automation on every account.',
-    ogTitle: 'Open-Source Mailjet Alternative with Automation | Plunk',
     ogDescription:
       'Mailjet keeps automation to its Premium plan. Plunk is pay-as-you-go, open-source, and self-hostable, with automation on every account.',
     ogImageTitle: 'Open-Source Mailjet Alternative',
   },
-  headline: (
-    <>
-      The Mailjet alternative
-      <br />
-      with automation for&nbsp;everyone
-    </>
-  ),
+  headline: ['The Mailjet alternative', 'with automation for everyone'],
   summary:
     'Mailjet covers transactional and marketing email on monthly plans, with automation only on Premium. Plunk includes multi-step workflows on every account, bills €0.001 per email, and is open source.',
   differences: [
@@ -89,7 +80,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Automation on every account, no monthly plan.'},
 };
-
-export default function MailjetComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

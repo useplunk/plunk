@@ -1,10 +1,11 @@
 import {Printer} from 'lucide-react';
-import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import React, {ReactNode} from 'react';
 
+import {formatDate} from '../../lib/date';
 import {Footer} from '../Footer';
 import {Navbar} from '../Navbar';
+import {PageSeo} from '../Page';
 import {ReadingBody} from '../ReadingBody';
 
 import {ENTITY} from './entity';
@@ -34,22 +35,11 @@ interface LegalLayoutProps {
  * numbered headings are the navigation; there is no other chrome.
  */
 export function LegalLayout({path, title, description, lastUpdated, children}: LegalLayoutProps) {
-  const canonical = `https://www.useplunk.com${path}`;
-  const updated = new Date(lastUpdated).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+  const updated = formatDate(lastUpdated, {year: 'numeric', month: 'long', day: 'numeric'});
 
   return (
     <>
-      <NextSeo
-        title={`${title} | Plunk`}
-        description={description}
-        canonical={canonical}
-        openGraph={{url: canonical, title: `${title} | Plunk`, description}}
-      />
+      <PageSeo path={path} title={`${title} | Plunk`} description={description} />
 
       <div className={'print:hidden'}>
         <Navbar />

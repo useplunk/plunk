@@ -1,20 +1,18 @@
 import {
   FAQSection,
   FeatureCTA,
-  Footer,
   MoreTools,
-  Navbar,
+  Page,
   ToolExplainer,
   ToolHero,
   ToolPanel,
   ToolPill,
   ToolResult,
+  ToolResults,
   ToolVerdict,
 } from '../../components';
 import type {FAQ, ToolTone} from '../../components';
-import {motion} from 'framer-motion';
 import React, {useState} from 'react';
-import {NextSeo} from 'next-seo';
 import {Button, Textarea} from '@plunk/ui';
 
 interface AuthResult {
@@ -294,204 +292,190 @@ export default function EmailHeadersPage() {
     : [];
 
   return (
-    <>
-      <NextSeo
-        title="Email Headers Analyzer | Parse & Debug Email Headers | Plunk"
-        description='Free email headers analyzer. Paste raw headers to see SPF, DKIM and DMARC results and every routing hop, parsed in your browser. No sign-up required.'
-        canonical="https://www.useplunk.com/tools/email-headers"
-        openGraph={{
-          title: 'Email Headers Analyzer | Parse & Debug Email Headers | Plunk',
-          description: 'Paste raw email headers and instantly see SPF/DKIM/DMARC results, routing hops, and authentication chain. Free, no sign-up.',
-          url: 'https://www.useplunk.com/tools/email-headers',
-          images: [{url: 'https://www.useplunk.com/api/og?title=Email+Headers+Analyzer&tag=Tool', alt: 'Plunk Email Headers Analyzer', width: 1200, height: 630}],
-        }}
+    <Page
+      path={'/tools/email-headers'}
+      title={'Email Headers Analyzer | Parse & Debug Email Headers | Plunk'}
+      description={
+        'Free email headers analyzer. Paste raw headers to see SPF, DKIM and DMARC results and every routing hop, parsed in your browser. No sign-up required.'
+      }
+      og={{
+        description:
+          'Paste raw email headers and instantly see SPF/DKIM/DMARC results, routing hops, and authentication chain. Free, no sign-up.',
+      }}
+      image={{title: 'Email Headers Analyzer', tag: 'Tool', alt: 'Plunk Email Headers Analyzer'}}
+    >
+      <ToolHero
+        title={'Email headers analyzer'}
+        subtitle={
+          'Paste raw headers to see SPF, DKIM and DMARC results, the route a message took, and who signed it.'
+        }
+      >
+        <ToolPanel>
+          <form onSubmit={handleAnalyze} className={'flex flex-col gap-4'}>
+            <div>
+              <label htmlFor="rawHeaders" className={'mb-2 block text-ui font-medium text-neutral-900'}>
+                Raw email headers
+              </label>
+              <Textarea
+                id="rawHeaders"
+                value={raw}
+                onChange={e => setRaw(e.target.value)}
+                placeholder={
+                  'Paste raw headers here.\n\nIn Gmail: ⋮ menu → Show original\nIn Outlook: File → Properties → Internet headers\nIn Apple Mail: View → Message → All Headers'
+                }
+                required
+                rows={10}
+                className={'resize-y font-code text-ui'}
+              />
+              <p className={'mt-2 text-ui text-neutral-500'}>
+                Headers only, no body needed. Everything is processed in your browser.
+              </p>
+            </div>
+            <div className={'flex gap-3'}>
+              <Button type="submit" className={'h-11 flex-1 px-6'}>
+                Analyze
+              </Button>
+              {analysed && (
+                <Button type="button" variant="outline" className={'h-11 px-6'} onClick={handleClear}>
+                  Clear
+                </Button>
+              )}
+            </div>
+          </form>
+        </ToolPanel>
+
+        {analysed && (
+          <ToolResults>
+            {!result ? (
+              <ToolVerdict
+                tone={'err'}
+                title={'Could not read these headers'}
+                detail={
+                  'Paste raw email headers in the standard format: one header per line, a name, a colon, then the value.'
+                }
+              />
+            ) : (
+              <>
+                <ToolVerdict {...authVerdict(result.authResults)} />
+
+                {result.authResults.length > 0 && (
+                  <ToolResult title={'Authentication'}>
+                    <ul className={'divide-y divide-neutral-100'}>
+                      {result.authResults.map((auth, i) => (
+                        <li key={i} className={'flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0'}>
+                          <span className={'w-14 text-ui font-semibold text-neutral-900'}>
+                            {auth.mechanism.toUpperCase()}
+                          </span>
+                          <ToolPill tone={authTone(auth.pass)}>{capitalise(auth.result)}</ToolPill>
+                          {auth.detail && (
+                            <span className={'min-w-0 break-all font-code text-ui text-neutral-500'}>
+                              {auth.detail}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </ToolResult>
+                )}
+
+                {(result.dkimDomain ?? result.dkimSelector) && (
+                  <ToolResult title={'DKIM signature'}>
+                    <dl className={'divide-y divide-neutral-100'}>
+                      {result.dkimDomain && (
+                        <div className={'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4'}>
+                          <dt className={'w-36 flex-shrink-0 text-ui text-neutral-500'}>Signing domain</dt>
+                          <dd className={'min-w-0 break-all font-code text-ui text-neutral-900'}>
+                            {result.dkimDomain}
+                          </dd>
+                        </div>
+                      )}
+                      {result.dkimSelector && (
+                        <div className={'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4'}>
+                          <dt className={'w-36 flex-shrink-0 text-ui text-neutral-500'}>Selector</dt>
+                          <dd className={'min-w-0 break-all font-code text-ui text-neutral-900'}>
+                            {result.dkimSelector}
+                          </dd>
+                        </div>
+                      )}
+                      {result.dkimDomain && result.dkimSelector && (
+                        <div className={'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4'}>
+                          <dt className={'w-36 flex-shrink-0 text-ui text-neutral-500'}>Public key DNS name</dt>
+                          <dd className={'min-w-0 break-all font-code text-ui text-neutral-900'}>
+                            {result.dkimSelector}._domainkey.{result.dkimDomain}
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </ToolResult>
+                )}
+
+                {result.hops.length > 0 && (
+                  <ToolResult
+                    title={`Route through ${result.hops.length} server${result.hops.length !== 1 ? 's' : ''}`}
+                  >
+                    <ol className={'divide-y divide-neutral-100'}>
+                      {result.hops.map((hop, i) => (
+                        <li key={i} className={'flex items-start gap-4 py-3 first:pt-0 last:pb-0'}>
+                          <span className={'w-5 flex-shrink-0 font-code text-ui text-neutral-400'}>{i + 1}</span>
+                          <div className={'min-w-0 flex-1 text-ui'}>
+                            <p className={'flex gap-2'}>
+                              <span className={'w-10 flex-shrink-0 text-neutral-500'}>From</span>
+                              <span className={'truncate font-code text-neutral-900'}>{hop.from}</span>
+                            </p>
+                            <p className={'mt-1 flex gap-2'}>
+                              <span className={'w-10 flex-shrink-0 text-neutral-500'}>By</span>
+                              <span className={'truncate font-code text-neutral-900'}>{hop.by}</span>
+                            </p>
+                          </div>
+                          {hop.timestamp && (
+                            <span className={'flex-shrink-0 font-code text-ui text-neutral-500'}>
+                              {hop.timestamp}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </ToolResult>
+                )}
+
+                {metaFields.length > 0 && (
+                  <ToolResult title={'Message details'}>
+                    <dl className={'divide-y divide-neutral-100'}>
+                      {metaFields.map(field => (
+                        <div
+                          key={field.label}
+                          className={'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4'}
+                        >
+                          <dt className={'w-36 flex-shrink-0 text-ui text-neutral-500'}>{field.label}</dt>
+                          <dd className={'min-w-0 break-all font-code text-ui text-neutral-900'}>{field.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </ToolResult>
+                )}
+              </>
+            )}
+          </ToolResults>
+        )}
+      </ToolHero>
+
+      <ToolExplainer
+        title={'What headers tell you'}
+        subtitle={'Every email carries a forensic trail. Here’s what to look for when debugging deliverability.'}
+        items={explainer}
       />
 
-      <Navbar />
+      <MoreTools current={'email-headers'} />
 
-      <div>
-        <main className={'text-neutral-800'}>
-          <ToolHero
-            title={'Email headers analyzer'}
-            subtitle={
-              'Paste raw headers to see SPF, DKIM and DMARC results, the route a message took, and who signed it.'
-            }
-          >
-            <ToolPanel>
-              <form onSubmit={handleAnalyze} className={'flex flex-col gap-4'}>
-                <div>
-                  <label htmlFor="rawHeaders" className={'mb-2 block text-ui font-medium text-neutral-900'}>
-                    Raw email headers
-                  </label>
-                  <Textarea
-                    id="rawHeaders"
-                    value={raw}
-                    onChange={e => setRaw(e.target.value)}
-                    placeholder={
-                      'Paste raw headers here.\n\nIn Gmail: ⋮ menu → Show original\nIn Outlook: File → Properties → Internet headers\nIn Apple Mail: View → Message → All Headers'
-                    }
-                    required
-                    rows={10}
-                    className={'resize-y font-code text-ui'}
-                  />
-                  <p className={'mt-2 text-ui text-neutral-500'}>
-                    Headers only, no body needed. Everything is processed in your browser.
-                  </p>
-                </div>
-                <div className={'flex gap-3'}>
-                  <Button type="submit" className={'h-11 flex-1 px-6'}>
-                    Analyze
-                  </Button>
-                  {analysed && (
-                    <Button type="button" variant="outline" className={'h-11 px-6'} onClick={handleClear}>
-                      Clear
-                    </Button>
-                  )}
-                </div>
-              </form>
-            </ToolPanel>
+      <FAQSection faqs={faqs} schemaId="faq-email-headers" />
 
-            {analysed && (
-              <motion.div
-                initial={{opacity: 0, y: 12}}
-                animate={{opacity: 1, y: 0}}
-                transition={{duration: 0.4, ease: [0.22, 1, 0.36, 1]}}
-                className={'mt-6 flex flex-col gap-4'}
-              >
-                {!result ? (
-                  <ToolVerdict
-                    tone={'err'}
-                    title={'Could not read these headers'}
-                    detail={
-                      'Paste raw email headers in the standard format: one header per line, a name, a colon, then the value.'
-                    }
-                  />
-                ) : (
-                  <>
-                    <ToolVerdict {...authVerdict(result.authResults)} />
-
-                    {result.authResults.length > 0 && (
-                      <ToolResult title={'Authentication'}>
-                        <ul className={'divide-y divide-neutral-100'}>
-                          {result.authResults.map((auth, i) => (
-                            <li key={i} className={'flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0'}>
-                              <span className={'w-14 text-ui font-semibold text-neutral-900'}>
-                                {auth.mechanism.toUpperCase()}
-                              </span>
-                              <ToolPill tone={authTone(auth.pass)}>{capitalise(auth.result)}</ToolPill>
-                              {auth.detail && (
-                                <span className={'min-w-0 break-all font-code text-ui text-neutral-500'}>
-                                  {auth.detail}
-                                </span>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      </ToolResult>
-                    )}
-
-                    {(result.dkimDomain ?? result.dkimSelector) && (
-                      <ToolResult title={'DKIM signature'}>
-                        <dl className={'divide-y divide-neutral-100'}>
-                          {result.dkimDomain && (
-                            <div className={'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4'}>
-                              <dt className={'w-36 flex-shrink-0 text-ui text-neutral-500'}>Signing domain</dt>
-                              <dd className={'min-w-0 break-all font-code text-ui text-neutral-900'}>
-                                {result.dkimDomain}
-                              </dd>
-                            </div>
-                          )}
-                          {result.dkimSelector && (
-                            <div className={'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4'}>
-                              <dt className={'w-36 flex-shrink-0 text-ui text-neutral-500'}>Selector</dt>
-                              <dd className={'min-w-0 break-all font-code text-ui text-neutral-900'}>
-                                {result.dkimSelector}
-                              </dd>
-                            </div>
-                          )}
-                          {result.dkimDomain && result.dkimSelector && (
-                            <div className={'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4'}>
-                              <dt className={'w-36 flex-shrink-0 text-ui text-neutral-500'}>Public key DNS name</dt>
-                              <dd className={'min-w-0 break-all font-code text-ui text-neutral-900'}>
-                                {result.dkimSelector}._domainkey.{result.dkimDomain}
-                              </dd>
-                            </div>
-                          )}
-                        </dl>
-                      </ToolResult>
-                    )}
-
-                    {result.hops.length > 0 && (
-                      <ToolResult
-                        title={`Route through ${result.hops.length} server${result.hops.length !== 1 ? 's' : ''}`}
-                      >
-                        <ol className={'divide-y divide-neutral-100'}>
-                          {result.hops.map((hop, i) => (
-                            <li key={i} className={'flex items-start gap-4 py-3 first:pt-0 last:pb-0'}>
-                              <span className={'w-5 flex-shrink-0 font-code text-ui text-neutral-400'}>{i + 1}</span>
-                              <div className={'min-w-0 flex-1 text-ui'}>
-                                <p className={'flex gap-2'}>
-                                  <span className={'w-10 flex-shrink-0 text-neutral-500'}>From</span>
-                                  <span className={'truncate font-code text-neutral-900'}>{hop.from}</span>
-                                </p>
-                                <p className={'mt-1 flex gap-2'}>
-                                  <span className={'w-10 flex-shrink-0 text-neutral-500'}>By</span>
-                                  <span className={'truncate font-code text-neutral-900'}>{hop.by}</span>
-                                </p>
-                              </div>
-                              {hop.timestamp && (
-                                <span className={'flex-shrink-0 font-code text-ui text-neutral-500'}>
-                                  {hop.timestamp}
-                                </span>
-                              )}
-                            </li>
-                          ))}
-                        </ol>
-                      </ToolResult>
-                    )}
-
-                    {metaFields.length > 0 && (
-                      <ToolResult title={'Message details'}>
-                        <dl className={'divide-y divide-neutral-100'}>
-                          {metaFields.map(field => (
-                            <div
-                              key={field.label}
-                              className={'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4'}
-                            >
-                              <dt className={'w-36 flex-shrink-0 text-ui text-neutral-500'}>{field.label}</dt>
-                              <dd className={'min-w-0 break-all font-code text-ui text-neutral-900'}>{field.value}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </ToolResult>
-                    )}
-                  </>
-                )}
-              </motion.div>
-            )}
-          </ToolHero>
-
-          <ToolExplainer
-            title={'What headers tell you'}
-            subtitle={'Every email carries a forensic trail. Here’s what to look for when debugging deliverability.'}
-            items={explainer}
-          />
-
-          <MoreTools current={'email-headers'} />
-
-          <FAQSection faqs={faqs} schemaId="faq-email-headers" />
-
-          <FeatureCTA
-            title={'Every email, in one log.'}
-            body={
-              'Plunk logs every email it sends with its delivery status, opens and clicks, and checks your SPF, DKIM and DMARC records.'
-            }
-            secondary={{href: '/tools/dkim-checker', label: 'Check DKIM record'}}
-          />
-        </main>
-      </div>
-
-      <Footer />
-    </>
+      <FeatureCTA
+        title={'Every email, in one log.'}
+        body={
+          'Plunk logs every email it sends with its delivery status, opens and clicks, and checks your SPF, DKIM and DMARC records.'
+        }
+        secondary={{href: '/tools/dkim-checker', label: 'Check DKIM record'}}
+      />
+    </Page>
   );
 }

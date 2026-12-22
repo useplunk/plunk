@@ -51,14 +51,12 @@ export default function MigrateFromSendGrid() {
     <GuideLayout
       slug={'migrate-from-sendgrid'}
       title="How to Migrate from SendGrid to Plunk"
-      heading={'Migrate from SendGrid'}
       description='Move from SendGrid to Plunk step by step: domain authentication, contacts and suppressions, dynamic templates, mail/send code and the Event Webhook.'
       lead={
         'Moving from SendGrid means verifying your domain in Plunk, importing contacts together with every suppression list, converting Handlebars templates to Liquid, and replacing mail/send calls. SendGrid keeps sending until you switch.'
       }
       lastUpdated="2026-10-17"
       readTime="9 min"
-      canonical="https://www.useplunk.com/guides/migrate-from-sendgrid"
       faqs={faqs}
       cta={'Move from SendGrid at your own pace.'}
     >

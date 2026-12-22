@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import {NextSeo} from 'next-seo';
 import React from 'react';
 
 import {
@@ -9,9 +8,8 @@ import {
   FeatureHero,
   FeatureSection,
   FeatureTiles,
-  Footer,
   MoreFeatures,
-  Navbar,
+  Page,
   SesBounceFragment,
   SesDomainFragment,
   SesHistoryPicture,
@@ -100,81 +98,66 @@ const faqs: FAQ[] = [
 
 export default function AwsSes() {
   return (
-    <>
-      <NextSeo
-        title="Amazon SES Dashboard: Contacts, Templates & Tracking | Plunk"
-        description="A dashboard and email platform for Amazon SES. Email logs, bounce handling, templates, campaigns and workflows, hosted for you or on your own SES account."
-        canonical="https://www.useplunk.com/aws-ses"
-        openGraph={{
-          title: 'Amazon SES Dashboard: Contacts, Templates & Tracking | Plunk',
-          description:
-            'A dashboard and email platform for Amazon SES. Email logs, bounce handling, templates, campaigns and workflows, hosted or on your own SES account.',
-          url: 'https://www.useplunk.com/aws-ses',
-          images: [
-            {
-              url: 'https://www.useplunk.com/api/og?title=The+Dashboard+for+Amazon+SES&tag=Feature',
-              alt: 'Plunk, the dashboard for Amazon SES',
-              width: 1200,
-              height: 630,
-            },
-          ],
-        }}
+    <Page
+      path={'/aws-ses'}
+      title={'Amazon SES Dashboard: Contacts, Templates & Tracking | Plunk'}
+      description={
+        'A dashboard and email platform for Amazon SES. Email logs, bounce handling, templates, campaigns and workflows, hosted for you or on your own SES account.'
+      }
+      og={{
+        description:
+          'A dashboard and email platform for Amazon SES. Email logs, bounce handling, templates, campaigns and workflows, hosted or on your own SES account.',
+      }}
+      image={{title: 'The Dashboard for Amazon SES', tag: 'Feature', alt: 'Plunk, the dashboard for Amazon SES'}}
+    >
+      <FeatureHero
+        title={
+          <>
+            The dashboard
+            <br />
+            Amazon SES is missing.
+          </>
+        }
+        subtitle={
+          'SES delivers email. Plunk adds the rest: a log of every message, bounce handling, contacts, templates, campaigns and workflows. Use it hosted, or on your own SES account.'
+        }
+        docsHref={`${WIKI_URI}/self-hosting/email-setup`}
+        docsLabel={'SES setup guide'}
+        artifact={<SesSnippet />}
       />
 
-      <Navbar />
+      <FeatureTiles label={'What Plunk adds to SES'} tiles={tiles} />
 
-      <main className={'text-neutral-800'}>
-        <FeatureHero
-          title={
-            <>
-              The dashboard
-              <br />
-              Amazon SES is missing.
-            </>
-          }
-          subtitle={
-            'SES delivers email. Plunk adds the rest: a log of every message, bounce handling, contacts, templates, campaigns and workflows. Use it hosted, or on your own SES account.'
-          }
-          docsHref={`${WIKI_URI}/self-hosting/email-setup`}
-          docsLabel={'SES setup guide'}
-          artifact={<SesSnippet />}
-        />
+      <FeatureSection
+        title={'The SES console or Plunk'}
+        intro={'The console is built to configure SES, not to run email on it. These are the gaps.'}
+      >
+        <ComparisonTable competitorName={'SES console'} rows={comparison} />
+      </FeatureSection>
 
-        <FeatureTiles label={'What Plunk adds to SES'} tiles={tiles} />
+      <FeatureSection
+        title={'On your own SES account'}
+        intro={'Self-hosted Plunk sends through your AWS account. Setup takes three steps.'}
+      >
+        <StepSequence steps={steps} />
+        <p className={'mt-12 max-w-[65ch] text-ui text-neutral-600'}>
+          Rather not run it? Plunk Cloud uses Plunk’s own SES account, so there is nothing to set up in AWS. See{' '}
+          <Link href={'/pricing'} className={'text-neutral-900 underline underline-offset-4'}>
+            pricing
+          </Link>{' '}
+          or how Plunk compares to{' '}
+          <Link href={'/vs/amazon-ses'} className={'text-neutral-900 underline underline-offset-4'}>
+            using SES directly
+          </Link>
+          .
+        </p>
+      </FeatureSection>
 
-        <FeatureSection
-          title={'The SES console or Plunk'}
-          intro={'The console is built to configure SES, not to run email on it. These are the gaps.'}
-        >
-          <ComparisonTable competitorName={'SES console'} rows={comparison} />
-        </FeatureSection>
+      <FAQSection faqs={faqs} schemaId={'faq-aws-ses'} />
 
-        <FeatureSection
-          title={'On your own SES account'}
-          intro={'Self-hosted Plunk sends through your AWS account. Setup takes three steps.'}
-        >
-          <StepSequence steps={steps} />
-          <p className={'mt-12 max-w-[65ch] text-ui text-neutral-600'}>
-            Rather not run it? Plunk Cloud uses Plunk’s own SES account, so there is nothing to set up in AWS. See{' '}
-            <Link href={'/pricing'} className={'text-neutral-900 underline underline-offset-4'}>
-              pricing
-            </Link>{' '}
-            or how Plunk compares to{' '}
-            <Link href={'/vs/amazon-ses'} className={'text-neutral-900 underline underline-offset-4'}>
-              using SES directly
-            </Link>
-            .
-          </p>
-        </FeatureSection>
+      <FeatureCTA title={'Put a dashboard on SES today.'} />
 
-        <FAQSection faqs={faqs} schemaId={'faq-aws-ses'} />
-
-        <FeatureCTA title={'Put a dashboard on SES today.'} />
-
-        <MoreFeatures current={'/aws-ses'} />
-      </main>
-
-      <Footer />
-    </>
+      <MoreFeatures />
+    </Page>
   );
 }

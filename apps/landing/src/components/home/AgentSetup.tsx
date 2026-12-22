@@ -3,6 +3,7 @@ import {FolderPlus, Globe, Mail, Workflow} from 'lucide-react';
 import React from 'react';
 
 import {SnippetRow, StatusPill, UICard} from '../snippets/fragments';
+import {EASE} from '../../lib/motion';
 
 /**
  * An agent setting up a whole project from one request, then stopping before
@@ -24,7 +25,7 @@ export function AgentSetup() {
     initial: {opacity: 0, y: 8},
     whileInView: {opacity: 1, y: 0},
     viewport: {once: true, margin: '-10%'} as const,
-    transition: {duration: 0.45, delay: i * 0.18, ease: [0.23, 1, 0.32, 1] as const},
+    transition: {duration: 0.45, delay: i * 0.18, ease: EASE},
   });
 
   return (

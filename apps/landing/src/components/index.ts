@@ -1,5 +1,6 @@
 export * from './Navbar';
 export * from './Footer';
+export * from './Page';
 export * from './Mono';
 export * from './sections';
 export * from './home';

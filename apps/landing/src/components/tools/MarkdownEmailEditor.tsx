@@ -59,7 +59,6 @@ export function MarkdownEmailEditor({value, onChange}: MarkdownEmailEditorProps)
     },
   });
 
-  // Update editor content when value prop changes from outside
   useEffect(() => {
     if (editor && value !== editor.getHTML()) {
       editor.commands.setContent(value || '');

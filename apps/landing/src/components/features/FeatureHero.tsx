@@ -3,7 +3,7 @@ import Link from 'next/link';
 import React from 'react';
 import {ArrowRight} from 'lucide-react';
 
-import {DASHBOARD_URI} from '../../lib/constants';
+import {SIGNUP_HREF, SIGNUP_LABEL} from '../../lib/constants';
 
 /**
  * The top of every feature page, laid out like the homepage hero: the copy
@@ -37,18 +37,17 @@ export function FeatureHero({
             <motion.a
               whileHover={{scale: 1.015}}
               whileTap={{scale: 0.985}}
-              href={`${DASHBOARD_URI}/auth/signup`}
+              href={SIGNUP_HREF}
               className={
                 'group inline-flex items-center gap-2 rounded-full bg-neutral-900 px-7 py-3.5 text-base font-semibold text-white transition hover:bg-neutral-800'
               }
             >
-              Start for free
+              {SIGNUP_LABEL}
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </motion.a>
             <Link
               href={docsHref}
-              target={'_blank'}
-              rel={'noopener noreferrer'}
+              {...(/^https?:/.test(docsHref) && {target: '_blank', rel: 'noopener noreferrer'})}
               className={
                 'inline-flex items-center gap-2 rounded-full border border-neutral-300 bg-white px-7 py-3.5 text-base font-semibold text-neutral-900 transition hover:border-neutral-900'
               }

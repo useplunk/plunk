@@ -1,10 +1,11 @@
 import {motion} from 'framer-motion';
-import {ArrowUpRight, Check, Clock, Globe, Layers, Mail, Megaphone, Zap} from 'lucide-react';
-import Link from 'next/link';
+import {Check, Clock, Globe, Layers, Mail, Megaphone, Zap} from 'lucide-react';
 import React from 'react';
 
-import {Avatar, SnippetRow, StatusPill, TimeAgo, UICard} from './fragments';
+import {SnippetRow, StatusPill, UICard} from './fragments';
 import {SnippetTile} from './SnippetTile';
+import {EASE} from '../../lib/motion';
+import {GITHUB_STARS_K} from '../../lib/constants';
 
 /**
  * Domain checks passing: the setup claim is "minutes, not days", and the
@@ -180,21 +181,6 @@ function TransactionalFragment() {
   );
 }
 
-/** A reply arriving at your own domain and becoming a contact. */
-export function InboundFragment() {
-  return (
-    <UICard className={'w-full max-w-xs p-4'}>
-      <SnippetRow
-        leading={<Avatar name={'Ana Ruiz'} />}
-        label={'To support@acme.com'}
-        title={'Ana Ruiz'}
-        trailing={<TimeAgo>now</TimeAgo>}
-      />
-      <p className={'mt-3 text-ui text-neutral-700'}>Thanks, that fixed it. One more question about invoices…</p>
-    </UICard>
-  );
-}
-
 /** Where the data lives, as the project's data-residency row shows it. */
 function EuFragment() {
   return (
@@ -218,8 +204,7 @@ export type DifferenceKind =
   | 'campaigns'
   | 'workflows'
   | 'segments'
-  | 'transactional'
-  | 'inbound';
+  | 'transactional';
 
 const fragments: Record<DifferenceKind, () => React.JSX.Element> = {
   eu: EuFragment,
@@ -230,7 +215,6 @@ const fragments: Record<DifferenceKind, () => React.JSX.Element> = {
   workflows: WorkflowsFragment,
   segments: SegmentsFragment,
   transactional: TransactionalFragment,
-  inbound: InboundFragment,
 };
 
 export interface Difference {
@@ -253,89 +237,41 @@ const homepageDifferences: Difference[] = [
   },
   {
     kind: 'ownership',
-    title: '5K+ stars on GitHub',
+    title: `${GITHUB_STARS_K}K+ stars on GitHub`,
     copy: 'Open source under AGPL-3.0. Run it yourself whenever you want.',
   },
 ];
 
-export interface Claim {
-  title: string;
-  copy: string;
-  /** The fragment that shows the claim. */
-  fragment: React.ReactNode;
-  /** Makes the whole tile a link, for claims that have a page of their own. */
-  href?: string;
-}
-
 /**
  * Claims as tiles: one fragment per claim, with the claim written under it.
  * A scanner gets the point from the picture and the title; the line under it
- * is for the people who stop.
- */
-export function ClaimTiles({items, tileClassName = 'min-h-80'}: {items: Claim[]; tileClassName?: string}) {
-
-  return (
-    <div className={'grid gap-10 md:grid-cols-3 md:gap-6'}>
-      {items.map((item, i) => (
-        <motion.div
-          key={item.title}
-          initial={{opacity: 0, y: 10}}
-          whileInView={{opacity: 1, y: 0}}
-          viewport={{once: true, margin: '-10%'}}
-          transition={{duration: 0.5, delay: i * 0.08, ease: [0.23, 1, 0.32, 1]}}
-        >
-          {item.href ? (
-            <Link
-              href={item.href}
-              className={
-                'group block rounded-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-900'
-              }
-            >
-              <SnippetTile className={`${tileClassName} transition-colors group-hover:bg-neutral-200/60`}>
-                {item.fragment}
-              </SnippetTile>
-              <h3
-                className={
-                  'mt-6 flex items-center gap-1.5 font-display text-xl font-semibold tracking-[-0.01em] text-neutral-900'
-                }
-              >
-                {item.title}
-                <ArrowUpRight
-                  aria-hidden
-                  className={
-                    'h-4 w-4 text-neutral-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-neutral-900'
-                  }
-                />
-              </h3>
-              <p className={'mt-2 max-w-[42ch] leading-relaxed text-neutral-600'}>{item.copy}</p>
-            </Link>
-          ) : (
-            <>
-              <SnippetTile className={tileClassName}>{item.fragment}</SnippetTile>
-              <h3 className={'mt-6 font-display text-xl font-semibold tracking-[-0.01em] text-neutral-900'}>
-                {item.title}
-              </h3>
-              <p className={'mt-2 max-w-[42ch] leading-relaxed text-neutral-600'}>{item.copy}</p>
-            </>
-          )}
-        </motion.div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * The homepage and the comparison pages pick from a fixed set of fragments by
- * name, so a comparison page is plain data.
+ * is for the people who stop. The homepage and the comparison pages pick
+ * fragments by name, so a comparison page is plain data.
  */
 export function DifferenceTiles({items}: {items: Difference[]}) {
   return (
-    <ClaimTiles
-      items={items.map(item => {
+    <div className={'grid gap-10 md:grid-cols-3 md:gap-6'}>
+      {items.map((item, i) => {
         const Fragment = fragments[item.kind];
-        return {title: item.title, copy: item.copy, fragment: <Fragment />};
+        return (
+          <motion.div
+            key={item.title}
+            initial={{opacity: 0, y: 10}}
+            whileInView={{opacity: 1, y: 0}}
+            viewport={{once: true, margin: '-10%'}}
+            transition={{duration: 0.5, delay: i * 0.08, ease: EASE}}
+          >
+            <SnippetTile className={'min-h-80'}>
+              <Fragment />
+            </SnippetTile>
+            <h3 className={'mt-6 font-display text-xl font-semibold tracking-[-0.01em] text-neutral-900'}>
+              {item.title}
+            </h3>
+            <p className={'mt-2 max-w-[42ch] leading-relaxed text-neutral-600'}>{item.copy}</p>
+          </motion.div>
+        );
       })}
-    />
+    </div>
   );
 }
 

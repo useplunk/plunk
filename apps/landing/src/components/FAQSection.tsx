@@ -1,6 +1,7 @@
 import {motion} from 'framer-motion';
 import {Plus} from 'lucide-react';
 import React, {useState} from 'react';
+import {EASE} from '../lib/motion';
 
 export interface FAQ {
   question: string;
@@ -9,10 +10,10 @@ export interface FAQ {
 
 interface FAQSectionProps {
   faqs: FAQ[];
-  schemaId?: string;
+  schemaId: string;
 }
 
-export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
+export function FAQSection({faqs, schemaId}: FAQSectionProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
@@ -48,7 +49,7 @@ export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
             initial={{opacity: 0, y: 20}}
             whileInView={{opacity: 1, y: 0}}
             viewport={{once: true}}
-            transition={{duration: 0.7, ease: [0.22, 1, 0.36, 1]}}
+            transition={{duration: 0.7, ease: EASE}}
             className={'lg:col-span-4'}
           >
             <h2
@@ -75,7 +76,7 @@ export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
                   initial={{opacity: 0, y: 12}}
                   whileInView={{opacity: 1, y: 0}}
                   viewport={{once: true}}
-                  transition={{duration: 0.45, delay: index * 0.04, ease: [0.22, 1, 0.36, 1]}}
+                  transition={{duration: 0.45, delay: index * 0.04, ease: EASE}}
                   className={'border-b border-neutral-200 last:border-b-0'}
                 >
                   <h3>
@@ -105,7 +106,7 @@ export function FAQSection({faqs, schemaId = 'faq-schema'}: FAQSectionProps) {
                     initial={false}
                     animate={open ? {height: 'auto', opacity: 1} : {height: 0, opacity: 0}}
                     transition={{
-                      height: {duration: 0.35, ease: [0.22, 1, 0.36, 1]},
+                      height: {duration: 0.35, ease: EASE},
                       opacity: {duration: 0.25, delay: open ? 0.08 : 0},
                     }}
                     className={'overflow-hidden'}

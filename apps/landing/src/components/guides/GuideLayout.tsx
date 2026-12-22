@@ -1,11 +1,15 @@
 import {ArrowUpRight} from 'lucide-react';
-import {ArticleJsonLd, BreadcrumbJsonLd, NextSeo} from 'next-seo';
+import {ArticleJsonLd} from 'next-seo';
 import Link from 'next/link';
 import React, {ReactNode} from 'react';
 
-import {FAQSection, FeatureCTA, Footer, Navbar} from '../';
-import type {FAQ} from '../FAQSection';
+import {getTool} from '../../content/tools';
+import {formatDate} from '../../lib/date';
+import {FAQSection, type FAQ} from '../FAQSection';
+import {FeatureCTA} from '../features';
+import {Page, ogImageUrl, siteUrl} from '../Page';
 import {ReadingBody} from '../ReadingBody';
+import {SnippetTile} from '../snippets/SnippetTile';
 
 import {getGuide, relatedGuides} from './registry';
 
@@ -14,21 +18,19 @@ interface GuideLayoutProps {
   slug: string;
   /** The SEO title. Long and keyword-led; it is not shown on the page. */
   title: string;
-  /** The page heading. Short, sentence case. */
-  heading: ReactNode;
-  /** Meta description, also the lead under the heading unless `lead` is set. */
+  /** The page heading, when it is not the guide's short name. */
+  heading?: ReactNode;
   description: string;
-  lead?: ReactNode;
+  lead: ReactNode;
   lastUpdated: string;
   /** First publication, for `datePublished`; defaults to `lastUpdated` until the guide is revised. */
   published?: string;
   readTime: string;
-  canonical: string;
-  /** The graphic beside the heading: one SnippetTile that carries the guide's answer. */
+  /** The pieces of interface beside the heading that carry the guide's answer, stacked on one tile. */
   figure?: ReactNode;
   faqs?: FAQ[];
   /** The closing tile's heading. */
-  cta?: string;
+  cta: string;
   children: ReactNode;
 }
 
@@ -47,102 +49,84 @@ export function GuideLayout({
   lastUpdated,
   published = lastUpdated,
   readTime,
-  canonical,
   figure,
   faqs,
-  cta = 'Send email that lands.',
+  cta,
   children,
 }: GuideLayoutProps) {
   const guide = getGuide(slug);
-  const ogImage = `https://www.useplunk.com/api/og?title=${encodeURIComponent(guide.name)}&tag=Guide`;
-  const updated = new Date(lastUpdated).toLocaleDateString('en-US', {year: 'numeric', month: 'long', day: 'numeric'});
+  const path = `/guides/${slug}`;
+  const image = {title: guide.name, tag: 'Guide', alt: guide.name};
+  const updated = formatDate(lastUpdated, {year: 'numeric', month: 'long', day: 'numeric'});
 
   return (
-    <>
-      <NextSeo
-        title={`${title} | Plunk`}
-        description={description}
-        canonical={canonical}
-        openGraph={{
-          title: `${title} | Plunk`,
-          description,
-          url: canonical,
-          type: 'article',
-          images: [{url: ogImage, alt: guide.name, width: 1200, height: 630}],
-          article: {publishedTime: published, modifiedTime: lastUpdated, authors: ['Plunk']},
-        }}
-      />
+    <Page
+      path={path}
+      title={`${title} | Plunk`}
+      description={description}
+      image={image}
+      article={{publishedTime: published, modifiedTime: lastUpdated}}
+      breadcrumb={{section: {name: 'Guides', path: '/guides'}, name: guide.name}}
+    >
       <ArticleJsonLd
         type="Article"
-        url={canonical}
+        url={siteUrl(path)}
         title={title}
-        images={[ogImage]}
+        images={[ogImageUrl(image)]}
         datePublished={published}
         dateModified={lastUpdated}
         authorName="Plunk"
         description={description}
       />
-      <BreadcrumbJsonLd
-        itemListElements={[
-          {position: 1, name: 'Home', item: 'https://www.useplunk.com'},
-          {position: 2, name: 'Guides', item: 'https://www.useplunk.com/guides'},
-          {position: 3, name: guide.name, item: canonical},
-        ]}
-      />
 
-      <Navbar />
-
-      <main className={'text-neutral-800'}>
-        <section className={'mx-auto max-w-[88rem] px-6 pb-16 pt-14 sm:px-10 sm:pb-24 sm:pt-20'}>
-          <div className={`grid items-center gap-12 lg:gap-16 ${figure ? 'lg:grid-cols-12' : ''}`}>
-            <div className={`hero-enter ${figure ? 'lg:col-span-6' : 'max-w-4xl'}`}>
-              <nav aria-label={'Breadcrumb'}>
-                <ol className={'flex flex-wrap items-center gap-2 text-ui text-neutral-500'}>
-                  <li>
-                    <Link href={'/guides'} className={'transition hover:text-neutral-900'}>
-                      Guides
-                    </Link>
-                  </li>
-                  <li aria-hidden>/</li>
-                  <li>{guide.category}</li>
-                </ol>
-              </nav>
-              <h1
-                className={
-                  'mt-6 font-display text-h2 font-extrabold tracking-[-0.03em] text-balance text-neutral-900 sm:text-[clamp(2.5rem,5vw,4.25rem)] sm:leading-[1.02]'
-                }
-              >
-                {heading}
-              </h1>
-              <p className={'mt-6 max-w-[52ch] text-lead text-pretty text-neutral-600'}>{lead ?? description}</p>
-              <p className={'mt-8 text-ui text-neutral-500'}>
-                Updated <time dateTime={lastUpdated}>{updated}</time> · {readTime} read
-              </p>
-            </div>
-
-            {figure && (
-              <div className={'hero-enter min-w-0 lg:col-span-6'} style={{animationDelay: '0.1s'}}>
-                {figure}
-              </div>
-            )}
+      <section className={'mx-auto max-w-[88rem] px-6 pb-16 pt-14 sm:px-10 sm:pb-24 sm:pt-20'}>
+        <div className={`grid items-center gap-12 lg:gap-16 ${figure ? 'lg:grid-cols-12' : ''}`}>
+          <div className={`hero-enter ${figure ? 'lg:col-span-6' : 'max-w-4xl'}`}>
+            <nav aria-label={'Breadcrumb'}>
+              <ol className={'flex flex-wrap items-center gap-2 text-ui text-neutral-500'}>
+                <li>
+                  <Link href={'/guides'} className={'transition hover:text-neutral-900'}>
+                    Guides
+                  </Link>
+                </li>
+                <li aria-hidden>/</li>
+                <li>{guide.category}</li>
+              </ol>
+            </nav>
+            <h1
+              className={
+                'mt-6 font-display text-h2 font-extrabold tracking-[-0.03em] text-balance text-neutral-900 sm:text-[clamp(2.5rem,5vw,4.25rem)] sm:leading-[1.02]'
+              }
+            >
+              {heading ?? guide.name}
+            </h1>
+            <p className={'mt-6 max-w-[52ch] text-lead text-pretty text-neutral-600'}>{lead}</p>
+            <p className={'mt-8 text-ui text-neutral-500'}>
+              Updated <time dateTime={lastUpdated}>{updated}</time> · {readTime} read
+            </p>
           </div>
-        </section>
 
-        <ReadingBody>{children}</ReadingBody>
+          {figure && (
+            <div className={'hero-enter min-w-0 lg:col-span-6'} style={{animationDelay: '0.1s'}}>
+              <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
+                <div className={'flex flex-col gap-3'}>{figure}</div>
+              </SnippetTile>
+            </div>
+          )}
+        </div>
+      </section>
 
-        <GuideNext slug={slug} />
+      <ReadingBody>{children}</ReadingBody>
 
-        {faqs && faqs.length > 0 && <FAQSection faqs={faqs} schemaId={`faq-${slug}`} />}
+      <GuideNext slug={slug} />
 
-        <FeatureCTA title={cta} />
-      </main>
+      {faqs && faqs.length > 0 && <FAQSection faqs={faqs} schemaId={`faq-${slug}`} />}
 
-      <Footer />
-    </>
+      <FeatureCTA title={cta} />
+    </Page>
   );
 }
 
-/** The free tool for this topic, then three related guides. */
 function GuideNext({slug}: {slug: string}) {
   const guide = getGuide(slug);
   const related = relatedGuides(slug);
@@ -156,7 +140,7 @@ function GuideNext({slug}: {slug: string}) {
             <NextTile
               href={`/tools/${guide.tool.slug}`}
               kicker={'Free tool'}
-              title={guide.tool.name}
+              title={getTool(guide.tool.slug).name}
               copy={guide.tool.pitch}
             />
           </li>

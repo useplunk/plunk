@@ -24,7 +24,6 @@ function Tile({align = 'center', children}: {align?: 'center' | 'bleed-right' | 
   );
 }
 
-/** A pill-shaped option, filled when chosen. */
 function Option({on, children}: {on?: boolean; children: React.ReactNode}) {
   return (
     <span

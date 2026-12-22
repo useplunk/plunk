@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const klaviyo: Comparison = {
   slug: 'klaviyo',
   name: 'Klaviyo',
+  category: 'E-commerce marketing platform',
   seo: {
     title: 'Klaviyo Alternative: Affordable E-commerce Email | Plunk',
     description:
       'Klaviyo prices email by active profiles. Plunk charges €0.001 per email sent and stores contacts for free, for order emails and abandoned-cart flows alike.',
-    ogTitle: 'Klaviyo Alternative: Affordable E-commerce Email | Plunk',
     ogDescription:
       'Klaviyo prices by active profiles. Plunk charges €0.001 per email and stores contacts for free.',
     ogImageTitle: 'Klaviyo Alternative: Affordable E-commerce Email',
   },
-  headline: (
-    <>
-      The Klaviyo alternative
-      <br />
-      priced per email
-    </>
-  ),
+  headline: ['The Klaviyo alternative', 'priced per email'],
   summary:
     'Klaviyo is an e-commerce marketing platform with SMS, predictive analytics and native store integrations, priced by contact count. Plunk covers the email side, from order confirmations to abandoned-cart flows, and only charges for emails sent.',
   differences: [
@@ -91,7 +82,3 @@ const comparison: Comparison = {
   ],
   cta: {title: "Run your store's email without paying per contact."},
 };
-
-export default function KlaviyoComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

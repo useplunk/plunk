@@ -1,23 +1,11 @@
 import {motion} from 'framer-motion';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowUpRight,
-  CheckCircle2,
-  Code2,
-  FileText,
-  KeyRound,
-  Mail,
-  Search,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  XCircle,
-} from 'lucide-react';
+import {AlertTriangle, ArrowLeft, ArrowUpRight, CheckCircle2, XCircle} from 'lucide-react';
 import Link from 'next/link';
-import React from 'react';
+import React, {useState} from 'react';
 
+import {TOOLS, type ToolSlug} from '../../content/tools';
 import {SectionHeader} from '../SectionHeader';
+import {EASE} from '../../lib/motion';
 
 /**
  * The parts every free tool page is built from.
@@ -27,65 +15,6 @@ import {SectionHeader} from '../SectionHeader';
  * hero. Everything after it (the explainer, the other tools, the questions)
  * is for the people who stay.
  */
-
-export interface ToolInfo {
-  name: string;
-  slug: string;
-  description: string;
-  icon: React.ElementType;
-}
-
-/** Every tool, in the order the index lists them. */
-export const TOOLS: ToolInfo[] = [
-  {
-    name: 'SPF checker',
-    slug: 'spf-checker',
-    description: 'Look up and validate a domain’s SPF record.',
-    icon: Shield,
-  },
-  {
-    name: 'DKIM checker',
-    slug: 'dkim-checker',
-    description: 'Find a DKIM key by selector and check it is valid.',
-    icon: KeyRound,
-  },
-  {
-    name: 'DMARC checker',
-    slug: 'dmarc-checker',
-    description: 'Check a DMARC policy and how close it is to enforcement.',
-    icon: ShieldCheck,
-  },
-  {
-    name: 'MX record checker',
-    slug: 'mx-checker',
-    description: 'See which servers receive mail for a domain.',
-    icon: Mail,
-  },
-  {
-    name: 'Email headers analyzer',
-    slug: 'email-headers',
-    description: 'Trace a message’s route and authentication results.',
-    icon: FileText,
-  },
-  {
-    name: 'Spam checker',
-    slug: 'spam-checker',
-    description: 'Test a subject and body for spam triggers.',
-    icon: ShieldAlert,
-  },
-  {
-    name: 'Email verification',
-    slug: 'verify-email',
-    description: 'Check an address for typos, MX records and disposable domains.',
-    icon: Search,
-  },
-  {
-    name: 'Markdown to email',
-    slug: 'markdown-to-email',
-    description: 'Turn rich text into email-safe HTML.',
-    icon: Code2,
-  },
-];
 
 /**
  * Heading, one line, and the tool. `wide` is for tools that need room, like
@@ -144,7 +73,6 @@ export function ToolPanel({children}: {children: React.ReactNode}) {
   );
 }
 
-/** One block of results: a plain white card with an optional heading. */
 export function ToolResult({title, children}: {title?: string; children: React.ReactNode}) {
   return (
     <div className={'rounded-card border border-neutral-200 bg-white p-6 sm:p-8'}>
@@ -183,7 +111,6 @@ export function ToolVerdict({tone, title, detail}: {tone: ToolTone; title: strin
   );
 }
 
-/** A finding in a list of findings: icon by severity, label, one line. */
 export function ToolFinding({tone, label, detail}: {tone: ToolTone; label: string; detail?: React.ReactNode}) {
   const {icon: Icon, color} = tones[tone];
 
@@ -198,7 +125,65 @@ export function ToolFinding({tone, label, detail}: {tone: ToolTone; label: strin
   );
 }
 
-/** A small status label: a pill, sentence case, colour only for state. */
+/** One thing a check found, worded for the list under the verdict. */
+export interface ToolIssue {
+  tone: ToolTone;
+  label: string;
+  detail: string;
+}
+
+/** A check is as good as its worst finding. */
+export function worstTone(issues: ToolIssue[]): ToolTone {
+  if (issues.some(issue => issue.tone === 'err')) return 'err';
+  if (issues.some(issue => issue.tone === 'warn')) return 'warn';
+  return 'ok';
+}
+
+export function ToolFindings({issues}: {issues: ToolIssue[]}) {
+  return (
+    <ToolResult title={'What we found'}>
+      <ul className={'flex flex-col gap-4'}>
+        {issues.map((issue, i) => (
+          <ToolFinding key={i} tone={issue.tone} label={issue.label} detail={issue.detail} />
+        ))}
+      </ul>
+    </ToolResult>
+  );
+}
+
+/** The results under the form, rising in once a check has run. */
+export function ToolResults({children}: {children: React.ReactNode}) {
+  return (
+    <motion.div
+      initial={{opacity: 0, y: 12}}
+      animate={{opacity: 1, y: 0}}
+      transition={{duration: 0.4, ease: EASE}}
+      className={'mt-6 flex flex-col gap-4'}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** A form's submit handler that runs a lookup, clearing the last result while it does. */
+export function useLookup<T>(lookup: () => Promise<T>) {
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<T | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setResult(null);
+    try {
+      setResult(await lookup());
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return {loading, result, submit};
+}
+
 export function ToolPill({tone, children}: {tone: ToolTone | 'neutral'; children: React.ReactNode}) {
   const cls = {
     ok: 'bg-ok-surface text-ok',
@@ -214,7 +199,6 @@ export function ToolPill({tone, children}: {tone: ToolTone | 'neutral'; children
   );
 }
 
-/** A DNS record or other literal value, in mono, on a pale ground. */
 export function ToolRecord({children}: {children: React.ReactNode}) {
   return (
     <code className={'block break-all rounded-lg bg-neutral-50 px-4 py-3 font-code text-ui text-neutral-800'}>
@@ -247,7 +231,7 @@ export function ToolExplainer({
             initial={{opacity: 0, y: 10}}
             whileInView={{opacity: 1, y: 0}}
             viewport={{once: true, margin: '-10%'}}
-            transition={{duration: 0.45, delay: (i % 3) * 0.06, ease: [0.22, 1, 0.36, 1]}}
+            transition={{duration: 0.45, delay: (i % 3) * 0.06, ease: EASE}}
             className={'border-t border-neutral-200 pt-6'}
           >
             <h3 className={'font-display text-xl font-semibold tracking-[-0.01em] text-neutral-900'}>{item.title}</h3>
@@ -262,7 +246,7 @@ export function ToolExplainer({
 /**
  * The other tools. Someone checking SPF usually needs DKIM and DMARC next.
  */
-export function MoreTools({current}: {current: string}) {
+export function MoreTools({current}: {current: ToolSlug}) {
   const others = TOOLS.filter(tool => tool.slug !== current);
 
   return (

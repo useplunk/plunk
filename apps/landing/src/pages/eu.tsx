@@ -1,4 +1,3 @@
-import {NextSeo} from 'next-seo';
 import React from 'react';
 
 import {
@@ -12,8 +11,7 @@ import {
   FeatureHero,
   FeatureProof,
   FeatureTiles,
-  Footer,
-  Navbar,
+  Page,
 } from '../components';
 import type {FAQ, FeatureTile} from '../components';
 
@@ -63,60 +61,43 @@ const faqs: FAQ[] = [
 
 export default function EuHosting() {
   return (
-    <>
-      <NextSeo
-        title="GDPR-Compliant Email Platform, Hosted in the EU | Plunk"
-        description="An email platform with your contacts and email data stored in Germany. Transactional email, campaigns and workflows with a DPA and three sub-processors."
-        canonical="https://www.useplunk.com/eu"
-        openGraph={{
-          title: 'GDPR-Compliant Email Platform, Hosted in the EU | Plunk',
-          description:
-            'An email platform with your contacts and email data stored in Germany. Transactional email, campaigns and workflows with a DPA and three sub-processors.',
-          url: 'https://www.useplunk.com/eu',
-          images: [
-            {
-              url: 'https://www.useplunk.com/api/og?title=Hosted+in+the+EU&tag=Privacy',
-              alt: 'Plunk, hosted in the EU',
-              width: 1200,
-              height: 630,
-            },
-          ],
-        }}
+    <Page
+      path={'/eu'}
+      title={'GDPR-Compliant Email Platform, Hosted in the EU | Plunk'}
+      description={
+        'An email platform with your contacts and email data stored in Germany. Transactional email, campaigns and workflows with a DPA and three sub-processors.'
+      }
+      image={{title: 'Hosted in the EU', tag: 'Privacy', alt: 'Plunk, hosted in the EU'}}
+    >
+      <FeatureHero
+        title={
+          <>
+            Email infrastructure
+            <br />
+            that stays in Europe.
+          </>
+        }
+        subtitle={
+          'Transactional email, campaigns and workflows, with your contacts and email history stored in Germany. A DPA is included, and the sub-processor list fits on one line.'
+        }
+        docsHref={'/dpa'}
+        docsLabel={'Read the DPA'}
+        artifact={<EuDataSnippet />}
       />
 
-      <Navbar />
+      <FeatureTiles label={'What the EU setup includes'} tiles={tiles} />
 
-      <main className={'text-neutral-800'}>
-        <FeatureHero
-          title={
-            <>
-              Email infrastructure
-              <br />
-              that stays in Europe.
-            </>
-          }
-          subtitle={
-            'Transactional email, campaigns and workflows, with your contacts and email history stored in Germany. A DPA is included, and the sub-processor list fits on one line.'
-          }
-          docsHref={'/dpa'}
-          docsLabel={'Read the DPA'}
-          artifact={<EuDataSnippet />}
-        />
-
-        <FeatureTiles label={'What the EU setup includes'} tiles={tiles} />
-
-        <FeatureProof
-          title={'Your data stays in Germany.'}
-          body={'Contacts, templates and email history are stored in the EU. Plunk is open source, and 2,500+ products send with it.'}
-        />
+      <FeatureProof
+        title={'Your data stays in Germany.'}
+        body={
+          'Contacts, templates and email history are stored in the EU. Plunk is open source, and 2,500+ products send with it.'
+        }
+      />
 
 
-        <FAQSection faqs={faqs} schemaId={'faq-eu'} />
+      <FAQSection faqs={faqs} schemaId={'faq-eu'} />
 
-        <FeatureCTA title={'Keep your email data in the EU.'} />
-      </main>
-
-      <Footer />
-    </>
+      <FeatureCTA title={'Keep your email data in the EU.'} />
+    </Page>
   );
 }

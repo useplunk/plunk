@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const buttondown: Comparison = {
   slug: 'buttondown',
   name: 'Buttondown',
+  category: 'Newsletter publishing',
   seo: {
     title: 'Buttondown Alternative: Newsletters + Transactional | Plunk',
     description:
       'Buttondown is built for newsletters, with automation as a paid add-on. Plunk adds transactional email and workflows at €0.001 per email. Open source.',
-    ogTitle: 'Buttondown Alternative: Newsletters + Transactional | Plunk',
     ogDescription:
       'Buttondown is built for newsletters. Plunk is open-source, pay-as-you-go, and includes transactional email, newsletters, and automation in one self-hostable platform.',
     ogImageTitle: 'Open-Source Buttondown Alternative',
   },
-  headline: (
-    <>
-      The Buttondown alternative
-      <br />
-      beyond newsletters
-    </>
-  ),
+  headline: ['The Buttondown alternative', 'beyond newsletters'],
   summary:
     'Buttondown publishes newsletters and charges per subscriber. Plunk sends newsletters too, includes workflows and segments, sends transactional email from the same account, and charges €0.001 per email whatever the size of your list.',
   differences: [
@@ -85,7 +76,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Your newsletter and your product email in one place.'},
 };
-
-export default function ButtondownComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

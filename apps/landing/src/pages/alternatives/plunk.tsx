@@ -1,9 +1,8 @@
 import {ArrowUpRight} from 'lucide-react';
 import Link from 'next/link';
-import {BreadcrumbJsonLd, NextSeo} from 'next-seo';
 import React from 'react';
 
-import {DifferenceSnippets, FAQSection, FeatureCTA, FeatureHero, FeatureSection, Footer, Navbar} from '../../components';
+import {DifferenceSnippets, FAQSection, FeatureCTA, FeatureHero, FeatureSection, Page} from '../../components';
 import type {FAQ} from '../../components';
 
 /**
@@ -41,92 +40,70 @@ const faqs: FAQ[] = [
 ];
 
 export default function PlunkAlternatives() {
-  const url = 'https://www.useplunk.com/alternatives/plunk';
-
   return (
-    <>
-      <NextSeo
-        title="Plunk Alternatives: When Another Tool Fits Better | Plunk"
-        description="An honest list of Plunk alternatives, including Resend, useSend, Loops and Postmark, with when each is the better choice and how they compare."
-        canonical={url}
-        openGraph={{
-          title: 'Plunk Alternatives: When Another Tool Fits Better',
-          description:
-            'An honest list of Plunk alternatives, including Resend, useSend, Loops and Postmark, with when each is the better choice.',
-          url,
-          images: [
-            {
-              url: 'https://www.useplunk.com/api/og?title=Plunk+Alternatives&tag=Comparison',
-              alt: 'Plunk alternatives',
-              width: 1200,
-              height: 630,
-            },
-          ],
-        }}
+    <Page
+      path={'/alternatives/plunk'}
+      title={'Plunk Alternatives: When Another Tool Fits Better | Plunk'}
+      description={
+        'An honest list of Plunk alternatives, including Resend, useSend, Loops and Postmark, with when each is the better choice and how they compare.'
+      }
+      og={{
+        title: 'Plunk Alternatives: When Another Tool Fits Better',
+        description:
+          'An honest list of Plunk alternatives, including Resend, useSend, Loops and Postmark, with when each is the better choice.',
+      }}
+      image={{title: 'Plunk Alternatives', tag: 'Comparison', alt: 'Plunk alternatives'}}
+      breadcrumb={{section: {name: 'Comparisons', path: '/vs'}, name: 'Plunk alternatives'}}
+    >
+      <FeatureHero
+        title={
+          <>
+            Plunk alternatives,
+            <br />
+            honestly compared
+          </>
+        }
+        subtitle={
+          'Plunk is not the right tool for everyone. These are the alternatives we would point you to, and when each one is the better choice.'
+        }
+        docsHref={'/vs'}
+        docsLabel={'All comparisons'}
       />
-      <BreadcrumbJsonLd
-        itemListElements={[
-          {position: 1, name: 'Home', item: 'https://www.useplunk.com'},
-          {position: 2, name: 'Comparisons', item: 'https://www.useplunk.com/vs'},
-          {position: 3, name: 'Plunk alternatives', item: url},
-        ]}
-      />
 
-      <Navbar />
+      <FeatureSection title={'When to pick something else'}>
+        <ul className={'divide-y divide-neutral-200 border-y border-neutral-200'}>
+          {alternatives.map(alt => (
+            <li key={alt.slug}>
+              <Link
+                href={`/vs/${alt.slug}`}
+                className={'group grid gap-2 py-6 transition-colors hover:bg-neutral-50 sm:grid-cols-12 sm:items-baseline sm:gap-6 sm:px-2'}
+              >
+                <span className={'font-display text-xl font-semibold text-neutral-900 sm:col-span-3'}>{alt.name}</span>
+                <span className={'text-neutral-600 sm:col-span-8'}>{alt.pickIf}</span>
+                <span className={'hidden justify-end sm:col-span-1 sm:flex'}>
+                  <ArrowUpRight
+                    aria-hidden
+                    className={
+                      'h-4 w-4 text-neutral-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-neutral-900'
+                    }
+                  />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </FeatureSection>
 
-      <main className={'text-neutral-800'}>
-        <FeatureHero
-          title={
-            <>
-              Plunk alternatives,
-              <br />
-              honestly compared
-            </>
-          }
-          subtitle={
-            'Plunk is not the right tool for everyone. These are the alternatives we would point you to, and when each one is the better choice.'
-          }
-          docsHref={'/vs'}
-          docsLabel={'All comparisons'}
-        />
+      <FeatureSection
+        title={'When Plunk is the better fit'}
+        intro={'Transactional email, campaigns and workflows on one contact list, at €0.001 per email, open source and hosted in the EU.'}
+      >
+        <DifferenceSnippets />
+      </FeatureSection>
 
-        <FeatureSection title={'When to pick something else'}>
-          <ul className={'divide-y divide-neutral-200 border-y border-neutral-200'}>
-            {alternatives.map(alt => (
-              <li key={alt.slug}>
-                <Link
-                  href={`/vs/${alt.slug}`}
-                  className={'group grid gap-2 py-6 transition-colors hover:bg-neutral-50 sm:grid-cols-12 sm:items-baseline sm:gap-6 sm:px-2'}
-                >
-                  <span className={'font-display text-xl font-semibold text-neutral-900 sm:col-span-3'}>{alt.name}</span>
-                  <span className={'text-neutral-600 sm:col-span-8'}>{alt.pickIf}</span>
-                  <span className={'hidden justify-end sm:col-span-1 sm:flex'}>
-                    <ArrowUpRight
-                      aria-hidden
-                      className={
-                        'h-4 w-4 text-neutral-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-neutral-900'
-                      }
-                    />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </FeatureSection>
+      <FAQSection faqs={faqs} schemaId={'faq-plunk-alternatives'} />
 
-        <FeatureSection
-          title={'When Plunk is the better fit'}
-          intro={'Transactional email, campaigns and workflows on one contact list, at €0.001 per email, open source and hosted in the EU.'}
-        >
-          <DifferenceSnippets />
-        </FeatureSection>
-
-        <FAQSection faqs={faqs} schemaId={'faq-plunk-alternatives'} />
-
-        <FeatureCTA title={'Try Plunk alongside what you use now.'} />
-      </main>
-
-      <Footer />
-    </>
+      <FeatureCTA title={'Try Plunk alongside what you use now.'} />
+    </Page>
   );
 }

@@ -12,7 +12,7 @@ import {
   InfoBox,
   RateFragment,
 } from '../../components/guides';
-import {SnippetTile, StatusPill, UICard} from '../../components/snippets';
+import {StatusPill, UICard} from '../../components/snippets';
 
 /** One mailbox folder with a few messages in it: where a message ended up, not just that it arrived. */
 function FolderFragment({
@@ -47,7 +47,6 @@ export default function EmailDeliverability() {
     <GuideLayout
       slug={'email-deliverability'}
       title="Email Deliverability Guide: Reach the Inbox Every Time"
-      heading={'Email deliverability'}
       description="Learn proven strategies to improve email deliverability, avoid spam filters, and maximize inbox placement rates. Complete guide with best practices."
       lead={
         'Deliverability is the share of your email that reaches the inbox instead of spam or a block. It comes down to four things: authentication, sender reputation, list quality and content.'
@@ -55,37 +54,34 @@ export default function EmailDeliverability() {
       lastUpdated="2026-12-21"
       published="2025-12-20"
       readTime="7 min"
-      canonical="https://www.useplunk.com/guides/email-deliverability"
       cta={'Land in the inbox, not in spam.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <InboxFragment
-              rows={[
-                {
-                  sender: 'Acme',
-                  subject: 'Your receipt from Acme',
-                  time: '9:41',
-                  unread: true,
-                  tag: {tone: 'ok', label: 'Primary'},
-                },
-                {sender: 'Ana Ruiz', subject: 'Notes from Thursday', time: '8:12'},
-                {sender: 'Tom Bakker', subject: 'Re: Q3 planning', time: 'Mon'},
-              ]}
-              className={'w-full max-w-lg'}
-            />
-            <AuthResultsFragment
-              subject={'Your receipt from Acme'}
-              from={'billing@acme.com'}
-              results={[
-                {label: 'SPF', value: 'Pass', tone: 'ok'},
-                {label: 'DKIM', value: 'Pass', tone: 'ok'},
-                {label: 'DMARC', value: 'Pass', tone: 'ok'},
-              ]}
-              className={'ml-10 w-full max-w-xs'}
-            />
-          </div>
-        </SnippetTile>
+        <>
+          <InboxFragment
+            rows={[
+              {
+                sender: 'Acme',
+                subject: 'Your receipt from Acme',
+                time: '9:41',
+                unread: true,
+                tag: {tone: 'ok', label: 'Primary'},
+              },
+              {sender: 'Ana Ruiz', subject: 'Notes from Thursday', time: '8:12'},
+              {sender: 'Tom Bakker', subject: 'Re: Q3 planning', time: 'Mon'},
+            ]}
+            className={'w-full max-w-lg'}
+          />
+          <AuthResultsFragment
+            subject={'Your receipt from Acme'}
+            from={'billing@acme.com'}
+            results={[
+              {label: 'SPF', value: 'Pass', tone: 'ok'},
+              {label: 'DKIM', value: 'Pass', tone: 'ok'},
+              {label: 'DMARC', value: 'Pass', tone: 'ok'},
+            ]}
+            className={'ml-10 w-full max-w-xs'}
+          />
+        </>
       }
     >
       <GuideSection id={'what-is-deliverability'} title={'What deliverability means'}>

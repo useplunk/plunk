@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const customerio: Comparison = {
   slug: 'customerio',
   name: 'Customer.io',
+  category: 'Behavioural messaging platform',
   seo: {
     title: 'Customer.io Alternative, Open Source and Pay per Email | Plunk',
     description:
       'Customer.io bills per profile on top of every email. Plunk charges €0.001 per email with unlimited contacts and workflows included. Open source, EU-hosted.',
-    ogTitle: 'Customer.io Alternative, Open Source and Pay per Email | Plunk',
     ogDescription:
       'Customer.io bills per profile. Plunk charges €0.001 per email with unlimited contacts.',
     ogImageTitle: 'Customer.io Alternative, Open Source',
   },
-  headline: (
-    <>
-      The Customer.io alternative
-      <br />
-      live in five minutes
-    </>
-  ),
+  headline: ['The Customer.io alternative', 'live in five minutes'],
   summary:
     'Customer.io is marketing automation for teams with dedicated marketing operations, priced on profiles, messages and feature tiers. Plunk runs event-driven workflows too, bills per email sent, and you can be sending within minutes of signing up.',
   differences: [
@@ -85,7 +76,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Get event-driven email running today.'},
 };
-
-export default function CustomerioComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

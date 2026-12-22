@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const sendgrid: Comparison = {
   slug: 'sendgrid',
   name: 'SendGrid',
+  category: 'Email API and marketing platform',
   seo: {
     title: 'SendGrid Alternative: Pay-As-You-Go & Open Source | Plunk',
     description:
       'SendGrid sells the Email API and Marketing Campaigns as separate plans. Plunk includes both at €0.001 per email, with workflows on every account. Open source.',
-    ogTitle: 'SendGrid Alternative: Pay-As-You-Go & Open Source | Plunk',
     ogDescription:
       'SendGrid sells email and marketing as separate plans. Plunk includes both at €0.001 per email.',
     ogImageTitle: 'SendGrid Alternative: Open Source & Pay-As-You-Go',
   },
-  headline: (
-    <>
-      The SendGrid alternative
-      <br />
-      you set up in minutes
-    </>
-  ),
+  headline: ['The SendGrid alternative', 'you set up in minutes'],
   summary:
     'SendGrid sells email on monthly tiers, with marketing as a separate product and automation on its Advanced marketing plan. Plunk includes all of it, bills €0.001 per email, and takes about five minutes to set up.',
   differences: [
@@ -91,7 +82,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Send your first email in five minutes, not hours.'},
 };
-
-export default function SendGridComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

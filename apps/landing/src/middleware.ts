@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-import { hasMarkdownVariant } from './content/markdown-slugs';
+import { markdownHref } from './content/markdown-slugs';
 import { LANDING_URI } from './lib/constants';
 
 // Self-hosted installs serve this same site under their own domain. Only the official
@@ -76,8 +76,9 @@ export function middleware(request: NextRequest) {
 
   const response = NextResponse.next();
   response.headers.set('Vary', 'Accept');
-  if (hasMarkdownVariant(pathname)) {
-    response.headers.append('Link', `<${pathname}.md>; rel="alternate"; type="text/markdown"`);
+  const alternate = markdownHref(pathname);
+  if (alternate) {
+    response.headers.append('Link', `<${alternate}>; rel="alternate"; type="text/markdown"`);
   }
   return withRobots(response);
 }

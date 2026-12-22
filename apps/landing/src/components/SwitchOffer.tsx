@@ -1,7 +1,9 @@
 import {AnimatePresence, motion} from 'framer-motion';
 import React, {useEffect, useState} from 'react';
 import {ArrowRight, Check, Copy, X} from 'lucide-react';
-import {DASHBOARD_URI} from '../lib/constants';
+import {SIGNUP_HREF} from '../lib/constants';
+import {useCopy} from '../lib/useCopy';
+import {EASE} from '../lib/motion';
 
 /** The code people enter at checkout to redeem the credits. */
 const CODE = 'SWITCH';
@@ -13,10 +15,8 @@ interface SwitchOfferProps {
 export function SwitchOffer({competitorName}: SwitchOfferProps) {
   const storageKey = `switch-offer-dismissed:${competitorName}`;
   const [visible, setVisible] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
     if (window.localStorage.getItem(storageKey) === '1') return;
     const t = window.setTimeout(() => setVisible(true), 800);
     return () => window.clearTimeout(t);
@@ -24,17 +24,11 @@ export function SwitchOffer({competitorName}: SwitchOfferProps) {
 
   const dismiss = () => {
     setVisible(false);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(storageKey, '1');
-    }
+    window.localStorage.setItem(storageKey, '1');
   };
 
-  const copy = () => {
-    void navigator.clipboard?.writeText(CODE).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    });
-  };
+  const {copied, copy: copyText} = useCopy(1600);
+  const copy = () => copyText(CODE);
 
   return (
     <AnimatePresence>
@@ -43,7 +37,7 @@ export function SwitchOffer({competitorName}: SwitchOfferProps) {
           initial={{opacity: 0, y: 16}}
           animate={{opacity: 1, y: 0}}
           exit={{opacity: 0, y: 12}}
-          transition={{duration: 0.4, ease: [0.22, 1, 0.36, 1]}}
+          transition={{duration: 0.4, ease: EASE}}
           className={
             'pointer-events-auto fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-[25rem] sm:bottom-8 sm:right-8'
           }
@@ -95,7 +89,7 @@ export function SwitchOffer({competitorName}: SwitchOfferProps) {
             <motion.a
               whileHover={{scale: 1.015}}
               whileTap={{scale: 0.985}}
-              href={`${DASHBOARD_URI}/auth/signup`}
+              href={SIGNUP_HREF}
               className={
                 'group mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-neutral-900 px-4 py-3.5 text-ui font-semibold text-white transition hover:bg-neutral-800'
               }

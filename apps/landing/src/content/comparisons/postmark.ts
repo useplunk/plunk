@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const postmark: Comparison = {
   slug: 'postmark',
   name: 'Postmark',
+  category: 'Transactional email service',
   seo: {
     title: 'Postmark Alternative: Pay-As-You-Go vs Fixed Pricing | Plunk',
     description:
       'Postmark starts at $15 a month for 10,000 emails. Plunk charges €0.001 per email with no monthly fee, and adds campaigns and workflows. Open source.',
-    ogTitle: 'Postmark Alternative: Pay-As-You-Go vs Fixed Pricing | Plunk',
     ogDescription:
       'Postmark starts at $15 a month. Plunk charges €0.001 per email and adds campaigns and workflows.',
     ogImageTitle: 'Postmark Alternative: Pay-As-You-Go vs Fixed Pricing',
   },
-  headline: (
-    <>
-      The Postmark alternative
-      <br />
-      with marketing included
-    </>
-  ),
+  headline: ['The Postmark alternative', 'with marketing included'],
   summary:
     'Postmark is built for transactional email, with broadcasts sent through a separate stream but no campaign builder. Plunk sends transactional email on AWS SES and adds campaigns, workflows and segments on the same account, at €0.001 per email.',
   differences: [
@@ -91,7 +82,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Keep your transactional email and add marketing to it.'},
 };
-
-export default function PostmarkComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

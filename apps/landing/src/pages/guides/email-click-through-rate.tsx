@@ -13,14 +13,13 @@ import {
   RateFragment,
   CampaignStatsFragment,
 } from '../../components/guides';
-import {Avatar, SnippetRow, SnippetTile, StatusPill, UICard} from '../../components/snippets';
+import {Avatar, SnippetRow, StatusPill, UICard} from '../../components/snippets';
 
 export default function EmailClickThroughRate() {
   return (
     <GuideLayout
       slug={'email-click-through-rate'}
       title="Email Click-Through Rate: Benchmarks & How to Improve"
-      heading={'Email click-through rate'}
       description="Learn what affects email click-through rates, industry benchmarks, and proven tactics to optimize CTAs and boost engagement."
       lead={
         'Click-through rate is the share of delivered emails that get at least one click. Mailchimp’s users average 2.62%, and it shows how well your content and calls to action work.'
@@ -28,21 +27,18 @@ export default function EmailClickThroughRate() {
       lastUpdated="2026-12-21"
       published="2025-12-20"
       readTime="7 min"
-      canonical="https://www.useplunk.com/guides/email-click-through-rate"
       cta={'Send email people click.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <CampaignStatsFragment highlight={'Clicked'} className={'w-full max-w-lg'} />
-            <RateFragment
-              label={'Click rate'}
-              value={'4.2%'}
-              fill={42}
-              marker={{at: 26, label: 'Mailchimp average 2.6%'}}
-              className={'ml-10 w-full max-w-xs'}
-            />
-          </div>
-        </SnippetTile>
+        <>
+          <CampaignStatsFragment highlight={'Clicked'} className={'w-full max-w-lg'} />
+          <RateFragment
+            label={'Click rate'}
+            value={'4.2%'}
+            fill={42}
+            marker={{at: 26, label: 'Mailchimp average 2.6%'}}
+            className={'ml-10 w-full max-w-xs'}
+          />
+        </>
       }
     >
       <GuideSection id={'what-is-ctr'} title={'How click-through rate is calculated'}>

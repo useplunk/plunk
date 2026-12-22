@@ -81,19 +81,3 @@ export function Code({children, tone = 'default', className = ''}: MonoProps) {
   );
 }
 
-/**
- * Numerals in data displays: prices, stats, comparison cells.
- *
- * Tabular figures so columns of numbers line up, and no tracking — tracking is
- * for labels, and it makes digits harder to compare.
- */
-export function Figure({children, tone = 'default', className = ''}: MonoProps) {
-  return (
-    <span
-      style={{fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums'}}
-      className={`${codeTone[tone]} ${className}`}
-    >
-      {children}
-    </span>
-  );
-}

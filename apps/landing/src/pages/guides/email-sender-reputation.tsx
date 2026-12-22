@@ -12,7 +12,7 @@ import {
   GuideTable,
   InfoBox,
 } from '../../components/guides';
-import {SnippetRow, SnippetTile, StatusPill, UICard} from '../../components/snippets';
+import {SnippetRow, StatusPill, UICard} from '../../components/snippets';
 
 /**
  * Bounce and complaint rates against their limits, for one domain. Each bar is
@@ -144,22 +144,19 @@ export default function EmailSenderReputation() {
       }
       lastUpdated="2025-12-20"
       readTime="7 min"
-      canonical="https://www.useplunk.com/guides/email-sender-reputation"
       cta={'Protect the reputation you build.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <ReputationCardFragment />
-            <UICard className={'ml-10 w-full max-w-xs p-3'}>
-              <SnippetRow
-                icon={ShieldCheck}
-                label={'Authentication'}
-                title={'SPF, DKIM and DMARC'}
-                trailing={<StatusPill tone={'ok'}>Pass</StatusPill>}
-              />
-            </UICard>
-          </div>
-        </SnippetTile>
+        <>
+          <ReputationCardFragment />
+          <UICard className={'ml-10 w-full max-w-xs p-3'}>
+            <SnippetRow
+              icon={ShieldCheck}
+              label={'Authentication'}
+              title={'SPF, DKIM and DMARC'}
+              trailing={<StatusPill tone={'ok'}>Pass</StatusPill>}
+            />
+          </UICard>
+        </>
       }
     >
       <GuideSection id={'what-is-sender-reputation'} title={'What sender reputation is'}>
