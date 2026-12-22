@@ -87,16 +87,14 @@ describe('landing site', () => {
     expect(FEATURES.map(featureHref).sort()).toEqual(pages.filter(page => page.startsWith('/features/')));
   });
 
-  it('shows every MCP tool on the MCP page', () => {
+  // The landing page shows what an agent can do; the docs are where every tool is listed.
+  it('lists every MCP tool in the MCP docs', () => {
     const tools = readdirSync(path.join(root, 'apps/mcp/src/tools')).flatMap(file =>
       file.endsWith('.ts') ? [...read(`apps/mcp/src/tools/${file}`).matchAll(/^\s*'plunk_(\w+)',$/gm)].map(match => match[1]!) : [],
     );
-    const groups = read('apps/landing/src/pages/features/mcp.tsx').split('const TOOL_COUNT')[0]!;
-    const shown = [...groups.matchAll(/(?:read|write): \[([^\]]*)\]/g)].flatMap(match =>
-      [...match[1]!.matchAll(/'(\w+)'/g)].map(name => name[1]!),
-    );
+    const docs = read('apps/wiki/content/docs/(docs)/mcp-server.mdx');
 
     expect(tools.length).toBeGreaterThan(40);
-    expect(shown.sort()).toEqual(tools.sort());
+    expect(tools.filter(tool => !docs.includes(`plunk_${tool}`))).toEqual([]);
   });
 });
