@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const amazonSes: Comparison = {
   slug: 'amazon-ses',
   name: 'Amazon SES',
+  category: 'Raw sending infrastructure',
   seo: {
     title: 'Plunk vs Amazon SES: Full Email Platform vs Raw Delivery | Plunk',
     description:
       'Amazon SES handles delivery, with no campaigns, editor or per-email log. Plunk is the full open-source email platform built on SES, with automation included.',
-    ogTitle: 'Plunk vs Amazon SES: Full Email Platform vs Raw Delivery | Plunk',
     ogDescription:
       'Amazon SES handles delivery. Plunk is the open-source email platform built on SES, with campaigns, workflows and a log of every email.',
     ogImageTitle: 'Plunk vs Amazon SES',
   },
-  headline: (
-    <>
-      The Amazon SES alternative
-      <br />
-      that is a full platform
-    </>
-  ),
+  headline: ['The Amazon SES alternative', 'that is a full platform'],
   summary:
     'Amazon SES delivers email and nothing else. Plunk runs on SES and adds contacts, campaigns, workflows, bounce handling and a dashboard, so you do not have to build them yourself.',
   differences: [
@@ -87,7 +78,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Send through SES without building the platform yourself.'},
 };
-
-export default function AmazonSesComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

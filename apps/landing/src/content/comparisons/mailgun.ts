@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const mailgun: Comparison = {
   slug: 'mailgun',
   name: 'Mailgun',
+  category: 'Email API for developers',
   seo: {
     title: 'Mailgun Alternative with Marketing & Automation | Plunk',
     description:
       'Mailgun sells monthly sending plans for transactional email. Plunk charges €0.001 per email and adds campaigns and workflows. Open source and self-hostable.',
-    ogTitle: 'Mailgun Alternative with Marketing & Automation | Plunk',
     ogDescription:
       'Mailgun sells monthly plans. Plunk charges €0.001 per email and adds campaigns and workflows.',
     ogImageTitle: 'Mailgun Alternative: Open-Source with Marketing & Automation',
   },
-  headline: (
-    <>
-      The Mailgun alternative
-      <br />
-      with campaigns included
-    </>
-  ),
+  headline: ['The Mailgun alternative', 'with campaigns included'],
   summary:
     'Mailgun sends transactional email on tiered monthly plans. Plunk sends it too, adds campaigns, workflows and segments on the same contacts, and bills per email with no tiers.',
   differences: [
@@ -86,7 +77,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Add campaigns and workflows to your transactional email.'},
 };
-
-export default function MailgunComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

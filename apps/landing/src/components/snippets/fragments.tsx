@@ -8,7 +8,6 @@ import React from 'react';
  * sense, it is the wrong fragment.
  */
 
-/** A white piece of interface, lifted off its tile. */
 export function UICard({className = '', children}: {className?: string; children: React.ReactNode}) {
   return (
     <div className={`rounded-xl border border-neutral-200/80 bg-white shadow-fragment ${className}`}>{children}</div>
@@ -79,7 +78,6 @@ export function SnippetRow({
   );
 }
 
-/** The quiet timestamp at the end of a row. */
 export function TimeAgo({children}: {children: React.ReactNode}) {
   return <span className={'flex-shrink-0 text-label text-neutral-500'}>{children}</span>;
 }

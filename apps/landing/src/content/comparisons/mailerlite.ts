@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const mailerlite: Comparison = {
   slug: 'mailerlite',
   name: 'MailerLite',
+  category: 'Newsletters and marketing email',
   seo: {
     title: 'MailerLite Alternative: Open-Source & Self-Hostable | Plunk',
     description:
       'MailerLite prices by subscribers and sends transactional email through a separate product. Plunk does both at €0.001 per email. Open source and self-hostable.',
-    ogTitle: 'MailerLite Alternative: Open-Source & Self-Hostable | Plunk',
     ogDescription:
       'MailerLite prices by subscribers. Plunk charges €0.001 per email for transactional and marketing.',
     ogImageTitle: 'MailerLite Alternative: Open-Source & Self-Hostable',
   },
-  headline: (
-    <>
-      The MailerLite alternative
-      <br />
-      that bills per email
-    </>
-  ),
+  headline: ['The MailerLite alternative', 'that bills per email'],
   summary:
     'MailerLite is a marketing platform priced by how many subscribers you store. Plunk charges for the emails you send instead, so contacts are free, and it is open source with the option to self-host.',
   differences: [
@@ -91,7 +82,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Grow your list without growing your bill.'},
 };
-
-export default function MailerliteComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

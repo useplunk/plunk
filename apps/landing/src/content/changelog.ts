@@ -1,4 +1,5 @@
 import {WIKI_URI} from '../lib/constants';
+import {formatDate} from '../lib/date';
 
 /**
  * Everything worth announcing since Plunk Next launched, newest first.
@@ -60,7 +61,6 @@ export type ChangelogEntry =
   | (BaseEntry & {kind: 'minor'; tag: string});
 
 export const CHANGELOG: ChangelogEntry[] = [
-  // December 2026
   {
     kind: 'major',
     date: '2026-12-20',
@@ -139,7 +139,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     artifact: 'twoFactor',
   },
 
-  // November 2026
   {
     kind: 'minor',
     date: '2026-11-26',
@@ -167,7 +166,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'suppressedByProvider: true',
   },
 
-  // October 2026
   {
     kind: 'major',
     date: '2026-10-24',
@@ -258,7 +256,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'plunk_check_workflow',
   },
 
-  // September 2026
   {
     kind: 'minor',
     date: '2026-09-27',
@@ -333,7 +330,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'CANCELLED → DRAFT',
   },
 
-  // August 2026
   {
     kind: 'major',
     date: '2026-08-17',
@@ -388,7 +384,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'sv',
   },
 
-  // July 2026
   {
     kind: 'major',
     date: '2026-07-26',
@@ -421,7 +416,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'RETENTION_DAYS = 90',
   },
 
-  // June 2026
   {
     kind: 'major',
     date: '2026-06-11',
@@ -445,7 +439,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'Ana@X.com → ana@x.com',
   },
 
-  // May 2026
   {
     kind: 'minor',
     date: '2026-05-25',
@@ -507,7 +500,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'v=spf1 include:amazonses.com',
   },
 
-  // April 2026
   {
     kind: 'major',
     date: '2026-04-24',
@@ -554,7 +546,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'type: HEADLESS',
   },
 
-  // March 2026
   {
     kind: 'major',
     date: '2026-03-11',
@@ -579,7 +570,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'it',
   },
 
-  // February 2026
   {
     kind: 'major',
     date: '2026-02-17',
@@ -618,7 +608,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'es  pl  cs',
   },
 
-  // January 2026
   {
     kind: 'major',
     date: '2026-01-31',
@@ -656,7 +645,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'pt  bg',
   },
 
-  // December 2025
   {
     kind: 'major',
     date: '2025-12-29',
@@ -720,12 +708,7 @@ export function groupByMonth(entries: ChangelogEntry[]) {
     const key = entry.date.slice(0, 7);
     let group = groups[groups.length - 1];
     if (!group || group.key !== key) {
-      const [year, month] = key.split('-').map(Number);
-      const label = new Date(Date.UTC(year!, month! - 1, 1)).toLocaleDateString('en-US', {
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      });
+      const label = formatDate(`${key}-01`, {month: 'long', year: 'numeric'});
       group = {key, label, entries: []};
       groups.push(group);
     }
@@ -737,10 +720,5 @@ export function groupByMonth(entries: ChangelogEntry[]) {
 
 /** `2026-09-11` → `Sep 11`. */
 export function formatDay(date: string) {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year!, month! - 1, day!)).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+  return formatDate(date, {month: 'short', day: 'numeric'});
 }

@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const activecampaign: Comparison = {
   slug: 'activecampaign',
   name: 'ActiveCampaign',
+  category: 'Marketing automation and CRM',
   seo: {
     title: 'ActiveCampaign Alternative: Open-Source & Affordable | Plunk',
     description:
       'ActiveCampaign prices by contacts and sells transactional email as an add-on. Plunk charges €0.001 per email for every kind, with workflows included. Open source.',
-    ogTitle: 'ActiveCampaign Alternative: Open-Source & Affordable | Plunk',
     ogDescription:
       'ActiveCampaign prices by contacts. Plunk charges €0.001 per email, with transactional email and workflows included.',
     ogImageTitle: 'ActiveCampaign Alternative: Open-Source & Affordable',
   },
-  headline: (
-    <>
-      The ActiveCampaign alternative
-      <br />
-      without the CRM
-    </>
-  ),
+  headline: ['The ActiveCampaign alternative', 'without the CRM'],
   summary:
     'ActiveCampaign is a marketing and sales platform with a CRM, lead scoring and sales automation. Plunk does the email part, with campaigns and workflows included, and charges per email instead of by tier.',
   differences: [
@@ -91,7 +82,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Email automation without paying for a CRM.'},
 };
-
-export default function ActiveCampaignComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

@@ -1,5 +1,6 @@
 import {motion} from 'framer-motion';
 import React from 'react';
+import {EASE} from '../../lib/motion';
 
 export interface Step {
   title: string;
@@ -48,7 +49,7 @@ export function StepSequence({steps}: {steps: Step[]}) {
             initial={{opacity: 0, y: 12}}
             whileInView={{opacity: 1, y: 0}}
             viewport={{once: true, margin: '-10%'}}
-            transition={{duration: 0.5, delay, ease: [0.22, 1, 0.36, 1]}}
+            transition={{duration: 0.5, delay, ease: EASE}}
             className={'relative flex gap-5 sm:block'}
           >
             {!last && (
@@ -59,7 +60,7 @@ export function StepSequence({steps}: {steps: Step[]}) {
                   initial={{scaleX: 0}}
                   whileInView={{scaleX: 1}}
                   viewport={{once: true, margin: '-10%'}}
-                  transition={{duration: 0.6, delay: delay + 0.25, ease: [0.22, 1, 0.36, 1]}}
+                  transition={{duration: 0.6, delay: delay + 0.25, ease: EASE}}
                   className={
                     'absolute left-[2.75rem] right-[-1.25rem] top-4 hidden h-px origin-left bg-neutral-300 sm:block'
                   }

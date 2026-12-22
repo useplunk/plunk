@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import {NextSeo} from 'next-seo';
 import React from 'react';
 
 import {
@@ -8,13 +7,12 @@ import {
   FeatureHero,
   FeatureSection,
   FeatureTiles,
-  Footer,
-  Navbar,
   OpenSourceSnippet,
   OsCloudPicture,
   OsParityPicture,
   OsPlatformPicture,
   OsSesPicture,
+  Page,
   RepositoryFragment,
 } from '../components';
 import type {FAQ, FeatureTile} from '../components';
@@ -81,76 +79,57 @@ const faqs: FAQ[] = [
 
 export default function OpenSourceEmailPlatform() {
   return (
-    <>
-      <NextSeo
-        title="Open-Source Email Marketing & Transactional Platform | Plunk"
-        description="Open-source email software for transactional email, campaigns and workflows. Self-host it with Docker, or use the managed EU cloud at €0.001 per email."
-        canonical="https://www.useplunk.com/open-source-email-platform"
-        openGraph={{
-          title: 'Open-Source Email Marketing & Transactional Platform | Plunk',
-          description:
-            'Open-source email software for transactional email, campaigns and workflows. Self-host it with Docker, or use the managed EU cloud at €0.001 per email.',
-          url: 'https://www.useplunk.com/open-source-email-platform',
-          images: [
-            {
-              url: 'https://www.useplunk.com/api/og?title=Open-Source+Email+Platform&tag=Open+source',
-              alt: 'Plunk, the open-source email platform',
-              width: 1200,
-              height: 630,
-            },
-          ],
-        }}
+    <Page
+      path={'/open-source-email-platform'}
+      title={'Open-Source Email Marketing & Transactional Platform | Plunk'}
+      description={
+        'Open-source email software for transactional email, campaigns and workflows. Self-host it with Docker, or use the managed EU cloud at €0.001 per email.'
+      }
+      image={{title: 'Open-Source Email Platform', tag: 'Open source', alt: 'Plunk, the open-source email platform'}}
+    >
+      <FeatureHero
+        title={
+          <>
+            The open{'\u2011'}source
+            <br />
+            email platform.
+          </>
+        }
+        subtitle={
+          'Transactional email, marketing campaigns and workflows in one AGPL-3.0 codebase. Run it on your own servers, or let us run it for you in the EU.'
+        }
+        docsHref={`${WIKI_URI}/self-hosting/introduction`}
+        docsLabel={'Self-hosting guide'}
+        artifact={<OpenSourceSnippet />}
       />
 
-      <Navbar />
+      <FeatureTiles label={'What is in the repository'} tiles={tiles} />
 
-      <main className={'text-neutral-800'}>
-        <FeatureHero
-          title={
-            <>
-              The open{'\u2011'}source
-              <br />
-              email platform.
-            </>
-          }
-          subtitle={
-            'Transactional email, marketing campaigns and workflows in one AGPL-3.0 codebase. Run it on your own servers, or let us run it for you in the EU.'
-          }
-          docsHref={`${WIKI_URI}/self-hosting/introduction`}
-          docsLabel={'Self-hosting guide'}
-          artifact={<OpenSourceSnippet />}
-        />
+      <FeatureSection
+        title={'Open-source email tools, compared'}
+        intro={'Each project is good at something different. This is what each one is built for.'}
+      >
+        <GuideTable head={['Project', 'Built for', 'Language', 'License', 'Official hosting']} rows={projects} />
+        <p className={'max-w-[65ch] text-ui text-neutral-600'}>
+          Looking at a hosted tool instead? See how Plunk compares to{' '}
+          <Link href={'/vs/usesend'} className={'text-neutral-900 underline underline-offset-4'}>
+            useSend
+          </Link>
+          ,{' '}
+          <Link href={'/alternatives/resend'} className={'text-neutral-900 underline underline-offset-4'}>
+            Resend alternatives
+          </Link>{' '}
+          and{' '}
+          <Link href={'/alternatives/mailchimp'} className={'text-neutral-900 underline underline-offset-4'}>
+            Mailchimp alternatives
+          </Link>
+          .
+        </p>
+      </FeatureSection>
 
-        <FeatureTiles label={'What is in the repository'} tiles={tiles} />
+      <FAQSection faqs={faqs} schemaId={'faq-open-source'} />
 
-        <FeatureSection
-          title={'Open-source email tools, compared'}
-          intro={'Each project is good at something different. This is what each one is built for.'}
-        >
-          <GuideTable head={['Project', 'Built for', 'Language', 'License', 'Official hosting']} rows={projects} />
-          <p className={'max-w-[65ch] text-ui text-neutral-600'}>
-            Looking at a hosted tool instead? See how Plunk compares to{' '}
-            <Link href={'/vs/usesend'} className={'text-neutral-900 underline underline-offset-4'}>
-              useSend
-            </Link>
-            ,{' '}
-            <Link href={'/alternatives/resend'} className={'text-neutral-900 underline underline-offset-4'}>
-              Resend alternatives
-            </Link>{' '}
-            and{' '}
-            <Link href={'/alternatives/mailchimp'} className={'text-neutral-900 underline underline-offset-4'}>
-              Mailchimp alternatives
-            </Link>
-            .
-          </p>
-        </FeatureSection>
-
-        <FAQSection faqs={faqs} schemaId={'faq-open-source'} />
-
-        <FeatureCTA title={'Run the same code, without running servers.'} />
-      </main>
-
-      <Footer />
-    </>
+      <FeatureCTA title={'Run the same code, without running servers.'} />
+    </Page>
   );
 }

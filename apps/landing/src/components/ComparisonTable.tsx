@@ -10,8 +10,6 @@ export interface ComparisonRow {
 interface ComparisonTableProps {
   competitorName: string;
   rows: ComparisonRow[];
-  /** The highlighted column's heading. Feature pages compare two Plunk options. */
-  plunkLabel?: string;
 }
 
 /**
@@ -23,7 +21,7 @@ interface ComparisonTableProps {
  * line. The Plunk column is marked by a pale band running its full height
  * rather than by a black header cell; a missing feature is a quiet dash.
  */
-export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: ComparisonTableProps) {
+export function ComparisonTable({competitorName, rows}: ComparisonTableProps) {
   const cell = (value: boolean | string, strong: boolean) => {
     if (typeof value !== 'boolean') {
       return <span className={strong ? 'font-semibold text-neutral-900' : 'text-neutral-600'}>{value}</span>;
@@ -36,7 +34,7 @@ export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: Co
   };
 
   return (
-    // Fits the phone column instead of scrolling: sideways, the competitor column starts off screen.
+    // table-fixed keeps it inside a phone's width: scrolled sideways, the competitor column would start off screen.
     <div className={'overflow-x-auto'}>
       <table className={'w-full table-fixed border-separate border-spacing-0 text-ui'}>
         <colgroup>
@@ -53,7 +51,7 @@ export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: Co
               scope={'col'}
               className={'rounded-t-card bg-tile px-2 pb-4 pt-5 sm:px-4 text-center font-semibold text-neutral-900'}
             >
-              {plunkLabel}
+              Plunk
             </th>
             <th scope={'col'} className={'px-2 pb-4 pt-5 sm:px-4 text-center font-semibold text-neutral-500'}>
               {competitorName}

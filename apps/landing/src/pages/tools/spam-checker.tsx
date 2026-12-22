@@ -1,20 +1,18 @@
 import {
   FAQSection,
   FeatureCTA,
-  Footer,
   MoreTools,
-  Navbar,
+  Page,
   ToolExplainer,
-  ToolFinding,
+  ToolFindings,
   ToolHero,
   ToolPanel,
   ToolResult,
+  ToolResults,
   ToolVerdict,
 } from '../../components';
-import type {FAQ, ToolTone} from '../../components';
-import {motion} from 'framer-motion';
+import type {FAQ, ToolIssue, ToolTone} from '../../components';
 import React, {useState} from 'react';
-import {NextSeo} from 'next-seo';
 import {Button, Input, Textarea} from '@plunk/ui';
 
 const SPAM_TRIGGER_WORDS = [
@@ -70,20 +68,15 @@ const SPAM_TRIGGER_WORDS = [
   'you have been chosen', 'you won', 'you\'ve won', 'your income',
 ];
 
-interface SpamCheck {
-  type: 'error' | 'warning' | 'pass';
-  label: string;
-  detail: string;
-}
 
 interface SpamResult {
   score: number;
-  checks: SpamCheck[];
+  checks: ToolIssue[];
   triggeredWords: string[];
 }
 
 function analyzeSpam(subject: string, body: string): SpamResult {
-  const checks: SpamCheck[] = [];
+  const checks: ToolIssue[] = [];
   const triggeredWords: string[] = [];
   let deductions = 0;
 
@@ -91,68 +84,68 @@ function analyzeSpam(subject: string, body: string): SpamResult {
 
   const foundWords = SPAM_TRIGGER_WORDS.filter(word => fullText.includes(word));
   if (foundWords.length === 0) {
-    checks.push({type: 'pass', label: 'No spam trigger words', detail: 'Your content does not contain common spam trigger phrases.'});
+    checks.push({tone: 'ok', label: 'No spam trigger words', detail: 'Your content does not contain common spam trigger phrases.'});
   } else if (foundWords.length <= 2) {
-    checks.push({type: 'warning', label: `${foundWords.length} spam trigger word${foundWords.length > 1 ? 's' : ''} found`, detail: `Found: ${foundWords.slice(0, 5).join(', ')}. Consider rephrasing these.`});
+    checks.push({tone: 'warn', label: `${foundWords.length} spam trigger word${foundWords.length > 1 ? 's' : ''} found`, detail: `Found: ${foundWords.slice(0, 5).join(', ')}. Consider rephrasing these.`});
     deductions += foundWords.length * 8;
     triggeredWords.push(...foundWords.slice(0, 5));
   } else {
-    checks.push({type: 'error', label: `${foundWords.length} spam trigger words found`, detail: `Found: ${foundWords.slice(0, 6).join(', ')}${foundWords.length > 6 ? ` and ${foundWords.length - 6} more` : ''}. Rewrite to use natural language.`});
+    checks.push({tone: 'err', label: `${foundWords.length} spam trigger words found`, detail: `Found: ${foundWords.slice(0, 6).join(', ')}${foundWords.length > 6 ? ` and ${foundWords.length - 6} more` : ''}. Rewrite to use natural language.`});
     deductions += Math.min(foundWords.length * 8, 45);
     triggeredWords.push(...foundWords.slice(0, 6));
   }
 
   if (subject.length === 0) {
-    checks.push({type: 'error', label: 'Empty subject line', detail: 'A subject line is required. Missing subjects trigger spam filters.'});
+    checks.push({tone: 'err', label: 'Empty subject line', detail: 'A subject line is required. Missing subjects trigger spam filters.'});
     deductions += 20;
   } else if (subject.length < 10) {
-    checks.push({type: 'warning', label: 'Subject line too short', detail: 'Very short subjects may appear suspicious. Aim for 30–50 characters.'});
+    checks.push({tone: 'warn', label: 'Subject line too short', detail: 'Very short subjects may appear suspicious. Aim for 30–50 characters.'});
     deductions += 5;
   } else if (subject.length > 70) {
-    checks.push({type: 'warning', label: 'Subject line too long', detail: `${subject.length} characters. Subject lines over 70 characters are truncated and may reduce opens.`});
+    checks.push({tone: 'warn', label: 'Subject line too long', detail: `${subject.length} characters. Subject lines over 70 characters are truncated and may reduce opens.`});
     deductions += 5;
   } else {
-    checks.push({type: 'pass', label: 'Good subject line length', detail: `${subject.length} characters, within the recommended 30–70 character range.`});
+    checks.push({tone: 'ok', label: 'Good subject line length', detail: `${subject.length} characters, within the recommended 30–70 character range.`});
   }
 
   const subjectWords = subject.split(' ').filter(w => w.length > 2);
   const capsWords = subjectWords.filter(w => w === w.toUpperCase() && /[A-Z]/.test(w));
   if (capsWords.length > 2) {
-    checks.push({type: 'error', label: 'Excessive capitalization in subject', detail: `"${capsWords.join('", "')}": all-caps words look like shouting and trigger spam filters.`});
+    checks.push({tone: 'err', label: 'Excessive capitalization in subject', detail: `"${capsWords.join('", "')}": all-caps words look like shouting and trigger spam filters.`});
     deductions += 15;
   } else if (capsWords.length > 0) {
-    checks.push({type: 'warning', label: 'Capitalized words in subject', detail: `"${capsWords.join('", "')}": use sentence case for a more professional appearance.`});
+    checks.push({tone: 'warn', label: 'Capitalized words in subject', detail: `"${capsWords.join('", "')}": use sentence case for a more professional appearance.`});
     deductions += 5;
   } else {
-    checks.push({type: 'pass', label: 'No excessive capitalization', detail: 'Subject line uses normal capitalization.'});
+    checks.push({tone: 'ok', label: 'No excessive capitalization', detail: 'Subject line uses normal capitalization.'});
   }
 
   const exclamationCount = (subject.match(/!/g) || []).length;
   if (exclamationCount > 1) {
-    checks.push({type: 'error', label: 'Multiple exclamation marks in subject', detail: `${exclamationCount} exclamation marks found. Multiple "!" are a strong spam signal.`});
+    checks.push({tone: 'err', label: 'Multiple exclamation marks in subject', detail: `${exclamationCount} exclamation marks found. Multiple "!" are a strong spam signal.`});
     deductions += 10;
   } else if (exclamationCount === 1) {
-    checks.push({type: 'warning', label: 'Exclamation mark in subject', detail: 'A single exclamation mark is borderline. Prefer natural punctuation.'});
+    checks.push({tone: 'warn', label: 'Exclamation mark in subject', detail: 'A single exclamation mark is borderline. Prefer natural punctuation.'});
     deductions += 3;
   } else {
-    checks.push({type: 'pass', label: 'No excessive punctuation', detail: 'No exclamation marks in the subject line.'});
+    checks.push({tone: 'ok', label: 'No excessive punctuation', detail: 'No exclamation marks in the subject line.'});
   }
 
   if (subject.includes('$')) {
-    checks.push({type: 'warning', label: 'Dollar sign in subject', detail: 'The $ symbol in subject lines is a common spam trigger. Spell out "dollars" or reframe the message.'});
+    checks.push({tone: 'warn', label: 'Dollar sign in subject', detail: 'The $ symbol in subject lines is a common spam trigger. Spell out "dollars" or reframe the message.'});
     deductions += 8;
   }
 
   if (subject.includes('%')) {
-    checks.push({type: 'warning', label: 'Percentage in subject', detail: 'Percentage symbols in subject lines are frequently associated with promotional spam.'});
+    checks.push({tone: 'warn', label: 'Percentage in subject', detail: 'Percentage symbols in subject lines are frequently associated with promotional spam.'});
     deductions += 5;
   }
 
   if (body.length > 0 && body.length < 50) {
-    checks.push({type: 'warning', label: 'Very short email body', detail: 'Very short bodies with mostly links raise spam flags. Add more context and value.'});
+    checks.push({tone: 'warn', label: 'Very short email body', detail: 'Very short bodies with mostly links raise spam flags. Add more context and value.'});
     deductions += 5;
   } else if (body.length >= 50) {
-    checks.push({type: 'pass', label: 'Email body length acceptable', detail: 'Body content length looks reasonable for a legitimate email.'});
+    checks.push({tone: 'ok', label: 'Email body length acceptable', detail: 'Body content length looks reasonable for a legitimate email.'});
   }
 
   const score = Math.max(0, 100 - deductions);
@@ -181,7 +174,6 @@ function scoreVerdict(score: number): {tone: ToolTone; title: string; detail: st
   };
 }
 
-const CHECK_TONE = {pass: 'ok', warning: 'warn', error: 'err'} as const;
 
 const explainer = [
   {
@@ -249,125 +241,105 @@ export default function SpamCheckerPage() {
   };
 
   return (
-    <>
-      <NextSeo
-        title="Free Email Spam Checker & Subject Line Test | Plunk"
-        description="Free spam checker tool. Test your email subject line and content for spam trigger words, capitalization issues, and other factors that cause emails to land in spam."
-        canonical="https://www.useplunk.com/tools/spam-checker"
-        openGraph={{
-          title: 'Free Email Spam Checker & Subject Line Test | Plunk',
-          description: 'Free spam checker. Test your email subject line and content for factors that cause emails to land in spam folders.',
-          url: 'https://www.useplunk.com/tools/spam-checker',
-          images: [{url: 'https://www.useplunk.com/api/og?title=Free+Email+Spam+Checker&tag=Tool', alt: 'Plunk Spam Checker', width: 1200, height: 630}],
-        }}
+    <Page
+      path={'/tools/spam-checker'}
+      title={'Free Email Spam Checker & Subject Line Test | Plunk'}
+      description={
+        'Free spam checker tool. Test your email subject line and content for spam trigger words, capitalization issues, and other factors that cause emails to land in spam.'
+      }
+      og={{
+        description:
+          'Free spam checker. Test your email subject line and content for factors that cause emails to land in spam folders.',
+      }}
+      image={{title: 'Free Email Spam Checker', tag: 'Tool', alt: 'Plunk Spam Checker'}}
+    >
+      <ToolHero
+        title={'Email spam checker'}
+        subtitle={
+          'Test a subject line and body for trigger words, shouty punctuation and the other signals that send email to spam.'
+        }
+      >
+        <ToolPanel>
+          <form onSubmit={handleCheck} className={'flex flex-col gap-4'}>
+            <div>
+              <label htmlFor="subject" className={'mb-2 block text-ui font-medium text-neutral-900'}>
+                Subject line
+              </label>
+              <Input
+                id="subject"
+                type="text"
+                value={subject}
+                onChange={e => setSubject(e.target.value)}
+                placeholder="Your email subject line"
+                required
+                className={'h-11'}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="body" className={'mb-2 block text-ui font-medium text-neutral-900'}>
+                Body <span className={'font-normal text-neutral-500'}>(optional)</span>
+              </label>
+              <Textarea
+                id="body"
+                value={bodyText}
+                onChange={e => setBodyText(e.target.value)}
+                placeholder="Paste your email body as plain text"
+                rows={6}
+                className={'resize-y text-ui'}
+              />
+            </div>
+
+            <Button type="submit" className={'h-11 px-6'}>
+              Check for spam
+            </Button>
+          </form>
+        </ToolPanel>
+
+        {result && (
+          <ToolResults>
+            <ToolVerdict {...scoreVerdict(result.score)} />
+
+            <ToolFindings issues={result.checks} />
+
+            {result.triggeredWords.length > 0 && (
+              <ToolResult title={'Flagged phrases'}>
+                <ul className={'flex flex-wrap gap-2'}>
+                  {result.triggeredWords.map((word, i) => (
+                    <li
+                      key={i}
+                      className={'rounded-md bg-neutral-100 px-2 py-1 font-code text-ui text-neutral-800'}
+                    >
+                      {word}
+                    </li>
+                  ))}
+                </ul>
+                <p className={'mt-4 text-ui text-neutral-600'}>
+                  Replace these with natural, conversational language to improve deliverability.
+                </p>
+              </ToolResult>
+            )}
+          </ToolResults>
+        )}
+      </ToolHero>
+
+      <ToolExplainer
+        title={'Why emails go to spam'}
+        subtitle={'Spam filters look at dozens of signals. Content is just one part of the picture.'}
+        items={explainer}
       />
 
-      <Navbar />
+      <MoreTools current={'spam-checker'} />
 
-      <div>
-        <main className={'text-neutral-800'}>
-          <ToolHero
-            title={'Email spam checker'}
-            subtitle={
-              'Test a subject line and body for trigger words, shouty punctuation and the other signals that send email to spam.'
-            }
-          >
-            <ToolPanel>
-              <form onSubmit={handleCheck} className={'flex flex-col gap-4'}>
-                <div>
-                  <label htmlFor="subject" className={'mb-2 block text-ui font-medium text-neutral-900'}>
-                    Subject line
-                  </label>
-                  <Input
-                    id="subject"
-                    type="text"
-                    value={subject}
-                    onChange={e => setSubject(e.target.value)}
-                    placeholder="Your email subject line"
-                    required
-                    className={'h-11'}
-                  />
-                </div>
+      <FAQSection faqs={faqs} schemaId="faq-spam-checker" />
 
-                <div>
-                  <label htmlFor="body" className={'mb-2 block text-ui font-medium text-neutral-900'}>
-                    Body <span className={'font-normal text-neutral-500'}>(optional)</span>
-                  </label>
-                  <Textarea
-                    id="body"
-                    value={bodyText}
-                    onChange={e => setBodyText(e.target.value)}
-                    placeholder="Paste your email body as plain text"
-                    rows={6}
-                    className={'resize-y text-ui'}
-                  />
-                </div>
-
-                <Button type="submit" className={'h-11 px-6'}>
-                  Check for spam
-                </Button>
-              </form>
-            </ToolPanel>
-
-            {result && (
-              <motion.div
-                initial={{opacity: 0, y: 12}}
-                animate={{opacity: 1, y: 0}}
-                transition={{duration: 0.4, ease: [0.22, 1, 0.36, 1]}}
-                className={'mt-6 flex flex-col gap-4'}
-              >
-                <ToolVerdict {...scoreVerdict(result.score)} />
-
-                <ToolResult title={'What we found'}>
-                  <ul className={'flex flex-col gap-4'}>
-                    {result.checks.map((check, i) => (
-                      <ToolFinding key={i} tone={CHECK_TONE[check.type]} label={check.label} detail={check.detail} />
-                    ))}
-                  </ul>
-                </ToolResult>
-
-                {result.triggeredWords.length > 0 && (
-                  <ToolResult title={'Flagged phrases'}>
-                    <ul className={'flex flex-wrap gap-2'}>
-                      {result.triggeredWords.map((word, i) => (
-                        <li
-                          key={i}
-                          className={'rounded-md bg-neutral-100 px-2 py-1 font-code text-ui text-neutral-800'}
-                        >
-                          {word}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className={'mt-4 text-ui text-neutral-600'}>
-                      Replace these with natural, conversational language to improve deliverability.
-                    </p>
-                  </ToolResult>
-                )}
-              </motion.div>
-            )}
-          </ToolHero>
-
-          <ToolExplainer
-            title={'Why emails go to spam'}
-            subtitle={'Spam filters look at dozens of signals. Content is just one part of the picture.'}
-            items={explainer}
-          />
-
-          <MoreTools current={'spam-checker'} />
-
-          <FAQSection faqs={faqs} schemaId="faq-spam-checker" />
-
-          <FeatureCTA
-            title={'Send emails that reach the inbox.'}
-            body={
-              'Plunk sets up SPF and DKIM with you, checks your DMARC record, and sends at €0.001 per email.'
-            }
-            secondary={{href: '/guides/email-deliverability', label: 'Deliverability guide'}}
-          />
-        </main>
-      </div>
-
-      <Footer />
-    </>
+      <FeatureCTA
+        title={'Send emails that reach the inbox.'}
+        body={
+          'Plunk sets up SPF and DKIM with you, checks your DMARC record, and sends at €0.001 per email.'
+        }
+        secondary={{href: '/guides/email-deliverability', label: 'Deliverability guide'}}
+      />
+    </Page>
   );
 }

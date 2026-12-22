@@ -3,6 +3,7 @@ import {Layers, Mail, Megaphone, Workflow} from 'lucide-react';
 import React from 'react';
 
 import {Avatar, SnippetRow, StatusPill, UICard} from './fragments';
+import {EASE} from '../../lib/motion';
 
 /**
  * The hero line, drawn: transactional email, a campaign and a workflow, with
@@ -66,7 +67,7 @@ export function HeroSnippets() {
             key={i}
             initial={{opacity: 0, y: 10}}
             animate={{opacity: 1, y: 0}}
-            transition={{duration: 0.6, delay: 0.35 + i * 0.08, ease: [0.23, 1, 0.32, 1]}}
+            transition={{duration: 0.6, delay: 0.35 + i * 0.08, ease: EASE}}
             className={`w-72 flex-shrink-0 ${fragment.offset}`}
           >
             <UICard className={'p-4'}>{fragment.node}</UICard>

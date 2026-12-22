@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const brevo: Comparison = {
   slug: 'brevo',
   name: 'Brevo',
+  category: 'Marketing and CRM suite',
   seo: {
     title: 'Brevo (Sendinblue) Alternative, Open Source | Plunk',
     description:
       'Brevo sells monthly plans by email volume and keeps full automation to Standard and up. Plunk charges €0.001 per email, with workflows on every account.',
-    ogTitle: 'Brevo (Sendinblue) Alternative, Open Source | Plunk',
     ogDescription:
       'Brevo sells monthly volume plans. Plunk charges €0.001 per email, with workflows on every account.',
     ogImageTitle: 'Brevo Alternative: Developer-First & Open Source',
   },
-  headline: (
-    <>
-      The Brevo alternative
-      <br />
-      built for developers
-    </>
-  ),
+  headline: ['The Brevo alternative', 'built for developers'],
   summary:
     'Brevo is an all-in-one marketing suite with SMS, chat and CRM, priced in monthly tiers by email volume. Plunk focuses on email for products, stores unlimited contacts and charges €0.001 per email sent, with no tier to pick.',
   differences: [
@@ -90,7 +81,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Pay for the emails you send, not a tier.'},
 };
-
-export default function BrevoComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

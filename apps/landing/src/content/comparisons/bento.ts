@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const bento: Comparison = {
   slug: 'bento',
   name: 'Bento',
+  category: 'Email marketing and automation',
   seo: {
     title: 'Bento Alternative: Developer-First Email Platform | Plunk',
     description:
       'Bento prices by active users after a 30-day trial. Plunk charges €0.001 per email, has a free plan, and is open source and self-hostable.',
-    ogTitle: 'Bento Alternative: Developer-First Email Platform | Plunk',
     ogDescription:
       'Bento prices by active users. Plunk charges €0.001 per email and is open source.',
     ogImageTitle: 'Bento Alternative: Developer-First Email Platform',
   },
-  headline: (
-    <>
-      The Bento alternative
-      <br />
-      focused on email
-    </>
-  ),
+  headline: ['The Bento alternative', 'focused on email'],
   summary:
     'Bento is an all-in-one platform for small businesses and creators, with CRM and live chat alongside email. Plunk only does email, through an API, and charges per email sent instead of a subscription after a trial.',
   differences: [
@@ -92,7 +83,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Send email from your product, billed per email.'},
 };
-
-export default function BentoComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

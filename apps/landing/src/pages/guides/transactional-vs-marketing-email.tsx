@@ -11,14 +11,13 @@ import {
   GuideTable,
   InfoBox,
 } from '../../components/guides';
-import {SnippetRow, SnippetTile, StatusPill, TimeAgo, UICard} from '../../components/snippets';
+import {SnippetRow, StatusPill, TimeAgo, UICard} from '../../components/snippets';
 
 export default function TransactionalVsMarketingEmail() {
   return (
     <GuideLayout
       slug={'transactional-vs-marketing-email'}
       title="Transactional vs Marketing Email: Key Differences"
-      heading={'Transactional vs marketing email'}
       description="Understand the critical differences between transactional and marketing emails, including legal requirements, deliverability, and best practices."
       lead={
         'Transactional email is triggered by something a user did and carries information they need, like a password reset or a receipt. Marketing email promotes something, needs consent and must include an unsubscribe link.'
@@ -26,31 +25,28 @@ export default function TransactionalVsMarketingEmail() {
       lastUpdated="2026-12-21"
       published="2025-12-20"
       readTime="7 min"
-      canonical="https://www.useplunk.com/guides/transactional-vs-marketing-email"
       cta={'Send both from one place.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <EmailCard
-              icon={KeyRound}
-              from={'Acme'}
-              subject={'Reset your password'}
-              type={{tone: 'neutral', label: 'Transactional'}}
-              body={'Someone asked to reset the password for ana@ruiz.com. The link expires in 30 minutes.'}
-              footer={'No unsubscribe link needed'}
-              className={'w-full max-w-sm'}
-            />
-            <EmailCard
-              icon={Megaphone}
-              from={'Acme'}
-              subject={'What’s new in October'}
-              type={{tone: 'neutral', label: 'Marketing'}}
-              body={'Three features we shipped this month, and how teams are using them.'}
-              footer={<span className={'font-medium text-neutral-900 underline'}>Unsubscribe</span>}
-              className={'ml-10 w-full max-w-sm'}
-            />
-          </div>
-        </SnippetTile>
+        <>
+          <EmailCard
+            icon={KeyRound}
+            from={'Acme'}
+            subject={'Reset your password'}
+            type={{tone: 'neutral', label: 'Transactional'}}
+            body={'Someone asked to reset the password for ana@ruiz.com. The link expires in 30 minutes.'}
+            footer={'No unsubscribe link needed'}
+            className={'w-full max-w-sm'}
+          />
+          <EmailCard
+            icon={Megaphone}
+            from={'Acme'}
+            subject={'What’s new in October'}
+            type={{tone: 'neutral', label: 'Marketing'}}
+            body={'Three features we shipped this month, and how teams are using them.'}
+            footer={<span className={'font-medium text-neutral-900 underline'}>Unsubscribe</span>}
+            className={'ml-10 w-full max-w-sm'}
+          />
+        </>
       }
     >
       <GuideSection id={'comparison'} title={'The quick comparison'}>

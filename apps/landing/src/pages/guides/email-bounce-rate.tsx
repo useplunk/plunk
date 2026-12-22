@@ -13,7 +13,7 @@ import {
   InfoBox,
   RateFragment,
 } from '../../components/guides';
-import {Avatar, SnippetRow, SnippetTile, StatusPill, TimeAgo, UICard} from '../../components/snippets';
+import {Avatar, SnippetRow, StatusPill, TimeAgo, UICard} from '../../components/snippets';
 
 const faqs: FAQ[] = [
   {
@@ -48,7 +48,6 @@ export default function EmailBounceRate() {
     <GuideLayout
       slug={'email-bounce-rate'}
       title="Email Bounce Rate: Hard vs Soft Bounces Explained"
-      heading={'Email bounce rate'}
       description="Understand email bounce rates, the difference between hard and soft bounces, and proven strategies to reduce bounces and protect your sender reputation."
       lead={
         'Bounce rate is the share of your emails that receiving servers rejected. Keep it under 2%: above that, inboxes start treating the rest of your mail as suspect.'
@@ -56,32 +55,29 @@ export default function EmailBounceRate() {
       lastUpdated="2026-12-21"
       published="2025-12-20"
       readTime="6 min"
-      canonical="https://www.useplunk.com/guides/email-bounce-rate"
       faqs={faqs}
       cta={'Keep bounces off your sender record.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <BouncedMessage
-              name={'Ana Ruiz'}
-              address={'ana.ruiz@acme-old.com'}
-              subject={'Your receipt from Acme'}
-              pill={{tone: 'err', label: 'Hard bounce'}}
-              reason={'Mailbox does not exist'}
-              code={'550 5.1.1'}
-              className={'w-full max-w-lg'}
-            />
-            <RateFragment
-              label={'Bounce rate, last 30 days'}
-              value={'1.4%'}
-              fill={28}
-              tone={'ok'}
-              marker={{at: 40, label: '2% limit'}}
-              note={'Healthy'}
-              className={'ml-10 w-full max-w-xs'}
-            />
-          </div>
-        </SnippetTile>
+        <>
+          <BouncedMessage
+            name={'Ana Ruiz'}
+            address={'ana.ruiz@acme-old.com'}
+            subject={'Your receipt from Acme'}
+            pill={{tone: 'err', label: 'Hard bounce'}}
+            reason={'Mailbox does not exist'}
+            code={'550 5.1.1'}
+            className={'w-full max-w-lg'}
+          />
+          <RateFragment
+            label={'Bounce rate, last 30 days'}
+            value={'1.4%'}
+            fill={28}
+            tone={'ok'}
+            marker={{at: 40, label: '2% limit'}}
+            note={'Healthy'}
+            className={'ml-10 w-full max-w-xs'}
+          />
+        </>
       }
     >
       <GuideSection id={'what-is-bounce-rate'} title={'What bounce rate measures'}>

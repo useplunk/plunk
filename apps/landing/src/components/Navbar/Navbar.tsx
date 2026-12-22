@@ -2,7 +2,7 @@ import Link from 'next/link';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {AnimatePresence, motion} from 'framer-motion';
 import {FEATURES, featureHref, type Feature} from '../../content/features';
-import {DASHBOARD_URI, WIKI_URI} from '../../lib/constants';
+import {DASHBOARD_URI, GITHUB_STARS_K, REPO_URL, SIGNUP_HREF, SIGNUP_LABEL, WIKI_URI} from '../../lib/constants';
 import Image from 'next/image';
 import logo from '../../../public/assets/logo.svg';
 import {
@@ -19,6 +19,7 @@ import {
   Timer,
   Workflow,
 } from 'lucide-react';
+import {EASE} from '../../lib/motion';
 
 const FEATURE_ICONS: Record<Feature['slug'], LucideIcon> = {
   'transactional-email': Send,
@@ -76,7 +77,6 @@ function GitHubMark({className}: {className?: string}) {
   );
 }
 
-const REPO_URL = 'https://github.com/useplunk/plunk';
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -195,7 +195,7 @@ export default function Navbar() {
                         initial={{opacity: 0, y: -6}}
                         animate={{opacity: 1, y: 0}}
                         exit={{opacity: 0, y: -6}}
-                        transition={{duration: 0.18, ease: [0.22, 1, 0.36, 1]}}
+                        transition={{duration: 0.18, ease: EASE}}
                         // The 12px gap below the trigger is padding on this
                         // wrapper rather than a margin on the card, so the
                         // pointer stays inside the hover region while it travels
@@ -280,13 +280,13 @@ export default function Navbar() {
                 href={REPO_URL}
                 target={'_blank'}
                 rel={'noopener noreferrer'}
-                aria-label={'Plunk on GitHub, 5,000+ stars'}
+                aria-label={`Plunk on GitHub, ${GITHUB_STARS_K},000+ stars`}
                 className={
                   'inline-flex items-center gap-2 text-ui font-medium text-neutral-600 transition hover:text-neutral-900'
                 }
               >
                 <GitHubMark className={'h-4 w-4'} />
-                <span className={'tabular-nums'}>5k</span>
+                <span className={'tabular-nums'}>{`${GITHUB_STARS_K}k`}</span>
               </a>
               <a
                 href={`${DASHBOARD_URI}/auth/login`}
@@ -297,12 +297,12 @@ export default function Navbar() {
               <motion.a
                 whileHover={{scale: 1.02}}
                 whileTap={{scale: 0.98}}
-                href={`${DASHBOARD_URI}/auth/signup`}
+                href={SIGNUP_HREF}
                 className={
                   'rounded-full bg-neutral-900 px-6 py-2.5 text-ui font-semibold text-white transition hover:bg-neutral-800'
                 }
               >
-                Start for free
+                {SIGNUP_LABEL}
               </motion.a>
             </div>
 
@@ -404,7 +404,7 @@ export default function Navbar() {
                 >
                   <GitHubMark className={'h-4 w-4'} />
                   GitHub
-                  <span className={'text-neutral-500 tabular-nums'}>5,000+ stars</span>
+                  <span className={'text-neutral-500 tabular-nums'}>{GITHUB_STARS_K},000+ stars</span>
                 </a>
 
                 <div className="border-t border-neutral-200 pt-4">
@@ -415,10 +415,10 @@ export default function Navbar() {
                     Sign in
                   </a>
                   <a
-                    href={`${DASHBOARD_URI}/auth/signup`}
+                    href={SIGNUP_HREF}
                     className="mt-2 block rounded-full bg-neutral-900 px-4 py-3 text-center text-ui font-semibold text-white transition hover:bg-neutral-800"
                   >
-                    Start for free
+                    {SIGNUP_LABEL}
                   </a>
                 </div>
               </motion.div>

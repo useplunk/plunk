@@ -14,7 +14,6 @@ import {
   GuideTable,
   InfoBox,
 } from '../../components/guides';
-import {SnippetTile} from '../../components/snippets';
 
 const faqs: FAQ[] = [
   {
@@ -52,37 +51,33 @@ export default function WhatIsSPF() {
     <GuideLayout
       slug={'what-is-spf'}
       title="What is SPF? Email Sender Policy Framework Explained"
-      heading={'What is SPF?'}
       description="Learn how SPF records work, prevent email spoofing, and improve deliverability. Complete guide with setup examples and best practices."
       lead={
         'SPF is a DNS record that lists the servers allowed to send email for your domain. Inboxes check it on every message, and mail from anywhere else can be sent to spam or rejected.'
       }
       lastUpdated="2025-12-20"
       readTime="7 min"
-      canonical="https://www.useplunk.com/guides/what-is-spf"
       faqs={faqs}
       cta={'Get SPF right the first time.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <DnsRecordFragment
-              type={'TXT'}
-              name={'acme.com'}
-              value={RECORD}
-              status={{tone: 'ok', label: 'Verified'}}
-              className={'w-full max-w-lg'}
-            />
-            <AuthResultsFragment
-              subject={'Your receipt from Acme'}
-              from={'billing@acme.com'}
-              results={[
-                {label: 'Sent by', value: 'spf.useplunk.com', tone: 'neutral'},
-                {label: 'SPF', value: 'Pass', tone: 'ok'},
-              ]}
-              className={'ml-10 w-full max-w-xs'}
-            />
-          </div>
-        </SnippetTile>
+        <>
+          <DnsRecordFragment
+            type={'TXT'}
+            name={'acme.com'}
+            value={RECORD}
+            status={{tone: 'ok', label: 'Verified'}}
+            className={'w-full max-w-lg'}
+          />
+          <AuthResultsFragment
+            subject={'Your receipt from Acme'}
+            from={'billing@acme.com'}
+            results={[
+              {label: 'Sent by', value: 'spf.useplunk.com', tone: 'neutral'},
+              {label: 'SPF', value: 'Pass', tone: 'ok'},
+            ]}
+            className={'ml-10 w-full max-w-xs'}
+          />
+        </>
       }
     >
       <GuideSection id={'how-spf-works'} title={'How SPF works'}>

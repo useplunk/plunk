@@ -12,22 +12,13 @@ import {
   InboxFragment,
   InfoBox,
 } from '../../components/guides';
-import {
-  Avatar,
-  SegmentCampaignFragment,
-  SnippetRow,
-  SnippetTile,
-  StatusPill,
-  TimeAgo,
-  UICard,
-} from '../../components/snippets';
+import {Avatar, SegmentCampaignFragment, SnippetRow, StatusPill, TimeAgo, UICard} from '../../components/snippets';
 
 export default function EmailMarketingBestPractices() {
   return (
     <GuideLayout
       slug={'email-marketing-best-practices'}
       title="Email Marketing Best Practices: The Complete Guide"
-      heading={'Email marketing best practices'}
       description="Master email marketing with proven best practices for content, design, timing, deliverability, and compliance."
       lead={
         'Mail people who asked for it, send each segment something worth opening, test one change at a time and follow the law. Done well, email returns an average of $36 to $42 for every $1 spent.'
@@ -35,23 +26,20 @@ export default function EmailMarketingBestPractices() {
       lastUpdated="2026-12-21"
       published="2025-12-20"
       readTime="10 min"
-      canonical="https://www.useplunk.com/guides/email-marketing-best-practices"
       cta={'Campaigns your subscribers asked for.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <ConfirmationEmail className={'w-full max-w-sm'} />
-            <UICard className={'ml-10 w-full max-w-xs p-4'}>
-              <SnippetRow
-                leading={<Avatar name={'Ana Ruiz'} />}
-                title={'Ana Ruiz'}
-                label={'Confirmed her email'}
-                labelPosition={'below'}
-                trailing={<StatusPill tone={'ok'}>Subscribed</StatusPill>}
-              />
-            </UICard>
-          </div>
-        </SnippetTile>
+        <>
+          <ConfirmationEmail className={'w-full max-w-sm'} />
+          <UICard className={'ml-10 w-full max-w-xs p-4'}>
+            <SnippetRow
+              leading={<Avatar name={'Ana Ruiz'} />}
+              title={'Ana Ruiz'}
+              label={'Confirmed her email'}
+              labelPosition={'below'}
+              trailing={<StatusPill tone={'ok'}>Subscribed</StatusPill>}
+            />
+          </UICard>
+        </>
       }
     >
       <GuideSection id={'list-building'} title={'Build your list with consent'}>

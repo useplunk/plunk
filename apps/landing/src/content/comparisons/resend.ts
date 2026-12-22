@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const resend: Comparison = {
   slug: 'resend',
   name: 'Resend',
+  category: 'Transactional email API',
   seo: {
     title: 'Open-Source Resend Alternative at €0.001/Email | Plunk',
     description:
       'Resend bills transactional email by plan and marketing by contact. Plunk charges €0.001 per email for both, with unlimited contacts. Open source, hosted in the EU.',
-    ogTitle: 'Open-Source Resend Alternative at €0.001/Email | Plunk',
     ogDescription:
       'Resend bills transactional email by plan and marketing by contact. Plunk charges €0.001 per email for both, with unlimited contacts.',
     ogImageTitle: 'Open-Source Resend Alternative',
   },
-  headline: (
-    <>
-      The Resend alternative
-      <br />
-      with one simple bill
-    </>
-  ),
+  headline: ['The Resend alternative', 'with one simple bill'],
   summary:
     'Resend sells transactional email and marketing email as separate plans, with marketing priced per contact. Plunk sends both, plus workflows, at €0.001 per email with unlimited contacts, and it is open source.',
   differences: [
@@ -93,7 +84,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'One price for every email you send.'},
 };
-
-export default function ResendComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

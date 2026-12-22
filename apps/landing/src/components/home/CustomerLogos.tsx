@@ -18,10 +18,10 @@ const customers: {name: string; url: string; logo: string; imgClassName: string}
  * placeholder row rather than as customers. The mobile scale keeps the widest
  * marks inside their cells without changing their relative balance.
  */
-export function CustomerLogos({className = ''}: {className?: string}) {
+export function CustomerLogos() {
   return (
     <ul
-      className={`grid w-full max-w-4xl grid-cols-2 gap-px border-y border-neutral-200 bg-neutral-200 sm:grid-cols-3 ${className}`}
+      className={`grid w-full max-w-4xl grid-cols-2 gap-px border-y border-neutral-200 bg-neutral-200 sm:grid-cols-3`}
     >
       {customers.map(c => (
         <li key={c.name} className={'flex h-24 items-center justify-center bg-white px-4 sm:h-28'}>

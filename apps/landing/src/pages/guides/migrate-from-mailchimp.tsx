@@ -52,14 +52,12 @@ export default function MigrateFromMailchimp() {
     <GuideLayout
       slug={'migrate-from-mailchimp'}
       title="How to Migrate from Mailchimp to Plunk"
-      heading={'Migrate from Mailchimp'}
       description="A step-by-step guide to moving from Mailchimp to Plunk: domain, audiences and unsubscribes, templates and merge tags, automation flows, and Mailchimp Transactional."
       lead={
         'Moving from Mailchimp means exporting your audience with every status, importing it with the right subscription flags, rebuilding templates, and recreating automation flows. Mailchimp can keep sending until you are ready.'
       }
       lastUpdated="2026-10-17"
       readTime="8 min"
-      canonical="https://www.useplunk.com/guides/migrate-from-mailchimp"
       faqs={faqs}
       cta={'Move from Mailchimp at your own pace.'}
     >

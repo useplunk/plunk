@@ -1,6 +1,7 @@
 import {motion} from 'framer-motion';
 import Image, {type StaticImageData} from 'next/image';
 import React from 'react';
+import {EASE} from '../../lib/motion';
 
 /**
  * The testimonials in two weights:
@@ -26,7 +27,7 @@ const reveal = (i: number) => ({
   initial: {opacity: 0, y: 12},
   whileInView: {opacity: 1, y: 0},
   viewport: {once: true, margin: '-8%'},
-  transition: {duration: 0.5, delay: i * 0.06, ease: [0.22, 1, 0.36, 1] as const},
+  transition: {duration: 0.5, delay: i * 0.06, ease: EASE},
 });
 
 function Person({quote, size = 'sm'}: {quote: Quote; size?: 'sm' | 'lg'}) {

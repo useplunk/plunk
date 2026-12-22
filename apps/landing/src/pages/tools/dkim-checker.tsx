@@ -1,21 +1,21 @@
 import {
   FAQSection,
   FeatureCTA,
-  Footer,
   MoreTools,
-  Navbar,
+  Page,
   ToolExplainer,
-  ToolFinding,
+  ToolFindings,
   ToolHero,
   ToolPanel,
   ToolRecord,
   ToolResult,
+  ToolResults,
   ToolVerdict,
+  useLookup,
+  worstTone,
 } from '../../components';
-import type {FAQ} from '../../components';
-import {motion} from 'framer-motion';
+import type {FAQ, ToolIssue, ToolTone} from '../../components';
 import React, {useState} from 'react';
-import {NextSeo} from 'next-seo';
 import {Button, Input} from '@plunk/ui';
 import {cleanDomain, parseTags, queryDns} from '../../lib/dns';
 
@@ -36,19 +36,9 @@ const COMMON_SELECTORS = [
   {label: 'Generic (4)', value: 's2'},
 ];
 
-interface DkimIssue {
-  type: 'error' | 'warning' | 'pass';
-  label: string;
-  detail: string;
-}
-
 interface DkimAnalysis {
-  keyType: string;
-  isRevoked: boolean;
-  isTesting: boolean;
-  publicKeySnippet: string;
-  issues: DkimIssue[];
-  grade: 'pass' | 'warning' | 'fail';
+  issues: ToolIssue[];
+  grade: ToolTone;
 }
 
 function analyzeDkim(tags: Record<string, string>): DkimAnalysis {
@@ -57,38 +47,34 @@ function analyzeDkim(tags: Record<string, string>): DkimAnalysis {
   const flags = tags['t'] ?? '';
   const isRevoked = publicKey === '';
   const isTesting = flags.includes('y');
-  const issues: DkimIssue[] = [];
+  const issues: ToolIssue[] = [];
 
   if (isRevoked) {
-    issues.push({type: 'error', label: 'DKIM key has been revoked', detail: 'p= is empty, which signals that this key has been intentionally revoked. Email signed with this selector will fail DKIM validation. Publish a new key.'});
+    issues.push({tone: 'err', label: 'DKIM key has been revoked', detail: 'p= is empty, which signals that this key has been intentionally revoked. Email signed with this selector will fail DKIM validation. Publish a new key.'});
   } else {
-    issues.push({type: 'pass', label: 'Public key is present', detail: 'A valid public key is published for this selector.'});
+    issues.push({tone: 'ok', label: 'Public key is present', detail: 'A valid public key is published for this selector.'});
   }
 
   if (isTesting) {
-    issues.push({type: 'warning', label: 'Key is in testing mode (t=y)', detail: 'Testing mode means receiving servers should not reject messages that fail DKIM, even if the signature is invalid. Remove t=y to enable full enforcement.'});
+    issues.push({tone: 'warn', label: 'Key is in testing mode (t=y)', detail: 'Testing mode means receiving servers should not reject messages that fail DKIM, even if the signature is invalid. Remove t=y to enable full enforcement.'});
   }
 
   if (keyType === 'rsa') {
-    issues.push({type: 'pass', label: 'Key type: RSA', detail: 'RSA is the standard and widely-supported DKIM key type.'});
+    issues.push({tone: 'ok', label: 'Key type: RSA', detail: 'RSA is the standard and widely-supported DKIM key type.'});
   } else if (keyType === 'ed25519') {
-    issues.push({type: 'pass', label: 'Key type: Ed25519', detail: 'Ed25519 provides strong security with smaller key sizes. Ensure your sending infrastructure supports it, as some older servers may not.'});
+    issues.push({tone: 'ok', label: 'Key type: Ed25519', detail: 'Ed25519 provides strong security with smaller key sizes. Ensure your sending infrastructure supports it, as some older servers may not.'});
   }
 
-  const publicKeySnippet = publicKey.length > 32 ? `${publicKey.slice(0, 32)}…` : publicKey;
+  const grade = worstTone(issues);
 
-  const grade = issues.some(i => i.type === 'error') ? 'fail' : issues.some(i => i.type === 'warning') ? 'warning' : 'pass';
-
-  return {keyType, isRevoked, isTesting, publicKeySnippet, issues, grade};
+  return {issues, grade};
 }
 
-const GRADES = {
-  pass: {tone: 'ok', title: 'DKIM key is valid'},
-  warning: {tone: 'warn', title: 'DKIM needs attention'},
-  fail: {tone: 'err', title: 'DKIM key is revoked'},
-} as const;
-
-const ISSUE_TONE = {pass: 'ok', warning: 'warn', error: 'err'} as const;
+const VERDICTS: Record<ToolTone, string> = {
+  ok: 'DKIM key is valid',
+  warn: 'DKIM needs attention',
+  err: 'DKIM key is revoked',
+};
 
 const TAG_DESCRIPTIONS: Record<string, string> = {
   v: 'DKIM version',
@@ -175,229 +161,183 @@ async function lookupDkim(input: string, selectorInput: string): Promise<DkimLoo
 export default function DkimCheckerPage() {
   const [domain, setDomain] = useState('');
   const [selector, setSelector] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<DkimLookupResult | null>(null);
-  const [analysis, setAnalysis] = useState<DkimAnalysis | null>(null);
-
-  const handleCheck = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setResult(null);
-    setAnalysis(null);
-
-    try {
-      const data = await lookupDkim(domain, selector);
-      setResult(data);
-      if (data.found && data.tags) {
-        setAnalysis(analyzeDkim(data.tags));
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
+  const {loading, result, submit} = useLookup(() => lookupDkim(domain, selector));
+  const analysis = result?.found ? analyzeDkim(result.tags) : null;
 
   return (
-    <>
-      <NextSeo
-        title="DKIM Record Checker | Free DKIM Lookup & Validator | Plunk"
-        description="Free DKIM record checker. Look up your DKIM public key by domain and selector, validate the record, and get advice to fix misconfigurations."
-        canonical="https://www.useplunk.com/tools/dkim-checker"
-        openGraph={{
-          title: 'DKIM Record Checker | Free DKIM Lookup & Validator | Plunk',
-          description: 'Free DKIM record checker. Look up and validate your DKIM key by domain and selector.',
-          url: 'https://www.useplunk.com/tools/dkim-checker',
-          images: [{url: 'https://www.useplunk.com/api/og?title=Free+DKIM+Record+Checker&tag=Tool', alt: 'Plunk DKIM Checker', width: 1200, height: 630}],
-        }}
-      />
+    <Page
+      path={'/tools/dkim-checker'}
+      title={'DKIM Record Checker | Free DKIM Lookup & Validator | Plunk'}
+      description={
+        'Free DKIM record checker. Look up your DKIM public key by domain and selector, validate the record, and get advice to fix misconfigurations.'
+      }
+      og={{description: 'Free DKIM record checker. Look up and validate your DKIM key by domain and selector.'}}
+      image={{title: 'Free DKIM Record Checker', tag: 'Tool', alt: 'Plunk DKIM Checker'}}
+    >
+      <ToolHero
+        title={'DKIM record checker'}
+        subtitle={
+          'Look up a domain’s DKIM public key by selector, check that it is active, and see what every tag in the record does.'
+        }
+      >
+        <ToolPanel>
+          <form onSubmit={submit} className={'flex flex-col gap-5'}>
+            <div className={'grid gap-4 sm:grid-cols-2'}>
+              <div>
+                <label htmlFor="domain" className={'mb-2 block text-ui font-medium text-neutral-900'}>
+                  Domain
+                </label>
+                <Input
+                  id="domain"
+                  type="text"
+                  value={domain}
+                  onChange={e => setDomain(e.target.value)}
+                  placeholder="example.com"
+                  required
+                  className={'h-11'}
+                />
+              </div>
+              <div>
+                <label htmlFor="selector" className={'mb-2 block text-ui font-medium text-neutral-900'}>
+                  Selector
+                </label>
+                <Input
+                  id="selector"
+                  type="text"
+                  value={selector}
+                  onChange={e => setSelector(e.target.value)}
+                  placeholder="google"
+                  required
+                  className={'h-11'}
+                />
+              </div>
+            </div>
 
-      <Navbar />
+            <div>
+              <p className={'mb-2 text-ui text-neutral-500'}>Not sure? Try a common selector.</p>
+              <div className={'flex flex-wrap gap-2'}>
+                {COMMON_SELECTORS.map(s => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    onClick={() => setSelector(s.value)}
+                    className={`rounded-full border px-3 py-1 text-label font-medium transition ${
+                      selector === s.value
+                        ? 'border-neutral-900 bg-neutral-900 text-white'
+                        : 'border-neutral-200 text-neutral-600 hover:border-neutral-400 hover:text-neutral-900'
+                    }`}
+                  >
+                    {s.label} <span className={'font-code opacity-60'}>({s.value})</span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
-      <div>
-        <main className={'text-neutral-800'}>
-          <ToolHero
-            title={'DKIM record checker'}
-            subtitle={
-              'Look up a domain’s DKIM public key by selector, check that it is active, and see what every tag in the record does.'
-            }
-          >
-            <ToolPanel>
-              <form onSubmit={handleCheck} className={'flex flex-col gap-5'}>
-                <div className={'grid gap-4 sm:grid-cols-2'}>
-                  <div>
-                    <label htmlFor="domain" className={'mb-2 block text-ui font-medium text-neutral-900'}>
-                      Domain
-                    </label>
-                    <Input
-                      id="domain"
-                      type="text"
-                      value={domain}
-                      onChange={e => setDomain(e.target.value)}
-                      placeholder="example.com"
-                      required
-                      className={'h-11'}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="selector" className={'mb-2 block text-ui font-medium text-neutral-900'}>
-                      Selector
-                    </label>
-                    <Input
-                      id="selector"
-                      type="text"
-                      value={selector}
-                      onChange={e => setSelector(e.target.value)}
-                      placeholder="google"
-                      required
-                      className={'h-11'}
-                    />
-                  </div>
-                </div>
+            <Button type="submit" className={'h-11 px-6 sm:self-start'} disabled={loading}>
+              {loading ? 'Checking…' : 'Check DKIM'}
+            </Button>
+          </form>
+        </ToolPanel>
 
-                <div>
-                  <p className={'mb-2 text-ui text-neutral-500'}>Not sure? Try a common selector.</p>
-                  <div className={'flex flex-wrap gap-2'}>
-                    {COMMON_SELECTORS.map(s => (
-                      <button
-                        key={s.value}
-                        type="button"
-                        onClick={() => setSelector(s.value)}
-                        className={`rounded-full border px-3 py-1 text-label font-medium transition ${
-                          selector === s.value
-                            ? 'border-neutral-900 bg-neutral-900 text-white'
-                            : 'border-neutral-200 text-neutral-600 hover:border-neutral-400 hover:text-neutral-900'
-                        }`}
-                      >
-                        {s.label} <span className={'font-code opacity-60'}>({s.value})</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <Button type="submit" className={'h-11 px-6 sm:self-start'} disabled={loading}>
-                  {loading ? 'Checking…' : 'Check DKIM'}
-                </Button>
-              </form>
-            </ToolPanel>
-
-            {result && (
-              <motion.div
-                initial={{opacity: 0, y: 12}}
-                animate={{opacity: 1, y: 0}}
-                transition={{duration: 0.4, ease: [0.22, 1, 0.36, 1]}}
-                className={'mt-6 flex flex-col gap-4'}
-              >
-                {!result.found ? (
+        {result && (
+          <ToolResults>
+            {!result.found ? (
+              <ToolVerdict
+                tone={result.error ? 'err' : 'warn'}
+                title={result.error ? 'The lookup failed' : 'No DKIM record found'}
+                detail={
+                  result.error ? (
+                    'Check the domain and try again.'
+                  ) : (
+                    <>
+                      Nothing is published at{' '}
+                      <span className={'font-code text-ui text-neutral-800'}>
+                        {result.selector}._domainkey.{result.domain}
+                      </span>
+                      . Check that you are using the selector your email provider gave you. If you just added the
+                      record, DNS may still be propagating.
+                    </>
+                  )
+                }
+              />
+            ) : (
+              <>
+                {analysis && (
                   <ToolVerdict
-                    tone={result.error ? 'err' : 'warn'}
-                    title={result.error ? 'The lookup failed' : 'No DKIM record found'}
+                    tone={analysis.grade}
+                    title={VERDICTS[analysis.grade]}
                     detail={
-                      result.error ? (
-                        'Check the domain and try again.'
-                      ) : (
-                        <>
-                          Nothing is published at{' '}
-                          <span className={'font-code text-ui text-neutral-800'}>
-                            {result.selector}._domainkey.{result.domain}
-                          </span>
-                          . Check that you are using the selector your email provider gave you. If you just added the
-                          record, DNS may still be propagating.
-                        </>
-                      )
+                      <span className={'font-code text-ui'}>
+                        {result.selector}._domainkey.{result.domain}
+                      </span>
                     }
                   />
-                ) : (
-                  <>
-                    {analysis && (
-                      <ToolVerdict
-                        tone={GRADES[analysis.grade].tone}
-                        title={GRADES[analysis.grade].title}
-                        detail={
-                          <span className={'font-code text-ui'}>
-                            {result.selector}._domainkey.{result.domain}
-                          </span>
-                        }
-                      />
-                    )}
+                )}
 
-                    {result.record && (
-                      <ToolResult title={'Record'}>
-                        <ToolRecord>
-                          {result.record.length > 200
-                            ? `${result.record.slice(0, 200)}… [${result.record.length - 200} more characters]`
-                            : result.record}
-                        </ToolRecord>
+                {result.record && (
+                  <ToolResult title={'Record'}>
+                    <ToolRecord>
+                      {result.record.length > 200
+                        ? `${result.record.slice(0, 200)}… [${result.record.length - 200} more characters]`
+                        : result.record}
+                    </ToolRecord>
+                  </ToolResult>
+                )}
+
+                {analysis && (
+                  <>
+                    {Object.keys(result.tags).length > 0 && (
+                      <ToolResult title={'Tags'}>
+                        <ul className={'divide-y divide-neutral-100'}>
+                          {Object.entries(result.tags).map(([key, value]) => {
+                            const displayValue =
+                              key === 'p' && value.length > 48
+                                ? `${value.slice(0, 48)}… [${value.length - 48} more chars]`
+                                : value || '(empty, key revoked)';
+                            return (
+                              <li key={key} className={'flex flex-col gap-0.5 py-3 first:pt-0 last:pb-0'}>
+                                <div className={'flex min-w-0 items-center gap-2'}>
+                                  <span className={'font-code text-ui font-medium text-neutral-900'}>{key}=</span>
+                                  <span className={'truncate font-code text-ui text-neutral-500'}>
+                                    {displayValue}
+                                  </span>
+                                </div>
+                                {TAG_DESCRIPTIONS[key] && (
+                                  <span className={'text-ui text-neutral-500'}>{TAG_DESCRIPTIONS[key]}</span>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
                       </ToolResult>
                     )}
 
-                    {analysis && (
-                      <>
-                        {Object.keys(result.tags).length > 0 && (
-                          <ToolResult title={'Tags'}>
-                            <ul className={'divide-y divide-neutral-100'}>
-                              {Object.entries(result.tags).map(([key, value]) => {
-                                const displayValue =
-                                  key === 'p' && value.length > 48
-                                    ? `${value.slice(0, 48)}… [${value.length - 48} more chars]`
-                                    : value || '(empty, key revoked)';
-                                return (
-                                  <li key={key} className={'flex flex-col gap-0.5 py-3 first:pt-0 last:pb-0'}>
-                                    <div className={'flex min-w-0 items-center gap-2'}>
-                                      <span className={'font-code text-ui font-medium text-neutral-900'}>{key}=</span>
-                                      <span className={'truncate font-code text-ui text-neutral-500'}>
-                                        {displayValue}
-                                      </span>
-                                    </div>
-                                    {TAG_DESCRIPTIONS[key] && (
-                                      <span className={'text-ui text-neutral-500'}>{TAG_DESCRIPTIONS[key]}</span>
-                                    )}
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          </ToolResult>
-                        )}
-
-                        <ToolResult title={'What we found'}>
-                          <ul className={'flex flex-col gap-4'}>
-                            {analysis.issues.map((issue, i) => (
-                              <ToolFinding
-                                key={i}
-                                tone={ISSUE_TONE[issue.type]}
-                                label={issue.label}
-                                detail={issue.detail}
-                              />
-                            ))}
-                          </ul>
-                        </ToolResult>
-                      </>
-                    )}
+                    <ToolFindings issues={analysis.issues} />
                   </>
                 )}
-              </motion.div>
+              </>
             )}
-          </ToolHero>
+          </ToolResults>
+        )}
+      </ToolHero>
 
-          <ToolExplainer
-            title={'How DKIM signing works'}
-            subtitle={"DKIM proves your email was sent by your domain and wasn't altered in transit."}
-            items={explainer}
-          />
+      <ToolExplainer
+        title={'How DKIM signing works'}
+        subtitle={"DKIM proves your email was sent by your domain and wasn't altered in transit."}
+        items={explainer}
+      />
 
-          <MoreTools current={'dkim-checker'} />
+      <MoreTools current={'dkim-checker'} />
 
-          <FAQSection faqs={faqs} schemaId="faq-dkim-checker" />
+      <FAQSection faqs={faqs} schemaId="faq-dkim-checker" />
 
-          <FeatureCTA
-            title={'Sign every email. Reach the inbox.'}
-            body={
-              'Plunk configures DKIM signing automatically and guides you through setting up SPF and DMARC for your domain.'
-            }
-            secondary={{href: '/guides/what-is-dkim', label: 'What is DKIM?'}}
-          />
-        </main>
-      </div>
-
-      <Footer />
-    </>
+      <FeatureCTA
+        title={'Sign every email. Reach the inbox.'}
+        body={
+          'Plunk configures DKIM signing automatically and guides you through setting up SPF and DMARC for your domain.'
+        }
+        secondary={{href: '/guides/what-is-dkim', label: 'What is DKIM?'}}
+      />
+    </Page>
   );
 }

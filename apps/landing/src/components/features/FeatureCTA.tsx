@@ -3,8 +3,9 @@ import Link from 'next/link';
 import React from 'react';
 import {ArrowRight, Globe, ReceiptEuro} from 'lucide-react';
 
-import {DASHBOARD_URI} from '../../lib/constants';
+import {SIGNUP_HREF, SIGNUP_LABEL} from '../../lib/constants';
 import {SnippetRow, StatusPill, UICard} from '../snippets/fragments';
+import {EASE} from '../../lib/motion';
 
 /**
  * The closing call to action on every page: one large tile in the same
@@ -43,7 +44,7 @@ export function FeatureCTA({
         initial={{opacity: 0, y: 16}}
         whileInView={{opacity: 1, y: 0}}
         viewport={{once: true, margin: '-10%'}}
-        transition={{duration: 0.6, ease: [0.23, 1, 0.32, 1]}}
+        transition={{duration: 0.6, ease: EASE}}
         className={
           'flex flex-col items-center overflow-hidden rounded-card bg-tile px-6 pt-16 text-center sm:px-14 sm:pt-24'
         }
@@ -62,12 +63,12 @@ export function FeatureCTA({
           <motion.a
             whileHover={{scale: 1.015}}
             whileTap={{scale: 0.985}}
-            href={`${DASHBOARD_URI}/auth/signup`}
+            href={SIGNUP_HREF}
             className={
               'group inline-flex items-center gap-2 rounded-full bg-neutral-900 px-7 py-3.5 text-ui font-semibold text-white transition hover:bg-neutral-800'
             }
           >
-            Start for free
+            {SIGNUP_LABEL}
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
           </motion.a>
           <Link

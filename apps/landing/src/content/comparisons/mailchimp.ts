@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const mailchimp: Comparison = {
   slug: 'mailchimp',
   name: 'Mailchimp',
+  category: 'Marketing email platform',
   seo: {
     title: 'Mailchimp Alternative for Developers | Plunk',
     description:
       'Mailchimp prices by contacts and sells transactional email as an add-on. Plunk sends both at €0.001 per email, with unlimited contacts. Open source, EU-hosted.',
-    ogTitle: 'Mailchimp Alternative for Developers | Plunk',
     ogDescription:
       'Mailchimp prices by contacts. Plunk charges €0.001 per email for transactional and marketing, with unlimited contacts.',
     ogImageTitle: 'Mailchimp Alternative for Developers',
   },
-  headline: (
-    <>
-      The Mailchimp alternative
-      <br />
-      that sends receipts too
-    </>
-  ),
+  headline: ['The Mailchimp alternative', 'that sends receipts too'],
   summary:
     'Mailchimp is a marketing tool priced by contacts stored, with transactional email sold as a paid add-on, Mailchimp Transactional (formerly Mandrill). Plunk sends both from one API and charges only for emails sent.',
   differences: [
@@ -90,7 +81,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Send receipts and newsletters from one API.'},
 };
-
-export default function MailchimpComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

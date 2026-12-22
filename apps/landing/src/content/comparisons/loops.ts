@@ -1,27 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const loops: Comparison = {
   slug: 'loops',
   name: 'Loops',
+  category: 'Email for software companies',
   seo: {
     title: 'Loops Alternative: Open Source & Self-Hostable | Plunk',
     description:
       'Loops prices by contacts, from $49 a month for 5,000. Plunk charges €0.001 per email with unlimited contacts, and the code is open source and self-hostable.',
-    ogTitle: 'Loops Alternative: Open Source & Self-Hostable | Plunk',
     ogDescription:
       'Loops prices by contacts. Plunk charges €0.001 per email with unlimited contacts, and is open source.',
     ogImageTitle: 'Loops Alternative: Open Source & Self-Hostable',
   },
-  headline: (
-    <>
-      The Loops alternative
-      <br />
-      that is open source
-    </>
-  ),
+  headline: ['The Loops alternative', 'that is open source'],
   summary:
     'Loops is a proprietary email platform with a free tier and monthly plans capped by contacts. Plunk covers the same ground (transactional email, campaigns, workflows, segments) but is open source, has no contact limits, and charges €0.001 per email.',
   differences: [
@@ -92,7 +83,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Keep the features, drop the contact limits.'},
 };
-
-export default function LoopsComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

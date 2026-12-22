@@ -2,6 +2,7 @@ import {FileText, KeyRound} from 'lucide-react';
 import React from 'react';
 
 import {SnippetRow, StatusPill, TimeAgo, UICard} from './fragments';
+import {SMTP_HOST} from '../../lib/constants';
 
 /**
  * Pictures of sending over SMTP (apps/smtp): the settings a client needs, and
@@ -10,7 +11,7 @@ import {SnippetRow, StatusPill, TimeAgo, UICard} from './fragments';
  */
 
 const env = [
-  {key: 'SMTP_HOST', value: 'next-smtp.useplunk.com'},
+  {key: 'SMTP_HOST', value: SMTP_HOST},
   {key: 'SMTP_PORT', value: '465'},
   {key: 'SMTP_USER', value: 'plunk'},
   {key: 'SMTP_PASS', value: 'sk_••••••••••••'},

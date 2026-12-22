@@ -1,5 +1,6 @@
 import {motion} from 'framer-motion';
 import React from 'react';
+import {EASE} from '../../lib/motion';
 
 /**
  * What a month of the same volume costs everywhere, drawn to scale. A monthly
@@ -65,7 +66,7 @@ export function PriceComparison({rows}: {rows: PriceRow[]}) {
             viewport={{once: true, margin: '-15%'}}
             variants={{
               hidden: {opacity: 0, y: 8},
-              shown: {opacity: 1, y: 0, transition: {duration: 0.4, delay: i * 0.09, ease: [0.22, 1, 0.36, 1]}},
+              shown: {opacity: 1, y: 0, transition: {duration: 0.4, delay: i * 0.09, ease: EASE}},
             }}
             // On phones the name sits above its bar: beside it, the track is
             // narrower than the space reserved for the readout and the bars collapse.
@@ -95,7 +96,7 @@ export function PriceComparison({rows}: {rows: PriceRow[]}) {
               <motion.div
                 variants={{
                   hidden: {scaleX: 0},
-                  shown: {scaleX: 1, transition: {duration: 0.75, delay: 0.1 + i * 0.09, ease: [0.22, 1, 0.36, 1]}},
+                  shown: {scaleX: 1, transition: {duration: 0.75, delay: 0.1 + i * 0.09, ease: EASE}},
                 }}
                 style={{width: `calc((100% - 7.5rem) * ${usd / max})`}}
                 className={`h-8 flex-shrink-0 origin-left rounded-md ${

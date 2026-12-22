@@ -1,33 +1,18 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-/**
- * useSend is the other open-source, SES-based platform people find next to
- * Plunk. Both are AGPL and self-hostable, so the page leads with what differs:
- * automation, segments and where the cloud keeps its data. Their pricing was
- * checked against usesend.com on 2026-12-22.
- */
-const comparison: Comparison = {
+export const usesend: Comparison = {
   slug: 'usesend',
   name: 'useSend',
+  category: 'Open-source email API',
   seo: {
     title: 'Plunk vs useSend: Open-Source Email Platforms Compared',
     description:
       'Plunk and useSend are both open source and built on Amazon SES. Plunk adds workflow automation, dynamic segments and EU hosting.',
-    ogTitle: 'Plunk vs useSend: Open-Source Email Platforms Compared',
     ogDescription:
       'Both are open source and built on Amazon SES. Plunk adds workflow automation, dynamic segments and EU hosting.',
     ogImageTitle: 'Plunk vs useSend',
   },
-  headline: (
-    <>
-      The useSend alternative
-      <br />
-      with automation
-    </>
-  ),
+  headline: ['The useSend alternative', 'with automation'],
   summary:
     'Plunk and useSend are both open source and send through Amazon SES. Plunk adds event-triggered workflows and segments that update themselves, and Plunk Cloud stores your data in the EU.',
   differences: [
@@ -94,7 +79,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Open source email, with automation included.'},
 };
-
-export default function UseSendComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

@@ -35,7 +35,6 @@ export default function handler(req: NextRequest) {
           overflow: 'hidden',
         }}
       >
-        {/* Ghost P watermark */}
         <div
           style={{
             position: 'absolute',
@@ -50,7 +49,6 @@ export default function handler(req: NextRequest) {
           </svg>
         </div>
 
-        {/* Top row: logo + URL */}
         <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
           <div style={{display: 'flex', alignItems: 'center', gap: '20px'}}>
             <svg width="60" height="60" viewBox="0 0 1080 1080" fill="none">
@@ -121,7 +119,7 @@ export default function handler(req: NextRequest) {
           ) : null}
         </div>
 
-        {/* Bottom spacer */}
+        {/* Empty third child, so space-between keeps the text block centred. */}
         <div style={{display: 'flex'}} />
       </div>
     ),

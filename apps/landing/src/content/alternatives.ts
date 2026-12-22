@@ -174,7 +174,8 @@ export interface AlternativesPage {
   faqs: {question: string; answer: string}[];
 }
 
-export const ALTERNATIVES_UPDATED = 'December 2026';
+/** Year and month the picks were last checked, as YYYY-MM. */
+export const ALTERNATIVES_UPDATED = '2026-12';
 
 export const ALTERNATIVES: AlternativesPage[] = [
   {

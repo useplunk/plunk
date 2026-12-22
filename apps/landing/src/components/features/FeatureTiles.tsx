@@ -1,5 +1,6 @@
 import {motion} from 'framer-motion';
 import React from 'react';
+import {EASE} from '../../lib/motion';
 
 export type FeatureTile = {
   title: string;
@@ -39,7 +40,7 @@ export function FeatureTiles({label, tiles}: {label: string; tiles: FeatureTile[
             initial={{opacity: 0, y: 10}}
             whileInView={{opacity: 1, y: 0}}
             viewport={{once: true, margin: '-8%'}}
-            transition={{duration: 0.5, delay: (i % 3) * 0.1, ease: [0.23, 1, 0.32, 1]}}
+            transition={{duration: 0.5, delay: (i % 3) * 0.1, ease: EASE}}
             className={`flex min-w-0 flex-col overflow-hidden rounded-card bg-tile p-8 sm:p-10 ${
               SPANS[tile.span ?? 'third']
             } ${i === 0 ? 'md:col-span-2' : ''}`}

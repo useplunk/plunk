@@ -1,85 +1,71 @@
 import {
   FAQSection,
   FeatureCTA,
-  Footer,
   MoreTools,
-  Navbar,
+  Page,
   ToolExplainer,
-  ToolFinding,
+  ToolFindings,
   ToolHero,
   ToolPanel,
   ToolPill,
   ToolRecord,
   ToolResult,
+  ToolResults,
   ToolVerdict,
+  useLookup,
+  worstTone,
 } from '../../components';
-import type {FAQ, ToolTone} from '../../components';
-import {motion} from 'framer-motion';
+import type {FAQ, ToolIssue, ToolTone} from '../../components';
 import React, {useState} from 'react';
-import {NextSeo} from 'next-seo';
 import {Button, Input} from '@plunk/ui';
 import {cleanDomain, parseTags, queryDns} from '../../lib/dns';
 
-interface DmarcIssue {
-  type: 'error' | 'warning' | 'pass';
-  label: string;
-  detail: string;
-}
-
 interface DmarcAnalysis {
   policy: string;
-  subPolicy: string | null;
-  pct: number;
-  hasRua: boolean;
-  hasRuf: boolean;
-  adkim: string;
-  aspf: string;
-  issues: DmarcIssue[];
-  grade: 'pass' | 'warning' | 'fail';
+  issues: ToolIssue[];
+  grade: ToolTone;
 }
 
 function analyzeDmarc(tags: Record<string, string>): DmarcAnalysis {
   const policy = tags['p'] ?? '';
-  const subPolicy = tags['sp'] ?? null;
   const pct = parseInt(tags['pct'] ?? '100', 10);
   const hasRua = Boolean(tags['rua']);
-  const hasRuf = Boolean(tags['ruf']);
   const adkim = tags['adkim'] ?? 'r';
   const aspf = tags['aspf'] ?? 'r';
-  const issues: DmarcIssue[] = [];
+  const issues: ToolIssue[] = [];
 
   if (!policy) {
-    issues.push({type: 'error', label: 'Missing policy (p=)', detail: 'The p= tag is required. Set p=none to monitor, p=quarantine to send to spam, or p=reject to block.'});
+    issues.push({tone: 'err', label: 'Missing policy (p=)', detail: 'The p= tag is required. Set p=none to monitor, p=quarantine to send to spam, or p=reject to block.'});
   } else if (policy === 'none') {
-    issues.push({type: 'warning', label: 'Policy is p=none (monitoring only)', detail: 'p=none means DMARC failures are reported but no action is taken. Upgrade to p=quarantine then p=reject once you confirm legitimate mail passes.'});
+    issues.push({tone: 'warn', label: 'Policy is p=none (monitoring only)', detail: 'p=none means DMARC failures are reported but no action is taken. Upgrade to p=quarantine then p=reject once you confirm legitimate mail passes.'});
   } else if (policy === 'quarantine') {
-    issues.push({type: 'warning', label: 'Policy is p=quarantine', detail: 'Failing messages are sent to spam/junk. Consider upgrading to p=reject for full protection.'});
+    issues.push({tone: 'warn', label: 'Policy is p=quarantine', detail: 'Failing messages are sent to spam/junk. Consider upgrading to p=reject for full protection.'});
   } else if (policy === 'reject') {
-    issues.push({type: 'pass', label: 'Policy is p=reject, the strongest protection', detail: 'Failing messages are rejected outright. This is the strongest DMARC policy.'});
+    issues.push({tone: 'ok', label: 'Policy is p=reject, the strongest protection', detail: 'Failing messages are rejected outright. This is the strongest DMARC policy.'});
   }
 
   if (pct < 100) {
-    issues.push({type: 'warning', label: `Policy applies to only ${pct}% of messages`, detail: `pct=${pct} means DMARC enforcement only applies to ${pct}% of failing mail. Set pct=100 for full enforcement.`});
+    issues.push({tone: 'warn', label: `Policy applies to only ${pct}% of messages`, detail: `pct=${pct} means DMARC enforcement only applies to ${pct}% of failing mail. Set pct=100 for full enforcement.`});
   } else if (policy && policy !== 'none') {
-    issues.push({type: 'pass', label: 'Policy applies to 100% of messages', detail: 'DMARC enforcement is fully deployed.'});
+    issues.push({tone: 'ok', label: 'Policy applies to 100% of messages', detail: 'DMARC enforcement is fully deployed.'});
   }
 
   if (!hasRua) {
-    issues.push({type: 'warning', label: 'No aggregate reporting (rua= missing)', detail: 'Without rua=, you receive no DMARC aggregate reports. Add rua=mailto:dmarc@yourdomain.com or use a DMARC reporting service to monitor your authentication results.'});
+    issues.push({tone: 'warn', label: 'No aggregate reporting (rua= missing)', detail: 'Without rua=, you receive no DMARC aggregate reports. Add rua=mailto:dmarc@yourdomain.com or use a DMARC reporting service to monitor your authentication results.'});
   } else {
-    issues.push({type: 'pass', label: 'Aggregate reports configured (rua=)', detail: 'You will receive DMARC aggregate reports to monitor SPF and DKIM alignment.'});
+    issues.push({tone: 'ok', label: 'Aggregate reports configured (rua=)', detail: 'You will receive DMARC aggregate reports to monitor SPF and DKIM alignment.'});
   }
 
   if (adkim === 's') {
-    issues.push({type: 'pass', label: 'DKIM alignment: strict', detail: 'Strict DKIM alignment requires the d= domain in the DKIM signature to exactly match the From domain.'});
+    issues.push({tone: 'ok', label: 'DKIM alignment: strict', detail: 'Strict DKIM alignment requires the d= domain in the DKIM signature to exactly match the From domain.'});
   }
   if (aspf === 's') {
-    issues.push({type: 'pass', label: 'SPF alignment: strict', detail: 'Strict SPF alignment requires the envelope sender domain to exactly match the From domain.'});
+    issues.push({tone: 'ok', label: 'SPF alignment: strict', detail: 'Strict SPF alignment requires the envelope sender domain to exactly match the From domain.'});
   }
 
-  const grade = issues.some(i => i.type === 'error') ? 'fail' : issues.some(i => i.type === 'warning') ? 'warning' : 'pass';
+  const grade = worstTone(issues);
 
-  return {policy, subPolicy, pct, hasRua, hasRuf, adkim, aspf, issues, grade};
+  return {policy, issues, grade};
 }
 
 function policyLabel(policy: string): {label: string; tone: ToolTone | 'neutral'} {
@@ -96,13 +82,11 @@ function policySummary(policy: string): string {
   return 'DMARC not enforcing';
 }
 
-const GRADES = {
-  pass: {tone: 'ok', title: 'DMARC is fully enforced'},
-  warning: {tone: 'warn', title: 'DMARC needs attention'},
-  fail: {tone: 'err', title: 'DMARC has critical errors'},
-} as const;
-
-const ISSUE_TONE = {pass: 'ok', warning: 'warn', error: 'err'} as const;
+const VERDICTS: Record<ToolTone, string> = {
+  ok: 'DMARC is fully enforced',
+  warn: 'DMARC needs attention',
+  err: 'DMARC has critical errors',
+};
 
 const TAG_DESCRIPTIONS: Record<string, string> = {
   v: 'DMARC version',
@@ -177,178 +161,137 @@ async function lookupDmarc(input: string): Promise<DmarcLookupResult> {
 
 export default function DmarcCheckerPage() {
   const [domain, setDomain] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<DmarcLookupResult | null>(null);
-  const [analysis, setAnalysis] = useState<DmarcAnalysis | null>(null);
-
-  const handleCheck = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setResult(null);
-    setAnalysis(null);
-
-    try {
-      const data = await lookupDmarc(domain);
-      setResult(data);
-      if (data.found && data.tags) {
-        setAnalysis(analyzeDmarc(data.tags));
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
+  const {loading, result, submit} = useLookup(() => lookupDmarc(domain));
+  const analysis = result?.found ? analyzeDmarc(result.tags) : null;
 
   return (
-    <>
-      <NextSeo
-        title="DMARC Record Checker | Free DMARC Lookup & Validator | Plunk"
-        description="Free DMARC record checker. Look up and validate your domain's DMARC policy, check reporting configuration, and get step-by-step advice to strengthen email security."
-        canonical="https://www.useplunk.com/tools/dmarc-checker"
-        openGraph={{
-          title: 'DMARC Record Checker | Free DMARC Lookup & Validator | Plunk',
-          description: 'Free DMARC record checker. Validate your DMARC policy and get actionable advice to protect your domain from spoofing.',
-          url: 'https://www.useplunk.com/tools/dmarc-checker',
-          images: [{url: 'https://www.useplunk.com/api/og?title=Free+DMARC+Record+Checker&tag=Tool', alt: 'Plunk DMARC Checker', width: 1200, height: 630}],
-        }}
-      />
+    <Page
+      path={'/tools/dmarc-checker'}
+      title={'DMARC Record Checker | Free DMARC Lookup & Validator | Plunk'}
+      description={
+        'Free DMARC record checker. Look up and validate your domain\'s DMARC policy, check reporting configuration, and get step-by-step advice to strengthen email security.'
+      }
+      og={{
+        description:
+          'Free DMARC record checker. Validate your DMARC policy and get actionable advice to protect your domain from spoofing.',
+      }}
+      image={{title: 'Free DMARC Record Checker', tag: 'Tool', alt: 'Plunk DMARC Checker'}}
+    >
+      <ToolHero
+        title={'DMARC record checker'}
+        subtitle={
+          'Look up any domain’s DMARC policy, check its reporting setup, and see how close it is to full enforcement.'
+        }
+      >
+        <ToolPanel>
+          <form onSubmit={submit} className={'flex flex-col gap-3 sm:flex-row'}>
+            <label htmlFor="domain" className={'sr-only'}>
+              Domain name
+            </label>
+            <Input
+              id="domain"
+              type="text"
+              value={domain}
+              onChange={e => setDomain(e.target.value)}
+              placeholder="example.com"
+              required
+              className={'h-11 flex-1'}
+            />
+            <Button type="submit" className={'h-11 px-6'} disabled={loading}>
+              {loading ? 'Checking…' : 'Check DMARC'}
+            </Button>
+          </form>
+        </ToolPanel>
 
-      <Navbar />
-
-      <div>
-        <main className={'text-neutral-800'}>
-          <ToolHero
-            title={'DMARC record checker'}
-            subtitle={
-              'Look up any domain’s DMARC policy, check its reporting setup, and see how close it is to full enforcement.'
-            }
-          >
-            <ToolPanel>
-              <form onSubmit={handleCheck} className={'flex flex-col gap-3 sm:flex-row'}>
-                <label htmlFor="domain" className={'sr-only'}>
-                  Domain name
-                </label>
-                <Input
-                  id="domain"
-                  type="text"
-                  value={domain}
-                  onChange={e => setDomain(e.target.value)}
-                  placeholder="example.com"
-                  required
-                  className={'h-11 flex-1'}
+        {result && (
+          <ToolResults>
+            {!result.found ? (
+              <>
+                <ToolVerdict
+                  tone={'err'}
+                  title={result.error ? 'The lookup failed' : 'No DMARC record found'}
+                  detail={
+                    result.error
+                      ? 'Check the domain and try again.'
+                      : `Without DMARC, ${result.domain} has no enforcement policy and you won't receive authentication reports.`
+                  }
                 />
-                <Button type="submit" className={'h-11 px-6'} disabled={loading}>
-                  {loading ? 'Checking…' : 'Check DMARC'}
-                </Button>
-              </form>
-            </ToolPanel>
+                {!result.error && (
+                  <ToolResult title={`Add a TXT record to _dmarc.${result.domain}`}>
+                    <ToolRecord>{`v=DMARC1; p=none; rua=mailto:dmarc@${result.domain}`}</ToolRecord>
+                    <p className={'mt-3 text-ui text-neutral-600'}>
+                      Start with p=none to monitor, then progress to quarantine and reject.
+                    </p>
+                  </ToolResult>
+                )}
+              </>
+            ) : (
+              <>
+                {analysis && (
+                  <ToolVerdict
+                    tone={analysis.grade}
+                    title={VERDICTS[analysis.grade]}
+                    detail={`${result.domain}: ${policySummary(analysis.policy)}`}
+                  />
+                )}
 
-            {result && (
-              <motion.div
-                initial={{opacity: 0, y: 12}}
-                animate={{opacity: 1, y: 0}}
-                transition={{duration: 0.4, ease: [0.22, 1, 0.36, 1]}}
-                className={'mt-6 flex flex-col gap-4'}
-              >
-                {!result.found ? (
-                  <>
-                    <ToolVerdict
-                      tone={'err'}
-                      title={result.error ? 'The lookup failed' : 'No DMARC record found'}
-                      detail={
-                        result.error
-                          ? 'Check the domain and try again.'
-                          : `Without DMARC, ${result.domain} has no enforcement policy and you won't receive authentication reports.`
-                      }
-                    />
-                    {!result.error && (
-                      <ToolResult title={`Add a TXT record to _dmarc.${result.domain}`}>
-                        <ToolRecord>{`v=DMARC1; p=none; rua=mailto:dmarc@${result.domain}`}</ToolRecord>
-                        <p className={'mt-3 text-ui text-neutral-600'}>
-                          Start with p=none to monitor, then progress to quarantine and reject.
-                        </p>
-                      </ToolResult>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {analysis && (
-                      <ToolVerdict
-                        tone={GRADES[analysis.grade].tone}
-                        title={GRADES[analysis.grade].title}
-                        detail={`${result.domain}: ${policySummary(analysis.policy)}`}
-                      />
-                    )}
+                <ToolResult title={'Record'}>
+                  <ToolRecord>{result.record}</ToolRecord>
+                </ToolResult>
 
-                    <ToolResult title={'Record'}>
-                      <ToolRecord>{result.record}</ToolRecord>
+                {analysis && (
+                  <>
+                    <ToolResult title={'Tags'}>
+                      <ul className={'divide-y divide-neutral-100'}>
+                        {Object.entries(result.tags).map(([key, value]) => (
+                          <li
+                            key={key}
+                            className={
+                              'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-4'
+                            }
+                          >
+                            <div className={'flex min-w-0 flex-1 items-center gap-2'}>
+                              <span className={'flex-shrink-0 font-code text-ui font-medium text-neutral-900'}>
+                                {key}=
+                              </span>
+                              {key === 'p' || key === 'sp' ? (
+                                <ToolPill tone={policyLabel(value).tone}>{policyLabel(value).label}</ToolPill>
+                              ) : (
+                                <span className={'truncate font-code text-ui text-neutral-500'}>{value}</span>
+                              )}
+                            </div>
+                            {TAG_DESCRIPTIONS[key] && (
+                              <span className={'flex-shrink-0 text-ui text-neutral-500'}>{TAG_DESCRIPTIONS[key]}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
                     </ToolResult>
 
-                    {analysis && (
-                      <>
-                        <ToolResult title={'Tags'}>
-                          <ul className={'divide-y divide-neutral-100'}>
-                            {Object.entries(result.tags).map(([key, value]) => (
-                              <li
-                                key={key}
-                                className={'flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-4'}
-                              >
-                                <div className={'flex min-w-0 flex-1 items-center gap-2'}>
-                                  <span className={'flex-shrink-0 font-code text-ui font-medium text-neutral-900'}>
-                                    {key}=
-                                  </span>
-                                  {key === 'p' || key === 'sp' ? (
-                                    <ToolPill tone={policyLabel(value).tone}>{policyLabel(value).label}</ToolPill>
-                                  ) : (
-                                    <span className={'truncate font-code text-ui text-neutral-500'}>{value}</span>
-                                  )}
-                                </div>
-                                {TAG_DESCRIPTIONS[key] && (
-                                  <span className={'flex-shrink-0 text-ui text-neutral-500'}>{TAG_DESCRIPTIONS[key]}</span>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        </ToolResult>
-
-                        <ToolResult title={'What we found'}>
-                          <ul className={'flex flex-col gap-4'}>
-                            {analysis.issues.map((issue, i) => (
-                              <ToolFinding
-                                key={i}
-                                tone={ISSUE_TONE[issue.type]}
-                                label={issue.label}
-                                detail={issue.detail}
-                              />
-                            ))}
-                          </ul>
-                        </ToolResult>
-                      </>
-                    )}
+                    <ToolFindings issues={analysis.issues} />
                   </>
                 )}
-              </motion.div>
+              </>
             )}
-          </ToolHero>
+          </ToolResults>
+        )}
+      </ToolHero>
 
-          <ToolExplainer
-            title={'From monitoring to full enforcement'}
-            subtitle={'DMARC is a journey: start with none, build confidence, then enforce.'}
-            items={explainer}
-          />
+      <ToolExplainer
+        title={'From monitoring to full enforcement'}
+        subtitle={'DMARC is a journey: start with none, build confidence, then enforce.'}
+        items={explainer}
+      />
 
-          <MoreTools current={'dmarc-checker'} />
+      <MoreTools current={'dmarc-checker'} />
 
-          <FAQSection faqs={faqs} schemaId="faq-dmarc-checker" />
+      <FAQSection faqs={faqs} schemaId="faq-dmarc-checker" />
 
-          <FeatureCTA
-            title={'Email that reaches the inbox.'}
-            body={'Plunk walks you through SPF, DKIM, and DMARC setup and monitors your sending reputation over time.'}
-            secondary={{href: '/guides/what-is-dmarc', label: 'What is DMARC?'}}
-          />
-        </main>
-      </div>
-
-      <Footer />
-    </>
+      <FeatureCTA
+        title={'Email that reaches the inbox.'}
+        body={'Plunk walks you through SPF, DKIM, and DMARC setup and monitors your sending reputation over time.'}
+        secondary={{href: '/guides/what-is-dmarc', label: 'What is DMARC?'}}
+      />
+    </Page>
   );
 }

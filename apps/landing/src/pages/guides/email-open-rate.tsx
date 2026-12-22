@@ -15,7 +15,7 @@ import {
   RateFragment,
   CampaignStatsFragment,
 } from '../../components/guides';
-import {SnippetTile, StatusPill, UICard} from '../../components/snippets';
+import {StatusPill, UICard} from '../../components/snippets';
 
 const faqs: FAQ[] = [
   {
@@ -50,7 +50,6 @@ export default function EmailOpenRate() {
     <GuideLayout
       slug={'email-open-rate'}
       title="Email Open Rate: Benchmarks & How to Improve It"
-      heading={'Email open rate'}
       description='What a good email open rate is, with Mailchimp’s benchmarks by industry, what B2B lists see, and what moves the number once Apple Mail inflates opens.'
       lead={
         'Open rate is the share of delivered emails that get opened. Mailchimp’s users average about 36%, and the number mostly tells you how well your subject line, sender name and timing work.'
@@ -58,22 +57,19 @@ export default function EmailOpenRate() {
       lastUpdated="2026-12-21"
       published="2025-12-20"
       readTime="8 min"
-      canonical="https://www.useplunk.com/guides/email-open-rate"
       faqs={faqs}
       cta={'Send email people open.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <CampaignStatsFragment highlight={'Opened'} className={'w-full max-w-lg'} />
-            <RateFragment
-              label={'Open rate'}
-              value={'46%'}
-              fill={46}
-              marker={{at: 36, label: 'Mailchimp average 35.6%'}}
-              className={'ml-10 w-full max-w-xs'}
-            />
-          </div>
-        </SnippetTile>
+        <>
+          <CampaignStatsFragment highlight={'Opened'} className={'w-full max-w-lg'} />
+          <RateFragment
+            label={'Open rate'}
+            value={'46%'}
+            fill={46}
+            marker={{at: 36, label: 'Mailchimp average 35.6%'}}
+            className={'ml-10 w-full max-w-xs'}
+          />
+        </>
       }
     >
       <GuideSection id={'what-is-open-rate'} title={'How open rate is calculated'}>

@@ -9,8 +9,6 @@ import {UICard} from './fragments';
  * show what happens around them rather than repeating them.
  */
 
-/* ---------- Segments ---------- */
-
 /** The audience picker on a campaign, with a segment chosen. */
 export function SegmentCampaignFragment() {
   const options = [
@@ -36,12 +34,6 @@ export function SegmentCampaignFragment() {
     </UICard>
   );
 }
-
-/* ---------- Inbound email ---------- */
-
-/* ---------- MCP ---------- */
-
-/* ---------- Homepage: also included ---------- */
 
 /**
  * Settings → Security's causes list: failures grouped by cause, the largest opened in place with

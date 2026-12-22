@@ -1,27 +1,19 @@
-import React from 'react';
+import type {Comparison} from './types';
 
-import {ComparisonPage} from '../../components';
-import type {Comparison} from '../../components';
-
-const comparison: Comparison = {
+export const convertkit: Comparison = {
   slug: 'convertkit',
   name: 'Kit',
+  formerly: 'ConvertKit',
+  category: 'Email for creators',
   seo: {
     title: 'Kit (ConvertKit) Alternative for Developers | Plunk',
     description:
       'Kit, formerly ConvertKit, prices by subscribers and keeps automations off its free plan. Plunk charges €0.001 per email with workflows on every account. Open source.',
-    ogTitle: 'Kit (ConvertKit) Alternative for Developers | Plunk',
     ogDescription:
       'Kit prices by subscribers. Plunk charges €0.001 per email, with workflows on every account.',
     ogImageTitle: 'Kit (ConvertKit) Alternative',
   },
-  headline: (
-    <>
-      The Kit alternative
-      <br />
-      priced per email
-    </>
-  ),
+  headline: ['The Kit alternative', 'priced per email'],
   summary:
     'Kit, formerly ConvertKit, is built for creators and charges by subscriber count. Plunk charges only for emails sent, stores contacts for free, and sends transactional email from the same account.',
   differences: [
@@ -91,7 +83,3 @@ const comparison: Comparison = {
   ],
   cta: {title: 'Stop paying for subscribers you rarely email.'},
 };
-
-export default function ConvertkitComparison() {
-  return <ComparisonPage comparison={comparison} />;
-}

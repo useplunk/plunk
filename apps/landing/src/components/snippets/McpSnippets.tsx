@@ -2,6 +2,7 @@ import {Check, FolderPlus, Globe, Mail, Megaphone, Workflow} from 'lucide-react'
 import React from 'react';
 
 import {ChoiceList, SnippetRow, StatusPill, TimeAgo, UICard} from './fragments';
+import {MCP_URL} from '../../lib/constants';
 
 /**
  * Pictures of the MCP server (apps/mcp): what an agent builds from one
@@ -143,7 +144,6 @@ export function McpWorkflowPicture() {
   );
 }
 
-const MCP_URL = 'https://mcp.useplunk.com/mcp';
 
 const clients = [
   {name: 'Claude', how: 'Settings → Connectors'},

@@ -5,6 +5,7 @@ import React from 'react';
 
 import {DeliveryIssuesFragment} from '../snippets/FeatureFragments';
 import {Avatar, SnippetRow, StatusPill, TimeAgo, UICard} from '../snippets/fragments';
+import {EASE} from '../../lib/motion';
 
 /**
  * The ink tile's colours. In the dark it does not flip to near-white like
@@ -25,9 +26,6 @@ const INK = {
  * rest support it at smaller sizes. Neighbours differ in kind across and down:
  * a record, an ink readout, a list, a flow, a message, a line of type, a
  * report. No name or string appears in two tiles.
- *
- * Every tile puts its copy at the top as one run-in line and pins its picture
- * to the bottom, where the tile crops it.
  */
 
 type Tile = {
@@ -37,7 +35,7 @@ type Tile = {
   href?: string;
   /** Grid spans per breakpoint. */
   span: string;
-  /** The one ink tile; it flips to light grey in dark mode like every ink block. */
+  /** The one ink tile; its dark-mode colours are in INK. */
   ink?: boolean;
   picture: React.ReactNode;
   /**
@@ -52,8 +50,6 @@ type Tile = {
 
 const BLEED_BOTTOM = '-mb-12 sm:-mb-14';
 
-/* ---------- Pictures ---------- */
-
 const history = [
   {source: 'Transactional', event: 'Receipt #3980 delivered', when: '2d'},
   {source: 'Campaign', event: 'Opened “August update”', when: '5d'},
@@ -62,7 +58,6 @@ const history = [
   {source: 'Transactional', event: 'Password reset delivered', when: '1mo'},
 ];
 
-/** Runs off the right and bottom edges, so it reads as a longer record. */
 function HistoryPicture() {
   return (
     <UICard>
@@ -224,8 +219,6 @@ function ValidationPicture() {
   );
 }
 
-/* ---------- Grid ---------- */
-
 const tiles: Tile[] = [
   {
     title: 'One history per contact.',
@@ -306,7 +299,7 @@ export function HomeBento() {
             initial={{opacity: 0, y: 10}}
             whileInView={{opacity: 1, y: 0}}
             viewport={{once: true, margin: '-8%'}}
-            transition={{duration: 0.5, delay: (i % 3) * 0.1, ease: [0.23, 1, 0.32, 1]}}
+            transition={{duration: 0.5, delay: (i % 3) * 0.1, ease: EASE}}
             className={`grid ${tile.span}`}
           >
             {tile.href ? (
