@@ -1,6 +1,7 @@
 import {NextSeo} from 'next-seo';
 import React from 'react';
-import {FeatureCTA, Footer, Navbar, SectionHeader} from '../components';
+import {FAQSection, FeatureCTA, Footer, Navbar, SectionHeader} from '../components';
+import type {FAQ} from '../components';
 import {motion} from 'framer-motion';
 import {DASHBOARD_URI} from '../lib/constants';
 import {PackageOpen, X, Check} from 'lucide-react';
@@ -32,6 +33,37 @@ const includedGroups: {title: string; items: string[]}[] = [
   {
     title: 'Building',
     items: ['Visual and HTML editor', 'REST API', 'MCP server for agents', 'Open source, self-hostable'],
+  },
+];
+
+/**
+ * Billing questions, answered from the billing code: BillingLimitService (what
+ * counts, attachments count twice, per-type monthly limits) and EmailService
+ * (the free plan's badge). The plans stay separate, never "the first 1,000
+ * free" (playbook section 2).
+ */
+const faqs: FAQ[] = [
+  {
+    question: 'What counts as an email?',
+    answer:
+      'Every email Plunk sends, whether it is transactional, part of a campaign or sent by a workflow, and every email you receive. An email with attachments counts as two. Emails that fail or are cancelled before sending are not billed.',
+  },
+  {
+    question: 'Do contacts cost anything?',
+    answer: 'No. You can store as many contacts as you like on either plan, and you pay only for email.',
+  },
+  {
+    question: 'Is there a monthly fee?',
+    answer: 'No. On the paid plan you pay €0.001 for each email and nothing else.',
+  },
+  {
+    question: 'Can I limit what I spend?',
+    answer:
+      'Yes. Set a monthly limit for transactional, campaign and workflow email in your project settings, and a separate cap for inbound email.',
+  },
+  {
+    question: 'What is different on the free plan?',
+    answer: 'It includes 1,000 emails a month, and each email carries a small Plunk badge. The features are the same.',
   },
 ];
 
@@ -84,7 +116,7 @@ export default function Pricing() {
           <div className={'mx-auto max-w-[88rem] px-6 py-20 sm:px-10'}>
             <div className={'mx-auto grid max-w-4xl gap-px bg-neutral-200 sm:grid-cols-2'}>
               <div className={'hero-enter flex flex-col bg-white p-10'} style={{animationDelay: '0.1s'}}>
-                <p className={'text-label font-semibold text-neutral-500'}>Free forever</p>
+                <p className={'text-label font-semibold text-neutral-500'}>Free</p>
                 <div className={'mt-4 flex items-baseline gap-2'}>
                   <span className={'font-display text-6xl font-extrabold tracking-[-0.03em] text-neutral-900'}>
                     1,000
@@ -95,13 +127,13 @@ export default function Pricing() {
 
                 <ul className={'mt-8 flex-1 space-y-3'}>
                   {[
-                    'Transactional emails',
-                    'Workflow automation',
-                    'Campaign broadcasts',
+                    'Transactional email and SMTP',
+                    'Campaigns and newsletters',
+                    'Event-triggered workflows',
+                    'Dynamic segments',
                     'Inbound email',
-                    'Email validation',
-                    'Custom domains',
-                    'Click & open tracking',
+                    'MCP server for AI agents',
+                    'Custom domains and tracking',
                     'Unlimited contacts',
                   ].map(item => (
                     <li key={item} className={'flex items-center gap-3 text-ui text-neutral-600'}>
@@ -111,7 +143,7 @@ export default function Pricing() {
                   ))}
                   <li className={'flex items-center gap-3 text-ui text-neutral-500'}>
                     <X className={'h-4 w-4 flex-shrink-0'} />
-                    Plunk branding on emails
+                    Plunk badge on every email
                   </li>
                 </ul>
 
@@ -133,10 +165,10 @@ export default function Pricing() {
                   <span className={'font-display text-6xl font-extrabold tracking-[-0.03em] text-white dark:text-neutral-900'}>€0.001</span>
                   <span className={'text-lg text-neutral-400 dark:text-neutral-500'}>/ email</span>
                 </div>
-                <p className={'mt-2 text-ui'}>&nbsp;</p>
+                <p className={'mt-2 text-ui text-neutral-400 dark:text-neutral-500'}>Billed monthly for what you send</p>
 
                 <ul className={'mt-8 flex-1 space-y-3'}>
-                  {['Everything in Free', 'No Plunk branding', 'Monthly spend cap', 'Unlimited emails'].map(item => (
+                  {['Everything in Free', 'No Plunk badge', 'No monthly send limit', 'Spend limits per email type'].map(item => (
                     <li key={item} className={'flex items-center gap-3 text-ui text-neutral-300 dark:text-neutral-700'}>
                       <Check className={'h-4 w-4 flex-shrink-0 text-white dark:text-neutral-900'} />
                       {item}
@@ -214,8 +246,7 @@ export default function Pricing() {
                     Run it on your own infrastructure
                   </h2>
                   <p className={'mt-2 text-neutral-600'}>
-                    Full data ownership, no per-email costs, and GDPR compliance by default. Deploy with Docker Compose
-                    in minutes.
+                    The same code under AGPL-3.0, on your own servers. You pay for the server and for Amazon SES.
                   </p>
                 </div>
                 <div className={'sm:ml-auto sm:pl-8'}>
@@ -235,6 +266,8 @@ export default function Pricing() {
             </motion.div>
           </div>
         </section>
+
+        <FAQSection faqs={faqs} schemaId={'faq-pricing'} />
 
         <FeatureCTA
           title={'Start sending in 5 minutes.'}
