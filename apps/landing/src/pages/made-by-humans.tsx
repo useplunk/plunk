@@ -11,15 +11,15 @@ export default function Index() {
     <>
       <NextSeo
         canonical="https://www.useplunk.com/made-by-humans"
-        title={'Made By Humans | The Open-Source Email Platform'}
+        title={'Made by humans | Plunk'}
         description={
-          'Meet the independent team building Plunk. No VC funding, no aggressive growth tactics—just a transparent, human-centered email platform built with care.'
+          'Plunk is built and run by one person, with no VC funding and no aggressive growth tactics. Why I build it, and what to expect from a small business.'
         }
         openGraph={{
           url: 'https://www.useplunk.com/made-by-humans',
-          title: 'Made By Humans | The Open-Source Email Platform',
+          title: 'Made by humans | Plunk',
           description:
-            'Meet the independent team building Plunk. No VC funding, no aggressive growth tactics—just a transparent, human-centered email platform built with care.',
+            'Plunk is built and run by one person, with no VC funding and no aggressive growth tactics. Why I build it, and what to expect from a small business.',
         }}
       />
 

@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'MailerLite Alternative: Open-Source & Self-Hostable | Plunk',
     description:
-      'The truly developer-first MailerLite alternative. Open-source, self-hostable, pay per email not per subscriber. Modern API, full transparency.',
+      'MailerLite prices by subscribers and sends transactional email through a separate product. Plunk does both at €0.001 per email. Open source and self-hostable.',
     ogTitle: 'MailerLite Alternative: Open-Source & Self-Hostable | Plunk',
     ogDescription:
-      'The truly developer-first MailerLite alternative. Open-source, self-hostable, pay per email not per subscriber.',
+      'MailerLite prices by subscribers. Plunk charges €0.001 per email for transactional and marketing.',
     ogImageTitle: 'MailerLite Alternative: Open-Source & Self-Hostable',
   },
   headline: (
@@ -51,16 +51,16 @@ const comparison: Comparison = {
     'The people writing emails are not developers',
     'You email your whole list often, so per-subscriber pricing costs about the same',
   ],
+  // Competitor column checked on mailerlite.com/pricing, 2026-12-21.
   table: [
-    {feature: 'Pricing model', plunk: 'Pay per email', competitor: 'Pay per subscriber'},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Active subscribers'},
+    {feature: 'Free plan', plunk: '1,000 emails/month', competitor: '250 subscribers'},
+    {feature: 'Paid plans', plunk: '€0.001 per email', competitor: 'From $12/month'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
-    {feature: 'Free tier', plunk: '1,000 emails/month', competitor: '250 subscribers'},
     {feature: 'Transactional emails', plunk: true, competitor: 'Separate product (MailerSend)'},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
     {feature: 'Workflow automation', plunk: true, competitor: true},
-    {feature: 'Email editor', plunk: 'Visual and HTML', competitor: 'Drag-and-drop'},
-    {feature: 'API quality', plunk: 'Modern REST', competitor: 'Good REST'},
   ],
   faqs: [
     {

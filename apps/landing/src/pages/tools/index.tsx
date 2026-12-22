@@ -61,12 +61,12 @@ export default function ToolsIndex() {
     <>
       <NextSeo
         title="Free Email Tools | SPF, DMARC, DKIM, MX Checker & More | Plunk"
-        description="Free email developer tools: MX record checker, email headers analyzer, SPF checker, DMARC checker, DKIM checker, spam checker, and email validator. No sign-up required."
+        description='Free email tools: email validator, SPF, DKIM, DMARC and MX checkers, headers analyzer, spam checker and Markdown to email HTML. No sign-up required.'
         canonical="https://www.useplunk.com/tools"
         openGraph={{
           title: 'Free Email Tools | SPF, DMARC, DKIM, MX Checker & More | Plunk',
           description:
-            'Free email developer tools: MX record checker, email headers analyzer, SPF checker, DMARC checker, DKIM checker, spam checker, and email validator. No sign-up required.',
+            'Free email tools: email validator, SPF, DKIM, DMARC and MX checkers, headers analyzer, spam checker and Markdown to email HTML. No sign-up required.',
           url: 'https://www.useplunk.com/tools',
           images: [
             {

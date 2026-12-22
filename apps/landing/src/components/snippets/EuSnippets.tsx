@@ -1,8 +1,7 @@
-import {Database, Eye} from 'lucide-react';
+import {Database, FileText, Mail} from 'lucide-react';
 import React from 'react';
 
-import {SnippetRow, StatusPill, UICard} from './fragments';
-import {SnippetTile} from './SnippetTile';
+import {ChoiceList, SnippetRow, StatusPill, UICard} from './fragments';
 
 /**
  * Where data lives and what is kept, drawn as settings rather than as a map
@@ -10,110 +9,93 @@ import {SnippetTile} from './SnippetTile';
  * how you control it. Every value here matches the DPA and privacy policy.
  */
 
-/** The EU page's hero: what is stored where, the way a data-residency panel lists it. */
-export function EuDataSnippet() {
-  const stored = ['Contacts and custom fields', 'Templates and campaigns', 'Email history and events'];
+const stored = [
+  {item: 'Contacts and custom fields', count: '12,480 contacts'},
+  {item: 'Templates and campaigns', count: '38 templates'},
+  {item: 'Email history and events', count: '214,906 emails'},
+  {item: 'Workflows', count: '6 workflows'},
+];
 
+/**
+ * The EU page's hero: a project's data-location panel, wide, with the DPA on a card at its right edge from lg. The
+ * counts are an example project's; the location is Hetzner, Germany (DPA).
+ */
+export function EuDataSnippet() {
   return (
-    <SnippetTile className={'min-h-[26rem] sm:px-12'}>
-      <UICard className={'w-full max-w-sm'}>
-        <div className={'p-4'}>
-          <SnippetRow
-            icon={Database}
-            label={'Data location'}
-            title={'Germany, EU'}
-            trailing={<StatusPill tone={'ok'}>EU only</StatusPill>}
-          />
-        </div>
-        <ul className={'divide-y divide-neutral-100 border-t border-neutral-100'}>
-          {stored.map(item => (
-            <li key={item} className={'flex items-center justify-between gap-4 px-4 py-3'}>
-              <span className={'text-ui text-neutral-700'}>{item}</span>
-              <span className={'text-label text-neutral-500'}>Stored in EU</span>
-            </li>
-          ))}
-        </ul>
-      </UICard>
-    </SnippetTile>
+    <div className={'relative px-5 py-10 sm:px-12 sm:py-16'}>
+      <div className={'relative w-full lg:ml-[8%] lg:w-[44rem]'}>
+        <UICard className={'overflow-hidden'}>
+          <div className={'border-b border-neutral-200 bg-neutral-50 px-5 py-4'}>
+            <SnippetRow
+              icon={Database}
+              label={'Data location'}
+              title={'Germany, EU'}
+              trailing={<StatusPill tone={'ok'}>EU only</StatusPill>}
+            />
+          </div>
+          <ul className={'divide-y divide-neutral-100'}>
+            {stored.map(row => (
+              <li key={row.item} className={'flex items-center justify-between gap-4 px-5 py-4'}>
+                <span className={'truncate text-ui font-semibold text-neutral-900'}>{row.item}</span>
+                <span className={'flex-shrink-0 text-ui tabular-nums text-neutral-500'}>{row.count}</span>
+              </li>
+            ))}
+          </ul>
+        </UICard>
+
+        <UICard className={'absolute left-full top-16 hidden w-72 -translate-x-4 p-5 shadow-lg lg:block'}>
+          <SnippetRow icon={FileText} label={'useplunk.com/dpa'} title={'Data Processing Agreement'} />
+          <div className={'mt-4 flex items-center justify-between border-t border-neutral-100 pt-4'}>
+            <span className={'text-ui text-neutral-600'}>Every account</span>
+            <StatusPill tone={'ok'}>Included</StatusPill>
+          </div>
+        </UICard>
+      </div>
+    </div>
   );
 }
 
-/** The project's tracking setting, with transactional mail left untracked. */
-export function TrackingModeFragment() {
-  const options = [
-    {name: 'Track all email', selected: false},
-    {name: 'Marketing only', selected: true},
-    {name: 'No tracking', selected: false},
-  ];
-
+/** The project's tracking setting (TrackingMode), marketing only picked. */
+export function EuTrackingPicture() {
   return (
-    <UICard className={'w-full max-w-xs'}>
-      <div className={'p-4'}>
-        <SnippetRow icon={Eye} label={'Project setting'} title={'Open and click tracking'} />
+    <ChoiceList options={[{title: 'Track all email'}, {title: 'Marketing only', selected: true}, {title: 'No tracking'}]} />
+  );
+}
+
+/** An email past 90 days: its record stays, its body is gone. */
+export function EuRetentionPicture() {
+  return (
+    <UICard>
+      <div className={'px-4 py-3'}>
+        <SnippetRow icon={Mail} label={'To ana@acme.com · 14 Sep'} title={'Your receipt'} trailing={<StatusPill tone={'ok'}>Delivered</StatusPill>} />
       </div>
-      <div className={'border-t border-neutral-100 p-2'}>
-        {options.map(option => (
-          <div
-            key={option.name}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2 ${option.selected ? 'bg-neutral-100' : ''}`}
-          >
-            <span
-              aria-hidden
-              className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border ${
-                option.selected ? 'border-neutral-900' : 'border-neutral-300'
-              }`}
-            >
-              {option.selected && <span className={'h-2 w-2 rounded-full bg-neutral-900'} />}
-            </span>
-            <span className={`text-ui ${option.selected ? 'font-semibold text-neutral-900' : 'text-neutral-600'}`}>
-              {option.name}
-            </span>
+      <div className={'flex items-center justify-between gap-4 border-t border-neutral-100 px-4 py-3'}>
+        <span className={'text-ui text-neutral-600'}>Body</span>
+        <StatusPill>Cleared after 90 days</StatusPill>
+      </div>
+    </UICard>
+  );
+}
+
+/** The DPA's terms that buyers check first (sections 5 and 7 of /dpa). */
+export function EuDpaPicture() {
+  const terms = [
+    {label: 'Breach notice', value: 'Within 48 hours'},
+    {label: 'New sub-processors', value: '30 days’ notice'},
+  ];
+  return (
+    <UICard>
+      <div className={'px-4 py-3'}>
+        <SnippetRow icon={FileText} label={'Part of the terms'} title={'Data Processing Agreement'} />
+      </div>
+      <dl className={'divide-y divide-neutral-100 border-t border-neutral-100'}>
+        {terms.map(term => (
+          <div key={term.label} className={'flex items-center justify-between gap-4 px-4 py-3'}>
+            <dt className={'text-ui text-neutral-600'}>{term.label}</dt>
+            <dd className={'text-ui font-semibold text-neutral-900'}>{term.value}</dd>
           </div>
         ))}
-      </div>
-    </UICard>
-  );
-}
-
-/** What is cleared on a schedule, so less personal data sits around. */
-export function RetentionFragment() {
-  const rows = [
-    {label: 'Rendered email content', value: '90 days'},
-    {label: 'API request logs', value: '30 days'},
-    {label: 'Deleted data in backups', value: '30 days'},
-  ];
-
-  return (
-    <UICard className={'w-full max-w-xs divide-y divide-neutral-100'}>
-      {rows.map(row => (
-        <div key={row.label} className={'flex items-center justify-between gap-4 px-4 py-3'}>
-          <span className={'text-ui text-neutral-700'}>{row.label}</span>
-          <StatusPill>{row.value}</StatusPill>
-        </div>
-      ))}
-    </UICard>
-  );
-}
-
-/** The whole sub-processor list, short enough to show in full. */
-export function SubprocessorFragment() {
-  const processors = [
-    {name: 'Hetzner', role: 'Hosting and storage', region: 'Germany'},
-    {name: 'Amazon SES', role: 'Delivery, in transit', region: 'Global'},
-    {name: 'Stripe', role: 'Payments', region: 'United States'},
-  ];
-
-  return (
-    <UICard className={'w-full max-w-xs divide-y divide-neutral-100'}>
-      {processors.map(p => (
-        <div key={p.name} className={'flex items-center gap-3 px-4 py-3'}>
-          <div className={'min-w-0 flex-1'}>
-            <p className={'truncate text-ui font-semibold text-neutral-900'}>{p.name}</p>
-            <p className={'truncate text-label text-neutral-500'}>{p.role}</p>
-          </div>
-          <span className={'flex-shrink-0 text-label text-neutral-500'}>{p.region}</span>
-        </div>
-      ))}
+      </dl>
     </UICard>
   );
 }

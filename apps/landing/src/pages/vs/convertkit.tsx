@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Kit (ConvertKit) Alternative for Developers | Plunk',
     description:
-      'Developer-first alternative to Kit, formerly ConvertKit. Pay per email instead of per subscriber. Open-source, self-hostable, with powerful automation. No landing page bloat.',
+      'Kit, formerly ConvertKit, prices by subscribers and keeps automations off its free plan. Plunk charges €0.001 per email with workflows on every account. Open source.',
     ogTitle: 'Kit (ConvertKit) Alternative for Developers | Plunk',
     ogDescription:
-      'Developer-first alternative to Kit, formerly ConvertKit. Pay per email instead of per subscriber. Open-source, self-hostable, with powerful automation.',
+      'Kit prices by subscribers. Plunk charges €0.001 per email, with workflows on every account.',
     ogImageTitle: 'Kit (ConvertKit) Alternative',
   },
   headline: (
@@ -51,17 +51,16 @@ const comparison: Comparison = {
     'You sell courses or digital products to your audience',
     'You want a visual tool made for non-technical creators',
   ],
+  // Competitor column checked on kit.com/pricing, 2026-12-21.
   table: [
-    {feature: 'Pricing model', plunk: 'Pay per email', competitor: 'Pay per subscriber'},
-    {feature: 'Target audience', plunk: 'Developers', competitor: 'Creators/marketers'},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Subscribers'},
+    {feature: 'Free plan', plunk: '1,000 emails/month', competitor: 'Up to 10,000 subscribers'},
+    {feature: 'Automations on the free plan', plunk: true, competitor: false},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
-    {feature: 'Transactional emails', plunk: true, competitor: false},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
-    {feature: 'Workflow automation', plunk: true, competitor: true},
     {feature: 'Landing pages', plunk: false, competitor: true},
-    {feature: 'Product selling', plunk: false, competitor: true},
-    {feature: 'Built for', plunk: 'Product email', competitor: 'Creator audiences'},
+    {feature: 'Sell digital products', plunk: false, competitor: true},
   ],
   faqs: [
     {
@@ -82,7 +81,7 @@ const comparison: Comparison = {
     {
       question: 'Does Plunk have landing pages like Kit?',
       answer:
-        "No, Plunk doesn't include landing page or form builders. It's focused on being the best email platform for developers. If you need landing pages, you'd build them with your preferred tools and connect them to Plunk's API. This gives you full design control and keeps Plunk lightweight and developer-friendly.",
+        "No, Plunk doesn't include landing pages or a form builder. Build the page with your own tools and add contacts through Plunk's API when someone signs up.",
     },
     {
       question: 'How easy is it to migrate from Kit to Plunk?',

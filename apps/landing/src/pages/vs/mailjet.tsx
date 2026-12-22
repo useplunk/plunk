@@ -19,7 +19,7 @@ const comparison: Comparison = {
     <>
       The Mailjet alternative
       <br />
-      with automation on every plan
+      with automation for&nbsp;everyone
     </>
   ),
   summary:
@@ -51,6 +51,8 @@ const comparison: Comparison = {
     'A larger free tier of 200 emails a day matters to you',
     'You want a long-running platform with a broad feature set',
   ],
+  // Competitor column checked on mailjet.com/pricing, 2026-12-21: Starter $9, Essential $19 a month
+  // billed monthly ($8.10 and $17.10 billed yearly).
   table: [
     {feature: 'Free tier', plunk: '1,000 emails/month', competitor: '200 emails/day (6,000/month)'},
     {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Monthly subscription plans'},
@@ -72,7 +74,7 @@ const comparison: Comparison = {
     {
       question: 'What is the pricing difference between Plunk and Mailjet?',
       answer:
-        "Plunk is pure pay-as-you-go at €0.001/email — you pay only for what you send. Mailjet uses monthly subscription tiers: plans start at $9/month for 8,000 emails, and the Essential plan is $19/month for 15,000. For variable sending volumes, Plunk is more cost-effective since you never pay for capacity you don't use.",
+        "Plunk charges €0.001 per email, and you pay only for what you send. Mailjet uses monthly subscription tiers: plans start at $9/month for 8,000 emails, and the Essential plan is $19/month for 15,000. For variable sending volumes, Plunk is more cost-effective since you never pay for capacity you don't use.",
     },
     {
       question: 'Is migration from Mailjet to Plunk complex?',
@@ -82,7 +84,7 @@ const comparison: Comparison = {
     {
       question: "What does Plunk offer that Mailjet doesn't?",
       answer:
-        'Plunk adds multi-step workflow automation (triggers, delays, conditions — perfect for onboarding and drip sequences) and is fully open-source under AGPL-3.0, meaning you can self-host on your own infrastructure. Mailjet includes automation only on Premium and cannot be self-hosted. Plunk also uses pure pay-as-you-go pricing rather than tiered subscriptions.',
+        'Plunk adds multi-step workflow automation (triggers, delays and conditions, for onboarding and drip sequences) and is fully open-source under AGPL-3.0, meaning you can self-host on your own infrastructure. Mailjet includes automation only on Premium and cannot be self-hosted. Plunk also uses pure pay-as-you-go pricing rather than tiered subscriptions.',
     },
   ],
   cta: {title: 'Automation on every account, no monthly plan.'},

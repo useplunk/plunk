@@ -243,18 +243,18 @@ export interface Difference {
 const homepageDifferences: Difference[] = [
   {
     kind: 'setup',
-    title: 'Sending in five minutes',
-    copy: 'Add your domain, add three DNS records, send. No onboarding call, no warm-up project.',
+    title: 'First email in five minutes',
+    copy: 'Add your domain, copy the DNS records, send.',
   },
   {
     kind: 'pricing',
-    title: 'Pay per email, never per contact',
-    copy: 'Store as many contacts as you like for free. Your bill follows what you send, not how big your list is.',
+    title: 'Pay for what you send',
+    copy: '€1 per 1,000 emails. Contacts are free.',
   },
   {
     kind: 'ownership',
-    title: 'No lock-in',
-    copy: 'Plunk is open source under AGPL-3.0. Use our EU cloud, or run the same code on your own servers.',
+    title: '5K+ stars on GitHub',
+    copy: 'Open source under AGPL-3.0. Run it yourself whenever you want.',
   },
 ];
 

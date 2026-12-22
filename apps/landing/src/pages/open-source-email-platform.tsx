@@ -3,19 +3,21 @@ import {NextSeo} from 'next-seo';
 import React from 'react';
 
 import {
-  ComposeStackFragment,
   FAQSection,
   FeatureCTA,
   FeatureHero,
-  FeatureHighlights,
   FeatureSection,
+  FeatureTiles,
   Footer,
   Navbar,
-  OneProductFragment,
   OpenSourceSnippet,
+  OsCloudPicture,
+  OsParityPicture,
+  OsPlatformPicture,
+  OsSesPicture,
   RepositoryFragment,
 } from '../components';
-import type {ChecklistItem, Claim, FAQ} from '../components';
+import type {FAQ, FeatureTile} from '../components';
 import {GuideTable} from '../components/guides';
 import {WIKI_URI} from '../lib/constants';
 
@@ -26,39 +28,25 @@ import {WIKI_URI} from '../lib/constants';
  * the easier way to run the same code.
  *
  * Facts about the other projects are kept to language, license, focus and
- * whether an official hosted service exists, checked October 2026.
+ * whether an official hosted service exists, checked on each project's own
+ * site and GitHub repo on 2026-12-21.
  */
-const claims: Claim[] = [
+const tiles: FeatureTile[] = [
   {
-    title: 'One platform, not three projects',
-    copy: 'Transactional email, campaigns and workflows share one contact list. Most open-source email tools cover only one of these.',
-    fragment: <OneProductFragment />,
+    title: 'One platform.',
+    copy: 'Transactional, campaigns and workflows on one contact list.',
+    picture: <OsPlatformPicture />,
   },
-  {
-    title: 'AGPL-3.0, on GitHub',
-    copy: 'The full platform is in one public repository: API, dashboard, SMTP server and this website. No license fee to run it.',
-    fragment: <RepositoryFragment />,
-  },
-  {
-    title: 'One Docker Compose file',
-    copy: 'Self-hosting starts Plunk, PostgreSQL, Redis and MinIO, and sends through your own Amazon SES account.',
-    fragment: <ComposeStackFragment />,
-  },
-];
-
-const extras: ChecklistItem[] = [
-  {title: 'REST API and SMTP', description: 'Send from any language, or point an existing app at the SMTP server.'},
-  {title: 'Visual editor', description: 'Build templates and campaigns without writing HTML.'},
-  {title: 'Segments', description: 'Dynamic audiences from contact fields and events.'},
-  {title: 'Inbound email', description: 'Receive email and start workflows from it.'},
-  {title: 'Unlimited contacts', description: 'Billing, when there is any, is per email sent.'},
-  {title: 'MCP server', description: 'Let AI agents send email and manage contacts.'},
+  {title: 'One public repo.', copy: 'AGPL-3.0, no license fee.', picture: <RepositoryFragment />},
+  {title: 'Your own SES.', copy: 'Self-hosted Plunk sends through your AWS account.', picture: <OsSesPicture />},
+  {title: 'Nothing held back.', copy: 'Self-hosted has everything Cloud has.', picture: <OsParityPicture />, span: 'half'},
+  {title: 'Or let us run it.', copy: 'Hosted in Germany, €0.001 per email.', picture: <OsCloudPicture />, span: 'half'},
 ];
 
 const projects: React.ReactNode[][] = [
   ['Plunk', 'Transactional email, campaigns and workflows', 'TypeScript', 'AGPL-3.0', 'Yes, in the EU'],
   ['listmonk', 'Newsletters and mailing lists', 'Go', 'AGPL-3.0', 'No'],
-  ['Mautic', 'Marketing automation suite', 'PHP', 'GPL-3.0', 'Through third parties'],
+  ['Mautic', 'Marketing automation suite', 'PHP', 'GPL-3.0', 'Through a partner'],
   ['phpList', 'Newsletter management', 'PHP', 'AGPL-3.0', 'Yes'],
   ['useSend', 'Email API on Amazon SES', 'TypeScript', 'AGPL-3.0', 'Yes'],
 ];
@@ -72,7 +60,7 @@ const faqs: FAQ[] = [
   {
     question: 'What do I need to self-host Plunk?',
     answer:
-      'A server with Docker and Docker Compose, an Amazon SES account for sending, and a domain with subdomains for the API, dashboard and docs. The Compose file starts PostgreSQL, Redis and MinIO alongside Plunk.',
+      'A server with Docker and Docker Compose, an Amazon SES account for sending, and a domain with subdomains for the API, dashboard and docs. The Compose file starts PostgreSQL, Redis, MinIO and ntfy alongside Plunk.',
   },
   {
     question: 'Is self-hosting free?',
@@ -82,7 +70,7 @@ const faqs: FAQ[] = [
   {
     question: 'Should I self-host or use Plunk Cloud?',
     answer:
-      'Self-host if you must keep all data on your own infrastructure. Otherwise Plunk Cloud runs the same platform for you, hosted in Germany, at €0.001 per email with unlimited contacts, or on a free plan with 1,000 emails a month.',
+      'Self-host if you must keep all data on your own infrastructure. Otherwise Plunk Cloud runs the same platform for you, hosted in Germany, at €0.001 per email with unlimited contacts.',
   },
   {
     question: 'How is Plunk different from listmonk or Mautic?',
@@ -133,7 +121,7 @@ export default function OpenSourceEmailPlatform() {
           artifact={<OpenSourceSnippet />}
         />
 
-        <FeatureHighlights title={'What is in the repository'} claims={claims} extras={extras} />
+        <FeatureTiles label={'What is in the repository'} tiles={tiles} />
 
         <FeatureSection
           title={'Open-source email tools, compared'}

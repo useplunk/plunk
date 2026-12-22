@@ -2,35 +2,41 @@ import {motion} from 'framer-motion';
 import React from 'react';
 
 /**
- * What everyone charges per email, drawn to scale. Prices like $0.001 and
- * $0.004 make the reader count decimal places; a bar makes the multiple the
- * first thing you see instead of the last thing you work out.
+ * What a month of the same volume costs everywhere, drawn to scale. A monthly
+ * bill is a number readers know from their own invoices, where per-email
+ * prices make them count decimal places; the bar makes the multiple the first
+ * thing you see instead of the last thing you work out.
  *
- * Plunk's bar is solid black and the rest are pale grey, so the comparison has a
- * subject. The multiples are stated as well as drawn, because "4x" is the
+ * Plunk's bar is solid black and the rest are pale grey, so the comparison has
+ * a subject. The multiples are stated as well as drawn, because "4x" is the
  * sentence a reader repeats to someone else and a bar length is not.
  */
 
 export interface PriceRow {
   name: string;
-  /** Price per email on the plan that matches Plunk's, in `currency`. */
-  price: number;
+  /** The monthly price of the cheapest plan that covers the compared volume, in `currency`. */
+  monthly: number;
   /** Plunk bills in EUR; competitors publish USD prices, shown as published. */
   currency: 'EUR' | 'USD';
   logo?: React.ReactNode;
 }
 
 /**
- * Bars and multiples compare in USD, so EUR rows are converted first. Deliberately above the
- * market rate: it makes Plunk look a little more expensive, never cheaper than it is, so the
- * stated multiples hold while the rate moves. Raise it if the euro ever trades above it.
+ * Bars and multiples compare in USD, so EUR rows are converted first. The ECB
+ * reference rate on 2026-12-21; the multiples on the page are only as current
+ * as this number, so update it when you update the prices.
  */
-const USD_PER_EUR = 1.2;
+const USD_PER_EUR = 1.0707;
 
 const SYMBOL = {EUR: '€', USD: '$'} as const;
 
 function inUsd(row: PriceRow): number {
-  return row.currency === 'EUR' ? row.price * USD_PER_EUR : row.price;
+  return row.currency === 'EUR' ? row.monthly * USD_PER_EUR : row.monthly;
+}
+
+/** "$20", but "$19.95" and "$26.50" when there are cents. */
+function formatPrice(row: PriceRow): string {
+  return `${SYMBOL[row.currency]}${Number.isInteger(row.monthly) ? row.monthly : row.monthly.toFixed(2)}`;
 }
 
 /** "2.5x", but "3x" rather than "3.0x". */
@@ -39,7 +45,7 @@ function formatMultiple(multiple: number): string {
   return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}x`;
 }
 
-export function PriceComparison({rows, note}: {rows: PriceRow[]; note: string}) {
+export function PriceComparison({rows}: {rows: PriceRow[]}) {
   const max = Math.max(...rows.map(inUsd));
   const base = Math.min(...rows.map(inUsd));
 
@@ -50,13 +56,20 @@ export function PriceComparison({rows, note}: {rows: PriceRow[]; note: string}) 
         const us = usd === base;
         const multiple = usd / base;
         return (
+          // The row drives its bar: a bar starts at scaleX 0, so it has no area for
+          // its own in-view check, and on phones it sits inside the 15% margin.
           <motion.div
             key={row.name}
-            initial={{opacity: 0, y: 8}}
-            whileInView={{opacity: 1, y: 0}}
+            initial={'hidden'}
+            whileInView={'shown'}
             viewport={{once: true, margin: '-15%'}}
-            transition={{duration: 0.4, delay: i * 0.09, ease: [0.22, 1, 0.36, 1]}}
-            className={'grid grid-cols-[7.5rem_1fr] items-center gap-4 sm:grid-cols-[9rem_1fr] sm:gap-5'}
+            variants={{
+              hidden: {opacity: 0, y: 8},
+              shown: {opacity: 1, y: 0, transition: {duration: 0.4, delay: i * 0.09, ease: [0.22, 1, 0.36, 1]}},
+            }}
+            // On phones the name sits above its bar: beside it, the track is
+            // narrower than the space reserved for the readout and the bars collapse.
+            className={'grid grid-cols-1 gap-2 sm:grid-cols-[9rem_1fr] sm:items-center sm:gap-5'}
           >
             <div className={`flex items-center gap-2.5 ${us ? 'text-neutral-900' : 'text-neutral-400'}`}>
               {row.logo}
@@ -80,30 +93,27 @@ export function PriceComparison({rows, note}: {rows: PriceRow[]; note: string}) 
                 would push its own price label past the right edge. */}
             <div className={'flex items-center gap-3'}>
               <motion.div
-                initial={{scaleX: 0}}
-                whileInView={{scaleX: 1}}
-                viewport={{once: true, margin: '-15%'}}
-                transition={{duration: 0.75, delay: 0.1 + i * 0.09, ease: [0.22, 1, 0.36, 1]}}
+                variants={{
+                  hidden: {scaleX: 0},
+                  shown: {scaleX: 1, transition: {duration: 0.75, delay: 0.1 + i * 0.09, ease: [0.22, 1, 0.36, 1]}},
+                }}
                 style={{width: `calc((100% - 7.5rem) * ${usd / max})`}}
                 className={`h-8 flex-shrink-0 origin-left rounded-md ${
-                  us ? 'bg-neutral-900' : 'bg-neutral-200'
+                  us ? 'bg-neutral-900' : 'bg-neutral-300'
                 }`}
               />
               <div className={'flex min-w-0 items-baseline gap-2 tabular-nums'}>
                 <span className={`text-ui ${us ? 'font-semibold text-neutral-900' : 'text-neutral-600'}`}>
-                  {SYMBOL[row.currency]}
-                  {row.price.toFixed(3)}
+                  {formatPrice(row)}
                 </span>
-                <span className={'text-label text-neutral-500'}>{us ? 'base' : formatMultiple(multiple)}</span>
+                {!us && (
+                  <span className={'text-ui font-semibold text-neutral-900'}>{formatMultiple(multiple)}</span>
+                )}
               </div>
             </div>
           </motion.div>
         );
       })}
-
-      <figcaption className={'mt-3'}>
-        <span className={'text-label text-neutral-500'}>{note}</span>
-      </figcaption>
     </figure>
   );
 }

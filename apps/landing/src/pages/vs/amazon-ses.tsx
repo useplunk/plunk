@@ -12,7 +12,7 @@ const comparison: Comparison = {
       'Amazon SES handles delivery, with no campaigns, editor or per-email log. Plunk is the full open-source email platform built on SES, with automation included.',
     ogTitle: 'Plunk vs Amazon SES: Full Email Platform vs Raw Delivery | Plunk',
     ogDescription:
-      'SES is raw email delivery. Plunk is the full platform built on SES — contact management, campaigns, automation, and analytics. Open-source and self-hostable.',
+      'Amazon SES handles delivery. Plunk is the open-source email platform built on SES, with campaigns, workflows and a log of every email.',
     ogImageTitle: 'Plunk vs Amazon SES',
   },
   headline: (
@@ -51,9 +51,9 @@ const comparison: Comparison = {
     'Your team wants to own every layer and has time to build it',
     'You want the lowest price per email, at $0.10 per 1,000',
   ],
+  // Competitor column checked on aws.amazon.com/ses/pricing, 2026-12-21.
   table: [
-    {feature: 'Free tier', plunk: '1,000 emails/month', competitor: 'AWS Free Tier credits only'},
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Pay-as-you-go (delivery only)'},
+    {feature: 'Price', plunk: '€0.001 per email', competitor: '$0.10 per 1,000, delivery only'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: 'N/A (AWS-managed)'},
     {feature: 'Transactional emails', plunk: true, competitor: true},
@@ -61,7 +61,7 @@ const comparison: Comparison = {
     {feature: 'Workflow automation', plunk: true, competitor: false},
     {feature: 'Dynamic segmentation', plunk: true, competitor: false},
     {feature: 'Contact management', plunk: true, competitor: 'Basic contact lists'},
-    {feature: 'Dashboard & analytics', plunk: true, competitor: 'Deliverability metrics only'},
+    {feature: 'Delivery dashboard', plunk: 'Included', competitor: 'Add-on, $0.07 per 1,000'},
   ],
   faqs: [
     {
@@ -77,7 +77,7 @@ const comparison: Comparison = {
     {
       question: 'Does Plunk use Amazon SES under the hood?',
       answer:
-        'Yes. Plunk uses AWS SES for email delivery. That means you get the same deliverability infrastructure as SES, plus the full platform layer on top. When you self-host Plunk, your SES account handles delivery directly — giving you SES pricing with Plunk functionality.',
+        'Yes. Plunk uses AWS SES for email delivery. That means you get the same deliverability infrastructure as SES, plus the full platform layer on top. When you self-host Plunk, your own SES account handles delivery, so you pay SES prices directly.',
     },
     {
       question: 'How hard is it to migrate from SES to Plunk?',

@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Bento Alternative: Developer-First Email Platform | Plunk',
     description:
-      'Open-source alternative to Bento. API-first email platform without CRM bloat. Self-hostable, pay-as-you-go pricing, built for developers.',
+      'Bento prices by active users after a 30-day trial. Plunk charges €0.001 per email, has a free plan, and is open source and self-hostable.',
     ogTitle: 'Bento Alternative: Developer-First Email Platform | Plunk',
     ogDescription:
-      'Open-source alternative to Bento. API-first email platform without CRM bloat. Self-hostable, pay-as-you-go pricing.',
+      'Bento prices by active users. Plunk charges €0.001 per email and is open source.',
     ogImageTitle: 'Bento Alternative: Developer-First Email Platform',
   },
   headline: (
@@ -51,17 +51,17 @@ const comparison: Comparison = {
     'You rely on pre-built integrations like Shopify and WordPress',
     'You prefer working in a UI over writing code',
   ],
+  // Competitor column checked on bentonow.com/pricing, 2026-12-21.
   table: [
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Trial then subscription'},
-    {feature: 'Target audience', plunk: 'Developers', competitor: 'Small businesses/creators'},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Active users'},
+    {feature: 'Free option', plunk: '1,000 emails/month', competitor: '30-day trial'},
+    {feature: 'Paid plans', plunk: '€0.001 per email', competitor: 'From $29/month for 5,000 users'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
-    {feature: 'Transactional emails', plunk: true, competitor: true},
+    {feature: 'Transactional emails', plunk: true, competitor: 'Billed separately'},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
     {feature: 'Workflow automation', plunk: true, competitor: true},
-    {feature: 'CRM features', plunk: false, competitor: true},
-    {feature: 'Live chat', plunk: false, competitor: 'Paid add-on'},
-    {feature: 'API-first design', plunk: true, competitor: 'Integration-focused'},
+    {feature: 'Live chat', plunk: false, competitor: 'Paid add-on, $30/month'},
   ],
   faqs: [
     {

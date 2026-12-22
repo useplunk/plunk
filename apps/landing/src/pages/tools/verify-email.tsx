@@ -1,4 +1,4 @@
-import {FeatureCTA, Footer, MoreTools, Navbar, ToolExplainer, ToolHero, ToolPanel} from '../../components';
+import {CodeBlock, FeatureCTA, Footer, MoreTools, Navbar, SectionHeader, ToolHero, ToolPanel} from '../../components';
 import {motion} from 'framer-motion';
 import React, {useState} from 'react';
 import {NextSeo} from 'next-seo';
@@ -7,36 +7,21 @@ import {verifyEmail} from '../../lib/emailVerification';
 import {EmailVerificationResult} from '../../components/tools/EmailVerificationResult';
 import {Button, Input} from '@plunk/ui';
 
-const explainer = [
-  {
-    title: 'Improve deliverability',
-    body: 'Remove invalid emails before sending to reduce bounce rates and improve email deliverability.',
-  },
-  {
-    title: 'Catch typos',
-    body: 'Detect common typos like "gmial.com" and suggest corrections to capture valid addresses.',
-  },
-  {
-    title: 'Protect reputation',
-    body: 'High bounce rates hurt your sender reputation. Verify emails to maintain a good standing.',
-  },
-  {
-    title: 'DNS validation',
-    body: 'Check if the email domain exists and has properly configured MX records for receiving mail.',
-  },
-  {
-    title: 'Disposable detection',
-    body: 'Identify temporary email addresses that are often used for spam or fake signups.',
-  },
-  {
-    title: 'Personal email detection',
-    body: 'Detect personal/free email providers like Gmail, Hotmail, Yahoo for B2B validation.',
-  },
-  {
-    title: 'Plus addressing',
-    body: 'Detect plus-addressed emails (user+tag@domain.com) which can be useful for tracking.',
-  },
-];
+// What /v1/verify takes and returns (Actions.ts), trimmed to the fields a signup form acts on.
+const apiExample = `curl https://next-api.useplunk.com/v1/verify \\
+  -H "Authorization: Bearer $PLUNK_SECRET_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"email": "ana@gmial.com"}'
+
+# {
+#   "success": true,
+#   "data": {
+#     "valid": false,
+#     "isTypo": true,
+#     "suggestedEmail": "ana@gmail.com",
+#     "hasMxRecords": false
+#   }
+# }`;
 
 export default function VerifyEmailPage() {
   const [email, setEmail] = useState('');
@@ -44,20 +29,29 @@ export default function VerifyEmailPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const check = async (address: string) => {
     setError('');
     setResult(null);
     setLoading(true);
 
     try {
-      const verificationResult = await verifyEmail(email);
+      const verificationResult = await verifyEmail(address);
       setResult(verificationResult);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to verify email');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleVerify = (e: React.FormEvent) => {
+    e.preventDefault();
+    void check(email);
+  };
+
+  const checkSuggestion = (address: string) => {
+    setEmail(address);
+    void check(address);
   };
 
   return (
@@ -113,24 +107,32 @@ export default function VerifyEmailPage() {
                 transition={{duration: 0.4, ease: [0.22, 1, 0.36, 1]}}
                 className={'mt-6'}
               >
-                <EmailVerificationResult result={result} />
+                <EmailVerificationResult result={result} onCheckSuggestion={checkSuggestion} />
               </motion.div>
             )}
           </ToolHero>
 
-          <ToolExplainer
-            title={'Protect your sender reputation'}
-            subtitle={'Invalid addresses hurt deliverability. Verification keeps your list clean before you send.'}
-            items={explainer}
-          />
+          <section className={'mx-auto max-w-[88rem] px-6 py-16 sm:px-10 sm:py-24'}>
+            <div className={'grid items-start gap-12 lg:grid-cols-12 lg:gap-16'}>
+              <div className={'lg:col-span-5'}>
+                <SectionHeader
+                  title={'Run the same check from your app.'}
+                  subtitle={
+                    'The Plunk API has this check built in. Call it at signup, so a mistyped address never reaches your list. It works with any Plunk key, on every account.'
+                  }
+                />
+              </div>
+              <div className={'min-w-0 lg:col-span-7'}>
+                <CodeBlock code={apiExample} language={'bash'} title={'POST /v1/verify'} />
+              </div>
+            </div>
+          </section>
 
           <MoreTools current={'verify-email'} />
 
           <FeatureCTA
-            title={'Ready for production-grade verification?'}
-            body={
-              'Bulk verification, real-time validation, and seamless integration with your email workflows. Start free, no credit card required.'
-            }
+            title={'Check addresses, then send.'}
+            body={'Plunk verifies addresses, unsubscribes bounced ones and sends at €0.001 per email.'}
           />
         </main>
       </div>

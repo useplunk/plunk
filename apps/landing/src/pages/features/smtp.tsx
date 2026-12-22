@@ -1,97 +1,86 @@
 import {
-  ComparisonTable,
   FAQSection,
   FeatureCTA,
   FeatureHero,
-  FeatureHighlights,
-  FeatureSection,
+  FeatureProof,
+  FeatureTiles,
   Footer,
   MoreFeatures,
   Navbar,
-  SmtpClientsFragment,
-  SmtpEncryptionFragment,
-  SmtpSnippet,
-  SmtpTrackingFragment,
+  SmtpAttachmentPicture,
+  SmtpClientsPicture,
+  SmtpHeroPicture,
+  SmtpKeyPicture,
+  SmtpTrackingPicture,
 } from '../../components';
-import type {ChecklistItem, Claim, ComparisonRow, FAQ} from '../../components';
+import type {FAQ, FeatureTile} from '../../components';
 import {WIKI_URI} from '../../lib/constants';
 import React from 'react';
 import {NextSeo} from 'next-seo';
 
-/**
- * The hero shows the four settings. These show what you get once they are in:
- * it works with what you have, it is tracked, and it is encrypted.
+/*
+ * Most visitors come from search looking for the settings, so the hero shows
+ * them. Limits are apps/smtp's defaults: 5 recipients per message
+ * (MAX_RECIPIENTS) and 10 MB of attachments (MAX_ATTACHMENT_SIZE_MB).
  */
-const claims: Claim[] = [
-  {
-    title: 'Works with what you have',
-    copy: 'Mail clients, frameworks and older systems keep working. Change the settings, not the code.',
-    fragment: <SmtpClientsFragment />,
-  },
-  {
-    title: 'Tracked like the API',
-    copy: 'SMTP mail goes out through the same pipeline, so opens, clicks and bounces are recorded.',
-    fragment: <SmtpTrackingFragment />,
-  },
-  {
-    title: 'Encrypted in transit',
-    copy: 'STARTTLS on port 587 and implicit TLS on port 465.',
-    fragment: <SmtpEncryptionFragment />,
-  },
-];
 
-const extras: ChecklistItem[] = [
-  {title: 'Attachments', description: 'Full MIME support, files included.'},
-  {title: 'Custom headers', description: 'Your own headers pass straight through.'},
-  {title: 'Multiple recipients', description: 'Send to several people in one message.'},
-  {title: 'Locked to your domains', description: 'Give each key only the sending domains it needs.'},
-  {title: 'Same price', description: '€0.001 per email, like the API.'},
-  {title: 'No SDK to adopt', description: 'Any language with an SMTP transport works.'},
-];
-
-/** Both send through the same pipeline; these are the differences. */
-const comparison: ComparisonRow[] = [
-  {feature: 'Setup', plunk: 'Key as password', competitor: 'Key in a header'},
-  {feature: 'Works with mail clients', plunk: true, competitor: false},
-  {feature: 'Open and click tracking', plunk: true, competitor: true},
-  {feature: 'Attachments', plunk: true, competitor: true},
-  {feature: 'Plunk templates', plunk: false, competitor: true},
-  {feature: 'Triggers workflows', plunk: false, competitor: true},
+const tiles: FeatureTile[] = [
+  {
+    title: 'Tracked like the API.',
+    copy: 'SMTP mail goes out the same way as API mail, so opens, clicks and bounces show up on the contact.',
+    picture: <SmtpTrackingPicture />,
+  },
+  {
+    title: 'A key that can only send.',
+    copy: 'Give WordPress a key that can send email and nothing else, from the domains you pick.',
+    picture: <SmtpKeyPicture />,
+  },
+  {
+    title: 'Attachments included.',
+    copy: 'Invoices and other files go through as they are, up to 10 MB per email.',
+    picture: <SmtpAttachmentPicture />,
+  },
+  {
+    title: 'Works with what you already run.',
+    copy: 'Anything that can send through a mail server can send through Plunk.',
+    picture: <SmtpClientsPicture />,
+    span: 'full',
+  },
 ];
 
 const faqs: FAQ[] = [
   {
     question: 'Should I use SMTP or the API?',
     answer:
-      'Use SMTP when something already sends mail and you do not want to change it, or when a person is sending from a mail client. Use the API when you want Plunk templates or want the send to trigger a workflow.',
-  },
-  {
-    question: 'Do SMTP sends get tracked?',
-    answer:
-      'Yes. SMTP mail goes out over the same infrastructure as API mail, so opens, clicks and bounces are recorded the same way.',
+      'Use SMTP when something already sends mail and you do not want to change it. Use the API when you want Plunk templates or want the send to start a workflow.',
   },
   {
     question: 'Which ports and encryption are supported?',
-    answer: 'Port 587 with STARTTLS and port 465 with implicit TLS. Both are encrypted in transit.',
+    answer: 'Port 465 with TLS from the start, and port 587 with STARTTLS. Both are encrypted in transit.',
   },
   {
-    question: 'Can I send from any address?',
-    answer:
-      'Only from domains you have verified on your project. Plunk checks the sending domain before accepting the message.',
+    question: 'Can one message go to several people?',
+    answer: 'Yes, up to 5 recipients per message, counting To, CC and BCC together.',
+  },
+  {
+    question: 'What does it cost?',
+    answer: 'SMTP is included for everyone. You pay €0.001 per email you send, the same as the API, with unlimited contacts.',
   },
 ];
 
-export default function SMTPFeature() {
+const description =
+  'Send email through Plunk from WordPress, Supabase Auth, Nodemailer or any SMTP client. Four settings, the same tracking as the API and €0.001 per email.';
+
+export default function SmtpFeature() {
   return (
     <>
       <NextSeo
-        title="SMTP Server - Send Emails via SMTP or API | Plunk"
-        description="Use Plunk's SMTP server with any email client or application. TLS encryption, the same delivery infrastructure as the API, and full tracking."
+        title="SMTP Server for Transactional Email | Plunk"
+        description={description}
         canonical="https://www.useplunk.com/features/smtp"
         openGraph={{
-          title: 'SMTP Server - Send Emails via SMTP or API | Plunk',
-          description:
-            "Use Plunk's SMTP server with any email client or application. TLS encryption, the same delivery infrastructure as the API, and full tracking.",
+          title: 'SMTP Server for Transactional Email | Plunk',
+          description,
           url: 'https://www.useplunk.com/features/smtp',
           images: [
             {
@@ -108,28 +97,30 @@ export default function SMTPFeature() {
 
       <main className={'text-neutral-800'}>
         <FeatureHero
-          title={
-            <>
-              Send via SMTP
-              <br />
-              or API. Your call.
-            </>
+          title={'Send from any SMTP client.'}
+          subtitle={
+            'WordPress, Supabase Auth, Nodemailer or an app you can’t change: enter four settings and its email goes out through Plunk.'
           }
-          subtitle={'Point any existing client or framework at Plunk. Same domains, same tracking, same price.'}
           docsHref={`${WIKI_URI}/verifying-domains`}
-          docsLabel={'SMTP docs'}
-          artifact={<SmtpSnippet />}
+          docsLabel={'Set up your domain'}
+          artifact={<SmtpHeroPicture />}
         />
 
-        <FeatureHighlights title={'What you get'} claims={claims} extras={extras} />
+        <FeatureTiles label={'What you get over SMTP'} tiles={tiles} />
 
-        <FeatureSection title={'SMTP or API'} intro={'Both send through the same pipeline. These are the differences.'}>
-          <ComparisonTable plunkLabel={'SMTP'} competitorName={'API'} rows={comparison} />
-        </FeatureSection>
+        <FeatureProof
+          title={'One bill for every route.'}
+          body={
+            'SMTP, the API and campaigns use the same domains and contacts, at the same price. Plunk is open source, and 2,500+ products send with it.'
+          }
+        />
 
         <FAQSection faqs={faqs} schemaId={'faq-smtp'} />
 
-        <FeatureCTA title={'Point your app at Plunk.'} />
+        <FeatureCTA
+          title={'Point your app at Plunk.'}
+          body={'Create a free account, verify your domain and paste the settings.'}
+        />
 
         <MoreFeatures current={'/features/smtp'} />
       </main>

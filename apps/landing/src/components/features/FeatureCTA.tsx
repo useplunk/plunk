@@ -1,9 +1,10 @@
 import {motion} from 'framer-motion';
 import Link from 'next/link';
 import React from 'react';
-import {ArrowRight} from 'lucide-react';
+import {ArrowRight, Globe, ReceiptEuro} from 'lucide-react';
 
 import {DASHBOARD_URI} from '../../lib/constants';
+import {SnippetRow, StatusPill, UICard} from '../snippets/fragments';
 
 /**
  * The closing call to action on every page: one large tile in the same
@@ -17,10 +18,15 @@ import {DASHBOARD_URI} from '../../lib/constants';
  *
  * The primary label is fixed at "Start for free" rather than exposed as a prop,
  * so the main door has one name across the site.
+ *
+ * Under the buttons sits what they lead to: the first email a product sends,
+ * rising out of the tile's bottom edge, with the domain it went out on and what
+ * it cost straddling its sides from lg. The same picture on every page, so it
+ * says nothing page-specific; the copy above it does that.
  */
 export function FeatureCTA({
   title,
-  body = 'Start on the free plan with 1,000 emails a month, no credit card needed. When you need more, every email is €0.001, with unlimited contacts and every feature included.',
+  body = 'Every feature and unlimited contacts, at €0.001 per email. No credit card needed to start.',
   secondary,
 }: {
   title: React.ReactNode;
@@ -38,7 +44,9 @@ export function FeatureCTA({
         whileInView={{opacity: 1, y: 0}}
         viewport={{once: true, margin: '-10%'}}
         transition={{duration: 0.6, ease: [0.23, 1, 0.32, 1]}}
-        className={'flex flex-col items-center rounded-card bg-tile px-6 py-16 text-center sm:px-14 sm:py-24'}
+        className={
+          'flex flex-col items-center overflow-hidden rounded-card bg-tile px-6 pt-16 text-center sm:px-14 sm:pt-24'
+        }
       >
         <h2
           className={
@@ -72,7 +80,62 @@ export function FeatureCTA({
             {second.label}
           </Link>
         </div>
+
+        <FirstEmail />
       </motion.div>
     </section>
+  );
+}
+
+/**
+ * The welcome email, running off the tile's bottom edge so it reads as arriving
+ * rather than framed: the card is taller than its window and fades out over the
+ * placeholder lines under the button, so only filler is cropped, and the tile's `overflow-hidden` does the crop. The mask sits
+ * on the card alone so the two side cards stay solid.
+ */
+function FirstEmail() {
+  return (
+    <div aria-hidden className={'relative mt-14 h-[17.5rem] w-full max-w-sm text-left sm:mt-16 sm:max-w-md'}>
+      <div
+        className={
+          'always-light rounded-t-xl border border-b-0 border-neutral-200 bg-white px-6 pb-10 pt-5 shadow-lg [mask-image:linear-gradient(to_bottom,#000_72%,transparent_94%)]'
+        }
+      >
+        <div className={'flex items-center gap-3 border-b border-neutral-100 pb-4'}>
+          <span
+            className={
+              'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-neutral-900 text-label font-semibold text-white'
+            }
+          >
+            A
+          </span>
+          <div className={'min-w-0 flex-1'}>
+            <p className={'truncate text-ui font-semibold text-neutral-900'}>Acme</p>
+            <p className={'truncate text-label text-neutral-500'}>to ana@example.com</p>
+          </div>
+          <span className={'flex-shrink-0 text-label text-neutral-500'}>Just now</span>
+        </div>
+        <p className={'mt-4 font-display text-lead font-bold text-neutral-900'}>Welcome to Acme</p>
+        <p className={'mt-2 text-ui text-neutral-700'}>Hi Ana, thanks for signing up.</p>
+        <p className={'mt-2 text-ui text-neutral-700'}>Here are three things to try in your first week.</p>
+        <span className={'mt-5 inline-block rounded-lg bg-neutral-900 px-4 py-2.5 text-ui font-semibold text-white'}>
+          Open your dashboard
+        </span>
+        <span className={'mt-7 block h-2 w-4/5 rounded-full bg-neutral-100'} />
+        <span className={'mt-3 block h-2 w-3/5 rounded-full bg-neutral-100'} />
+      </div>
+
+      <UICard className={'absolute right-full top-6 hidden w-60 translate-x-4 px-4 py-3 lg:block'}>
+        <SnippetRow
+          icon={Globe}
+          label={'Domain'}
+          title={'acme.com'}
+          trailing={<StatusPill tone={'ok'}>Verified</StatusPill>}
+        />
+      </UICard>
+      <UICard className={'absolute left-full top-24 hidden w-52 -translate-x-4 px-4 py-3 lg:block'}>
+        <SnippetRow icon={ReceiptEuro} label={'This email'} title={'€0.001'} />
+      </UICard>
+    </div>
   );
 }

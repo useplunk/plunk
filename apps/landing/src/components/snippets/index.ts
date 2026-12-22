@@ -1,6 +1,4 @@
-export * from './AgentSnippet';
 export * from './CampaignSnippets';
-export * from './ContactSnippet';
 export * from './DifferenceSnippets';
 export * from './EditorSnippets';
 export * from './EuSnippets';
@@ -8,6 +6,7 @@ export * from './FeatureFragments';
 export * from './fragments';
 export * from './HeroSnippets';
 export * from './InboundSnippets';
+export * from './McpSnippets';
 export * from './SegmentSnippets';
 export * from './SesSnippets';
 export * from './SmtpSnippet';

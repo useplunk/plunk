@@ -2,136 +2,96 @@ import {
   FAQSection,
   FeatureCTA,
   FeatureHero,
-  FeatureHighlights,
-  FeatureSection,
-  FilterBuilder,
+  FeatureProof,
+  FeatureTiles,
   Footer,
   MoreFeatures,
   Navbar,
-  SegmentCampaignFragment,
-  SegmentSnippets,
-  SegmentStaticFragment,
-  SegmentTriggerFragment,
-  SnippetTile,
-  UICard,
+  SegmentAudiencePicture,
+  SegmentEntryPicture,
+  SegmentFiltersPicture,
+  SegmentGroupsPicture,
+  SegmentHeroPicture,
+  SegmentStaticPicture,
 } from '../../components';
-import type {FAQ} from '../../components';
-import type {ChecklistItem, Claim, Condition} from '../../components';
+import type {FAQ, FeatureTile} from '../../components';
 import {WIKI_URI} from '../../lib/constants';
-import React, {useState} from 'react';
+import React from 'react';
 import {NextSeo} from 'next-seo';
 
-interface Example {
-  id: string;
-  name: string;
-  summary: string;
-  total: number;
-  conditions: Condition[];
-}
-
-/** Three segments, expressed the way the builder composes them. */
-const examples: Example[] = [
-  {
-    id: 'active',
-    name: 'Active users',
-    summary: 'Recent signups who are still opening what you send.',
-    total: 12480,
-    conditions: [
-      {label: 'Signed up in the last 30 days', remaining: 4902},
-      {label: 'Opened an email this week', remaining: 2870},
-      {label: 'Plan is Pro', remaining: 1146},
-    ],
-  },
-  {
-    id: 'dormant',
-    name: 'Gone quiet',
-    summary: 'Contacts who received the last campaign and never opened it.',
-    total: 12480,
-    conditions: [
-      {label: 'No activity for 60 days', remaining: 5311},
-      {label: 'Delivered, not opened', remaining: 2984},
-      {label: 'Still subscribed', remaining: 2431},
-    ],
-  },
-  {
-    id: 'high-value',
-    name: 'High value',
-    summary: 'Customers worth treating differently from the rest of the list.',
-    total: 12480,
-    conditions: [
-      {label: 'Spent over $1,000', remaining: 906},
-      {label: 'Purchased before', remaining: 742},
-    ],
-  },
-];
-
-/**
- * The examples above show what a segment matches. These show what you can do
- * with one once it exists.
+/*
+ * Follows segments.mdx and segment-filters.mdx. Workflow conditions cannot
+ * read segment membership, so the page never says a segment splits a
+ * workflow; joining or leaving a tracked segment starts one. Membership is
+ * recomputed in the background, so counts can trail by a few minutes.
  */
-const claims: Claim[] = [
-  {
-    title: 'Joining can start a workflow',
-    copy: 'When someone enters or leaves a segment, a sequence can start on its own.',
-    fragment: <SegmentTriggerFragment />,
-  },
-  {
-    title: 'Send to just the people it fits',
-    copy: 'Aim a campaign at a segment instead of the whole list. Fewer unsubscribes, a better sending reputation.',
-    fragment: <SegmentCampaignFragment />,
-  },
-  {
-    title: 'Hand-picked when you want',
-    copy: 'Some groups are a judgement call. Beta testers and VIPs can be a static list you manage yourself.',
-    fragment: <SegmentStaticFragment />,
-  },
-];
 
-const extras: ChecklistItem[] = [
-  {title: 'Any field you store', description: 'Standard fields and your own custom data.'},
-  {title: 'Email activity', description: 'Filter on opens, clicks and tracked events.'},
-  {title: 'AND and OR together', description: 'Group conditions to say exactly who you mean.'},
-  {title: 'Always current', description: 'A query, not a copy. Nothing to refresh.'},
-  {title: 'Workflow branches', description: 'The same segment can split a workflow.'},
-  {title: 'Subscription aware', description: 'Unsubscribed contacts are never mailed.'},
+const tiles: FeatureTile[] = [
+  {
+    title: 'Filter on what they did.',
+    copy: 'Contact fields, events from your app and email activity, with windows like “in the last 14 days”.',
+    picture: <SegmentFiltersPicture />,
+  },
+  {
+    title: 'Joining starts a workflow.',
+    copy: 'Turn on membership tracking, and a contact who joins or leaves can start a workflow for them.',
+    picture: <SegmentEntryPicture />,
+  },
+  {
+    title: 'Send a campaign to it.',
+    copy: 'Pick the segment as the audience, and the campaign goes to exactly that group.',
+    picture: <SegmentAudiencePicture />,
+  },
+  {
+    title: 'And, or, and groups.',
+    copy: 'Combine conditions, nest groups, or build on another segment: Pro users who opened or clicked in the last 14 days.',
+    picture: <SegmentGroupsPicture />,
+    span: 'half',
+  },
+  {
+    title: 'Or keep a list by hand.',
+    copy: 'Static segments hold a fixed group, like beta testers or event attendees. Add and remove people in the dashboard or through the API.',
+    picture: <SegmentStaticPicture />,
+    span: 'half',
+  },
 ];
 
 const faqs: FAQ[] = [
   {
-    question: 'Do segments update on their own?',
+    question: 'How up to date is a segment?',
     answer:
-      'Yes. A segment is a query rather than a saved list, so it is evaluated whenever you use it. Contacts join and leave as their data and behaviour change, with nothing to refresh.',
+      'Plunk recalculates membership in the background, so the count can trail by a few minutes. Refresh it from the dashboard or the API when you need the exact number.',
   },
   {
     question: 'What can I filter on?',
     answer:
-      'Any contact field, including custom data you set yourself, plus behaviour such as events tracked, emails opened and links clicked, and subscription status.',
+      'The contact’s email, subscription and sign-up date, any field you store on the contact, events your app tracks, email activity such as opens, clicks and bounces, and membership of another segment.',
   },
   {
-    question: 'Can I combine conditions?',
+    question: 'What is the difference between a dynamic and a static segment?',
     answer:
-      'Yes. Conditions stack, and you can group them to express AND and OR together, so "pro plan and either inactive or never onboarded" is one segment.',
+      'A dynamic segment follows its filters, so people join and leave as their data changes. A static segment only changes when you add or remove someone, in the dashboard or through the API.',
   },
   {
-    question: 'Can a workflow use a segment?',
+    question: 'What does it cost?',
     answer:
-      'Yes. Segments can gate a workflow branch as well as target a campaign, so the same audience definition works in both places.',
+      'Segments are included for everyone, with unlimited contacts. You pay €0.001 per email you send, and nothing for the contacts you keep.',
   },
 ];
 
-export default function SegmentsFeature() {
-  const [active, setActive] = useState<Example>(examples[0]!);
+const description =
+  'Group contacts by plan, events and email activity. Send campaigns to a segment, or start a workflow when someone joins it. Unlimited contacts, always free.';
 
+export default function SegmentsFeature() {
   return (
     <>
       <NextSeo
         title="Audience Segmentation - Target the Right Contacts | Plunk"
-        description="Build segments from contact data, custom fields and email activity. Membership updates itself, and entering or leaving a segment can trigger a workflow."
+        description={description}
         canonical="https://www.useplunk.com/features/segments"
         openGraph={{
-          title: 'Audience Segmentation - Smart Contact Organization | Plunk',
-          description:
-            'Build segments from contact data, custom fields and email activity. Membership updates itself as contacts change.',
+          title: 'Audience Segmentation - Target the Right Contacts | Plunk',
+          description,
           url: 'https://www.useplunk.com/features/segments',
           images: [
             {
@@ -148,62 +108,30 @@ export default function SegmentsFeature() {
 
       <main className={'text-neutral-800'}>
         <FeatureHero
-          title={'Not everyone needs this email.'}
+          title={'Group contacts by what they do.'}
           subtitle={
-            'A segment is a query, re-run every time you use it. Ask once and the answer stays current as people sign up, change plan and go quiet.'
+            'Filter on plan, events and email activity, like Pro users who haven’t opened an email in 30 days. Use the group as a campaign audience, or let joining it start a workflow.'
           }
-          docsHref={`${WIKI_URI}/segment-filters`}
+          docsHref={`${WIKI_URI}/segments`}
           docsLabel={'Segment docs'}
-          artifact={<SegmentSnippets />}
+          artifact={<SegmentHeroPicture />}
         />
 
-        {/* The builder itself. Showing the query answers the reader's question:
-            is this a UI I click, or an API I have to write against? */}
-        <FeatureSection title={'Three you could build today'}>
-          <div className={'grid gap-10 lg:grid-cols-12'}>
-            <div className={'lg:col-span-4'}>
-              <ul className={'flex flex-col gap-2'}>
-                {examples.map(example => {
-                  const on = example.id === active.id;
-                  return (
-                    <li key={example.id}>
-                      <button
-                        onClick={() => setActive(example)}
-                        aria-pressed={on}
-                        className={
-                          on
-                            ? 'w-full rounded-card bg-tile p-5 text-left transition'
-                            : 'w-full rounded-card p-5 text-left transition hover:bg-neutral-50'
-                        }
-                      >
-                        <div
-                          className={'font-display font-bold tracking-[-0.01em] text-neutral-900'}
-                        >
-                          {example.name}
-                        </div>
-                        <p className={'mt-1 text-neutral-600'}>{example.summary}</p>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+        <FeatureTiles label={'What a segment does'} tiles={tiles} />
 
-            <div className={'min-w-0 lg:col-span-8'}>
-              <SnippetTile className={'h-full p-6 sm:p-10'}>
-                <UICard className={'w-full p-6 sm:p-8'}>
-                  <FilterBuilder total={active.total} conditions={active.conditions} />
-                </UICard>
-              </SnippetTile>
-            </div>
-          </div>
-        </FeatureSection>
-
-        <FeatureHighlights title={'What you can do with one'} claims={claims} extras={extras} />
+        <FeatureProof
+          title={'Built on the contacts you already send to.'}
+          body={
+            'Every email and event in Plunk is already on the contact, so segments need no import and no sync. Plunk is open source, and 2,500+ products send with it.'
+          }
+        />
 
         <FAQSection faqs={faqs} schemaId={'faq-segments'} />
 
-        <FeatureCTA title={'Build your first segment.'} />
+        <FeatureCTA
+          title={'Build your first segment.'}
+          body={'Create a free account, add your contacts and filter them by what they do.'}
+        />
 
         <MoreFeatures current={'/features/segments'} />
       </main>

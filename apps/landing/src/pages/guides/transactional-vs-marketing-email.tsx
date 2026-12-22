@@ -23,7 +23,8 @@ export default function TransactionalVsMarketingEmail() {
       lead={
         'Transactional email is triggered by something a user did and carries information they need, like a password reset or a receipt. Marketing email promotes something, needs consent and must include an unsubscribe link.'
       }
-      lastUpdated="2025-12-20"
+      lastUpdated="2026-12-21"
+      published="2025-12-20"
       readTime="7 min"
       canonical="https://www.useplunk.com/guides/transactional-vs-marketing-email"
       cta={'Send both from one place.'}
@@ -86,7 +87,7 @@ export default function TransactionalVsMarketingEmail() {
             ['Trigger', 'A user action or system event', 'A schedule or campaign'],
             ['Consent', 'Not required, it is part of the service', 'Explicit opt-in required'],
             ['Unsubscribe link', 'Not required', 'Required by law'],
-            ['Open rate', '60 to 80%', '15 to 25% on average'],
+            ['Open rate', 'Higher: the reader is waiting for it', 'About 36% on average (Mailchimp)'],
             ['Volume', 'Lower, event-based', 'Higher, scheduled campaigns'],
           ]}
         />

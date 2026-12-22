@@ -9,7 +9,7 @@ const comparison: Comparison = {
   seo: {
     title: 'Buttondown Alternative: Newsletters + Transactional | Plunk',
     description:
-      'Buttondown is built for newsletters, with automation as a paid add-on. Plunk is open source at €0.001/email, with transactional email, campaigns, and workflows included.',
+      'Buttondown is built for newsletters, with automation as a paid add-on. Plunk adds transactional email and workflows at €0.001 per email. Open source.',
     ogTitle: 'Buttondown Alternative: Newsletters + Transactional | Plunk',
     ogDescription:
       'Buttondown is built for newsletters. Plunk is open-source, pay-as-you-go, and includes transactional email, newsletters, and automation in one self-hostable platform.',
@@ -23,7 +23,7 @@ const comparison: Comparison = {
     </>
   ),
   summary:
-    'Buttondown publishes newsletters and charges per subscriber. Plunk sends newsletters too, adds transactional email and workflows, and charges €0.001 per email whatever the size of your list.',
+    'Buttondown publishes newsletters and charges per subscriber. Plunk sends newsletters too, includes workflows and segments, sends transactional email from the same account, and charges €0.001 per email whatever the size of your list.',
   differences: [
     {
       kind: 'transactional',
@@ -51,17 +51,15 @@ const comparison: Comparison = {
     'You want a polished writing experience without touching code',
     'A simple, minimal interface matters more than automation',
   ],
+  // Competitor column checked on buttondown.com/pricing, 2026-12-21.
   table: [
-    {feature: 'Free tier', plunk: '1,000 emails/month', competitor: 'Up to 100 subscribers'},
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Per-subscriber monthly plans'},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Active subscribers'},
+    {feature: 'Free plan', plunk: '1,000 emails/month', competitor: 'Up to 100 subscribers'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
-    {feature: 'Transactional emails', plunk: true, competitor: false},
-    {feature: 'Marketing campaigns', plunk: true, competitor: true},
-    {feature: 'Workflow automation', plunk: true, competitor: 'Paid add-on'},
-    {feature: 'Dynamic segmentation', plunk: true, competitor: 'Paid add-on'},
-    {feature: 'API access', plunk: true, competitor: true},
-    {feature: 'Custom domains', plunk: true, competitor: true},
+    {feature: 'Newsletters', plunk: true, competitor: true},
+    {feature: 'Automations', plunk: 'Included', competitor: 'Add-on, $29/month'},
+    {feature: 'Segmentation', plunk: 'Included', competitor: 'Add-on, $9/month'},
   ],
   faqs: [
     {
@@ -72,7 +70,7 @@ const comparison: Comparison = {
     {
       question: 'What is the pricing difference between Plunk and Buttondown?',
       answer:
-        "Plunk is pay-as-you-go at €0.001/email — you pay per email sent regardless of list size. Buttondown charges by subscriber count, and sells automations and segmentation as add-ons. If you have a large list but send infrequently, Plunk's model is significantly more cost-effective.",
+        "Plunk charges €0.001 per email, whatever the size of your list. Buttondown charges by subscriber count, and sells automations and segmentation as add-ons. If you have a large list but send infrequently, you pay for those sends and nothing for the list.",
     },
     {
       question: 'Can Plunk replace Buttondown for newsletter publishing?',

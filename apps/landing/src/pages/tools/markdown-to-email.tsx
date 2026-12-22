@@ -37,12 +37,12 @@ export default function MarkdownToEmail() {
     <>
       <NextSeo
         title="Markdown to Email-Safe HTML Converter | Free Online Tool | Plunk"
-        description="Convert Markdown to email-safe HTML instantly — handles inline styles, table layouts, and compatibility across email clients. Free, no sign-up required."
+        description="Convert Markdown to email-safe HTML in your browser, with inline styles, table layouts, and compatibility across email clients. Free, no sign-up required."
         canonical="https://www.useplunk.com/tools/markdown-to-email"
         openGraph={{
           title: 'Markdown to Email-Safe HTML Converter | Free Online Tool | Plunk',
           description:
-            'Convert Markdown to email-safe HTML instantly — handles inline styles, table layouts, and compatibility across email clients. Free, no sign-up.',
+            'Convert Markdown to email-safe HTML in your browser, with inline styles, table layouts, and compatibility across email clients. Free, no sign-up.',
           url: 'https://www.useplunk.com/tools/markdown-to-email',
           images: [{url: 'https://www.useplunk.com/api/og?title=Markdown+to+Email+HTML+Converter&tag=Tool', alt: 'Plunk Markdown to Email', width: 1200, height: 630}],
         }}
@@ -106,9 +106,9 @@ export default function MarkdownToEmail() {
           <MoreTools current={'markdown-to-email'} />
 
           <FeatureCTA
-            title={'Ready to send great emails?'}
+            title={'Send it with Plunk.'}
             body={
-              'Plunk handles everything: templates, sending, tracking, and deliverability. Start free, no credit card required.'
+              'Paste the HTML into a Plunk template, or send it through the API at €0.001 per email.'
             }
           />
         </main>

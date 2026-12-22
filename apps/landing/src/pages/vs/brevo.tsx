@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Brevo (Sendinblue) Alternative, Open Source | Plunk',
     description:
-      "Done with Brevo's monthly plans? Plunk is a developer-first, open-source alternative that bills €0.001 per email with no tier to commit to, and is self-hostable.",
+      'Brevo sells monthly plans by email volume and keeps full automation to Standard and up. Plunk charges €0.001 per email, with workflows on every account.',
     ogTitle: 'Brevo (Sendinblue) Alternative, Open Source | Plunk',
     ogDescription:
-      "Done with Brevo's monthly plans? Plunk is open-source, self-hostable, and bills €0.001 per email with no tier to commit to.",
+      'Brevo sells monthly volume plans. Plunk charges €0.001 per email, with workflows on every account.',
     ogImageTitle: 'Brevo Alternative: Developer-First & Open Source',
   },
   headline: (
@@ -32,7 +32,7 @@ const comparison: Comparison = {
     },
     {
       kind: 'workflows',
-      title: 'Automation on every plan',
+      title: 'Automation for everyone',
       copy: 'Workflows are included for everyone. On Brevo, full automation starts on the Standard plan.',
     },
     {
@@ -51,11 +51,12 @@ const comparison: Comparison = {
     'You prefer an all-in-one marketing suite over a focused tool',
     'You want one vendor for all your marketing channels',
   ],
+  // Competitor column checked on brevo.com/pricing, 2026-12-21.
   table: [
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go per email', competitor: 'Monthly tiers by email volume'},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Monthly email volume tiers'},
+    {feature: 'Paid plans', plunk: '€0.001 per email', competitor: 'From €7/month for 5,000'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
-    {feature: 'Target audience', plunk: 'Developers & SaaS', competitor: 'All-in-one marketing suite'},
     {feature: 'Transactional emails', plunk: true, competitor: true},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
     {feature: 'Workflow automation', plunk: 'Included', competitor: 'Standard plan and up'},

@@ -161,19 +161,21 @@ export function GuideCompare({
  * A reference table: hairline rows, no zebra, no boxed header. `mono` sets the
  * first column in code type, for record tags and mechanisms. `stack` turns each
  * row into a labelled block below `sm`, for tables whose cells are sentences and
- * would otherwise scroll sideways on a phone.
+ * would otherwise scroll sideways on a phone. It defaults on from three columns:
+ * at 390px the third column starts off screen.
  */
 export function GuideTable({
   head,
   rows,
   mono = false,
-  stack = false,
+  stack,
 }: {
   head: string[];
   rows: ReactNode[][];
   mono?: boolean;
   stack?: boolean;
 }) {
+  stack ??= head.length > 2;
   return (
     <div className={'!my-10'}>
       {stack && (

@@ -21,12 +21,12 @@ const faqs: FAQ[] = [
   {
     question: 'What is a good email open rate?',
     answer:
-      'It depends on your industry and the type of email. For B2B email, 25-35% is excellent; for B2C marketing email, 20-30% is strong. Industry averages sit between 20% and 30%, although Apple Mail Privacy Protection has inflated reported rates by 5-15 percentage points since 2021. Compare against your own history rather than industry averages alone.',
+      'It depends on your industry and the type of email. Mailchimp’s published benchmark puts the average across its users at 35.63%, from about 30% for e-commerce to 40% for non-profits. Apple Mail Privacy Protection records opens that never happened, so compare against your own history rather than industry averages alone.',
   },
   {
     question: 'What are average B2B email open rates?',
     answer:
-      'B2B open rates typically range from 20-30%, and top campaigns reach 35-45%. B2B tends to beat B2C because recipients signed up for professional reasons and have higher intent. By industry: SaaS averages 22-28%, financial services 20-25% and professional services 25-30%. Transactional B2B email such as invoices and notifications often goes over 50%.',
+      'Mailchimp’s benchmark puts Business and Finance senders at a 31.35% average open rate. Within B2B, the spread depends more on the list than the industry: people who asked for the email open it. Invoices and notifications open far more often than campaigns, so report them separately.',
   },
   {
     question: 'How do I improve my email open rate?',
@@ -51,11 +51,12 @@ export default function EmailOpenRate() {
       slug={'email-open-rate'}
       title="Email Open Rate: Benchmarks & How to Improve It"
       heading={'Email open rate'}
-      description="Learn what affects email open rates, industry benchmarks by sector, B2B vs B2C averages, and proven tactics to improve your open rates. Complete guide with actionable tips."
+      description='What a good email open rate is, with Mailchimp’s benchmarks by industry, what B2B lists see, and what moves the number once Apple Mail inflates opens.'
       lead={
-        'Open rate is the share of delivered emails that get opened. Most industries average 20-30%, and it mostly tells you how well your subject line, sender name and timing work.'
+        'Open rate is the share of delivered emails that get opened. Mailchimp’s users average about 36%, and the number mostly tells you how well your subject line, sender name and timing work.'
       }
-      lastUpdated="2025-12-20"
+      lastUpdated="2026-12-21"
+      published="2025-12-20"
       readTime="8 min"
       canonical="https://www.useplunk.com/guides/email-open-rate"
       faqs={faqs}
@@ -68,7 +69,7 @@ export default function EmailOpenRate() {
               label={'Open rate'}
               value={'46%'}
               fill={46}
-              marker={{at: 25, label: 'Industry average 20-30%'}}
+              marker={{at: 36, label: 'Mailchimp average 35.6%'}}
               className={'ml-10 w-full max-w-xs'}
             />
           </div>
@@ -95,42 +96,37 @@ Open rate = (285 ÷ 950) × 100 = 30%`}
       </GuideSection>
 
       <GuideSection id={'benchmarks'} title={'Open rate benchmarks by industry'}>
-        <p>Open rates vary a lot by industry, audience and type of email.</p>
+        <p>
+          Open rates vary by industry, audience and type of email. These averages come from{' '}
+          <a href={'https://mailchimp.com/resources/email-marketing-benchmarks/'} target={'_blank'} rel={'noopener noreferrer'}>
+            Mailchimp’s published benchmarks
+          </a>
+          , based on campaigns sent to at least 1,000 subscribers, with data as of December 2023.
+        </p>
+        {/* Figures read from the Mailchimp page on 2026-12-21; it states its data is from December 2023. */}
         <GuideTable
-          head={['Industry', 'Average open rate', 'Good open rate']}
+          head={['Industry', 'Average open rate', 'Average click rate']}
           rows={[
-            ['SaaS / Technology', '20-25%', '30%+'],
-            ['E-commerce / Retail', '15-20%', '25%+'],
-            ['Financial services', '18-23%', '28%+'],
-            ['Healthcare', '20-25%', '30%+'],
-            ['Education', '22-28%', '33%+'],
-            ['Media / Publishing', '18-23%', '28%+'],
-            ['Non-profit', '24-30%', '35%+'],
+            ['All Mailchimp users', '35.63%', '2.62%'],
+            ['Non-profits', '40.04%', '3.27%'],
+            ['Education and training', '35.64%', '3.02%'],
+            ['Business and finance', '31.35%', '2.78%'],
+            ['E-commerce', '29.81%', '1.74%'],
           ]}
         />
-        <InfoBox type={'warning'} title={'Benchmarks shifted in 2021'}>
+        <InfoBox type={'warning'} title={'Apple Mail inflates these numbers'}>
           <p>
-            Since Apple Mail Privacy Protection launched, open rates across the industry have risen by 5-15 percentage
-            points without anyone reading more. Compare against your own history, not only these numbers.
+            Apple Mail Privacy Protection loads every email’s images when it arrives, which records an open whether or
+            not anyone read it. Compare against your own history, not only these numbers.
           </p>
         </InfoBox>
       </GuideSection>
 
       <GuideSection id={'b2b-email-open-rates'} title={'B2B email open rates'}>
         <p>
-          B2B email consistently beats B2C benchmarks. Recipients signed up because of a real professional need, so they
-          are a more engaged audience.
+          In Mailchimp’s benchmark, Business and Finance senders average a 31.35% open rate. B2B lists tend to be smaller
+          and closer to the product, so the list you build matters more than the industry average.
         </p>
-        <GuideTable
-          head={['B2B industry', 'Average open rate', 'Top performers']}
-          rows={[
-            ['SaaS / Technology', '22-28%', '35%+'],
-            ['Professional services', '25-32%', '40%+'],
-            ['Financial services', '20-26%', '33%+'],
-            ['Agency / Marketing', '18-24%', '30%+'],
-            ['Transactional / Receipts', '45-65%', '70%+'],
-          ]}
-        />
         <h3>What works for B2B</h3>
         <GuidePoints
           tone={'do'}
@@ -148,12 +144,11 @@ Open rate = (285 ÷ 950) × 100 = 30%`}
           <li>Decisions are more considered, so longer subject lines are acceptable.</li>
           <li>B2B audiences check email less on weekends.</li>
           <li>Recipients share inboxes with colleagues, which affects metrics.</li>
-          <li>Unsubscribe rates are lower: 0.1-0.3% against 0.3-0.5%.</li>
           <li>Transactional email such as invoices and updates gets far more opens.</li>
         </ul>
         <InfoBox type={'tip'} title={'Report transactional and marketing email separately'}>
           <p>
-            Invoices, notifications and password resets reach 40-60% open rates. Mixed in with campaigns, they make your
+            Invoices, notifications and password resets open far more often than campaigns. Mixed in with campaigns, they make your
             marketing numbers look better than they are.
           </p>
         </InfoBox>
@@ -217,7 +212,7 @@ Open rate = (285 ÷ 950) × 100 = 30%`}
             },
             {
               title: 'Mobile',
-              body: 'Over 60% of email is opened on mobile. Keep subject lines to 40-50 characters and write clear preview text.',
+              body: 'Much of your list reads on a phone, where long subject lines get cut. Keep them to 40-50 characters and write clear preview text.',
             },
           ]}
         />
@@ -237,7 +232,7 @@ Open rate = (285 ÷ 950) × 100 = 30%`}
             },
             {
               title: 'Segment your audience',
-              body: 'Group by engagement, purchase history, demographics or interests. Segmented campaigns see 14-100% higher open rates.',
+              body: 'Group by engagement, purchase history, demographics or interests. A smaller list that cares beats a bigger one that does not.',
             },
             {
               title: 'Write the preview text',
@@ -255,7 +250,7 @@ Open rate = (285 ÷ 950) × 100 = 30%`}
             },
             {
               title: 'Test send times',
-              body: 'Send the same email at different times and see when your audience responds. Send time optimization can lift opens by 20-50%.',
+              body: 'Send the same email at different times and see when your audience responds. Keep the winner as your default send time.',
             },
             {
               title: 'Re-engage before removing',
@@ -289,8 +284,7 @@ Open rate = (285 ÷ 950) × 100 = 30%`}
               points: [
                 'Apple Mail preloads all images',
                 'Opens are recorded even if the email is never seen',
-                '30-50% of lists use Apple Mail',
-                'Open rates look 5-15% higher than reality',
+                'Apple Mail users count as opens on arrival',
                 'Open-based automation is less accurate',
               ],
             },

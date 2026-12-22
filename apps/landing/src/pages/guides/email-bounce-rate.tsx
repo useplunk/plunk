@@ -19,7 +19,7 @@ const faqs: FAQ[] = [
   {
     question: 'What is a good email bounce rate?',
     answer:
-      'Below 2% is good. Between 2% and 5% points to list quality problems that need attention. Above 5% is critical and will damage your sender reputation and deliverability. Keep hard bounces below 0.5% per campaign. Most email platforms pause sending or suspend accounts when hard bounces pass 5 to 10%.',
+      'Below 2% is good. Between 2% and 5% points to list quality problems that need attention. Above 5% is critical and will damage your sender reputation and deliverability. Keep hard bounces below 0.5% per campaign. Sending platforms act on it: Plunk warns a project at a 5% bounce rate over 7 days and can disable it at 10%.',
   },
   {
     question: 'What is the difference between a hard bounce and a soft bounce?',
@@ -29,7 +29,7 @@ const faqs: FAQ[] = [
   {
     question: 'How do I reduce email bounce rates?',
     answer:
-      'Use double opt-in to confirm addresses at signup, validate addresses on your forms to catch typos and invalid formats, remove hard bounces automatically, clean your list every 6 to 12 months (15 to 20% of addresses go invalid each year), never buy lists (they carry 20 to 40% invalid addresses), and send regularly so addresses do not go stale.',
+      'Use double opt-in to confirm addresses at signup, validate addresses on your forms to catch typos and invalid formats, remove hard bounces automatically, clean your list every 6 to 12 months because addresses go stale as people change jobs, never buy lists, and send regularly so addresses do not go stale.',
   },
   {
     question: 'Do bounces affect my email deliverability?',
@@ -53,7 +53,8 @@ export default function EmailBounceRate() {
       lead={
         'Bounce rate is the share of your emails that receiving servers rejected. Keep it under 2%: above that, inboxes start treating the rest of your mail as suspect.'
       }
-      lastUpdated="2025-12-20"
+      lastUpdated="2026-12-21"
+      published="2025-12-20"
       readTime="6 min"
       canonical="https://www.useplunk.com/guides/email-bounce-rate"
       faqs={faqs}
@@ -194,7 +195,7 @@ Bounce rate = (150 ÷ 10,000) × 100 = 1.5%`}
           items={[
             {
               title: 'Use double opt-in',
-              body: 'A confirmation link proves the address is real, active and belongs to whoever signed up. It cuts bounces by 50 to 70%.',
+              body: 'A confirmation link proves the address is real, active and belongs to whoever signed up. Typos and fake addresses never reach your list.',
             },
             {
               title: 'Validate addresses on signup',
@@ -211,11 +212,11 @@ Bounce rate = (150 ÷ 10,000) × 100 = 1.5%`}
             },
             {
               title: 'Clean your list regularly',
-              body: '15 to 20% of addresses go invalid every year. Remove or re-engage inactive subscribers every 6 to 12 months.',
+              body: 'Addresses go stale as people change jobs and providers. Remove or re-engage inactive subscribers every 6 to 12 months.',
             },
             {
               title: 'Never buy lists',
-              body: 'Purchased lists carry 20 to 40% invalid addresses and no engagement. Build your list yourself.',
+              body: 'Purchased lists are full of dead addresses and spam traps, and nobody on them asked for your email. Build your list yourself.',
             },
             {
               title: 'Watch repeat soft bounces',

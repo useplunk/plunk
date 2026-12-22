@@ -7,7 +7,7 @@ import type {Comparison} from '../../components';
  * useSend is the other open-source, SES-based platform people find next to
  * Plunk. Both are AGPL and self-hostable, so the page leads with what differs:
  * automation, segments and where the cloud keeps its data. Their pricing was
- * checked against usesend.com in October 2026.
+ * checked against usesend.com on 2026-12-22.
  */
 const comparison: Comparison = {
   slug: 'usesend',
@@ -54,13 +54,13 @@ const comparison: Comparison = {
   ],
   chooseThem: [
     'You mostly send transactional email and want the lowest price per email',
-    'A larger free tier matters more than automation',
+    'You want a flat $10 a month that covers 25,000 transactional emails',
     'You want typed SDKs for TypeScript, Python, Go or PHP',
   ],
   table: [
-    {feature: 'Free tier', plunk: '1,000 emails/month', competitor: '3,000 emails/month'},
+    {feature: 'Free tier', plunk: '1,000 emails/month', competitor: 'Self-hosted only'},
     {feature: 'Paid pricing', plunk: '€0.001 per email', competitor: '$0.0004 transactional, $0.001 marketing'},
-    {feature: 'Monthly minimum', plunk: 'None', competitor: '$10'},
+    {feature: 'Monthly minimum', plunk: 'None', competitor: '$10, with 25,000 transactional emails'},
     {feature: 'Open source', plunk: 'AGPL-3.0', competitor: 'AGPL-3.0'},
     {feature: 'Self-hostable', plunk: true, competitor: true},
     {feature: 'Transactional emails', plunk: true, competitor: true},
@@ -74,7 +74,7 @@ const comparison: Comparison = {
     {
       question: 'What is the difference between Plunk and useSend?',
       answer:
-        'Both are open-source email platforms built on Amazon SES, with transactional email, campaigns and SMTP. Plunk adds workflow automation triggered by events, dynamic segments, and an EU-hosted cloud. useSend has a larger free tier and a lower price for transactional email.',
+        'Both are open-source email platforms built on Amazon SES, with transactional email, campaigns and SMTP. Plunk adds workflow automation triggered by events, dynamic segments, and an EU-hosted cloud. useSend has a lower price for transactional email, and its $10 plan includes 25,000 of them.',
     },
     {
       question: 'Which one is cheaper?',

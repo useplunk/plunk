@@ -9,10 +9,10 @@ import {
   FeatureCTA,
   FeatureHero,
   FeatureSection,
+  FrameworkHeroPicture,
   Footer,
   Navbar,
   StepSequence,
-  TransactionalSnippet,
 } from '../../components';
 import type {Step} from '../../components';
 import {FRAMEWORKS, getFramework} from '../../content/frameworks';
@@ -47,6 +47,9 @@ export default function SendEmailWith({framework: f}: {framework: Framework}) {
   const api = <ExampleSection title={'Send with the API'} example={f.api} />;
   const smtp = <ExampleSection title={`Send with ${f.name} over SMTP`} example={f.smtp} />;
   const others = FRAMEWORKS.filter(other => other.slug !== f.slug);
+  // The hero pairs code with the welcome email it sends, so it shows the example
+  // that sends it: an SMTP settings file (Laravel's .env, Supabase's form) doesn't.
+  const sender = [f[f.primary], f.api, f.smtp].find(ex => ex.code.includes('Welcome to Acme')) ?? f[f.primary];
 
   return (
     <>
@@ -90,7 +93,7 @@ export default function SendEmailWith({framework: f}: {framework: Framework}) {
           subtitle={f.intro}
           docsHref={`${WIKI_URI}/transactional-emails`}
           docsLabel={'API docs'}
-          artifact={<TransactionalSnippet />}
+          artifact={<FrameworkHeroPicture file={sender.title} code={sender.code} />}
         />
 
         <FeatureSection title={'Before you send'}>

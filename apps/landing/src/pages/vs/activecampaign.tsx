@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'ActiveCampaign Alternative: Open-Source & Affordable | Plunk',
     description:
-      "Powerful email automation without ActiveCampaign's complexity and cost. Open-source, developer-friendly, pay-as-you-go pricing. No CRM bloat.",
+      'ActiveCampaign prices by contacts and sells transactional email as an add-on. Plunk charges €0.001 per email for every kind, with workflows included. Open source.',
     ogTitle: 'ActiveCampaign Alternative: Open-Source & Affordable | Plunk',
     ogDescription:
-      "Powerful email automation without ActiveCampaign's complexity and cost. Open-source, developer-friendly, pay-as-you-go pricing.",
+      'ActiveCampaign prices by contacts. Plunk charges €0.001 per email, with transactional email and workflows included.',
     ogImageTitle: 'ActiveCampaign Alternative: Open-Source & Affordable',
   },
   headline: (
@@ -51,22 +51,22 @@ const comparison: Comparison = {
     'You want SMS marketing and machine learning features in one tool',
     'Your marketing and sales teams work from the same platform',
   ],
+  // Competitor column checked on activecampaign.com/pricing, 2026-12-21.
   table: [
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Monthly tiers by contacts'},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Contacts'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
     {feature: 'Transactional emails', plunk: true, competitor: 'Paid add-on'},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
     {feature: 'Workflow automation', plunk: true, competitor: true},
-    {feature: 'CRM included', plunk: false, competitor: true},
-    {feature: 'Sales automation', plunk: false, competitor: true},
-    {feature: 'Machine learning', plunk: false, competitor: true},
+    {feature: 'CRM', plunk: false, competitor: true},
+    {feature: 'Sales automation', plunk: false, competitor: 'Plus plan and up'},
   ],
   faqs: [
     {
       question: 'When should I choose ActiveCampaign over Plunk?',
       answer:
-        'Choose ActiveCampaign if you need a full CRM with sales automation, lead scoring, and machine learning features. ActiveCampaign is designed for marketing and sales teams that need an all-in-one platform. Choose Plunk if you need powerful email automation without the complexity. It is built for developers who want to integrate email into their product without CRM overhead.',
+        'Choose ActiveCampaign if your sales team needs a CRM and sales automation next to email. Choose Plunk if you send email from your product: transactional email, campaigns and workflows at €0.001 per email, with no price per contact.',
     },
     {
       question: 'What is the price difference between Plunk and ActiveCampaign?',
@@ -86,7 +86,7 @@ const comparison: Comparison = {
     {
       question: 'What ActiveCampaign features does Plunk not have?',
       answer:
-        "Plunk focuses on email, so it doesn't include ActiveCampaign's CRM, sales pipeline management, lead scoring, SMS marketing, or machine learning features. If you need those, ActiveCampaign is better. If you want powerful email automation without the enterprise complexity, Plunk is the simpler choice.",
+        "Plunk focuses on email, so it has no CRM, sales pipelines or sales automation. If your team works in those every day, ActiveCampaign fits better.",
     },
   ],
   cta: {title: 'Email automation without paying for a CRM.'},

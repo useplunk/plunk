@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Loops Alternative: Open Source & Self-Hostable | Plunk',
     description:
-      'Need more control than Loops offers? Plunk is open-source and self-hostable with pay-as-you-go pricing, no contact limits, and full code transparency.',
+      'Loops prices by contacts, from $49 a month for 5,000. Plunk charges €0.001 per email with unlimited contacts, and the code is open source and self-hostable.',
     ogTitle: 'Loops Alternative: Open Source & Self-Hostable | Plunk',
     ogDescription:
-      'Need more control than Loops offers? Plunk is open-source and self-hostable with pay-as-you-go pricing and no contact limits.',
+      'Loops prices by contacts. Plunk charges €0.001 per email with unlimited contacts, and is open source.',
     ogImageTitle: 'Loops Alternative: Open Source & Self-Hostable',
   },
   headline: (
@@ -51,16 +51,17 @@ const comparison: Comparison = {
     'Your contact list fits comfortably within a tier',
     'Your team wants a tool built only for SaaS marketing',
   ],
+  // Competitor column checked on loops.so/pricing, 2026-12-21.
   table: [
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Monthly subscription tiers'},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Subscribed contacts'},
+    {feature: 'Free plan', plunk: '1,000 emails/month', competitor: '1,000 contacts, Loops branding'},
+    {feature: 'Paid plans', plunk: '€0.001 per email', competitor: 'From $49/month for 5,000 contacts'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
-    {feature: 'Contact limits', plunk: 'Unlimited', competitor: 'Tier-based limits'},
     {feature: 'Transactional emails', plunk: true, competitor: true},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
     {feature: 'Workflow automation', plunk: true, competitor: true},
-    {feature: 'Dynamic segmentation', plunk: true, competitor: true},
-    {feature: 'API access', plunk: true, competitor: true},
+    {feature: 'Segments', plunk: true, competitor: true},
   ],
   faqs: [
     {
@@ -81,7 +82,7 @@ const comparison: Comparison = {
     {
       question: 'Does Plunk have the same modern features as Loops?',
       answer:
-        'Yes. Plunk offers transactional emails, marketing campaigns, workflow automation, dynamic segmentation, and a modern API, just like Loops. The key difference is Plunk is open-source, self-hostable, and has no contact limits.',
+        'Yes. Plunk offers transactional emails, marketing campaigns, workflow automation, segments and an API, like Loops. The key difference is Plunk is open-source, self-hostable, and has no contact limits.',
     },
     {
       question: 'How easy is it to migrate from Loops to Plunk?',

@@ -56,7 +56,7 @@ function analyzeMx(records: MxRecord[]): MxIssue[] {
   issues.push({type: 'pass', label: `${records.length} MX record${records.length > 1 ? 's' : ''} found`, detail: 'Mail servers can look up where to deliver email for this domain.'});
 
   if (records.length === 1) {
-    issues.push({type: 'warning', label: 'Single MX record, no fallback', detail: 'If this mail server is unavailable, email delivery will fail. Consider adding a secondary MX record with a higher priority number as a fallback.'});
+    issues.push({type: 'warning', label: 'Single MX record, no fallback', detail: 'If this mail server is down, senders queue the email and retry, so it arrives late. A second MX record with a higher priority number gives them somewhere else to deliver.'});
   } else {
     issues.push({type: 'pass', label: 'Multiple MX records, fallback in place', detail: 'If the primary server is unreachable, mail will fall back to lower-priority servers.'});
   }
@@ -133,7 +133,7 @@ const faqs: FAQ[] = [
   },
   {
     question: 'What does the MX priority number mean?',
-    answer: 'The priority number (also called preference) tells senders which mail server to try first. Lower numbers = higher priority. A server with priority 10 is tried before one with priority 20. If the primary server is unavailable, senders retry with the next highest priority server. Equal priority values means senders choose randomly — this is sometimes used for load balancing.',
+    answer: 'The priority number (also called preference) tells senders which mail server to try first. Lower numbers = higher priority. A server with priority 10 is tried before one with priority 20. If the primary server is unavailable, senders retry with the next highest priority server. Equal priority values means senders choose randomly, which is sometimes used for load balancing.',
   },
   {
     question: 'Do I need more than one MX record?',
@@ -141,7 +141,7 @@ const faqs: FAQ[] = [
   },
   {
     question: 'Why would email delivery fail even if MX records are correct?',
-    answer: 'Several reasons: the mail server the MX points to may be down or unreachable on port 25; your IP or domain may be on a blacklist; SPF, DKIM, or DMARC might be misconfigured causing rejection; or the receiving server may be filtering based on content. MX records are just the first step — authentication records and reputation matter too.',
+    answer: 'Several reasons: the mail server the MX points to may be down or unreachable on port 25; your IP or domain may be on a blacklist; SPF, DKIM, or DMARC might be misconfigured causing rejection; or the receiving server may be filtering based on content. MX records are only the first step: authentication records and reputation matter too.',
   },
   {
     question: 'Can I change my MX records without losing email?',
@@ -290,7 +290,7 @@ export default function MxCheckerPage() {
           <FeatureCTA
             title={'Email that reaches the inbox.'}
             body={
-              'Plunk handles SPF, DKIM, and DMARC setup and keeps your sending reputation clean so email lands in the inbox.'
+              'Plunk checks your SPF, DKIM and DMARC records and warns you when bounces or complaints start to climb.'
             }
             secondary={{href: '/tools/spf-checker', label: 'Check SPF record'}}
           />

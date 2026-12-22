@@ -1,137 +1,96 @@
-import {Clock, Mail, Split, Zap} from 'lucide-react';
-
 import {
-  ClaimTiles,
   FAQSection,
   FeatureCTA,
   FeatureHero,
-  FeatureHighlights,
-  FeatureSection,
-  FlowFragment,
+  FeatureProof,
+  FeatureTiles,
   Footer,
   MoreFeatures,
   Navbar,
-  WorkflowEventFragment,
-  WorkflowRunsFragment,
-  WorkflowSnippets,
-  WorkflowWebhookFragment,
+  WorkflowEventPicture,
+  WorkflowExitPicture,
+  WorkflowHeroPicture,
+  WorkflowRunsPicture,
+  WorkflowSegmentPicture,
+  WorkflowWebhookPicture,
 } from '../../components';
-import type {ChecklistItem, Claim, FAQ} from '../../components';
+import type {FAQ, FeatureTile} from '../../components';
 import {WIKI_URI} from '../../lib/constants';
 import React from 'react';
 import {NextSeo} from 'next-seo';
 
-/**
- * The three things a workflow does that a single email cannot, each shown.
- * The hero already shows the steps themselves (trigger, send, wait, branch),
- * so these show what happens around them.
+/*
+ * Answers what visitors from the homepage's workflow tile come to check: what
+ * starts one, whether it stops once someone converts, and whether it reaches
+ * other tools. Conditions read contact fields and event data, not opens
+ * (apps/api workflowFields), so nothing here branches on an open.
  */
-const claims: Claim[] = [
-  {
-    title: 'Starts from what people do',
-    copy: 'Send one event from your app when something happens. The workflow starts for that contact on its own.',
-    fragment: <WorkflowEventFragment />,
-  },
-  {
-    title: 'See where everyone is',
-    copy: 'Every run is visible while it happens: which step each contact is on and what comes next.',
-    fragment: <WorkflowRunsFragment />,
-  },
-  {
-    title: 'Talks to your other tools',
-    copy: 'A step can call a webhook, so a sequence can update your CRM or start work elsewhere.',
-    fragment: <WorkflowWebhookFragment />,
-  },
-];
 
-const extras: ChecklistItem[] = [
-  {title: 'Delays on the clock', description: 'Wait an hour, a day or until a set date.'},
-  {title: 'Branches on real data', description: 'Split on contact fields, custom data or an earlier open.'},
-  {title: 'Exit when it worked', description: 'Stop the sequence once the contact does the thing.'},
-  {title: 'Re-entry, your call', description: 'Once per contact, every time, or at most once a day.'},
-  {title: 'Visual builder', description: 'Drag in emails, delays, conditions and webhooks.'},
-  {title: 'Same templates', description: 'Use the templates you already send from campaigns.'},
-];
-
-/** The flows people build first, drawn as the builder stacks them. */
-const recipes: Claim[] = [
+const tiles: FeatureTile[] = [
   {
-    title: 'Onboarding',
-    copy: 'Walk new signups through their first week.',
-    fragment: (
-      <FlowFragment
-        steps={[
-          {icon: Zap, label: 'Trigger', title: 'Contact signs up'},
-          {icon: Mail, label: 'Send email', title: 'Welcome'},
-          {icon: Clock, label: 'Delay', title: 'Wait 2 days'},
-          {icon: Mail, label: 'Send email', title: 'Getting started'},
-        ]}
-      />
-    ),
+    title: 'One event starts it.',
+    copy: 'Send an event from your app, like a signup, and that contact starts the workflow on their own.',
+    picture: <WorkflowEventPicture />,
   },
   {
-    title: 'Cart recovery',
-    copy: 'Follow up while the checkout is still fresh.',
-    fragment: (
-      <FlowFragment
-        steps={[
-          {icon: Zap, label: 'Trigger', title: 'Checkout abandoned'},
-          {icon: Clock, label: 'Delay', title: 'Wait 1 hour'},
-          {icon: Mail, label: 'Send email', title: 'Still thinking it over?'},
-          {icon: Mail, label: 'Send email', title: '10% off, today only'},
-        ]}
-      />
-    ),
+    title: 'It stops when it worked.',
+    copy: 'Wait for an event like an upgrade, and end the sequence for anyone who does it.',
+    picture: <WorkflowExitPicture />,
   },
   {
-    title: 'Win-back',
-    copy: 'Treat the quiet and the merely busy differently.',
-    fragment: (
-      <FlowFragment
-        steps={[
-          {icon: Zap, label: 'Trigger', title: 'Inactive for 30 days'},
-          {icon: Split, label: 'Condition', title: 'Opened the last email?'},
-          {icon: Mail, label: 'If no', title: 'We miss you'},
-        ]}
-      />
-    ),
+    title: 'It reaches your other tools.',
+    copy: 'A step can call a webhook, so a sequence can update your CRM or your own API.',
+    picture: <WorkflowWebhookPicture />,
+  },
+  {
+    title: 'See where everyone is.',
+    copy: 'Every contact in a workflow, with the step they are on and whether they are waiting or done.',
+    picture: <WorkflowRunsPicture />,
+    span: 'half',
+  },
+  {
+    title: 'Starts when someone joins a segment.',
+    copy: 'When a contact starts matching a segment, like inactive for 30 days, the workflow starts for them.',
+    picture: <WorkflowSegmentPicture />,
+    span: 'half',
   },
 ];
 
 const faqs: FAQ[] = [
   {
-    question: 'What can trigger a workflow?',
+    question: 'What can start a workflow?',
     answer:
-      'Any event you send Plunk from your own code, plus inbound email and contact changes. If your product can make an HTTP request when something happens, it can start a workflow.',
+      'An event from your app, a call to the API, a schedule, or a contact joining or leaving a segment. If your product can make an HTTP request when something happens, it can start a workflow.',
   },
   {
-    question: 'Can a workflow branch on what someone did?',
+    question: 'Can someone go through a workflow twice?',
     answer:
-      'Yes. A branch checks a condition, such as whether an email was opened or a contact has a given field, and sends each answer down its own path.',
+      'Not by default, which suits onboarding. Turn on re-entry for things like abandoned carts, and limit it to once a day or once a week if the event fires often.',
   },
   {
-    question: 'What happens if someone enters a workflow twice?',
+    question: 'Can a workflow branch?',
     answer:
-      'You choose. A workflow can run once per contact for things like onboarding, every time for things like abandoned carts, or at most once per period, such as once a day per organisation, so an event you track on every request starts it only once.',
+      'Yes. A condition checks a contact field or the data sent with the event, such as the plan someone is on, and sends each answer down its own path.',
   },
   {
-    question: 'Can I stop a sequence part way through?',
-    answer:
-      'Yes. A workflow can exit early when the contact does the thing it was nudging them toward, so nobody gets chased for something they already did.',
+    question: 'What does it cost?',
+    answer: 'Workflows are included for everyone. You pay €0.001 per email you send, with unlimited contacts.',
   },
 ];
+
+const description =
+  'Send emails from what people do in your product. One event starts a sequence of emails, waits and conditions, and it stops when the contact does what you wanted.';
 
 export default function WorkflowsFeature() {
   return (
     <>
       <NextSeo
         title="Email Workflow Automation | Plunk"
-        description="Build email automation from the events you already track. Triggers, delays, branching conditions and webhooks in a visual builder."
+        description={description}
         canonical="https://www.useplunk.com/features/workflows"
         openGraph={{
-          title: 'Email Workflow Automation - Automate Your Email Marketing | Plunk',
-          description:
-            'Build email automation from the events you already track. Triggers, delays, branching conditions and webhooks in a visual builder.',
+          title: 'Email Workflow Automation | Plunk',
+          description,
           url: 'https://www.useplunk.com/features/workflows',
           images: [
             {
@@ -148,29 +107,30 @@ export default function WorkflowsFeature() {
 
       <main className={'text-neutral-800'}>
         <FeatureHero
-          title={
-            <>
-              One event in.
-              <br />A sequence out.
-            </>
-          }
+          title={'Sequences that start in your app.'}
           subtitle={
-            'Send Plunk an event when something happens in your product. The emails, the waiting and the branching happen here.'
+            'Your app sends one event, like a signup. Plunk sends the welcome, waits a few days and checks what changed before the next email.'
           }
           docsHref={`${WIKI_URI}/workflows`}
           docsLabel={'Workflow docs'}
-          artifact={<WorkflowSnippets />}
+          artifact={<WorkflowHeroPicture />}
         />
 
-        <FeatureHighlights title={'What a workflow can do'} claims={claims} extras={extras} />
+        <FeatureTiles label={'What a workflow does'} tiles={tiles} />
 
-        <FeatureSection title={'Three that people build first'}>
-          <ClaimTiles items={recipes} tileClassName={'min-h-96'} />
-        </FeatureSection>
+        <FeatureProof
+          title={'Same contacts, same templates.'}
+          body={
+            'Workflows send the templates you already write in Plunk to the contacts you already have. Plunk is open source, and 2,500+ products send with it.'
+          }
+        />
 
         <FAQSection faqs={faqs} schemaId={'faq-workflows'} />
 
-        <FeatureCTA title={'Build your first workflow.'} />
+        <FeatureCTA
+          title={'Build your first workflow.'}
+          body={'Create a free account, send one event from your app and watch the first contact go through.'}
+        />
 
         <MoreFeatures current={'/features/workflows'} />
       </main>

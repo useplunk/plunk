@@ -111,7 +111,7 @@ const explainer = [
   },
   {
     title: 'Tamper detection',
-    body: 'The DKIM signature covers specific email headers and the body. If the email is modified in transit, the signature breaks and DKIM fails — protecting against content manipulation.',
+    body: 'The DKIM signature covers specific email headers and the body. If the email is modified in transit, the signature breaks and DKIM fails, which protects the content from tampering.',
   },
   {
     title: 'Key rotation',
@@ -123,7 +123,7 @@ const explainer = [
   },
   {
     title: '2048-bit RSA minimum',
-    body: '1024-bit RSA keys are considered insecure. Use at least 2048-bit RSA or switch to Ed25519, which provides equivalent security with much smaller keys.',
+    body: '1024-bit RSA keys are considered weak. Use 2048-bit RSA. Ed25519 keys are smaller, but not every receiver verifies them yet, so publish them alongside an RSA key.',
   },
 ];
 

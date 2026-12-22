@@ -7,18 +7,20 @@ import {
   FAQSection,
   FeatureCTA,
   FeatureHero,
-  FeatureHighlights,
   FeatureSection,
+  FeatureTiles,
   Footer,
   MoreFeatures,
   Navbar,
-  ReputationFragment,
   SesBounceFragment,
   SesDomainFragment,
+  SesHistoryPicture,
+  SesProductsPicture,
+  SesReputationPicture,
   SesSnippet,
   StepSequence,
 } from '../components';
-import type {ChecklistItem, Claim, ComparisonRow, FAQ, Step} from '../components';
+import type {ComparisonRow, FAQ, FeatureTile, Step} from '../components';
 import {WIKI_URI} from '../lib/constants';
 
 /**
@@ -27,40 +29,29 @@ import {WIKI_URI} from '../lib/constants';
  * answers "what do I put in front of SES", with two answers: Plunk Cloud runs
  * SES for you, or self-hosted Plunk runs on your own SES account.
  */
-const claims: Claim[] = [
+const tiles: FeatureTile[] = [
+  {title: 'Bounces handled.', copy: 'A bounce or complaint unsubscribes the contact.', picture: <SesBounceFragment />},
+  {title: 'Domains set up for you.', copy: 'Plunk configures SES and shows the DNS records.', picture: <SesDomainFragment />},
   {
-    title: 'Bounces handled, not just logged',
-    copy: 'Plunk listens to the bounce and complaint notifications SES sends and unsubscribes the contact, so you never mail a dead address twice.',
-    fragment: <SesBounceFragment />,
+    title: 'Reputation per project.',
+    copy: 'Bounce and complaint rates, with a warning when they climb.',
+    picture: <SesReputationPicture />,
   },
-  {
-    title: 'Domains verified for you',
-    copy: 'Add a domain and Plunk sets up DKIM and a custom MAIL FROM in SES, then shows you the DNS records to add.',
-    fragment: <SesDomainFragment />,
-  },
-  {
-    title: 'Reputation you can see',
-    copy: 'Bounce and complaint rates per project, with a warning before they reach the levels SES reviews accounts for.',
-    fragment: <ReputationFragment />,
-  },
+  {title: 'Every email, kept.', copy: 'Status, opens and clicks for every message.', picture: <SesHistoryPicture />, span: 'half'},
+  {title: 'Campaigns and workflows too.', copy: 'On the same SES setup.', picture: <SesProductsPicture />, span: 'half'},
 ];
 
-const extras: ChecklistItem[] = [
-  {title: 'Every email, searchable', description: 'Delivery, opens and clicks per message.'},
-  {title: 'Contacts and segments', description: 'Not just addresses, a full history per person.'},
-  {title: 'Templates with an editor', description: 'Visual and HTML, no JSON template uploads.'},
-  {title: 'Unsubscribe pages', description: 'Hosted, with one-click unsubscribe headers.'},
-  {title: 'Campaigns and workflows', description: 'Broadcasts and automation on the same account.'},
-  {title: 'Inbound email', description: 'Receive at your domain through SES.'},
-];
-
-/** What the SES console gives you, against what Plunk adds on top. */
+/**
+ * The SES console against Plunk. SES's side checked on 2026-12-21 against the
+ * AWS docs: Virtual Deliverability Manager (vdm-dashboard.html) searches the
+ * last 30 days of single emails and is paid (aws.amazon.com/ses/pricing);
+ * contact lists per sending-email-list-management.html.
+ */
 const comparison: ComparisonRow[] = [
-  {feature: 'Log of every email sent', plunk: true, competitor: false},
-  {feature: 'Bounce and complaint handling', plunk: 'Automatic', competitor: 'Via SNS, you build it'},
-  {feature: 'Open and click tracking', plunk: 'Per email', competitor: 'Aggregate metrics'},
-  {feature: 'Contacts and unsubscribes', plunk: 'Full history', competitor: 'Basic contact lists'},
-  {feature: 'Template editor', plunk: true, competitor: 'API only'},
+  {feature: 'Every email, searchable', plunk: true, competitor: 'Last 30 days, paid add-on'},
+  {feature: 'Opens and clicks per email', plunk: true, competitor: 'Paid add-on'},
+  {feature: 'Bounces update your contacts', plunk: 'Automatic', competitor: 'Via SNS, you build it'},
+  {feature: 'Contacts', plunk: 'Full history', competitor: 'Basic contact lists'},
   {feature: 'Campaigns and workflows', plunk: true, competitor: false},
 ];
 
@@ -83,7 +74,7 @@ const faqs: FAQ[] = [
   {
     question: 'Does Amazon SES have a dashboard?',
     answer:
-      'The SES console shows sending statistics, deliverability metrics, verified identities and settings, but no log of individual emails, no campaigns and no template editor. Bounces and complaints arrive as SNS notifications for you to process. Plunk is the dashboard and platform on top.',
+      'The SES console shows sending statistics and settings, and its paid Virtual Deliverability Manager lets you search emails from the last 30 days. It has no campaigns, workflows or contact history. Plunk adds those.',
   },
   {
     question: 'Can I use Plunk with my own SES account?',
@@ -98,7 +89,7 @@ const faqs: FAQ[] = [
   {
     question: 'How much does it cost?',
     answer:
-      'Plunk Cloud is €0.001 per email, or free for up to 1,000 emails a month, and covers SES itself. Self-hosted Plunk is free software; you pay AWS for SES and your own server.',
+      'Plunk Cloud is €0.001 per email and covers SES itself. Self-hosted Plunk is free software; you pay AWS for SES and your own server.',
   },
   {
     question: 'Is this the same deliverability as SES?',
@@ -149,7 +140,7 @@ export default function AwsSes() {
           artifact={<SesSnippet />}
         />
 
-        <FeatureHighlights title={'What Plunk adds to SES'} claims={claims} extras={extras} />
+        <FeatureTiles label={'What Plunk adds to SES'} tiles={tiles} />
 
         <FeatureSection
           title={'The SES console or Plunk'}
