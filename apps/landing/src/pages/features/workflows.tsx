@@ -74,7 +74,7 @@ const faqs: FAQ[] = [
   },
   {
     question: 'What does it cost?',
-    answer: 'Workflows are part of every plan. You pay €0.001 per email you send, with unlimited contacts.',
+    answer: 'Workflows are included for everyone. You pay €0.001 per email you send, with unlimited contacts.',
   },
 ];
 

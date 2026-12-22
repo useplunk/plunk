@@ -75,12 +75,12 @@ const faqs: FAQ[] = [
   {
     question: 'What does it cost?',
     answer:
-      'Segments are part of every plan, with unlimited contacts. You pay €0.001 per email you send, and nothing for the contacts you keep.',
+      'Segments are included for everyone, with unlimited contacts. You pay €0.001 per email you send, and nothing for the contacts you keep.',
   },
 ];
 
 const description =
-  'Group contacts by plan, events and email activity. Send campaigns to a segment, or start a workflow when someone joins it. Unlimited contacts on every plan.';
+  'Group contacts by plan, events and email activity. Send campaigns to a segment, or start a workflow when someone joins it. Unlimited contacts, always free.';
 
 export default function SegmentsFeature() {
   return (

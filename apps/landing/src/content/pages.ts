@@ -329,7 +329,7 @@ Yes. Send a test to anyone on your project before the campaign goes out.
 Yes. The API can create a campaign, send a test, schedule or send it, and read its results.
 
 **What does it cost?**
-Campaigns are part of every plan. You pay €0.001 per email you send, with unlimited contacts, so a large list you rarely mail costs nothing to keep.
+Campaigns are included for everyone. You pay €0.001 per email you send, with unlimited contacts, so a large list you rarely mail costs nothing to keep.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
@@ -366,7 +366,7 @@ Not by default, which suits onboarding. Turn on re-entry for things like abandon
 Yes. A condition checks a contact field or the data sent with the event, such as the plan someone is on, and sends each answer down its own path.
 
 **What does it cost?**
-Workflows are part of every plan. You pay €0.001 per email you send, with unlimited contacts.
+Workflows are included for everyone. You pay €0.001 per email you send, with unlimited contacts.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
@@ -403,7 +403,7 @@ The contact's email, subscription and sign-up date, any field you store on the c
 A dynamic segment follows its filters, so people join and leave as their data changes. A static segment only changes when you add or remove someone, in the dashboard or through the API.
 
 **What does it cost?**
-Segments are part of every plan, with unlimited contacts. You pay €0.001 per email you send, and nothing for the contacts you keep.
+Segments are included for everyone, with unlimited contacts. You pay €0.001 per email you send, and nothing for the contacts you keep.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
@@ -439,7 +439,7 @@ Use \`"delivery": { "at": "2027-01-15T09:00:00Z" }\` to schedule instead. A thro
 
 ## Same send call, same price
 
-Scheduling and throttling are part of every plan, and a skipped send is never billed. Plunk is open source, and 2,500+ products send with it.
+Scheduling and throttling are included for everyone, and a skipped send is never billed. Plunk is open source, and 2,500+ products send with it.
 
 ## FAQ
 
@@ -456,7 +456,7 @@ Not on a single send. For anything further out, or anything with conditions, use
 A retry key makes one request safe to repeat. A throttle spaces out many different requests for the same notification. You can use both on the same call.
 
 **What does it cost?**
-Scheduling and throttling are part of every plan. A scheduled email costs €0.001 when it goes out, and a throttled send costs nothing.
+Scheduling and throttling are included for everyone. A scheduled email costs €0.001 when it goes out, and a throttled send costs nothing.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
@@ -529,7 +529,7 @@ No. The visual mode is for writing: headings, text, lists, links and images. For
 Yes. Type {{ to insert a contact field, with a fallback for when it is empty. Type {% to show a block only to some contacts, pick a version per plan, or repeat a section for each item in a list.
 
 **What does it cost?**
-The editor is part of every plan. You pay €0.001 per email you send, with unlimited contacts.
+The editor is included for everyone. You pay €0.001 per email you send, with unlimited contacts.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
@@ -572,7 +572,7 @@ Port 465 with TLS from the start, and port 587 with STARTTLS. Both are encrypted
 Yes, up to 5 recipients per message, counting To, CC and BCC together.
 
 **What does it cost?**
-SMTP is part of every plan. You pay €0.001 per email you send, the same as the API, with unlimited contacts.
+SMTP is included for everyone. You pay €0.001 per email you send, the same as the API, with unlimited contacts.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,
@@ -616,7 +616,7 @@ Not to more than one person. Sending a campaign or an email to several recipient
 Yes. Set MCP_URI on your instance to sign in through your own address, or point the @plunk/mcp package at your API with PLUNK_API_URL.
 
 **What does it cost?**
-The MCP server is free on every plan. Emails your agent sends cost the same as any other, €0.001 each.
+The MCP server is free for everyone. Emails your agent sends cost the same as any other, €0.001 each.
 
 [Home](/index.md) | [Pricing](/pricing)
 `,

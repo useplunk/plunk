@@ -59,7 +59,7 @@ const comparison: Comparison = {
     {feature: 'Self-hostable', plunk: true, competitor: false},
     {feature: 'Transactional emails', plunk: 'Included', competitor: 'Paid add-on, Standard and up'},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
-    {feature: 'Automation flows', plunk: 'Every plan', competitor: 'Not on Free, 4 steps on Essentials'},
+    {feature: 'Automation flows', plunk: 'Included', competitor: 'Not on Free, 4 steps on Essentials'},
   ],
   faqs: [
     {

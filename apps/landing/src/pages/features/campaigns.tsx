@@ -74,7 +74,7 @@ const faqs: FAQ[] = [
   {
     question: 'What does it cost?',
     answer:
-      'Campaigns are part of every plan. You pay €0.001 per email you send, with unlimited contacts, so a large list you rarely mail costs nothing to keep.',
+      'Campaigns are included for everyone. You pay €0.001 per email you send, with unlimited contacts, so a large list you rarely mail costs nothing to keep.',
   },
 ];
 

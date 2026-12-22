@@ -46,7 +46,7 @@ export function EuDataSnippet() {
         <UICard className={'absolute left-full top-16 hidden w-72 -translate-x-4 p-5 shadow-lg lg:block'}>
           <SnippetRow icon={FileText} label={'useplunk.com/dpa'} title={'Data Processing Agreement'} />
           <div className={'mt-4 flex items-center justify-between border-t border-neutral-100 pt-4'}>
-            <span className={'text-ui text-neutral-600'}>Every plan</span>
+            <span className={'text-ui text-neutral-600'}>Every account</span>
             <StatusPill tone={'ok'}>Included</StatusPill>
           </div>
         </UICard>

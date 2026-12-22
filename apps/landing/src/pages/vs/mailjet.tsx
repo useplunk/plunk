@@ -19,7 +19,7 @@ const comparison: Comparison = {
     <>
       The Mailjet alternative
       <br />
-      with automation on every plan
+      with automation for&nbsp;everyone
     </>
   ),
   summary:

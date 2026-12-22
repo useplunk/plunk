@@ -79,7 +79,7 @@ const faqs: FAQ[] = [
   {
     question: 'What does it cost?',
     answer:
-      'Scheduling and throttling are part of every plan. A scheduled email costs €0.001 when it goes out, and a throttled send costs nothing.',
+      'Scheduling and throttling are included for everyone. A scheduled email costs €0.001 when it goes out, and a throttled send costs nothing.',
   },
 ];
 
@@ -127,7 +127,7 @@ export default function SchedulingAndThrottlingFeature() {
         <FeatureProof
           title={'Same send call, same price.'}
           body={
-            'Scheduling and throttling are part of every plan, and a skipped send is never billed. Plunk is open source, and 2,500+ products send with it.'
+            'Scheduling and throttling are included for everyone, and a skipped send is never billed. Plunk is open source, and 2,500+ products send with it.'
           }
         />
 

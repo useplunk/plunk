@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Kit (ConvertKit) Alternative for Developers | Plunk',
     description:
-      'Kit, formerly ConvertKit, prices by subscribers and keeps automations off its free plan. Plunk charges €0.001 per email with workflows on every plan. Open source.',
+      'Kit, formerly ConvertKit, prices by subscribers and keeps automations off its free plan. Plunk charges €0.001 per email with workflows on every account. Open source.',
     ogTitle: 'Kit (ConvertKit) Alternative for Developers | Plunk',
     ogDescription:
-      'Kit prices by subscribers. Plunk charges €0.001 per email, with workflows on every plan.',
+      'Kit prices by subscribers. Plunk charges €0.001 per email, with workflows on every account.',
     ogImageTitle: 'Kit (ConvertKit) Alternative',
   },
   headline: (

@@ -118,7 +118,7 @@ export default function VerifyEmailPage() {
                 <SectionHeader
                   title={'Run the same check from your app.'}
                   subtitle={
-                    'The Plunk API has this check built in. Call it at signup, so a mistyped address never reaches your list. It works with any Plunk key, on every plan.'
+                    'The Plunk API has this check built in. Call it at signup, so a mistyped address never reaches your list. It works with any Plunk key, on every account.'
                   }
                 />
               </div>

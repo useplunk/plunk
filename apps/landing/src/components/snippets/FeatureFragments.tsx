@@ -41,7 +41,7 @@ export function SegmentCampaignFragment() {
 
 /* ---------- MCP ---------- */
 
-/* ---------- Homepage: also in every plan ---------- */
+/* ---------- Homepage: also included ---------- */
 
 /**
  * Settings → Security's causes list: failures grouped by cause, the largest opened in place with

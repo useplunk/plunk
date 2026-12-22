@@ -64,7 +64,7 @@ const faqs: FAQ[] = [
   },
   {
     question: 'What does it cost?',
-    answer: 'SMTP is part of every plan. You pay €0.001 per email you send, the same as the API, with unlimited contacts.',
+    answer: 'SMTP is included for everyone. You pay €0.001 per email you send, the same as the API, with unlimited contacts.',
   },
 ];
 

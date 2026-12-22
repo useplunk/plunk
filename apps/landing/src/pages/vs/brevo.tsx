@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Brevo (Sendinblue) Alternative, Open Source | Plunk',
     description:
-      'Brevo sells monthly plans by email volume and keeps full automation to Standard and up. Plunk charges €0.001 per email, with workflows on every plan.',
+      'Brevo sells monthly plans by email volume and keeps full automation to Standard and up. Plunk charges €0.001 per email, with workflows on every account.',
     ogTitle: 'Brevo (Sendinblue) Alternative, Open Source | Plunk',
     ogDescription:
-      'Brevo sells monthly volume plans. Plunk charges €0.001 per email, with workflows on every plan.',
+      'Brevo sells monthly volume plans. Plunk charges €0.001 per email, with workflows on every account.',
     ogImageTitle: 'Brevo Alternative: Developer-First & Open Source',
   },
   headline: (
@@ -32,7 +32,7 @@ const comparison: Comparison = {
     },
     {
       kind: 'workflows',
-      title: 'Automation on every plan',
+      title: 'Automation for everyone',
       copy: 'Workflows are included for everyone. On Brevo, full automation starts on the Standard plan.',
     },
     {
@@ -59,7 +59,7 @@ const comparison: Comparison = {
     {feature: 'Self-hostable', plunk: true, competitor: false},
     {feature: 'Transactional emails', plunk: true, competitor: true},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
-    {feature: 'Workflow automation', plunk: 'Every plan', competitor: 'Standard plan and up'},
+    {feature: 'Workflow automation', plunk: 'Included', competitor: 'Standard plan and up'},
   ],
   faqs: [
     {

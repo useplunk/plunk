@@ -82,7 +82,7 @@ const faqs: FAQ[] = [
   {
     question: 'What does it cost?',
     answer:
-      'The MCP server is free on every plan. Emails your agent sends cost the same as any other, €0.001 each.',
+      'The MCP server is free for everyone. Emails your agent sends cost the same as any other, €0.001 each.',
   },
 ];
 
