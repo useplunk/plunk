@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Klaviyo Alternative: Affordable E-commerce Email | Plunk',
     description:
-      "E-commerce email automation without Klaviyo's price tag. Pay-as-you-go pricing, open-source, self-hostable. Perfect for developers building e-commerce.",
+      'Klaviyo prices email by active profiles. Plunk charges €0.001 per email sent and stores contacts for free, for order emails and abandoned-cart flows alike.',
     ogTitle: 'Klaviyo Alternative: Affordable E-commerce Email | Plunk',
     ogDescription:
-      "E-commerce email automation without Klaviyo's price tag. Pay-as-you-go pricing, open-source, self-hostable.",
+      'Klaviyo prices by active profiles. Plunk charges €0.001 per email and stores contacts for free.',
     ogImageTitle: 'Klaviyo Alternative: Affordable E-commerce Email',
   },
   headline: (
@@ -28,7 +28,7 @@ const comparison: Comparison = {
     {
       kind: 'pricing',
       title: 'Pay for emails, not contacts',
-      copy: 'With 10,000 active profiles, Klaviyo’s email plan costs around $150 a month. Plunk stores contacts at no cost and charges only for the emails you send.',
+      copy: 'Klaviyo prices by active profiles, from $20 a month for 500. Plunk stores contacts at no cost and charges only for the emails you send.',
     },
     {
       kind: 'transactional',
@@ -51,16 +51,16 @@ const comparison: Comparison = {
     'You send SMS marketing alongside email',
     'You rely on predictive analytics and AI product recommendations',
   ],
+  // Competitor column checked on klaviyo.com/pricing, 2026-12-21.
   table: [
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Contact-based tiers'},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Active profiles'},
+    {feature: 'Free plan', plunk: '1,000 emails/month', competitor: '250 profiles, 500 emails/month'},
+    {feature: 'Paid email plan', plunk: '€0.001 per email', competitor: 'From $20/month for 500 profiles'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
-    {feature: 'Transactional emails', plunk: true, competitor: true},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
     {feature: 'Workflow automation', plunk: true, competitor: true},
-    {feature: 'E-commerce integration', plunk: 'API-based', competitor: 'Native deep'},
-    {feature: 'SMS marketing', plunk: false, competitor: true},
-    {feature: 'Predictive analytics', plunk: false, competitor: true},
+    {feature: 'SMS', plunk: false, competitor: true},
   ],
   faqs: [
     {
@@ -71,7 +71,7 @@ const comparison: Comparison = {
     {
       question: 'How much cheaper is Plunk compared to Klaviyo?',
       answer:
-        'Klaviyo can be dramatically more expensive. With 10,000 active profiles, Klaviyo’s email plan costs around $150 a month, and more with SMS. Plunk uses pay-as-you-go pricing. You only pay for emails sent, not contacts stored. For email-only use, Plunk usually costs much less, with event-triggered automation included. Capabilities. The savings increase as your contact list grows.',
+        'Klaviyo prices its email plan by active profiles, from $20 a month for 500 profiles, with SMS billed per message on top. Plunk charges €0.001 per email sent and stores contacts for free, so a large list costs nothing until you email it.',
     },
     {
       question: 'Can Plunk handle e-commerce emails?',

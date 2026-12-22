@@ -7,13 +7,13 @@ const comparison: Comparison = {
   slug: 'customerio',
   name: 'Customer.io',
   seo: {
-    title: 'Customer.io Alternative: Open-Source & Developer-Focused | Plunk',
+    title: 'Customer.io Alternative, Open Source and Pay per Email | Plunk',
     description:
-      "Frustrated with Customer.io's complexity and cost? Plunk is an open-source alternative with simple workflow automation, transparent pay-as-you-go pricing, and no CRM overhead.",
-    ogTitle: 'Customer.io Alternative: Open-Source & Developer-Focused | Plunk',
+      'Customer.io bills per profile on top of every email. Plunk charges €0.001 per email with unlimited contacts and workflows included. Open source, EU-hosted.',
+    ogTitle: 'Customer.io Alternative, Open Source and Pay per Email | Plunk',
     ogDescription:
-      "Frustrated with Customer.io's complexity and cost? Plunk is open-source with simple workflow automation and transparent pay-as-you-go pricing.",
-    ogImageTitle: 'Customer.io Alternative: Open-Source & Developer-Focused',
+      'Customer.io bills per profile. Plunk charges €0.001 per email with unlimited contacts.',
+    ogImageTitle: 'Customer.io Alternative, Open Source',
   },
   headline: (
     <>
@@ -51,17 +51,16 @@ const comparison: Comparison = {
     'You need advanced behavioral segmentation',
     'You run complex, enterprise-scale journeys in visual tools',
   ],
+  // Competitor column checked on customer.io/pricing, 2026-12-21.
   table: [
-    {feature: 'Free tier', plunk: '1,000 emails/month', competitor: 'Trial only'},
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Complex usage-based tiers'},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Profiles plus $0.55 per 1,000 emails'},
+    {feature: 'Plans', plunk: 'One plan', competitor: 'Flex, then Premium from $1,000/month'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
     {feature: 'Transactional emails', plunk: true, competitor: true},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
     {feature: 'Workflow automation', plunk: true, competitor: true},
-    {feature: 'Behavioral segmentation', plunk: true, competitor: true},
-    {feature: 'Visual journey builder', plunk: true, competitor: true},
-      ],
+  ],
   faqs: [
     {
       question: 'When should I choose Customer.io over Plunk?',
@@ -81,7 +80,7 @@ const comparison: Comparison = {
     {
       question: 'What does Plunk simplify compared to Customer.io?',
       answer:
-        'Plunk removes enterprise complexity while keeping core functionality. You get a clean, developer-first API instead of complex visual builders. Workflows are defined in code or simple UI, not elaborate journey maps. Pricing is transparent pay-as-you-go instead of tiered complexity. Setup takes minutes instead of weeks. Plunk is open-source and self-hostable, giving you full control without vendor lock-in.',
+        'Plunk covers event-triggered workflows, segments, campaigns and transactional email, without Customer.io’s profile-based pricing. You pay €0.001 per email, can be sending the day you sign up, and can run the same open-source code on your own servers.',
     },
   ],
   cta: {title: 'Get event-driven email running today.'},

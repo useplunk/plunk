@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Mailchimp Alternative for Developers | Plunk',
     description:
-      'Plunk is Mailchimp for developers: code-first email platform with modern API. Pay per email, not per contact. Transactional + marketing in one platform.',
+      'Mailchimp prices by contacts and sells transactional email as an add-on. Plunk sends both at €0.001 per email, with unlimited contacts. Open source, EU-hosted.',
     ogTitle: 'Mailchimp Alternative for Developers | Plunk',
     ogDescription:
-      'Plunk is Mailchimp for developers: code-first email platform with modern API. Pay per email, not per contact.',
+      'Mailchimp prices by contacts. Plunk charges €0.001 per email for transactional and marketing, with unlimited contacts.',
     ogImageTitle: 'Mailchimp Alternative for Developers',
   },
   headline: (
@@ -51,16 +51,16 @@ const comparison: Comparison = {
     'Your email is run by marketers rather than engineers',
     'You value visual design tools over an API',
   ],
+  // Competitor column checked on mailchimp.com/pricing/marketing and /pricing/transactional-email, 2026-12-21.
   table: [
-    {feature: 'Pricing model', plunk: 'Pay per email', competitor: 'Pay per contact'},
-    {feature: 'Target audience', plunk: 'Developers', competitor: 'Marketers'},
-        {feature: 'Open source', plunk: true, competitor: false},
+    {feature: 'Priced by', plunk: 'Emails sent', competitor: 'Contacts stored'},
+    {feature: 'Free plan', plunk: '1,000 emails/month', competitor: '250 contacts, 500 emails/month'},
+    {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
-    {feature: 'Transactional emails', plunk: 'Built-in', competitor: 'Paid add-on (Standard+)'},
+    {feature: 'Transactional emails', plunk: 'Included', competitor: 'Paid add-on, Standard and up'},
     {feature: 'Marketing campaigns', plunk: true, competitor: true},
-    {feature: 'Event-based triggers', plunk: true, competitor: 'Paid plans only'},
-    {feature: 'Developer experience', plunk: 'Excellent', competitor: 'Marketing-first'},
-      ],
+    {feature: 'Automation flows', plunk: 'Every plan', competitor: 'Not on Free, 4 steps on Essentials'},
+  ],
   faqs: [
     {
       question: 'When should I choose Mailchimp over Plunk?',
@@ -80,7 +80,7 @@ const comparison: Comparison = {
     {
       question: "Is Plunk's API easier to use than Mailchimp's?",
       answer:
-        'Yes, significantly. Plunk has a modern RESTful API designed for developers. Mailchimp\'s API is built around marketing concepts like audiences and merge fields. Plunk sends an email with one request: a recipient, a subject and a body or template.',
+        'Plunk sends an email with one request: a recipient, a subject and a body or template. Mailchimp splits it in two, with transactional email in a separate paid product and marketing built around audiences and merge fields.',
     },
     {
       question: 'Does Plunk have a visual email builder like Mailchimp?',

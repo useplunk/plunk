@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'SendGrid Alternative: Pay-As-You-Go & Open Source | Plunk',
     description:
-      "Tired of SendGrid's pricing tiers and complexity? Plunk is an open-source alternative with pay-as-you-go pricing at €0.001/email, a modern API, and no lock-in.",
+      'SendGrid sells the Email API and Marketing Campaigns as separate plans. Plunk includes both at €0.001 per email, with workflows on every account. Open source.',
     ogTitle: 'SendGrid Alternative: Pay-As-You-Go & Open Source | Plunk',
     ogDescription:
-      "Tired of SendGrid's pricing tiers and complexity? Plunk is open-source with pay-as-you-go pricing at €0.001/email and no lock-in.",
+      'SendGrid sells email and marketing as separate plans. Plunk includes both at €0.001 per email.',
     ogImageTitle: 'SendGrid Alternative: Open Source & Pay-As-You-Go',
   },
   headline: (
@@ -51,16 +51,16 @@ const comparison: Comparison = {
     'You need subuser accounts and fine-grained IP configuration',
     'You rely on enterprise-specific features Plunk does not offer',
   ],
+  // Competitor column checked on twilio.com/en-us/products/email-api/pricing and /marketing-campaigns/pricing, 2026-12-21.
   table: [
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Monthly subscription tiers'},
-    {feature: 'Setup time', plunk: 'Minutes', competitor: 'Longer, more to configure'},
+    {feature: 'Email API plans', plunk: '€0.001 per email', competitor: 'From $19.95/month'},
+    {feature: 'Free option', plunk: '1,000 emails/month', competitor: '60-day trial, 100 emails/day'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
     {feature: 'Transactional emails', plunk: true, competitor: true},
-    {feature: 'Marketing campaigns', plunk: 'Included', competitor: 'Separate product'},
-    {feature: 'Workflow automation', plunk: true, competitor: 'Advanced plan only'},
-    {feature: 'Dynamic segmentation', plunk: true, competitor: 'Paid marketing plan'},
-    {feature: 'API', plunk: 'One send endpoint', competitor: 'Large, mature API'},
+    {feature: 'Marketing campaigns', plunk: 'Included', competitor: 'Separate product, from $15/month'},
+    {feature: 'Workflow automation', plunk: true, competitor: 'Advanced marketing plan, from $60/month'},
+    {feature: 'Segments', plunk: true, competitor: 'Marketing Campaigns plans'},
   ],
   faqs: [
     {
@@ -71,7 +71,7 @@ const comparison: Comparison = {
     {
       question: 'Why is SendGrid so complicated to set up?',
       answer:
-        'SendGrid is built for large enterprises with complex needs. It offers IP configuration, subuser accounts and a broad API surface, which takes longer to learn. Plunk is built for developers who want to start sending emails in minutes with a simple, modern API.',
+        'SendGrid is built for large enterprises with complex needs. It offers IP configuration, subuser accounts and a broad API surface, which takes longer to learn. Plunk sends with one request to one endpoint, and you can be sending a few minutes after you verify your domain.',
     },
     {
       question: 'Does Plunk have the same deliverability as SendGrid?',

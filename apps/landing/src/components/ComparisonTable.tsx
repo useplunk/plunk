@@ -36,10 +36,11 @@ export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: Co
   };
 
   return (
+    // Fits the phone column instead of scrolling: sideways, the competitor column starts off screen.
     <div className={'overflow-x-auto'}>
-      <table className={'w-full min-w-[34rem] table-fixed border-separate border-spacing-0 text-ui'}>
+      <table className={'w-full table-fixed border-separate border-spacing-0 text-ui'}>
         <colgroup>
-          <col className={'w-2/5'} />
+          <col className={'w-[30%] sm:w-2/5'} />
           <col />
           <col />
         </colgroup>
@@ -50,11 +51,11 @@ export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: Co
             </th>
             <th
               scope={'col'}
-              className={'rounded-t-card bg-tile px-4 pb-4 pt-5 text-center font-semibold text-neutral-900'}
+              className={'rounded-t-card bg-tile px-2 pb-4 pt-5 sm:px-4 text-center font-semibold text-neutral-900'}
             >
               {plunkLabel}
             </th>
-            <th scope={'col'} className={'px-4 pb-4 pt-5 text-center font-semibold text-neutral-500'}>
+            <th scope={'col'} className={'px-2 pb-4 pt-5 sm:px-4 text-center font-semibold text-neutral-500'}>
               {competitorName}
             </th>
           </tr>
@@ -67,17 +68,17 @@ export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: Co
                 <th
                   scope={'row'}
                   className={
-                    'border-t border-neutral-200 py-4 pr-4 text-left align-middle font-normal text-neutral-700'
+                    'border-t border-neutral-200 py-4 pr-2 text-left align-middle font-normal text-neutral-700 sm:pr-4'
                   }
                 >
                   {row.feature}
                 </th>
                 <td
-                  className={`border-t border-neutral-200 bg-tile px-4 py-4 text-center align-middle ${last ? 'rounded-b-card' : ''}`}
+                  className={`border-t border-neutral-200 bg-tile px-2 py-4 text-center sm:px-4 align-middle ${last ? 'rounded-b-card' : ''}`}
                 >
                   {cell(row.plunk, true)}
                 </td>
-                <td className={'border-t border-neutral-200 px-4 py-4 text-center align-middle'}>
+                <td className={'border-t border-neutral-200 px-2 py-4 text-center sm:px-4 align-middle'}>
                   {cell(row.competitor, false)}
                 </td>
               </tr>

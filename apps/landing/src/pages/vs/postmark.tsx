@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Postmark Alternative: Pay-As-You-Go vs Fixed Pricing | Plunk',
     description:
-      'Postmark starts at $15/month for 10k emails. Plunk charges €0.001/email — no subscription, no minimums. Plus marketing campaigns, workflows, and open-source code.',
+      'Postmark starts at $15 a month for 10,000 emails. Plunk charges €0.001 per email with no monthly fee, and adds campaigns and workflows. Open source.',
     ogTitle: 'Postmark Alternative: Pay-As-You-Go vs Fixed Pricing | Plunk',
     ogDescription:
-      'Postmark starts at $15/month for 10k emails. Plunk charges €0.001/email — no subscription, no minimums. Plus marketing campaigns and open-source code.',
+      'Postmark starts at $15 a month. Plunk charges €0.001 per email and adds campaigns and workflows.',
     ogImageTitle: 'Postmark Alternative: Pay-As-You-Go vs Fixed Pricing',
   },
   headline: (
@@ -51,7 +51,10 @@ const comparison: Comparison = {
     'You already have a separate tool for newsletters and automation',
     'You prefer a fixed monthly plan to paying per email',
   ],
+  // Competitor column checked on postmarkapp.com/pricing, 2026-12-21.
   table: [
+    {feature: 'Paid plans', plunk: '€0.001 per email', competitor: 'From $15/month for 10,000'},
+    {feature: 'Free plan', plunk: '1,000 emails/month', competitor: '100 emails/month'},
     {feature: 'Transactional emails', plunk: true, competitor: true},
     {feature: 'Marketing campaigns', plunk: true, competitor: 'Broadcast streams (API)'},
     {feature: 'Workflow automation', plunk: true, competitor: false},

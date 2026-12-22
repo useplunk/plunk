@@ -9,10 +9,10 @@ const comparison: Comparison = {
   seo: {
     title: 'Mailgun Alternative with Marketing & Automation | Plunk',
     description:
-      'Switching from Mailgun? Plunk is an open-source alternative with pay-as-you-go pricing, marketing campaigns, and workflow automation — no subscription tiers, no lock-in.',
+      'Mailgun sells monthly sending plans for transactional email. Plunk charges €0.001 per email and adds campaigns and workflows. Open source and self-hostable.',
     ogTitle: 'Mailgun Alternative with Marketing & Automation | Plunk',
     ogDescription:
-      'Switching from Mailgun? Plunk is open-source with pay-as-you-go pricing, marketing campaigns, and workflow automation — no subscription tiers.',
+      'Mailgun sells monthly plans. Plunk charges €0.001 per email and adds campaigns and workflows.',
     ogImageTitle: 'Mailgun Alternative: Open-Source with Marketing & Automation',
   },
   headline: (
@@ -51,23 +51,22 @@ const comparison: Comparison = {
     'You send millions of transactional emails a day',
     'You want a provider with a long track record and deep deliverability tooling',
   ],
+  // Competitor column checked on mailgun.com/pricing, 2026-12-21.
   table: [
-    {feature: 'Free tier', plunk: '1,000 emails/month', competitor: '100 emails/day'},
-    {feature: 'Pricing model', plunk: 'Pay-as-you-go', competitor: 'Tiered monthly plans'},
+    {feature: 'Free plan', plunk: '1,000 emails/month', competitor: '100 emails/day'},
+    {feature: 'Paid plans', plunk: '€0.001 per email', competitor: 'From $15/month for 10,000'},
     {feature: 'Open source', plunk: true, competitor: false},
     {feature: 'Self-hostable', plunk: true, competitor: false},
     {feature: 'Transactional emails', plunk: true, competitor: true},
     {feature: 'Marketing campaigns', plunk: true, competitor: false},
     {feature: 'Workflow automation', plunk: true, competitor: false},
-    {feature: 'Dynamic segmentation', plunk: true, competitor: false},
-    {feature: 'Email validation', plunk: 'Basic', competitor: 'Advanced'},
-    {feature: 'Custom domains', plunk: true, competitor: true},
+    {feature: 'Email validation', plunk: 'Included', competitor: 'Paid, from $1.20 per 100'},
   ],
   faqs: [
     {
       question: 'When should I choose Mailgun over Plunk?',
       answer:
-        'Choose Mailgun if you need advanced email validation features or have very high volume transactional email needs (millions per day) and want a proven infrastructure provider. Mailgun has been around longer and has extensive deliverability tools. Choose Plunk if you need marketing campaigns, workflow automation, or want the flexibility to self-host (though Plunk also offers fully-managed hosting).',
+        'Choose Mailgun if you only send transactional email and want its deliverability tooling. Choose Plunk if you also want campaigns and workflows, pay-per-email pricing, or the option to self-host.',
     },
     {
       question: 'What is the pricing difference between Plunk and Mailgun?',

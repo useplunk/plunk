@@ -74,7 +74,7 @@ export function SwitchOffer({competitorName}: SwitchOfferProps) {
                 Switching from {competitorName}?
               </p>
               <p className={'mt-2 text-neutral-600'}>
-                Get 2,000 free emails when you sign up with this code.
+                Enter this code when you add your card, and your first 2,000 emails are on us.
               </p>
             </div>
 
