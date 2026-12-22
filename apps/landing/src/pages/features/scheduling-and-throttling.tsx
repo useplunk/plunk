@@ -1,133 +1,91 @@
 import {
-  CodeBlock,
-  ComparisonTable,
-  DeliverySnippet,
   FAQSection,
   FeatureCTA,
   FeatureHero,
-  FeatureHighlights,
-  FeatureSection,
+  FeatureProof,
+  FeatureTiles,
   Footer,
   MoreFeatures,
   Navbar,
-  ScheduleFragment,
-  ThrottledResponseFragment,
-  ThrottleFragment,
+  ScheduleHoldPicture,
+  ScheduleMovePicture,
+  ScheduleScopePicture,
+  ScheduleSkippedPicture,
+  ScheduleWorkflowPicture,
+  SchedulingHeroPicture,
 } from '../../components';
-import type {ChecklistItem, Claim, ComparisonRow, FAQ} from '../../components';
+import type {FAQ, FeatureTile} from '../../components';
 import {WIKI_URI} from '../../lib/constants';
 import React from 'react';
 import {NextSeo} from 'next-seo';
 
-const ENDPOINT = 'https://next-api.useplunk.com/v1/send';
-
-const TITLE = 'Schedule and Throttle Transactional Email with One API Call | Plunk';
-const DESCRIPTION =
-  'Send a notification at most once a day, or schedule it for later, with one field on the send call. No cache of who got what, no cron job. Throttled sends are never billed.';
-
-/**
- * The page sells one thing: the rule lives in the send call. The hero shows a
- * day of calls producing one email; the tiles show the three things a
- * developer checks next: what the recipient sees, what scheduling looks like,
- * and what their code gets back.
+/*
+ * Follows scheduling.mdx and throttling.mdx. A throttled send stores nothing
+ * and is never billed; the window runs from when the email went out; two
+ * calls at once can't both send. In the dashboard a scheduled email can be
+ * cancelled (Activity → Scheduled); moving it is an API call. Example dates
+ * are in early 2027 so a pasted example is still in the future.
  */
-const claims: Claim[] = [
-  {
-    title: 'At most once per window',
-    copy: 'Send from every request that hits the limit. The recipient gets the warning once a day, and the window runs from the email they actually received.',
-    fragment: <ThrottleFragment />,
-  },
-  {
-    title: 'Later, in the same call',
-    copy: 'Add a time and the email waits, up to 30 days ahead. Move it or cancel it until it goes out, from the API or the dashboard.',
-    fragment: <ScheduleFragment />,
-  },
-  {
-    title: 'Nothing to store on your side',
-    copy: 'A throttled send is a normal response that says so. No email is created, the contact is left alone, nothing is billed, and you keep no table of who was told what.',
-    fragment: <ThrottledResponseFragment />,
-  },
-];
 
-const extras: ChecklistItem[] = [
-  {title: 'Per organisation', description: 'Add a key so each organisation gets its own warning.'},
-  {title: 'Once per billing period', description: 'Put the period in the key and drop the window.'},
-  {title: 'Team-wide alerts', description: 'Hold an alert once for the whole project.'},
-  {title: 'Safe under load', description: 'Concurrent sends of one notification send it once.'},
-  {title: 'In workflows too', description: 'Let a workflow start at most once a day per contact.'},
-  {title: 'From your agent', description: 'The MCP server can schedule, move and cancel too.'},
-];
-
-const comparison: ComparisonRow[] = [
-  {feature: 'Schedule an email for later', plunk: 'Up to 30 days', competitor: true},
-  {feature: 'Move or cancel a scheduled email', plunk: true, competitor: true},
-  {feature: 'Send a notification at most once per period', plunk: true, competitor: 'Build it yourself'},
-  {feature: 'Limit per organisation or billing period', plunk: true, competitor: 'Build it yourself'},
-  {feature: 'Throttled attempts billed', plunk: 'Never', competitor: 'Not applicable'},
+const tiles: FeatureTile[] = [
+  {
+    title: 'Hold it for later.',
+    copy: 'Add a time up to 30 days ahead, and what you scheduled is what goes out.',
+    picture: <ScheduleHoldPicture />,
+  },
+  {
+    title: 'Move it or cancel it.',
+    copy: 'Until it goes out, move it with the API or cancel it from the dashboard.',
+    picture: <ScheduleMovePicture />,
+  },
+  {
+    title: 'Skipped sends cost nothing.',
+    copy: 'Call it on every request. A recipient gets one email per window, and the skipped calls aren’t billed or stored.',
+    picture: <ScheduleSkippedPicture />,
+  },
+  {
+    title: 'Per organisation, or for the whole team.',
+    copy: 'Hold a usage warning per organisation, or send an outage alert to the on-call team once an hour.',
+    picture: <ScheduleScopePicture />,
+    span: 'half',
+  },
+  {
+    title: 'Workflows too.',
+    copy: 'Set “At most once per period” on who can enter a workflow, and repeated events start nothing.',
+    picture: <ScheduleWorkflowPicture />,
+    span: 'half',
+  },
 ];
 
 const faqs: FAQ[] = [
   {
-    question: 'How do I stop sending the same notification email over and over?',
-    answer:
-      'Add delivery.throttle to the send call, for example "24h". Plunk sends the email when the recipient has not had it within the window and skips it when they have, so you can call the API from every request without keeping track yourself.',
+    question: 'What if two requests arrive at the same moment?',
+    answer: 'Only one of them sends. The other is answered as throttled, so a burst of calls still means one email.',
   },
   {
-    question: 'Can I schedule a transactional email through the API?',
+    question: 'What if someone unsubscribes while a marketing email waits?',
     answer:
-      'Yes. Add delivery.at with an ISO 8601 time up to 30 days ahead. The response returns the email ID, which you use to move or cancel it until it goes out. Scheduled emails also show up in the dashboard, where you can cancel them.',
+      'Plunk checks again when the time comes. A marketing email to someone who unsubscribed in the meantime is cancelled instead of sent.',
   },
   {
-    question: 'Do throttled emails count towards my bill?',
-    answer:
-      'No. A throttled send creates no email and is never billed. A scheduled email is billed when it is sent, and a cancelled one never is.',
+    question: 'Can I schedule further than 30 days ahead?',
+    answer: 'Not on a single send. For anything further out, or anything with conditions, use a workflow with a wait step.',
   },
   {
-    question: 'How is this different from an idempotency key?',
+    question: 'How is this different from retrying with the same key?',
     answer:
-      'An idempotency key stops a retry of the same request from sending twice. A throttle stops new requests for the same notification from emailing someone again within a period. You can use both on one request.',
+      'A retry key makes one request safe to repeat. A throttle spaces out many different requests for the same notification. You can use both on the same call.',
   },
   {
-    question: 'Can I throttle without code?',
+    question: 'What does it cost?',
     answer:
-      'Yes. Workflows take the same throttle on entry. Track an event from every request, set the workflow to start at most once per period, optionally per organisation, and the extra events start nothing.',
-  },
-  {
-    question: 'What if I want a different limit per customer?',
-    answer:
-      'Add a key, such as the organisation ID. Each key is limited on its own, so a person in two organisations gets a warning for each. Put the billing period in the key to send once per period.',
+      'Scheduling and throttling are part of every plan. A scheduled email costs €0.001 when it goes out, and a throttled send costs nothing.',
   },
 ];
 
-const example = `// Called on every request that counts towards the plan
-await fetch('${ENDPOINT}', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    Authorization: \`Bearer \${process.env.PLUNK_API_KEY}\`,
-  },
-  body: JSON.stringify({
-    to: user.email,
-    template: 'USAGE_WARNING_TEMPLATE_ID',
-    data: {used, limit},
-    delivery: {
-      throttle: {window: '24h', key: org.id}, // at most once a day per organisation
-    },
-  }),
-});
-
-// Or send it later instead of now
-delivery: {at: '2026-11-01T09:00:00Z'}`;
-
-/** The shapes developers reach for, so the page answers "can it do mine?" at a glance. */
-const recipes: {need: string; value: string}[] = [
-  {need: 'A usage warning at most once a day', value: `throttle: '24h'`},
-  {need: 'Once a day, per organisation', value: `throttle: {window: '24h', key: org.id}`},
-  {need: 'Once per billing period', value: `throttle: {key: \`\${org.id}:\${period}\`}`},
-  {need: 'A one-time email', value: 'throttle: {}'},
-  {need: 'A team alert, at most hourly', value: `throttle: {window: '1h', scope: 'project'}`},
-  {need: 'A reminder in three days', value: `at: '2026-11-01T09:00:00Z'`},
-];
+const TITLE = 'Schedule and Throttle Transactional Email | Plunk';
+const DESCRIPTION =
+  'Schedule a transactional email up to 30 days ahead, or send a notification at most once per period, with one field on the send call. Throttled sends are never billed.';
 
 export default function SchedulingAndThrottlingFeature() {
   return (
@@ -155,53 +113,30 @@ export default function SchedulingAndThrottlingFeature() {
 
       <main className={'text-neutral-800'}>
         <FeatureHero
-          title={
-            <>
-              Call it every time.
-              <br />
-              Email them once.
-            </>
-          }
+          title={'Send it later, or once a day at most.'}
           subtitle={
-            'Throttle and schedule transactional email with one field on the send you already make. No cache of who was told what, and no cron job to send it later.'
+            'Add a time to hold an email for up to 30 days, or a window to send it once per period and skip the repeats. Both are fields on the send call you already make.'
           }
           docsHref={`${WIKI_URI}/throttling`}
           docsLabel={'Read the guide'}
-          artifact={<DeliverySnippet />}
+          artifact={<SchedulingHeroPicture />}
         />
 
-        <FeatureHighlights title={'What you get'} claims={claims} extras={extras} />
+        <FeatureTiles label={'What you can do'} tiles={tiles} />
 
-        <FeatureSection
-          title={'One field on the send'}
-          intro={'Add delivery to the request you already make. Everything else about sending stays the same.'}
-        >
-          <div className={'max-w-3xl'}>
-            <CodeBlock code={example} title={'Node.js'} />
-          </div>
-        </FeatureSection>
-
-        <FeatureSection title={'Whatever your rule is'} intro={'Most limits fit on one line. A few common ones:'}>
-          <dl className={'max-w-3xl divide-y divide-neutral-200 border-y border-neutral-200'}>
-            {recipes.map(r => (
-              <div key={r.need} className={'grid gap-1 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] sm:gap-6'}>
-                <dt className={'text-ui font-medium text-neutral-900'}>{r.need}</dt>
-                <dd className={'font-code text-ui text-neutral-600'}>{r.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </FeatureSection>
-
-        <FeatureSection
-          title={'Plunk or a typical email API'}
-          intro={'Most email APIs can schedule. Limiting how often someone gets a notification is left to you.'}
-        >
-          <ComparisonTable competitorName={'Typical email API'} rows={comparison} />
-        </FeatureSection>
+        <FeatureProof
+          title={'Same send call, same price.'}
+          body={
+            'Scheduling and throttling are part of every plan, and a skipped send is never billed. Plunk is open source, and 2,500+ products send with it.'
+          }
+        />
 
         <FAQSection faqs={faqs} schemaId={'faq-scheduling-throttling'} />
 
-        <FeatureCTA title={'Stop building notification throttles.'} />
+        <FeatureCTA
+          title={'Send your first scheduled email.'}
+          body={'Create a free account and add a time or a window to the send call you already make.'}
+        />
 
         <MoreFeatures current={'/features/scheduling-and-throttling'} />
       </main>

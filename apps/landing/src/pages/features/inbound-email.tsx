@@ -1,140 +1,98 @@
-import {Inbox, Megaphone, Reply, UserPlus, Webhook, Workflow} from 'lucide-react';
-
 import {
-  ClaimTiles,
   FAQSection,
   FeatureCTA,
   FeatureHero,
-  FeatureHighlights,
-  FeatureSection,
-  FlowFragment,
+  FeatureProof,
+  FeatureTiles,
   Footer,
-  InboundAutoReplyFragment,
-  InboundChecksFragment,
-  InboundSnippets,
-  InboundWebhookFragment,
+  InboundAddressesPicture,
+  InboundContactPicture,
+  InboundForwardPicture,
+  InboundHeroPicture,
+  InboundReplyPicture,
+  InboundRoutePicture,
   MoreFeatures,
   Navbar,
-  StepSequence,
 } from '../../components';
-import type {ChecklistItem, Claim, FAQ, Step} from '../../components';
+import type {FAQ, FeatureTile} from '../../components';
 import {WIKI_URI} from '../../lib/constants';
 import React from 'react';
 import {NextSeo} from 'next-seo';
 
-/**
- * The hero shows a message arriving and becoming a contact. These show what
- * else happens to it.
+/*
+ * Follows receiving-emails.mdx. Plunk records spam, virus, SPF, DKIM and DMARC
+ * verdicts but delivers every message, so nothing here says mail is filtered.
+ * There is no inbound webhook as such: forwarding is a webhook step in a
+ * workflow. Pointing a domain's MX at Plunk replaces any mailbox on it, so the
+ * FAQ says to use a subdomain.
  */
-const claims: Claim[] = [
-  {
-    title: 'Forwarded to your systems',
-    copy: 'Sender, subject and the parsed body arrive on your webhook in real time, ready for a help desk or CRM.',
-    fragment: <InboundWebhookFragment />,
-  },
-  {
-    title: 'Checked before it reaches you',
-    copy: 'Spam, virus, SPF, DKIM and DMARC checks run on every message first.',
-    fragment: <InboundChecksFragment />,
-  },
-  {
-    title: 'Answered straight away',
-    copy: 'A message is an event like any other, so it can send an auto-reply or start a workflow.',
-    fragment: <InboundAutoReplyFragment />,
-  },
-];
 
-const extras: ChecklistItem[] = [
-  {title: 'Every address at once', description: 'One MX record covers the whole domain.'},
-  {title: 'Senders become contacts', description: 'New senders are added to your contacts.'},
-  {title: 'Starts workflows', description: 'Any inbound message can trigger a sequence.'},
-  {title: 'Clean, parsed body', description: 'HTML is parsed and sanitized before it reaches you.'},
-  {title: 'Replies on the record', description: 'Answers to campaigns land on the same contact.'},
-  {title: 'Your own routing', description: 'Route each address however you like.'},
-];
-
-/** What teams build with it, drawn as the flows they are. */
-const recipes: Claim[] = [
+const tiles: FeatureTile[] = [
   {
-    title: 'Support inbox',
-    copy: 'Every message becomes a ticket and gets an instant reply.',
-    fragment: (
-      <FlowFragment
-        steps={[
-          {icon: Inbox, label: 'Email to', title: 'support@acme.com'},
-          {icon: Webhook, label: 'Webhook', title: 'Create a help desk ticket'},
-          {icon: Reply, label: 'Auto-reply', title: 'We got your message'},
-        ]}
-      />
-    ),
+    title: 'Every address at once.',
+    copy: 'One MX record, and support@, billing@ and anything else at the domain arrive.',
+    picture: <InboundAddressesPicture />,
   },
   {
-    title: 'Lead capture',
-    copy: 'People who write in start a nurture sequence on their own.',
-    fragment: (
-      <FlowFragment
-        steps={[
-          {icon: Inbox, label: 'Email to', title: 'sales@acme.com'},
-          {icon: UserPlus, label: 'New contact', title: 'Ana Ruiz'},
-          {icon: Workflow, label: 'Workflow started', title: 'Nurture'},
-        ]}
-      />
-    ),
+    title: 'Senders become contacts.',
+    copy: 'Whoever writes in is added or updated, ready for workflows and campaigns.',
+    picture: <InboundContactPicture />,
   },
   {
-    title: 'Two-way campaigns',
-    copy: 'Let people reply to campaigns and see who is engaged.',
-    fragment: (
-      <FlowFragment
-        steps={[
-          {icon: Megaphone, label: 'Campaign', title: 'August update'},
-          {icon: Reply, label: 'Reply from', title: 'Ana Ruiz'},
-          {icon: UserPlus, label: 'Contact updated', title: 'Tagged as engaged'},
-        ]}
-      />
-    ),
+    title: 'Reply straight away.',
+    copy: 'Each message starts a workflow, which can send an auto-reply.',
+    picture: <InboundReplyPicture />,
   },
-];
-
-const steps: Step[] = [
-  {title: 'Verify your domain', body: 'Add it in Plunk and set the DKIM and SPF records.'},
-  {title: 'Add one MX record', body: 'Copy it from your dashboard into your DNS.'},
-  {title: 'Start receiving', body: 'Mail to any address at your domain now arrives.'},
+  {
+    title: 'Forward it to your tools.',
+    copy: 'A webhook step sends the sender, subject and body to your help desk, CRM or API.',
+    picture: <InboundForwardPicture />,
+    span: 'half',
+  },
+  {
+    title: 'Route by address and by checks.',
+    copy: 'Branch on who it was sent to, and on the spam, virus, SPF, DKIM and DMARC results Plunk records for every message.',
+    picture: <InboundRoutePicture />,
+    span: 'half',
+  },
 ];
 
 const faqs: FAQ[] = [
   {
-    question: 'Do I have to create each address I want to receive on?',
+    question: 'Will this break my existing mailbox?',
     answer:
-      'No. One MX record covers the whole domain, so support@, billing@ and anything else all start working at once. You route them however you like on your own side.',
+      'It would if you point your main domain at Plunk: a domain has one place its mail goes, so Google Workspace or Microsoft 365 would stop receiving. Use a subdomain such as support.acme.com for Plunk and keep your mailbox where it is.',
   },
   {
-    question: 'What does Plunk send to my webhook?',
+    question: 'Is spam filtered out?',
     answer:
-      'A JSON payload with the sender, the recipient address, the subject, the parsed and sanitized body, and the spam and authentication results, plus the contact record the sender was matched to or created as.',
+      'Plunk checks every message for spam and viruses, and records its SPF, DKIM and DMARC results, but delivers everything. Your workflow drops what fails with one condition.',
   },
   {
-    question: 'Is inbound mail filtered for spam?',
-    answer: 'Yes. Spam, virus, SPF, DKIM and DMARC checks run on every message before it reaches your webhook.',
+    question: 'Are attachments kept?',
+    answer:
+      'No. Plunk keeps the sender, the recipients, the subject and the cleaned-up body. Attachments and the original raw message are not stored.',
   },
   {
-    question: 'Can a reply trigger an automation?',
+    question: 'What does it cost?',
     answer:
-      'Yes. An inbound message is an event like any other, so it can start a workflow, tag the contact, or fire an auto-reply.',
+      'Each received email counts like a sent one: €0.001. You can cap inbound per project so a flood of mail never runs up a bill.',
   },
 ];
+
+const description =
+  'Receive email at any address on your domain. The sender becomes a contact, and a workflow can reply, forward the message to your tools or route it. €0.001 per email.';
 
 export default function InboundEmailFeature() {
   return (
     <>
       <NextSeo
-        title="Inbound Email - Receive Emails at Your Domain | Plunk"
-        description="Receive emails at your custom domain and automatically trigger workflows, capture contacts, or create support tickets. One MX record and every address starts receiving."
+        title="Inbound Email: Receive Email at Your Domain | Plunk"
+        description={description}
         canonical="https://www.useplunk.com/features/inbound-email"
         openGraph={{
-          title: 'Inbound Email - Two-Way Email for Your Product | Plunk',
-          description:
-            'Receive emails at your custom domain and automatically trigger workflows, capture contacts, or create support tickets.',
+          title: 'Inbound Email: Receive Email at Your Domain | Plunk',
+          description,
           url: 'https://www.useplunk.com/features/inbound-email',
           images: [
             {
@@ -151,32 +109,30 @@ export default function InboundEmailFeature() {
 
       <main className={'text-neutral-800'}>
         <FeatureHero
-          title={
-            <>
-              Emails in,
-              <br />
-              actions out.
-            </>
+          title={'Receive email at your own domain.'}
+          subtitle={
+            'Mail to any address at your domain lands in Plunk, the sender becomes a contact, and a workflow can reply, forward or file it.'
           }
-          subtitle={'Receive at your own domain, save the sender as a contact, and trigger a workflow from the reply.'}
           docsHref={`${WIKI_URI}/receiving-emails`}
           docsLabel={'Inbound docs'}
-          artifact={<InboundSnippets />}
+          artifact={<InboundHeroPicture />}
         />
 
-        <FeatureHighlights title={'What happens to a message'} claims={claims} extras={extras} />
+        <FeatureTiles label={'What happens to a message'} tiles={tiles} />
 
-        <FeatureSection title={'What teams use it for'}>
-          <ClaimTiles items={recipes} tileClassName={'min-h-96'} />
-        </FeatureSection>
-
-        <FeatureSection title={'Setting it up'}>
-          <StepSequence steps={steps} />
-        </FeatureSection>
+        <FeatureProof
+          title={'Same contacts, same workflows.'}
+          body={
+            'Inbound mail lands on the contacts and workflows you already use for sending, next to the emails you sent them. Plunk is open source, and 2,500+ products send with it.'
+          }
+        />
 
         <FAQSection faqs={faqs} schemaId={'faq-inbound-email'} />
 
-        <FeatureCTA title={'Start receiving at your domain.'} />
+        <FeatureCTA
+          title={'Point a domain at Plunk.'}
+          body={'Create a free account, verify a subdomain and add one MX record.'}
+        />
 
         <MoreFeatures current={'/features/inbound-email'} />
       </main>

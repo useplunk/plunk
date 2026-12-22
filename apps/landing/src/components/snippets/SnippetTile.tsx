@@ -1,4 +1,3 @@
-import {motion} from 'framer-motion';
 import React from 'react';
 
 /**
@@ -37,29 +36,6 @@ export function SnippetTile({
     // Fragments are mock UI with made-up data; keep that text out of search snippets
     <div className={`relative overflow-hidden rounded-card bg-tile ${layout} ${className}`} data-nosnippet>
       <div className={`min-w-0 ${bleed}`}>{children}</div>
-    </div>
-  );
-}
-
-/**
- * Tiles in a 2×2 grid, one column below `sm`. Each tile fades up in turn, once;
- * nothing moves after that.
- */
-export function SnippetMosaic({children}: {children: React.ReactNode}) {
-
-  return (
-    <div className={'grid gap-4 sm:grid-cols-2'}>
-      {React.Children.map(children, (child, i) => (
-        <motion.div
-          initial={{opacity: 0, y: 10}}
-          whileInView={{opacity: 1, y: 0}}
-          viewport={{once: true, margin: '-10%'}}
-          transition={{duration: 0.5, delay: i * 0.08, ease: [0.23, 1, 0.32, 1]}}
-          className={'grid'}
-        >
-          {child}
-        </motion.div>
-      ))}
     </div>
   );
 }
