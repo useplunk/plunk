@@ -43,6 +43,28 @@ function slugifySegmentName(name: string): string {
     .replace(/^-+|-+$/g, ''); // Remove leading/trailing hyphens
 }
 
+/**
+ * Limits on expanding untracked dynamic segments referenced by another condition. Each reference
+ * is expanded in place, so a chain of segments that each reference the previous one twice would
+ * double the query at every level.
+ */
+const MAX_SEGMENT_NESTING = 5;
+const MAX_SEGMENT_EXPANSIONS = 50;
+
+/** State of one condition build: `shared` spans the whole build, `path` is the current branch */
+export interface SegmentExpansion {
+  shared: {
+    /** Referenced segments by id, so each is loaded once however often it is referenced */
+    segments: Map<string, Promise<Segment | null>>;
+    /** Untracked dynamic segments expanded so far, repeats included */
+    expansions: number;
+  };
+  /** Segments being expanded on this branch, outermost first, to catch cycles */
+  path: readonly string[];
+}
+
+const newExpansion = (): SegmentExpansion => ({shared: {segments: new Map(), expansions: 0}, path: []});
+
 export class SegmentService {
   /** Member counts are cached and kept up to date by a background job */
   public static async list(projectId: string): Promise<Segment[]> {
@@ -616,7 +638,7 @@ export class SegmentService {
   public static async buildFilterCondition(
     projectId: string,
     filter: SegmentFilter,
-    visitedSegments = new Set<string>(),
+    expansion = newExpansion(),
   ): Promise<Prisma.ContactWhereInput> {
     const {field, operator, value, unit} = filter;
 
@@ -624,13 +646,16 @@ export class SegmentService {
     if (field.startsWith('segment.')) {
       const segmentId = field.substring(8);
 
-      if (visitedSegments.has(segmentId)) {
+      if (expansion.path.includes(segmentId)) {
         throw new HttpException(400, 'Circular segment reference detected');
       }
 
-      const referencedSegment = await prisma.segment.findFirst({
-        where: {id: segmentId, projectId},
-      });
+      let lookup = expansion.shared.segments.get(segmentId);
+      if (!lookup) {
+        lookup = Promise.resolve(prisma.segment.findFirst({where: {id: segmentId, projectId}}));
+        expansion.shared.segments.set(segmentId, lookup);
+      }
+      const referencedSegment = await lookup;
 
       if (!referencedSegment) {
         throw new HttpException(400, `Referenced segment not found: ${segmentId}`);
@@ -650,9 +675,24 @@ export class SegmentService {
       }
 
       // For untracked dynamic segments, evaluate the condition recursively
+      if (expansion.path.length >= MAX_SEGMENT_NESTING) {
+        throw new HttpException(
+          400,
+          `Segments can reference other segments at most ${MAX_SEGMENT_NESTING} levels deep`,
+        );
+      }
+      if (++expansion.shared.expansions > MAX_SEGMENT_EXPANSIONS) {
+        throw new HttpException(
+          400,
+          `A segment can expand at most ${MAX_SEGMENT_EXPANSIONS} referenced segments, counting repeats`,
+        );
+      }
+
       const nestedCondition = fromPrismaJson<FilterCondition>(referencedSegment.condition);
-      const nextVisited = new Set(visitedSegments).add(segmentId);
-      const nestedWhere = await this.buildConditionClause(projectId, nestedCondition, nextVisited);
+      const nestedWhere = await this.buildConditionClause(projectId, nestedCondition, {
+        shared: expansion.shared,
+        path: [...expansion.path, segmentId],
+      });
 
       if (operator === 'memberOfSegment') {
         return nestedWhere;
@@ -722,10 +762,10 @@ export class SegmentService {
   public static async buildConditionClause(
     projectId: string,
     condition: FilterCondition,
-    visitedSegments = new Set<string>(),
+    expansion = newExpansion(),
   ): Promise<Prisma.ContactWhereInput> {
     const groupClauses = await Promise.all(
-      condition.groups.map(group => this.buildGroupClause(projectId, group, visitedSegments)),
+      condition.groups.map(group => this.buildGroupClause(projectId, group, expansion)),
     );
 
     if (condition.logic === 'AND') {
@@ -805,19 +845,19 @@ export class SegmentService {
   private static async buildGroupClause(
     projectId: string,
     group: FilterGroup,
-    visitedSegments = new Set<string>(),
+    expansion: SegmentExpansion,
   ): Promise<Prisma.ContactWhereInput> {
     const clauses: Prisma.ContactWhereInput[] = [];
 
     if (group.filters.length > 0) {
       const filterClauses = await Promise.all(
-        group.filters.map(filter => this.buildFilterCondition(projectId, filter, visitedSegments)),
+        group.filters.map(filter => this.buildFilterCondition(projectId, filter, expansion)),
       );
       clauses.push(...filterClauses);
     }
 
     if (group.conditions) {
-      clauses.push(await this.buildConditionClause(projectId, group.conditions, visitedSegments));
+      clauses.push(await this.buildConditionClause(projectId, group.conditions, expansion));
     }
 
     // All conditions within a group are combined with AND
