@@ -42,7 +42,7 @@
     "oidc-provider": "9.16.2",
     "otpauth": "^9.6.0",
     "react": "^19.2.3",
-    "sanitize-html": "^2.18.1",
+    "sanitize-html": "^2.18.2",
     "signale": "^1.4.0",
     "stripe": "^20.0.0",
     "tldts": "^7.4.16",

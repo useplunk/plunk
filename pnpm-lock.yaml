@@ -145,8 +145,8 @@ importers:
         specifier: ^19.2.3
         version: 19.2.3
       sanitize-html:
-        specifier: ^2.18.1
-        version: 2.18.1
+        specifier: ^2.18.2
+        version: 2.18.2
       signale:
         specifier: ^1.4.0
         version: 1.4.0
@@ -1164,6 +1164,9 @@ packages:
 
   '@codemirror/view@6.44.3':
     resolution: {integrity: sha512-mPhbIjcKO7ZM87ewSWnpQzatJgteDP9MQ8SFUtn0rluXiCPPot18Cu1PNlcrg+Ckt0+1uO2L0/2HqTC0eboi+g==}
+
+  '@codemirror/view@6.44.4':
+    resolution: {integrity: sha512-maYm2JmzsFS2M48pVUJrWpUFb3DSt8NrmQXOhkov0poun+2ZWfVMm+46DhBmafTW1vK52pxXD7CMBZfhNMr8lA==}
 
   '@corex/deepmerge@4.0.43':
     resolution: {integrity: sha512-N8uEMrMPL0cu/bdboEWpQYb/0i2K5Qn8eCsxzOmxSggJbbQte7ljMRoXm917AbntqTGOzdTu+vP3KOOzoC70HQ==}
@@ -8685,8 +8688,8 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
-  sanitize-html@2.18.1:
-    resolution: {integrity: sha512-2X5lC8fYla8YaT8g73Nj+HcLWXan5dLyCWLgVvaOmfw7JI78IRsyNtIDytTHdn7hBQbIkCah7Zbmd5jabzeDig==}
+  sanitize-html@2.18.2:
+    resolution: {integrity: sha512-LTQVNHBeKB5qIae9x2J2Fw68ORnES++8vzYaG7DFT8P4GVCJFeHffHnRUzf5Mrxfx+4GweIvMRqkBPHHodaVNg==}
     engines: {node: '>=22.12.0'}
 
   scheduler@0.27.0:
@@ -10570,7 +10573,7 @@ snapshots:
   '@codemirror/search@6.5.11':
     dependencies:
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.3
+      '@codemirror/view': 6.44.4
       crelt: 1.0.7
 
   '@codemirror/state@6.7.6':
@@ -10583,10 +10586,17 @@ snapshots:
     dependencies:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.3
+      '@codemirror/view': 6.44.4
       '@lezer/highlight': 1.2.5
 
   '@codemirror/view@6.44.3':
+    dependencies:
+      '@codemirror/state': 6.7.6
+      crelt: 1.0.7
+      style-mod: 4.1.5
+      w3c-keyname: 2.2.8
+
+  '@codemirror/view@6.44.4':
     dependencies:
       '@codemirror/state': 6.7.6
       crelt: 1.0.7
@@ -13862,7 +13872,7 @@ snapshots:
     dependencies:
       '@types/node': 24.10.3
       tapable: 2.3.4
-      webpack: 5.105.0(esbuild@0.25.10)
+      webpack: 5.105.0(esbuild@0.28.2)
     transitivePeerDependencies:
       - '@swc/core'
       - esbuild
@@ -14755,7 +14765,7 @@ snapshots:
       '@codemirror/lint': 6.9.8
       '@codemirror/search': 6.5.11
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.3
+      '@codemirror/view': 6.44.4
 
   collapse-white-space@2.1.0: {}
 
@@ -18544,7 +18554,7 @@ snapshots:
 
   safer-buffer@2.1.2: {}
 
-  sanitize-html@2.18.1:
+  sanitize-html@2.18.2:
     dependencies:
       escape-string-regexp: 4.0.0
       htmlparser2: 12.0.0
@@ -19141,16 +19151,16 @@ snapshots:
 
   tapable@2.3.4: {}
 
-  terser-webpack-plugin@5.3.16(esbuild@0.25.10)(webpack@5.105.0(esbuild@0.28.2)):
+  terser-webpack-plugin@5.3.16(esbuild@0.28.2)(webpack@5.105.0(esbuild@0.25.10)):
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       jest-worker: 27.5.1
       schema-utils: 4.3.3
       serialize-javascript: 6.0.2
       terser: 5.51.4
-      webpack: 5.105.0(esbuild@0.25.10)
+      webpack: 5.105.0(esbuild@0.28.2)
     optionalDependencies:
-      esbuild: 0.25.10
+      esbuild: 0.28.2
 
   terser@5.51.4:
     dependencies:
@@ -19607,7 +19617,7 @@ snapshots:
 
   webpack-sources@3.3.3: {}
 
-  webpack@5.105.0(esbuild@0.25.10):
+  webpack@5.105.0(esbuild@0.28.2):
     dependencies:
       '@types/eslint-scope': 3.7.7
       '@types/estree': 1.0.8
@@ -19631,7 +19641,7 @@ snapshots:
       neo-async: 2.6.2
       schema-utils: 4.3.3
       tapable: 2.3.4
-      terser-webpack-plugin: 5.3.16(esbuild@0.25.10)(webpack@5.105.0(esbuild@0.28.2))
+      terser-webpack-plugin: 5.3.16(esbuild@0.28.2)(webpack@5.105.0(esbuild@0.25.10))
       watchpack: 2.5.1
       webpack-sources: 3.3.3
     transitivePeerDependencies:
