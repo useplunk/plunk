@@ -39,13 +39,6 @@ export default function Index() {
       <NextSeo title="Dashboard" />
       <DashboardLayout>
         <div className="space-y-8">
-          <HomeNotice
-            project={activeProject}
-            securityMetrics={securityMetrics}
-            emailVerificationRequired={Boolean(user?.emailVerificationRequired)}
-            billingEnabled={Boolean(config?.features.billing.enabled)}
-          />
-
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">{greeting}</h1>
@@ -53,6 +46,13 @@ export default function Index() {
             </div>
             <LivePulse />
           </div>
+
+          <HomeNotice
+            project={activeProject}
+            securityMetrics={securityMetrics}
+            emailVerificationRequired={Boolean(user?.emailVerificationRequired)}
+            billingEnabled={Boolean(config?.features.billing.enabled)}
+          />
 
           <StatCards stats={stats} securityMetrics={securityMetrics} />
 

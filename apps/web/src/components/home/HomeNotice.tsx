@@ -23,8 +23,8 @@ interface Notice {
 }
 
 const TONE_STYLES: Record<Tone, {container: string; icon: string; body: string; note: string}> = {
-  // Tone lives in the icon tile; the card itself stays white so the notice sits with the
-  // rest of the dashboard instead of shouting over it. Only a paused project gets a tint.
+  // Tone lives in the icon; the card and its tile stay neutral so the notice sits with the
+  // rest of the dashboard instead of shouting over it. Only a critical notice gets a tint.
   critical: {
     container: 'border-red-100 bg-red-50/40',
     icon: 'bg-red-100/70 text-red-600',
@@ -33,13 +33,13 @@ const TONE_STYLES: Record<Tone, {container: string; icon: string; body: string; 
   },
   warning: {
     container: 'border-neutral-200 bg-white',
-    icon: 'bg-amber-50 text-amber-600',
+    icon: 'border border-neutral-200/60 bg-neutral-50 text-amber-600',
     body: 'text-neutral-600',
     note: 'text-neutral-500',
   },
   neutral: {
     container: 'border-neutral-200 bg-white',
-    icon: 'bg-neutral-100 text-neutral-600',
+    icon: 'border border-neutral-200/60 bg-neutral-50 text-neutral-500',
     body: 'text-neutral-500',
     note: 'text-neutral-400',
   },
@@ -164,7 +164,7 @@ interface HomeNoticeProps {
 }
 
 /**
- * The single notice shown above the dashboard. Only the most pressing one renders, so a
+ * The single notice shown between the greeting and the figures. Only the most pressing one renders, so a
  * paused project never competes with an upsell and the owner gets one clear next step:
  * disabled → critical rates → unverified email → elevated rates → branding upsell.
  */
@@ -198,14 +198,14 @@ function NoticeCard({notice}: {notice: Notice}) {
   return (
     <div
       role={notice.tone === 'neutral' ? 'status' : 'alert'}
-      className={`flex flex-col gap-3 rounded-xl border p-4 shadow-sm sm:flex-row sm:items-center sm:gap-4 ${styles.container}`}
+      className={`flex flex-col gap-3 rounded-lg border px-6 py-4 shadow-sm sm:flex-row sm:items-center sm:gap-4 ${styles.container}`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md ${styles.icon}`}>
           <Icon className="h-4 w-4" />
         </div>
         <div className="min-w-0 space-y-0.5">
-          <p className="text-sm font-medium text-neutral-900">{notice.title}</p>
+          <p className="text-sm font-semibold text-neutral-900">{notice.title}</p>
           <p className={`text-sm ${styles.body}`}>{notice.body}</p>
           {notice.note && <p className={`text-xs ${styles.note}`}>{notice.note}</p>}
         </div>

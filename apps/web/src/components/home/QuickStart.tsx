@@ -144,13 +144,15 @@ export function QuickStart({setupState}: {setupState: ProjectSetupState | undefi
 
 function AllSet() {
   return (
-    <div className="flex items-start gap-4 p-4 bg-green-50 rounded-lg border border-green-200">
-      <div className="h-10 w-10 rounded-lg bg-green-100 border border-green-200 flex items-center justify-center flex-shrink-0">
-        <CheckCircle2 className="h-5 w-5 text-green-700" />
+    <div className="flex items-start gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+      <div className="h-10 w-10 rounded-lg bg-white border border-neutral-200 flex items-center justify-center flex-shrink-0">
+        <CheckCircle2 className="h-5 w-5 text-green-600" />
       </div>
       <div className="flex-1 pt-0.5">
-        <p className="text-sm font-semibold text-green-900 mb-1">All set!</p>
-        <p className="text-xs text-green-700 leading-relaxed">Domain verified, contacts imported, campaigns running.</p>
+        <p className="mb-1 text-sm font-semibold text-neutral-900">All set!</p>
+        <p className="text-xs text-neutral-600 leading-relaxed">
+          Domain verified, contacts imported, campaigns running.
+        </p>
       </div>
     </div>
   );
