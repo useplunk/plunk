@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Peruuta tilaus",
+      "description": "Haluatko lopettaa sähköpostien vastaanottamisen lähettäjältä {projectName} osoitteeseen {email}?",
+      "button": "Peruuta tilaus",
+      "buttonLoading": "Peruutetaan tilausta...",
+      "managePreferences": "Hallitse asetuksia sen sijaan",
+      "successTitle": "Tilauksesi on peruutettu",
+      "successDescription": "Osoitteeseen {email} ei enää lähetetä sähköposteja lähettäjältä {projectName}.",
+      "changedMind": "Muutitko mielesi?",
+      "subscribeAgain": "Tilaa uudelleen"
+    },
+    "subscribe": {
+      "title": "Tilaa päivitykset",
+      "description": "Haluatko vastaanottaa sähköposteja lähettäjältä {projectName} osoitteeseen {email}?",
+      "button": "Tilaa",
+      "buttonLoading": "Tilataan...",
+      "successTitle": "Tilauksesi on vahvistettu!",
+      "successDescription": "Osoitteeseen {email} lähetetään nyt sähköposteja lähettäjältä {projectName}."
+    },
+    "manage": {
+      "title": "Hallitse asetuksia",
+      "description": "Hallitse sähköposteja, joita {projectName} lähettää osoitteeseen {email}.",
+      "subscriptionLabel": "Sähköpostitilaus",
+      "subscribedStatus": "Tilaat tällä hetkellä sähköposteja",
+      "unsubscribedStatus": "Et tällä hetkellä tilaa sähköposteja",
+      "subscribedSuccess": "Tilaus onnistui!",
+      "unsubscribedSuccess": "Tilauksen peruutus onnistui!",
+      "unsubscribeCompletely": "Peruuta tilaus kokonaan",
+      "subscribeToEmails": "Tilaa sähköpostit",
+      "disclaimer": "Tällä sivulla voit hallita sähköpostiasetuksiasi. Tilauksesi tila päivittyy reaaliajassa."
+    },
+    "snooze": {
+      "cta": "Keskeytä sen sijaan",
+      "prompt": "Kuinka pitkäksi aikaa keskeytämme sähköpostit?",
+      "duration_2_weeks": "2 viikkoa",
+      "duration_1_month": "1 kuukausi",
+      "duration_6_months": "6 kuukautta",
+      "duration_1_year": "1 vuosi",
+      "buttonLoading": "Keskeytetään...",
+      "cancel": "Peruuta",
+      "successTitle": "Sähköpostisi on keskeytetty",
+      "successDescription": "Osoitteeseen {email} ei lähetetä sähköposteja lähettäjältä {projectName} ennen {date}. Sen jälkeen lähetys jatkuu automaattisesti.",
+      "status": "Keskeytetty {date} asti",
+      "resume": "Jatka sähköposteja nyt"
+    },
+    "common": {
+      "loading": "Ladataan...",
+      "error": "Virhe",
+      "loadFailed": "Sähköpostiasetuksiasi ei voitu ladata. Tarkista linkki ja yritä uudelleen.",
+      "actionFailed": "Jokin meni pieleen. Yritä uudelleen.",
+      "sentWith": "Lähetetty palvelulla {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Sait tämän sähköpostin, koska olet suostunut vastaanottamaan sähköposteja lähettäjältä {projectName}. Jos et enää halua vastaanottaa tällaisia sähköposteja, voit",
+      "updatePreferences": "päivittää asetuksesi"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import type {Project} from '@plunk/db';
 import {TrackingMode} from '@plunk/db';
-import {ProjectSchemas, SUPPORTED_LANGUAGES} from '@plunk/shared';
+import {ProjectSchemas} from '@plunk/shared';
 import type {ProjectRecord} from '@plunk/types';
 import {
   Button,
@@ -8,7 +8,6 @@ import {
   Label,
   Select,
   SelectContent,
-  SelectItem,
   SelectItemWithDescription,
   SelectTrigger,
   SelectValue,
@@ -22,6 +21,7 @@ import {useEditForm} from '../../lib/hooks/useEditForm';
 import {network} from '../../lib/network';
 import {FieldMessage} from '../FieldMessage';
 
+import {LanguagePicker} from './LanguagePicker';
 import {SettingsPanel} from './SettingsPanel';
 
 /** Settings → General → Project: its name, its tracking and its customers' language. */
@@ -100,22 +100,7 @@ export function ProjectSettings({project}: {project: ProjectRecord}) {
             label="Customer language"
             hint="Unsubscribe and preference pages, and email footers."
           >
-            <Select value={form.language} onValueChange={language => set({language})}>
-              <SelectTrigger id="project-language">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SUPPORTED_LANGUAGES.map(language => (
-                  <SelectItem key={language.code} value={language.code}>
-                    <div className="flex items-center gap-2">
-                      <span>{language.flag}</span>
-                      <span>{language.nativeName}</span>
-                      <span className="text-neutral-500 text-xs">({language.name})</span>
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <LanguagePicker id="project-language" value={form.language} onChange={language => set({language})} />
           </Field>
         </div>
 

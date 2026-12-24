@@ -25,9 +25,28 @@ curl -X POST {{API_URL}}/v1/track \
   }'
 ```
 
-Use a [BCP 47](https://en.wikipedia.org/wiki/IETF_language_tag) / ISO 639 code that matches one of the supported languages below. You can also reference `{{locale}}` inside template variables to branch your own copy on the contact's language.
+Use a [BCP 47](https://en.wikipedia.org/wiki/IETF_language_tag) / ISO 639 code for one of the supported languages below. You can also reference `{{locale}}` inside template variables to branch your own copy on the contact's language.
 
-If the contact's `locale` doesn't match a supported language, Plunk falls back to the project default. If neither is set, English is used.
+### How a locale is matched
+
+You can send the locale as your app or the browser reports it. Plunk uses the closest supported language:
+
+| `locale`                   | Language used                    |
+| -------------------------- | -------------------------------- |
+| `fr`                       | French                           |
+| `fr-FR`, `fr-CA`, `fr_FR`  | French                           |
+| `pt-BR`, `pt-PT`           | Portuguese                       |
+| `no`, `nn`, `nb-NO`        | Norwegian                        |
+| `zh`, `zh-Hans`, `zh-SG`   | Chinese (Simplified, China)      |
+| `zh-Hant`                  | Chinese (Traditional, Taiwan)    |
+| `zh-MO`, `zh-Hant-HK`      | Chinese (Traditional, Hong Kong) |
+| `th` (not supported)       | Your project default             |
+
+- Upper and lower case don't matter, and `_` works like `-`.
+- A contact without a `locale`, or with one Plunk doesn't support, gets your project default. A new project starts with English.
+- The region still decides how dates are written: with `en-GB`, a snoozed contact sees "24 December 2026" instead of "December 24, 2026".
+
+This matching is only for the footer and the hosted pages. In your own templates, `{{locale}}` is the exact value you stored, so `{% if locale == 'fr' %}` doesn't match a contact with `fr-FR`.
 
 ## Supported languages
 
@@ -47,11 +66,24 @@ If the contact's `locale` doesn't match a supported language, Plunk falls back t
 | `zh-CN`  | Chinese (Simplified, China)            |
 | `zh-TW`  | Chinese (Traditional, Taiwan)          |
 | `zh-HK`  | Chinese (Traditional, Hong Kong)       |
+| `ja`     | Japanese (日本語)                         |
+| `sv`     | Swedish (Svenska)                      |
+| `cy`     | Welsh (Cymraeg)                        |
 | `lt`     | Lithuanian (Lietuvių)                  |
 | `lv`     | Latvian (Latviešu)                     |
 | `et`     | Estonian (Eesti)                       |
 | `ar`     | Arabic (العربية)                       |
 | `tr`     | Turkish (Türkçe)                       |
+| `da`     | Danish (Dansk)                         |
+| `nb`     | Norwegian (Norsk bokmål)               |
+| `fi`     | Finnish (Suomi)                        |
+| `ro`     | Romanian (Română)                      |
+| `hu`     | Hungarian (Magyar)                     |
+| `el`     | Greek (Ελληνικά)                       |
+| `uk`     | Ukrainian (Українська)                 |
+| `ko`     | Korean (한국어)                           |
+| `id`     | Indonesian (Bahasa Indonesia)          |
+| `vi`     | Vietnamese (Tiếng Việt)                |
 
 ## What gets translated
 
