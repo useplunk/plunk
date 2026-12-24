@@ -1,18 +1,6 @@
 import type {Template} from '@plunk/db';
 import type {PaginatedResponse} from '@plunk/types';
-import {
-  Button,
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@plunk/ui';
-import {Check, ChevronsUpDown} from 'lucide-react';
+import {Combobox, ComboboxContent, ComboboxItem, ComboboxTrigger} from '@plunk/ui';
 import {useState} from 'react';
 import useSWR from 'swr';
 
@@ -50,62 +38,50 @@ export function TemplateSearchPicker({id, value, initialName, onChange}: Templat
   const selectedName = picked?.id === value ? picked.name : initialName;
 
   return (
-    // Modal, because the scroll lock of the dialog around it would stop the list from scrolling
-    <Popover
-      modal
+    <Combobox
       open={open}
       onOpenChange={next => {
         setOpen(next);
-        if (next) setQuery('');
+        if (next) {
+          setQuery('');
+          setHighlighted(value);
+        }
       }}
     >
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className="w-full justify-between px-3 font-normal"
-        >
-          {value ? (
-            <span className="truncate">{selectedName}</span>
-          ) : (
-            <span className="text-neutral-500">Select a template…</span>
-          )}
-          <ChevronsUpDown className="opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
-        <Command label="Templates" shouldFilter={false} value={current} onValueChange={setHighlighted}>
-          <CommandInput value={query} onValueChange={setQuery} placeholder="Search templates…" className="h-10" />
-          <CommandList className="max-h-60">
-            <CommandEmpty>{isLoading ? 'Searching…' : 'No templates found'}</CommandEmpty>
-            <CommandGroup>
-              {templates.map(template => (
-                <CommandItem
-                  key={template.id}
-                  value={template.id}
-                  onSelect={() => {
-                    onChange(template.id);
-                    setPicked(template);
-                    setOpen(false);
-                  }}
-                >
-                  <span className="flex-1 truncate">{template.name}</span>
-                  <span className="ml-2 shrink-0 text-xs text-neutral-500">{template.type}</span>
-                  {template.id === value && <Check className="ml-2 h-4 w-4 shrink-0" aria-label="Selected" />}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-          {(data?.total ?? 0) > 20 && (
-            <div className="border-t border-neutral-100 px-3 py-1.5 text-xs text-neutral-500">
-              Showing 20 of {data!.total}. Type to narrow results.
-            </div>
-          )}
-        </Command>
-      </PopoverContent>
-    </Popover>
+      <ComboboxTrigger id={id}>
+        {value ? (
+          <span className="truncate">{selectedName}</span>
+        ) : (
+          <span className="text-neutral-500">Select a template…</span>
+        )}
+      </ComboboxTrigger>
+      <ComboboxContent
+        label="Templates"
+        searchPlaceholder="Search templates…"
+        search={query}
+        onSearchChange={setQuery}
+        empty={isLoading ? 'Searching…' : 'No templates found'}
+        footer={(data?.total ?? 0) > 20 && `Showing 20 of ${data!.total}. Type to narrow results.`}
+        shouldFilter={false}
+        value={current}
+        onValueChange={setHighlighted}
+      >
+        {templates.map(template => (
+          <ComboboxItem
+            key={template.id}
+            value={template.id}
+            checked={template.id === value}
+            onSelect={() => {
+              onChange(template.id);
+              setPicked(template);
+              setOpen(false);
+            }}
+          >
+            <span className="flex-1 truncate">{template.name}</span>
+            <span className="ml-2 shrink-0 text-xs text-neutral-500">{template.type}</span>
+          </ComboboxItem>
+        ))}
+      </ComboboxContent>
+    </Combobox>
   );
 }
