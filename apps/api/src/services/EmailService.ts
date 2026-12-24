@@ -6,7 +6,7 @@ import {toPrismaJson} from '../database/json.js';
 import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {ConflictError, ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
-import {createTranslatorSync, renderTemplate, wrapEmailWithStyles} from '@plunk/shared';
+import {contactLocale, createTranslatorSync, renderTemplate, wrapEmailWithStyles} from '@plunk/shared';
 
 import type {MimeAttachment} from '../utils/mime.js';
 
@@ -331,17 +331,7 @@ export class EmailService {
 
     const unsubscribeHtml = includeUnsubscribe
       ? (() => {
-          // A contact's own locale overrides the project language
-          const contactLocale =
-            contact.data &&
-            typeof contact.data === 'object' &&
-            !Array.isArray(contact.data) &&
-            'locale' in contact.data &&
-            typeof contact.data.locale === 'string'
-              ? contact.data.locale
-              : null;
-
-          const translator = createTranslatorSync(contactLocale || project.language || 'en');
+          const translator = createTranslatorSync(contactLocale(contact.data, project.language));
           const unsubscribeText = translator.t('email.footer.unsubscribeText', {
             projectName: project.name,
           });
@@ -352,7 +342,7 @@ export class EmailService {
             <tr>
               <td>
                 <hr style="border: none; border-top: 1px solid #eaeaea; width: 100%; margin-top: 12px; margin-bottom: 12px;">
-                <p style="font-size: 12px; line-height: 24px; margin: 16px 0; text-align: center; color: rgb(64, 64, 64);">
+                <p dir="${translator.dir}" style="font-size: 12px; line-height: 24px; margin: 16px 0; text-align: center; color: rgb(64, 64, 64);">
                   ${unsubscribeText}
                   <a href="${withSourceEmail(`${DASHBOARD_URI}/unsubscribe/${contact.id}`, sourceEmailId)}">${updatePreferencesText}</a>.
                 </p>

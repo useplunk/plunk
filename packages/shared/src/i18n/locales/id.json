@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Berhenti berlangganan",
+      "description": "Berhenti menerima email dari {projectName} di {email}?",
+      "button": "Berhenti berlangganan",
+      "buttonLoading": "Memproses...",
+      "managePreferences": "Kelola preferensi saja",
+      "successTitle": "Anda telah berhenti berlangganan",
+      "successDescription": "{email} tidak akan menerima email lagi dari {projectName}.",
+      "changedMind": "Berubah pikiran?",
+      "subscribeAgain": "Berlangganan lagi"
+    },
+    "subscribe": {
+      "title": "Berlangganan info terbaru",
+      "description": "Terima email dari {projectName} di {email}?",
+      "button": "Berlangganan",
+      "buttonLoading": "Memproses...",
+      "successTitle": "Anda telah berlangganan!",
+      "successDescription": "{email} sekarang akan menerima email dari {projectName}."
+    },
+    "manage": {
+      "title": "Kelola Preferensi",
+      "description": "Kelola email yang dikirim {projectName} ke {email}.",
+      "subscriptionLabel": "Langganan Email",
+      "subscribedStatus": "Saat ini Anda berlangganan email",
+      "unsubscribedStatus": "Saat ini Anda tidak berlangganan email",
+      "subscribedSuccess": "Berhasil berlangganan!",
+      "unsubscribedSuccess": "Berhasil berhenti berlangganan!",
+      "unsubscribeCompletely": "Berhenti berlangganan sepenuhnya",
+      "subscribeToEmails": "Berlangganan email",
+      "disclaimer": "Di halaman ini Anda dapat mengelola preferensi email Anda. Status langganan Anda diperbarui secara langsung."
+    },
+    "snooze": {
+      "cta": "Jeda email saja",
+      "prompt": "Berapa lama email Anda perlu dijeda?",
+      "duration_2_weeks": "2 minggu",
+      "duration_1_month": "1 bulan",
+      "duration_6_months": "6 bulan",
+      "duration_1_year": "1 tahun",
+      "buttonLoading": "Menjeda...",
+      "cancel": "Batal",
+      "successTitle": "Email Anda sedang dijeda",
+      "successDescription": "{email} tidak akan menerima email dari {projectName} hingga {date}. Setelah itu, pengiriman dilanjutkan secara otomatis.",
+      "status": "Dijeda hingga {date}",
+      "resume": "Lanjutkan email sekarang"
+    },
+    "common": {
+      "loading": "Memuat...",
+      "error": "Kesalahan",
+      "loadFailed": "Kami tidak dapat memuat preferensi email Anda. Periksa tautannya dan coba lagi.",
+      "actionFailed": "Terjadi kesalahan. Silakan coba lagi.",
+      "sentWith": "Dikirim dengan {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Anda menerima email ini karena telah setuju untuk menerima email dari {projectName}. Jika Anda tidak ingin lagi menerima email seperti ini, silakan",
+      "updatePreferences": "perbarui preferensi Anda"
+    }
+  }
+}

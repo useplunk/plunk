@@ -62,6 +62,15 @@ export type ChangelogEntry =
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    kind: 'minor',
+    date: '2026-12-24',
+    title: '10 more languages',
+    description:
+      'Unsubscribe and preference pages are now available in Danish, Norwegian, Finnish, Romanian, Hungarian, Greek, Ukrainian, Korean, Indonesian, and Vietnamese. Regional locales such as fr-CA now use the closest supported language.',
+    href: `${WIKI_URI}/localization#supported-languages`,
+    tag: 'locale: fr-CA',
+  },
+  {
     kind: 'major',
     date: '2026-12-20',
     title: 'Connect AI apps by signing in',
