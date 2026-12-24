@@ -73,6 +73,5 @@ const FLAGS: Record<Language['flag'], typeof US> = {
 /** The flag next to a language's name. Decorative: always show the name with it. */
 export function LanguageFlag({flag}: {flag: Language['flag']}) {
   const Flag = FLAGS[flag];
-  // Important, because Button makes every svg inside it a square
-  return <Flag aria-hidden className="h-3.5! w-[21px]! shrink-0 rounded-[2px] ring-1 ring-neutral-950/10" />;
+  return <Flag aria-hidden className="h-3.5 w-[21px] shrink-0 rounded-[2px] ring-1 ring-neutral-950/10" />;
 }

@@ -1,17 +1,5 @@
 import {type Language, SUPPORTED_LANGUAGES} from '@plunk/shared';
-import {
-  Button,
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@plunk/ui';
-import {Check, ChevronsUpDown} from 'lucide-react';
+import {Combobox, ComboboxContent, ComboboxItem, ComboboxTrigger} from '@plunk/ui';
 import {useState} from 'react';
 
 import {LanguageFlag} from './LanguageFlag';
@@ -27,57 +15,38 @@ export function LanguagePicker({id, value, onChange}: {id: string; value: string
   const selected = LANGUAGES.find(language => language.code === value);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className="w-full justify-between px-3 font-normal"
-        >
-          {selected ? <LanguageName language={selected} /> : <span className="text-neutral-500">Select a language…</span>}
-          <ChevronsUpDown className="opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      {/* 26rem fits the longest language, also where the field itself is narrower */}
-      <PopoverContent
-        align="start"
-        collisionPadding={16}
-        className="w-[max(var(--radix-popover-trigger-width),26rem)] max-w-[calc(100vw-2rem)] p-0"
+    <Combobox open={open} onOpenChange={setOpen}>
+      <ComboboxTrigger id={id}>
+        {selected ? <LanguageName language={selected} /> : <span className="text-neutral-500">Select a language…</span>}
+      </ComboboxTrigger>
+      <ComboboxContent
+        label="Languages"
+        searchPlaceholder="Search languages…"
+        empty="No languages found"
+        // 26rem fits the longest language, also where the field itself is narrower
+        className="w-[max(var(--radix-popover-trigger-width),26rem)]"
+        defaultValue={value}
+        // Command's own filter is fuzzy: it also matches letters scattered through a name
+        filter={(_code, search, keywords) =>
+          keywords?.some(keyword => fold(keyword).includes(fold(search.trim()))) ? 1 : 0
+        }
       >
-        <Command
-          label="Languages"
-          defaultValue={value}
-          // Command's own filter is fuzzy: it also matches letters scattered through a name
-          filter={(_code, search, keywords) =>
-            keywords?.some(keyword => fold(keyword).includes(fold(search.trim()))) ? 1 : 0
-          }
-        >
-          <CommandInput placeholder="Search languages…" className="h-10" />
-          <CommandList className="max-h-60">
-            <CommandEmpty>No languages found</CommandEmpty>
-            <CommandGroup>
-              {LANGUAGES.map(language => (
-                <CommandItem
-                  key={language.code}
-                  value={language.code}
-                  keywords={[language.name, language.nativeName, language.code]}
-                  onSelect={() => {
-                    onChange(language.code);
-                    setOpen(false);
-                  }}
-                >
-                  <LanguageName language={language} />
-                  {language.code === value && <Check className="ml-auto h-4 w-4 shrink-0" aria-label="Selected" />}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+        {LANGUAGES.map(language => (
+          <ComboboxItem
+            key={language.code}
+            value={language.code}
+            keywords={[language.name, language.nativeName, language.code]}
+            checked={language.code === value}
+            onSelect={() => {
+              onChange(language.code);
+              setOpen(false);
+            }}
+          >
+            <LanguageName language={language} />
+          </ComboboxItem>
+        ))}
+      </ComboboxContent>
+    </Combobox>
   );
 }
 

@@ -6,6 +6,7 @@ export * from './Card';
 export * from './Chart';
 export * from './Checkbox';
 export * from './Collapsible';
+export * from './Combobox';
 export * from './Command';
 export * from './Dialog';
 export * from './DropdownMenu';
