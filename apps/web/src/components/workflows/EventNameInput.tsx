@@ -1,16 +1,4 @@
-import {
-  Button,
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@plunk/ui';
-import {Check, ChevronsUpDown} from 'lucide-react';
+import {Combobox, ComboboxContent, ComboboxItem, ComboboxTrigger} from '@plunk/ui';
 import {useState} from 'react';
 
 import {useEventNames} from '../../lib/hooks/useEventNames';
@@ -41,55 +29,37 @@ export function EventNameInput({
   };
 
   return (
-    // Modal, because the scroll lock of the dialog around it would stop the list from scrolling
-    <Popover
-      modal
+    <Combobox
       open={open}
       onOpenChange={next => {
         setOpen(next);
         if (next) setQuery('');
       }}
     >
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className="w-full justify-between px-3 font-normal"
-        >
-          {value ? <span className="truncate">{value}</span> : <span className="text-neutral-500">{placeholder}</span>}
-          <ChevronsUpDown className="opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
-        <Command label="Events" shouldFilter={false}>
-          <CommandInput
-            value={query}
-            onValueChange={setQuery}
-            placeholder="Search or type a new event name…"
-            className="h-10"
-          />
-          <CommandList className="max-h-60">
-            <CommandEmpty>No events tracked yet. Type a name to use it.</CommandEmpty>
-            <CommandGroup>
-              {/* First, so that Enter takes the name as typed rather than a longer one that contains it */}
-              {isNew && (
-                <CommandItem key="__custom__" value={`new:${typed}`} onSelect={() => choose(typed)}>
-                  <span className="truncate">Use &ldquo;{typed}&rdquo;</span>
-                </CommandItem>
-              )}
-              {suggestions.map(name => (
-                <CommandItem key={name} value={name} onSelect={() => choose(name)}>
-                  <span className="flex-1 truncate">{name}</span>
-                  {name === value && <Check className="ml-2 h-4 w-4 shrink-0" aria-label="Selected" />}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+      <ComboboxTrigger id={id}>
+        {value ? <span className="truncate">{value}</span> : <span className="text-neutral-500">{placeholder}</span>}
+      </ComboboxTrigger>
+      <ComboboxContent
+        label="Events"
+        searchPlaceholder="Search or type a new event name…"
+        search={query}
+        onSearchChange={setQuery}
+        empty="No events tracked yet. Type a name to use it."
+        shouldFilter={false}
+        defaultValue={value}
+      >
+        {/* First, so that Enter takes the name as typed rather than a longer one that contains it */}
+        {isNew && (
+          <ComboboxItem key="__custom__" value={`new:${typed}`} onSelect={() => choose(typed)}>
+            <span className="truncate">Use &ldquo;{typed}&rdquo;</span>
+          </ComboboxItem>
+        )}
+        {suggestions.map(name => (
+          <ComboboxItem key={name} value={name} checked={name === value} onSelect={() => choose(name)}>
+            <span className="truncate">{name}</span>
+          </ComboboxItem>
+        ))}
+      </ComboboxContent>
+    </Combobox>
   );
 }
