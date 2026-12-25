@@ -49,6 +49,14 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
       href: '/settings?tab=domains',
       action: 'Add domain',
     },
+    setup.hasVerifiedDomain &&
+      setup.latestEmailStatus === null && {
+        icon: Mail,
+        title: 'Send your first email',
+        description: 'It’s written already. Send it to yourself.',
+        href: '/onboarding/send',
+        action: 'Send email',
+      },
     !hasContacts && {
       icon: Users,
       title: 'Add your first contacts',

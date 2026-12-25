@@ -1,4 +1,4 @@
-import type {AuthMethod, Project, Role} from '@plunk/db';
+import type {AuthMethod, EmailStatus, Project, Role} from '@plunk/db';
 
 /**
  * The authenticated user's own account, as returned by GET /users/@me.
@@ -35,9 +35,12 @@ export type ProjectWithRole = ProjectRecord & {role: Role};
 export interface ProjectSetupState {
   hasSubscription: boolean;
   hasVerifiedDomain: boolean;
+  /** Without the project's own members: a first email to yourself makes you a contact too. */
   contactCount: number;
   lastCampaignSentAt: Date | string | null;
   hasEnabledWorkflow: boolean;
+  /** Of the last email the project sent, however it was sent. Null when it never sent one. */
+  latestEmailStatus: EmailStatus | null;
 }
 
 export type MfaMethod = 'passkey' | 'totp' | 'recovery';

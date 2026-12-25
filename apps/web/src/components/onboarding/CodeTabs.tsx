@@ -46,13 +46,13 @@ export function CodeTabs({snippets}: {snippets: CodeSnippet[]}) {
             idle={
               <span className="flex items-center gap-1.5">
                 <Copy className="h-3.5 w-3.5" />
-                <span>Copy</span>
+                <span className="hidden sm:inline">Copy</span>
               </span>
             }
             done={
               <span className="flex items-center gap-1.5">
                 <Check className="h-3.5 w-3.5 text-green-600" />
-                <span className="text-green-600">Copied</span>
+                <span className="hidden text-green-600 sm:inline">Copied</span>
               </span>
             }
           />

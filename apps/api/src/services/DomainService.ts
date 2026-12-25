@@ -16,6 +16,7 @@ import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {redis, TEN_MINUTES_IN_SECONDS, wrapRedis} from '../database/redis.js';
 import {ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
+import {EmailService} from './EmailService.js';
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
@@ -252,18 +253,28 @@ export class DomainService {
         };
 
     if (await redis.set(notice.key, '1', 'EX', notice.ttl, 'NX')) {
-      const Template = verified ? DomainVerifiedEmail : DomainUnverifiedEmail;
-      await MembershipService.emailMembers(
-        domain.projectId,
-        verified ? 'Domain Verified Successfully' : 'Domain Verification Failed',
-        React.createElement(Template, {
-          projectName: project.name,
-          projectId: domain.projectId,
-          domain: domain.domain,
-          dashboardUrl: DASHBOARD_URI,
-          landingUrl: LANDING_URI,
-        }),
-      );
+      const props = {
+        projectName: project.name,
+        projectId: domain.projectId,
+        domain: domain.domain,
+        dashboardUrl: DASHBOARD_URI,
+        landingUrl: LANDING_URI,
+      };
+
+      if (verified) {
+        const hasSent = (await EmailService.latestStatus(domain.projectId)) !== null;
+        await MembershipService.emailMembers(
+          domain.projectId,
+          hasSent ? 'Domain Verified Successfully' : `${domain.domain} is verified. Send your first email`,
+          React.createElement(DomainVerifiedEmail, {...props, hasSent}),
+        );
+      } else {
+        await MembershipService.emailMembers(
+          domain.projectId,
+          'Domain Verification Failed',
+          React.createElement(DomainUnverifiedEmail, props),
+        );
+      }
     }
   }
 

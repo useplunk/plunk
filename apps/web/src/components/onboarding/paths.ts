@@ -52,6 +52,14 @@ const VERIFY_DOMAIN: SetupStep = {
   banner: {title: 'Verify your domain', isDone: setup => setup.hasVerifiedDomain},
 };
 
+const SEND_FIRST_EMAIL: SetupStep = {
+  id: 'send',
+  icon: Mail,
+  title: 'Send your first email',
+  description: 'It’s written already. Send it to yourself and see it arrive.',
+  banner: {title: 'Send your first email', isDone: setup => setup.latestEmailStatus !== null},
+};
+
 /** The three ways to set up a project, for the page that offers them, their own pages and the banner. */
 export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
   developer: {
@@ -70,13 +78,7 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
         title: 'Create a secret key',
         description: 'It’s shown once. Add it to your server environment and never expose it in client-side code.',
       },
-      {
-        id: 'send',
-        icon: Mail,
-        title: 'Send your first email',
-        description: 'One API call. Pick your language and drop it into your app.',
-        banner: {title: 'Send your first email'},
-      },
+      SEND_FIRST_EMAIL,
     ],
   },
   marketing: {
@@ -85,10 +87,11 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
     description: 'Import contacts, draft campaigns, and broadcast to your audience.',
     page: {
       title: 'Set up for campaigns',
-      intro: 'Three steps to your first broadcast. Start anywhere — you can come back to finish the rest.',
+      intro: 'Four steps to your first broadcast. Start anywhere — you can come back to finish the rest.',
     },
     steps: [
       VERIFY_DOMAIN,
+      SEND_FIRST_EMAIL,
       {
         id: 'contacts',
         icon: Users,
@@ -113,10 +116,11 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
     description: 'Trigger emails from events in your app — onboarding, retention, receipts.',
     page: {
       title: 'Automate with workflows',
-      intro: 'Four steps to your first automated email. Start with your domain so emails actually reach the inbox.',
+      intro: 'Five steps to your first automated email. Start with your domain so emails actually reach the inbox.',
     },
     steps: [
       VERIFY_DOMAIN,
+      SEND_FIRST_EMAIL,
       {
         id: 'track',
         icon: Zap,

@@ -24,7 +24,8 @@ export function OnboardingLayout({
   wide = false,
   children,
 }: {
-  step: (typeof STEPS)[number];
+  /** Left out on a page outside the setup, which has no progress and nothing to skip. */
+  step?: (typeof STEPS)[number];
   title: string;
   intro: string;
   wide?: boolean;
@@ -49,29 +50,33 @@ export function OnboardingLayout({
           <span className="text-lg font-bold tracking-tight text-neutral-900">Plunk</span>
         </Link>
 
-        <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-neutral-500">
-          <span className="tabular-nums">
-            Step {step} of {STEPS.length}
-          </span>
-          <div className="flex items-center gap-1.5 ml-1">
-            {STEPS.map(d => (
-              <span
-                key={d}
-                className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                  d <= step ? 'bg-neutral-900' : 'bg-neutral-300'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
+        {step && (
+          <>
+            <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-neutral-500">
+              <span className="tabular-nums">
+                Step {step} of {STEPS.length}
+              </span>
+              <div className="flex items-center gap-1.5 ml-1">
+                {STEPS.map(d => (
+                  <span
+                    key={d}
+                    className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                      d <= step ? 'bg-neutral-900' : 'bg-neutral-300'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
 
-        <button
-          type="button"
-          onClick={skip}
-          className="text-sm text-neutral-500 hover:text-neutral-900 transition-colors"
-        >
-          Skip setup
-        </button>
+            <button
+              type="button"
+              onClick={skip}
+              className="text-sm text-neutral-500 hover:text-neutral-900 transition-colors"
+            >
+              Skip setup
+            </button>
+          </>
+        )}
       </header>
 
       <main className="flex-1 flex justify-center px-4 pb-16 pt-4 sm:pb-24 sm:pt-8">

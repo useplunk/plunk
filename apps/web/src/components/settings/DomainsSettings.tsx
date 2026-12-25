@@ -16,9 +16,11 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
+import Link from 'next/link';
 import {type ReactNode, useId, useState} from 'react';
 
 import {useDomainAuthentication, useDomains} from '../../lib/hooks/useDomains';
+import {useProjectSetupState} from '../../lib/hooks/useProjectSetupState';
 import {DomainInput, useAddDomain} from '../domains/AddDomain';
 import {DeleteDomainDialog} from '../domains/DeleteDomainDialog';
 import {DnsRecordsPanel, RecordList} from '../domains/DnsRecords';
@@ -377,8 +379,11 @@ function verdict(domains: Domain[], authentication: DomainAuthenticationResponse
 export function DomainsSettings({projectId}: {projectId: string}) {
   const {domains, mutate} = useDomains(projectId);
   const {authentication} = useDomainAuthentication(projectId, domains?.some(domain => domain.verified) ?? false);
+  const {setupState} = useProjectSetupState(projectId);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Domain | null>(null);
+
+  const isReadyForFirst = setupState?.latestEmailStatus === null && (domains?.some(domain => domain.verified) ?? false);
 
   // Domains that still need the customer's action come first.
   const sortedDomains = domains && [...domains].sort((a, b) => Number(a.verified) - Number(b.verified));
@@ -386,7 +391,12 @@ export function DomainsSettings({projectId}: {projectId: string}) {
   return (
     <SettingsPanel>
       <VerdictHeader verdict={sortedDomains && verdict(sortedDomains, authentication)}>
-        <Button onClick={() => setAdding(true)}>
+        {isReadyForFirst && (
+          <Button asChild>
+            <Link href="/onboarding/send">Send your first email</Link>
+          </Button>
+        )}
+        <Button variant={isReadyForFirst ? 'outline' : 'default'} onClick={() => setAdding(true)}>
           <Plus />
           Add domain
         </Button>

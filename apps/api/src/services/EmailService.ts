@@ -5,13 +5,17 @@ import signale from 'signale';
 import {toPrismaJson} from '../database/json.js';
 import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
+import {redis} from '../database/redis.js';
 import {ConflictError, ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
-import {contactLocale, createTranslatorSync, renderTemplate, wrapEmailWithStyles} from '@plunk/shared';
+import {contactLocale, createTranslatorSync, firstEmail, renderTemplate, wrapEmailWithStyles} from '@plunk/shared';
 
 import type {MimeAttachment} from '../utils/mime.js';
 
 import {BillingLimitService, emailUnits} from './BillingLimitService.js';
+import {ContactService} from './ContactService.js';
+import {DomainService} from './DomainService.js';
 import {withSourceEmail} from './EmailHeaderService.js';
+import {Keys} from './keys.js';
 import {QueueService} from './QueueService.js';
 import {ThrottleService} from './ThrottleService.js';
 
@@ -203,6 +207,41 @@ export class EmailService {
     await QueueService.queueEmail(created.id, sourceType, delay);
 
     return created;
+  }
+
+  /** Send a user the first email from a verified domain of the project, to their own address. */
+  public static async sendFirst(projectId: string, userId: string, domain: string): Promise<Email> {
+    const {from, subject, body} = firstEmail(domain);
+    await DomainService.verifyEmailDomain(from, projectId);
+
+    const user = await prisma.user.findUniqueOrThrow({where: {id: userId}, select: {email: true}});
+    const contact = await ContactService.upsert(projectId, user.email, undefined, undefined, false);
+
+    const email = await this.enqueue({kind: 'transactional', projectId, contactId: contact.id, from, subject, body});
+
+    // The dashboard ends the setup at the first sent email, and would show it for minutes longer from the cache
+    await redis.del(Keys.Activity.stats(projectId, 'all', 'now'));
+
+    return email;
+  }
+
+  /** The status of the last email the project sent, or null when it never sent one. */
+  public static async latestStatus(projectId: string): Promise<EmailStatus | null> {
+    // One lookup per type, because the index on a project's emails has the type before the date
+    const latest = await Promise.all(
+      [EmailSourceType.TRANSACTIONAL, EmailSourceType.CAMPAIGN, EmailSourceType.WORKFLOW].map(sourceType =>
+        prisma.email.findFirst({
+          where: {projectId, sourceType},
+          orderBy: {createdAt: 'desc'},
+          select: {status: true, createdAt: true},
+        }),
+      ),
+    );
+
+    return (
+      latest.filter(email => email !== null).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.status ??
+      null
+    );
   }
 
   /**

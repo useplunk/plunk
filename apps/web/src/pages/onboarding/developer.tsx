@@ -4,8 +4,7 @@ import {KeyRound} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {ApiKeyDisplay} from '../../components/ApiKeyDisplay';
-import {apiSnippets} from '../../components/onboarding/apiSnippets';
-import {CodeTabs} from '../../components/onboarding/CodeTabs';
+import {SendFromCode} from '../../components/onboarding/FirstEmail';
 import {OnboardingPathPage} from '../../components/onboarding/OnboardingPathPage';
 import {ApiKeyFormDialog} from '../../components/settings/ApiKeyDialogs';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
@@ -54,14 +53,10 @@ export default function OnboardingDeveloper() {
         content={{
           key: <div className="border-t border-neutral-100 pt-4">{key}</div>,
           send: (
-            <CodeTabs
-              snippets={apiSnippets('/v1/send', createdKey?.key ?? 'YOUR_SECRET_KEY', {
-                to: 'you@example.com',
-                subject: 'Hello from Plunk',
-                body: '<p>Your first email is live.</p>',
-                from: 'sender@yourdomain.com',
-              })}
-            />
+            <div className="space-y-2">
+              <p className="text-sm text-neutral-600">Or send it from your app. Pick your language.</p>
+              <SendFromCode apiKey={createdKey?.key} />
+            </div>
           ),
         }}
       />

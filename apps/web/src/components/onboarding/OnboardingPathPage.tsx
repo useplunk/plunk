@@ -10,6 +10,7 @@ import {useOnboardingGate} from '../../lib/hooks/useOnboardingGate';
 import {type OnboardingPath, useOnboardingPath} from '../../lib/hooks/useOnboardingPath';
 
 import {DomainStep} from './DomainStep';
+import {FirstEmail} from './FirstEmail';
 import {OnboardingLayout} from './OnboardingLayout';
 import {ONBOARDING} from './paths';
 
@@ -72,13 +73,17 @@ export function OnboardingPathPage({path, content = {}}: {path: OnboardingPath; 
                 )}
               </div>
 
-              {step.id === 'domain' ? (
+              {step.id === 'domain' && (
                 <div className="border-t border-neutral-100 pt-4">
                   <DomainStep />
                 </div>
-              ) : (
-                content[step.id]
               )}
+              {step.id === 'send' && (
+                <div className="border-t border-neutral-100 pt-4">
+                  <FirstEmail />
+                </div>
+              )}
+              {content[step.id]}
             </motion.div>
           ))}
         </div>

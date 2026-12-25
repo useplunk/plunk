@@ -3,7 +3,9 @@ import {EmailSchemas, UtilitySchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
-import {requirePermission} from '../middleware/permissions.js';
+import {sessionUserId} from '../middleware/authContext.js';
+import {dashboardOnly, requirePermission} from '../middleware/permissions.js';
+import {sendRateLimit} from '../middleware/rateLimit.js';
 import {EmailService} from '../services/EmailService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 
@@ -13,6 +15,24 @@ import {CatchAsync} from '../utils/asyncHandler.js';
  */
 @Controller('emails')
 export class Emails {
+  /**
+   * POST /emails/first
+   * Send the signed-in user the first email from a verified domain of the project. The content and
+   * the recipient are fixed, so it can't be used to mail anyone else.
+   *
+   * Body: { domain: string }
+   */
+  @Post('first')
+  @Middleware([requireAuth, dashboardOnly, requireEmailVerified, sendRateLimit])
+  @CatchAsync
+  public async sendFirst(req: Request, res: Response, _next: NextFunction) {
+    const {domain} = EmailSchemas.first.parse(req.body);
+
+    const email = await EmailService.sendFirst(res.locals.auth.projectId, sessionUserId(res), domain);
+
+    return res.status(201).json({id: email.id, status: email.status});
+  }
+
   /**
    * GET /emails/:id
    * One email of the project: its status, and when it is scheduled for or was sent
