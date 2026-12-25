@@ -76,6 +76,19 @@ describe('GitHub login', () => {
     expect((await prisma.user.findUnique({where: {email}}))?.type).toBe('GITHUB_OAUTH');
   });
 
+  it('gives an address with an underscore its own account, not a similar one', async () => {
+    const id = randomUUID();
+    const existing = `jane.doe-${id}@example.com`;
+    mockGithub([{email: existing, primary: true, verified: true}]);
+    await finishFlow();
+
+    const similar = `jane_doe-${id}@example.com`;
+    mockGithub([{email: similar, primary: true, verified: true}]);
+    await finishFlow();
+
+    expect(await prisma.user.findUnique({where: {email: similar}})).not.toBeNull();
+  });
+
   it('refuses a primary address GitHub has not verified', async () => {
     const email = `github-${randomUUID()}@example.com`;
     mockGithub([{email, primary: true, verified: false}]);
