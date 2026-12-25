@@ -199,6 +199,10 @@
           "sentCount": {
             "type": "integer"
           },
+          "untrackedCount": {
+            "type": "integer",
+            "description": "Emails among `sentCount` that went out without open and click tracking. Open and click rates leave them out."
+          },
           "deliveredCount": {
             "type": "integer"
           },

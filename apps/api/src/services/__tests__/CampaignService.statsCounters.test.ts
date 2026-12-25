@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {redis} from '../../database/redis';
 import {CampaignService} from '../CampaignService';
 import {Keys} from '../keys';
@@ -33,7 +33,7 @@ describe('CampaignService - stats counters', () => {
     await redis.del(Keys.Campaign.statsDirty());
   });
 
-  async function sendTo(email: string) {
+  async function sendTo(email: string, tracked: boolean | null = null) {
     const contact = await factories.createContact({projectId, email, subscribed: true});
     return prisma.email.create({
       data: {
@@ -46,6 +46,7 @@ describe('CampaignService - stats counters', () => {
         sourceType: 'CAMPAIGN',
         messageId: `ses-${randomUUID()}`,
         sentAt: new Date(),
+        tracked,
       },
     });
   }
@@ -187,15 +188,15 @@ describe('CampaignService - stats counters', () => {
     });
 
     it('reports progress while the campaign is sending', async () => {
-      await CampaignService.countCampaignSent(campaignId);
-      await CampaignService.countCampaignSent(campaignId);
+      await CampaignService.countCampaignSent(campaignId, true);
+      await CampaignService.countCampaignSent(campaignId, true);
 
       const stats = await CampaignService.getStats(projectId, campaignId);
       expect(stats.sentCount).toBe(2);
     });
 
     it('does not touch the campaign row while sending', async () => {
-      await CampaignService.countCampaignSent(campaignId);
+      await CampaignService.countCampaignSent(campaignId, true);
 
       const campaign = await prisma.campaign.findUnique({where: {id: campaignId}, select: {sentCount: true}});
       expect(campaign?.sentCount).toBe(0);
@@ -204,8 +205,8 @@ describe('CampaignService - stats counters', () => {
     it('folds progress into the row on reconcile, without double counting', async () => {
       await sendTo('p1@example.com');
       await sendTo('p2@example.com');
-      await CampaignService.countCampaignSent(campaignId);
-      await CampaignService.countCampaignSent(campaignId);
+      await CampaignService.countCampaignSent(campaignId, true);
+      await CampaignService.countCampaignSent(campaignId, true);
 
       await CampaignService.reconcileStats(campaignId, {foldSentProgress: true});
       await prisma.campaign.update({where: {id: campaignId}, data: {status: 'SENT'}});
@@ -223,7 +224,7 @@ describe('CampaignService - stats counters', () => {
      */
     it('leaves sent progress alone when the sweep reconciles a sending campaign', async () => {
       const email = await sendTo('inflight@example.com');
-      await CampaignService.countCampaignSent(campaignId);
+      await CampaignService.countCampaignSent(campaignId, true);
 
       await receiveEvent(email.id, 'delivered');
       await CampaignService.sweepDirtyStats(10);
@@ -234,6 +235,64 @@ describe('CampaignService - stats counters', () => {
 
       const campaign = await prisma.campaign.findUnique({where: {id: campaignId}, select: {sentCount: true}});
       expect(campaign?.sentCount).toBe(0);
+    });
+  });
+
+  /**
+   * An untracked email can record neither an open nor a click, so it stays out of both rates.
+   */
+  describe('open and click rates', () => {
+    async function settle() {
+      await CampaignService.reconcileStats(campaignId, {foldSentProgress: true});
+      return CampaignService.getStats(projectId, campaignId);
+    }
+
+    it('are measured against the tracked emails', async () => {
+      const opened = await sendTo('t1@example.com', true);
+      await sendTo('t2@example.com', true);
+      await sendTo('t3@example.com', false);
+      await sendTo('t4@example.com', false);
+      await receiveEvent(opened.id, 'delivered');
+      await receiveEvent(opened.id, 'opened');
+
+      expect(await settle()).toMatchObject({
+        sentCount: 4,
+        untrackedCount: 2,
+        openRate: 50,
+        clickRate: 0,
+        deliveryRate: 25,
+      });
+    });
+
+    it('are null when no email was tracked', async () => {
+      await sendTo('u1@example.com', false);
+
+      expect(await settle()).toMatchObject({sentCount: 1, untrackedCount: 1, openRate: null, clickRate: null});
+    });
+
+    it('count emails sent before tracking was recorded', async () => {
+      const opened = await sendTo('o1@example.com');
+      await sendTo('o2@example.com');
+      await receiveEvent(opened.id, 'opened');
+
+      expect(await settle()).toMatchObject({sentCount: 2, untrackedCount: 0, openRate: 50});
+    });
+
+    /** The recount reads the whole campaign, so on a very large one it can time out. */
+    it('are null for an untracked campaign even when the recount at the end of the send failed', async () => {
+      const email = await sendTo('f1@example.com', false);
+      await prisma.email.update({where: {id: email.id}, data: {status: 'SENT'}});
+      await prisma.campaign.update({where: {id: campaignId}, data: {status: 'SENDING', totalRecipients: 1}});
+      const recount = vi.spyOn(CampaignService, 'reconcileStats').mockRejectedValueOnce(new Error('timeout'));
+
+      await expect(CampaignService.finalizeIfDone(campaignId)).rejects.toThrow('timeout');
+      recount.mockRestore();
+
+      expect(await CampaignService.getStats(projectId, campaignId)).toMatchObject({sentCount: 1, openRate: null});
+    });
+
+    it('are 0 for a campaign that has not sent anything', async () => {
+      expect(await CampaignService.getStats(projectId, campaignId)).toMatchObject({openRate: 0, clickRate: 0});
     });
   });
 

@@ -55,7 +55,17 @@ A template, a campaign, or a single API send can turn tracking on or off for its
 
 The most specific setting wins: the send's `tracking` field, then the template's or campaign's setting, then the project's mode.
 
-A campaign sent with tracking off records no opens or clicks, so its results show none.
+## How tracking affects your reports
+
+Plunk records on each email whether it was tracked when it was sent. Changing a setting later only affects new emails, and never changes what your reports say about earlier ones.
+
+An untracked email can't record an open or a click, so open and click rates only count the emails that were tracked. A campaign sent entirely without tracking shows **Not tracked** instead of 0%, and its `openRate` and `clickRate` are `null` in the API. Delivery, bounce, complaint and unsubscribe figures don't depend on tracking and cover every email.
+
+Emails sent before Plunk started recording this count as tracked.
+
+<Callout title="Segments and workflows" type="warn">
+A contact who opens an untracked email looks the same as one who never opened it. Segments such as "has not opened in 90 days" therefore include contacts who only received untracked emails, and a workflow step that waits for `email.open` or `email.click` on an untracked email runs until its timeout. Keep this in mind before you delete or unsubscribe contacts for being inactive.
+</Callout>
 
 <Callout title="Tracking mode availability" type="info">
 On self-hosted instances, tracking can only be turned off (by the Disabled and Marketing-only modes, or by an override) when a no-tracking configuration set is configured. Without one, every email is tracked and the tracking controls are hidden. See [Self-hosting → Email setup](/self-hosting/email-setup) for details.

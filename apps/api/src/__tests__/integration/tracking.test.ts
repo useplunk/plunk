@@ -7,11 +7,15 @@ import {beforeEach, describe, expect, it, vi, type Mock} from 'vitest';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {Actions} from '../../controllers/Actions.js';
 import {processEmailJob} from '../../jobs/email-processor.js';
+import {CampaignService} from '../../services/CampaignService.js';
 import {EmailService} from '../../services/EmailService.js';
 import {sendRaw} from '../../services/SESService.js';
 
 vi.mock('../../services/SESService.js', () => ({
-  sendRaw: vi.fn(async () => ({messageId: `ses-${Math.random()}`})),
+  sendRaw: vi.fn(async ({tracking}: {tracking: boolean}) => ({
+    messageId: `ses-${Math.random()}`,
+    tracked: tracking,
+  })),
   getSendingQuota: vi.fn(async () => null),
 }));
 
@@ -97,7 +101,7 @@ describe('Tracking overrides', () => {
       const {emails} = await send({to: 'ana@acme.test', template: template.id});
       await processEmailJob(emails[0]!.email!);
 
-      // Marketing only leaves transactional sends untracked
+      // Marketing only leaves transactional templates untracked
       expect(sentWithTracking()).toBe(false);
     });
 
@@ -163,9 +167,60 @@ describe('Tracking overrides', () => {
     });
   });
 
+  describe('recording the outcome', () => {
+    it('stays null until the email is sent, then keeps what happened when the setting changes', async () => {
+      await useProject(TrackingMode.DISABLED);
+      const {emails} = await send({to: 'ana@acme.test', subject: 'Invoice', body: '<p>Hi</p>', from});
+      const id = emails[0]!.email!;
+      const tracked = async () => (await prisma.email.findUniqueOrThrow({where: {id}})).tracked;
+
+      expect(await tracked()).toBeNull();
+
+      await processEmailJob(id);
+      expect(await tracked()).toBe(false);
+
+      await prisma.project.update({where: {id: projectId}, data: {tracking: TrackingMode.ENABLED}});
+      expect(await tracked()).toBe(false);
+    });
+
+    it('counts a campaign whose setting changed halfway by what each email got', async () => {
+      await useProject(TrackingMode.ENABLED);
+      const campaign = await factories.createCampaign({
+        projectId,
+        from,
+        status: CampaignStatus.SENDING,
+        totalRecipients: 3,
+      });
+      const emails = [];
+      for (let i = 0; i < 3; i++) {
+        const contact = await factories.createContact({projectId});
+        emails.push(await factories.createEmail({projectId, contactId: contact.id, from, campaignId: campaign.id}));
+      }
+
+      await processEmailJob(emails[0]!.id);
+      await prisma.campaign.update({where: {id: campaign.id}, data: {tracking: false}});
+      await processEmailJob(emails[1]!.id);
+
+      // Still sending: the counts come from the live progress
+      expect(await CampaignService.getStats(projectId, campaign.id)).toMatchObject({sentCount: 2, untrackedCount: 1});
+
+      await processEmailJob(emails[2]!.id);
+
+      const finished = await prisma.campaign.findUniqueOrThrow({where: {id: campaign.id}});
+      expect(finished).toMatchObject({status: CampaignStatus.SENT, sentCount: 3, untrackedCount: 2});
+      expect(await CampaignService.getStats(projectId, campaign.id)).toMatchObject({sentCount: 3, untrackedCount: 2});
+    });
+  });
+
   describe('campaigns', () => {
-    async function sendCampaignEmail(tracking: boolean | null) {
-      const campaign = await factories.createCampaign({projectId, from, status: CampaignStatus.SENDING, tracking});
+    async function sendCampaignEmail(tracking: boolean | null, type: TemplateType = TemplateType.MARKETING) {
+      const campaign = await factories.createCampaign({
+        projectId,
+        from,
+        status: CampaignStatus.SENDING,
+        tracking,
+        type,
+      });
       const contact = await factories.createContact({projectId});
       const email = await factories.createEmail({projectId, contactId: contact.id, from, campaignId: campaign.id});
 

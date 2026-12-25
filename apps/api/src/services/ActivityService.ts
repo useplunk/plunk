@@ -1,4 +1,5 @@
 import {EmailSourceType, EmailStatus, Prisma} from '@plunk/db';
+import {engagementRate} from '@plunk/shared';
 import type {Activity, ActivityStats, CursorPaginatedResponse} from '@plunk/types';
 import {ActivityType} from '@plunk/types';
 import signale from 'signale';
@@ -203,7 +204,7 @@ export class ActivityService {
       ...(endDate ? {lte: endDate} : {}),
     };
 
-    const [totalEvents, emailStats] = await Promise.all([
+    const [totalEvents, emailsByTracked] = await Promise.all([
       prisma.event.count({
         where: {
           projectId,
@@ -211,14 +212,15 @@ export class ActivityService {
         },
       }),
 
-      prisma.email.aggregate({
+      prisma.email.groupBy({
+        by: ['tracked'],
         where: {
           projectId,
           createdAt: dateFilter,
           // Received (INBOUND) emails are not sent by the project and can never be opened or clicked
           sourceType: {not: EmailSourceType.INBOUND},
         },
-        // _all rather than id: COUNT(*) can be served from emails_projectId_createdAt_stats_idx
+        // _all rather than id: COUNT(*) can be served from emails_projectId_createdAt_tracked_stats_idx
         // alone, COUNT("id") would need every row fetched since id is not in that index
         _count: {
           _all: true,
@@ -237,9 +239,18 @@ export class ActivityService {
       },
     });
 
-    const totalEmailsSent = emailStats._count._all;
-    const totalEmailsOpened = emailStats._count.openedAt || 0;
-    const totalEmailsClicked = emailStats._count.clickedAt || 0;
+    let totalEmailsSent = 0;
+    let untracked = 0;
+    let totalEmailsOpened = 0;
+    let totalEmailsClicked = 0;
+    for (const {tracked, _count} of emailsByTracked) {
+      totalEmailsSent += _count._all;
+      untracked += tracked === false ? _count._all : 0;
+      totalEmailsOpened += _count.openedAt;
+      totalEmailsClicked += _count.clickedAt;
+    }
+
+    const outOf = {sent: totalEmailsSent, untracked};
 
     const stats: ActivityStats = {
       totalEvents,
@@ -247,8 +258,8 @@ export class ActivityService {
       totalEmailsOpened,
       totalEmailsClicked,
       totalWorkflowsStarted,
-      openRate: totalEmailsSent > 0 ? (totalEmailsOpened / totalEmailsSent) * 100 : 0,
-      clickRate: totalEmailsSent > 0 ? (totalEmailsClicked / totalEmailsSent) * 100 : 0,
+      openRate: engagementRate(totalEmailsOpened, outOf),
+      clickRate: engagementRate(totalEmailsClicked, outOf),
     };
 
     // Cache for 5 minutes

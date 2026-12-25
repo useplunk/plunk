@@ -95,6 +95,7 @@ function summary(
       : `${pluralize(totalContacts, 'contact')} ready. Time to send something.`;
   }
   const sent = `${projectName ?? 'You'} sent ${pluralize(totalEmailsSent, 'email')} in the last 30 days.`;
+  if (openRate === null) return sent;
   if (openRate >= 40) return `${sent} Open rate is well above average.`;
   if (openRate >= 25) return `${sent} Open rate is healthy.`;
   return sent;

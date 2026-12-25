@@ -33,7 +33,7 @@ import {EmailService, resolveRecipient} from '../services/EmailService.js';
 import {EventService} from '../services/EventService.js';
 import {MeterService} from '../services/MeterService.js';
 import {SecurityService} from '../services/SecurityService.js';
-import {getSendingQuota, sendRaw} from '../services/SESService.js';
+import {getSendingQuota, sendRaw, type SendRawResult} from '../services/SESService.js';
 import {templateVariables} from '../services/templateVariables.js';
 import {ThrottleService} from '../services/ThrottleService.js';
 import {buildRawMessage, type MimeAttachment} from '../utils/mime.js';
@@ -164,9 +164,9 @@ export async function processEmailJob(emailId: string): Promise<void> {
     return;
   }
 
-  let messageId: string;
+  let accepted: SendRawResult;
   try {
-    ({messageId} = await sendRaw({
+    accepted = await sendRaw({
       raw: message.raw,
       source: email.from,
       destination: message.recipient,
@@ -178,14 +178,14 @@ export async function processEmailJob(emailId: string): Promise<void> {
         templateTracking: email.template?.tracking,
       }),
       projectId: email.projectId,
-    }));
+    });
   } catch (error) {
     signale.error(`[EMAIL-PROCESSOR] Failed to send email ${emailId}:`, error);
     await failEmail(email, errorMessage(error));
     throw error;
   }
 
-  await afterSent(email, message, messageId);
+  await afterSent(email, message, accepted);
 }
 
 /**
@@ -321,7 +321,11 @@ async function prepare(email: LoadedEmail): Promise<PreparedMessage> {
  * Record the send and everything that follows from it. Never throws: SES has the message, so
  * a failure here must neither mark the email failed nor let a retry send it again.
  */
-async function afterSent(email: LoadedEmail, message: PreparedMessage, messageId: string): Promise<void> {
+async function afterSent(
+  email: LoadedEmail,
+  message: PreparedMessage,
+  {messageId, tracked}: SendRawResult,
+): Promise<void> {
   const sentAt = new Date();
   // The address SES was given (the custom recipient when there is one) decides whether the
   // send was to the mailbox simulator, which AWS keeps out of its rates and so does Plunk
@@ -339,7 +343,7 @@ async function afterSent(email: LoadedEmail, message: PreparedMessage, messageId
   await settle('Marking it sent', async () => {
     ({count: marked} = await prisma.email.updateMany({
       where: {id: email.id, status: EmailStatus.SENDING},
-      data: {status: EmailStatus.SENT, sentAt, messageId, simulated},
+      data: {status: EmailStatus.SENT, sentAt, messageId, simulated, tracked},
     }));
   });
 
@@ -356,7 +360,7 @@ async function afterSent(email: LoadedEmail, message: PreparedMessage, messageId
   await settle('Anchoring the throttle', () => ThrottleService.anchorToSend(email.id, sentAt));
 
   if (email.campaignId) {
-    await settle('Counting the campaign send', () => CampaignService.countCampaignSent(email.campaignId!));
+    await settle('Counting the campaign send', () => CampaignService.countCampaignSent(email.campaignId!, tracked));
   }
 
   await MeterService.recordDelivered({

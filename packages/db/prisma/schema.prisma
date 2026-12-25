@@ -416,6 +416,10 @@ model Campaign {
   // bouncedCount and complainedCount, and would otherwise be counted twice.
   unsubscribedCount Int @default(0)
 
+  // Sent emails that went out without tracking. Written together with sentCount;
+  // open and click rates are measured against the difference.
+  untrackedCount Int @default(0)
+
   // Hides a campaign from the default list without touching its data. Orthogonal to
   // `status` on purpose: a campaign is both SENT and archived, so this is not a sixth
   // CampaignStatus value. Stats, emails and analytics ignore it entirely -- archiving
@@ -673,6 +677,11 @@ model Email {
   /// The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
   /// decision to the template (or campaign), then the project's TrackingMode.
   trackingOverride Boolean?
+
+  /// Whether this email went out with open and click tracking, stamped when SES accepts it, so
+  /// later setting changes do not rewrite history. Null until it is sent, and for emails sent
+  /// before this was recorded; reports count those as tracked.
+  tracked Boolean?
 
   // Delivery
   status EmailStatus @default(PENDING)
