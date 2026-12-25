@@ -40,21 +40,21 @@ interface Setup {
 export function setupPrompt({project, domain, goals}: Setup): string {
   const chosen = GOALS.filter(({id}) => goals.has(id)).map(({prompt}) => `- ${prompt}`);
 
-  const meanwhile =
-    'Plunk only accepts templates and campaigns from a verified domain, so write the emails here in the chat while we wait. Check the domain when I say the records are in, then create everything.';
+  const records =
+    'If you can reach my DNS provider, offer to add them for me. Check the domain when I say they’re in. Plunk only accepts templates and campaigns from a verified domain, so write the emails here in the chat while we wait, then create everything.';
   let sender: string;
   if (!domain) {
-    sender = `I haven’t added a sending domain yet. Ask me which one to use, add it and give me its DNS records. ${meanwhile}`;
+    sender = `Start with my sending domain: ask me which one to use, add it and give me its DNS records. ${records}`;
   } else if (domain.verified) {
     sender = `Send from ${domain.name}. It’s verified.`;
   } else {
-    sender = `I’ll send from ${domain.name}. It’s added, but its DNS records aren’t verified yet. ${meanwhile}`;
+    sender = `Start with my sending domain, ${domain.name}. It’s added but not verified yet, so check which DNS records are still missing and give me those. ${records}`;
   }
 
   return [
     `Set up email for my product in my Plunk project "${project}".`,
-    'First learn what we do and how we write: read my codebase if you’re in it, or else my website. Ask me what you can’t find.',
     sender,
+    'Learn what we do and how we write: read my codebase if you’re in it, or else my website. Ask me what you can’t find.',
     ['Set up:', ...(chosen.length > 0 ? chosen : ['- Ask me which emails I need, and suggest a few.'])].join('\n'),
     [
       'Along the way:',

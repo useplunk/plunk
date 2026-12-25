@@ -28,6 +28,11 @@ export function guidance({steps, latestEmailStatus, domains, dns, canManage}: Si
   const step = steps.find(({done}) => !done);
   if (!step) return {icon: CircleCheck, tone: 'done', message: 'You’re all set up.'};
 
+  if (step.id === 'build') {
+    // The AI app has started once there is a domain, and can't create anything before it is verified
+    const domainStep = steps.find(({id, done}) => id === 'domain' && !done);
+    if (domainStep && domains?.[0]) return domainGuidance(domainStep, {steps, domains, dns, canManage});
+  }
   if (step.id === 'domain') return domainGuidance(step, {steps, domains, dns, canManage});
   if (step.id === 'send') return firstEmailGuidance(step, latestEmailStatus, domains);
   return {icon: step.icon, tone: 'neutral', message: step.message, action: {text: step.action, href: step.href}};
