@@ -34,6 +34,8 @@ export type OutboundEmail = EmailContent &
         toName?: string;
         headers?: Record<string, string>;
         attachments?: MimeAttachment[];
+        /** Track opens and clicks, whatever the template and the project say */
+        tracking?: boolean;
         /** Hold the email until then (`delivery.at`) */
         scheduledFor?: Date;
         /** The secret key that sent it (/v1/send, SMTP) */
@@ -120,7 +122,11 @@ export class EmailService {
       replyTo: email.replyTo,
       templateId: email.templateId,
       sourceType,
-      ...(email.kind === 'transactional' && {toName: email.toName, apiKeyId: email.apiKeyId}),
+      ...(email.kind === 'transactional' && {
+        toName: email.toName,
+        apiKeyId: email.apiKeyId,
+        trackingOverride: email.tracking,
+      }),
       ...(email.kind === 'campaign' && {campaignId: email.campaignId}),
       ...(email.kind === 'workflow' && {
         workflowExecutionId: email.workflowExecutionId,
@@ -293,15 +299,36 @@ export class EmailService {
     };
   }
 
-  public static shouldTrackEmail(trackingMode: TrackingMode, sourceType: EmailSourceType): boolean {
+  /**
+   * Decide whether one email is tracked. The most specific setting wins: the `tracking`
+   * field of the `POST /v1/send` call that created it, then its campaign's or template's
+   * own setting, then the project's tracking mode. Null at any level means "no opinion", so
+   * the decision falls through to the next.
+   *
+   * `source` is the campaign or template the email was written in, null for a send with
+   * inline content.
+   */
+  public static resolveTracking(params: {
+    trackingMode: TrackingMode;
+    emailOverride?: boolean | null;
+    source?: {type: TemplateType; tracking: boolean | null} | null;
+  }): boolean {
+    return (
+      params.emailOverride ?? params.source?.tracking ?? this.shouldTrackEmail(params.trackingMode, params.source?.type)
+    );
+  }
+
+  /** What the project's mode says for an email of this template or campaign type */
+  private static shouldTrackEmail(trackingMode: TrackingMode, type?: TemplateType): boolean {
     switch (trackingMode) {
       case TrackingMode.ENABLED:
         return true;
       case TrackingMode.DISABLED:
         return false;
       case TrackingMode.MARKETING_ONLY:
-        // Track only campaigns and workflows (marketing), not transactional emails
-        return sourceType !== EmailSourceType.TRANSACTIONAL;
+        // The template's or campaign's own type, not how the email was triggered: a marketing
+        // template counts through /v1/send too, and inline content is never marked as marketing
+        return type === TemplateType.MARKETING;
       default:
         return true;
     }

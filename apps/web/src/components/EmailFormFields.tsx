@@ -8,17 +8,18 @@ import type {EmailForm} from '../lib/emailForm';
 import {EmailDomainInput} from './EmailDomainInput';
 import {EmailEditor} from './EmailEditor';
 import {EMAIL_TYPES} from './EmailTypeBadge';
+import {TrackingOverrideSelect} from './TrackingOverrideSelect';
 
 const PLACEHOLDERS = {
   template: {
     name: 'e.g., Welcome email',
     description: 'e.g., Sent to new subscribers',
-    subject: 'e.g., Welcome to Acme',
+    subject: 'e.g., Welcome to Acme, {{firstName}}',
   },
   campaign: {
     name: 'e.g., Spring sale announcement',
     description: 'e.g., Q2 launch, list A',
-    subject: 'e.g., Introducing our spring sale',
+    subject: 'e.g., {{firstName}}, our spring sale is on',
   },
 };
 
@@ -108,7 +109,7 @@ export function EmailFormFields({
         <CardHeader>
           <CardTitle>Email settings</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           <div className="space-y-2">
             <Label htmlFor="subject">Subject line{REQUIRED}</Label>
             <Input
@@ -119,7 +120,6 @@ export function EmailFormFields({
               required
               placeholder={placeholders.subject}
             />
-            <p className="text-xs text-neutral-500">Use {'{{variableName}}'} for dynamic content</p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -140,9 +140,6 @@ export function EmailFormFields({
                 onChange={e => set({fromName: e.target.value})}
                 placeholder={activeProject?.name ?? 'Your Company'}
               />
-              <p className="text-xs text-neutral-500 mt-1">
-                The sender name that appears in the recipient&apos;s inbox. Defaults to your project name if not set.
-              </p>
             </div>
             <EmailDomainInput
               id="replyTo"
@@ -153,6 +150,8 @@ export function EmailFormFields({
               placeholder={form.from.split('@')[0] || 'hello'}
             />
           </div>
+
+          <TrackingOverrideSelect value={form.tracking} onChange={tracking => set({tracking})} appliesTo={kind} />
         </CardContent>
       </Card>
 

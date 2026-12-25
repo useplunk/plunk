@@ -18,7 +18,8 @@ import {CancelCampaignDialog} from './CancelCampaignDialog';
 interface SupportingFigure {
   label: string;
   count: (s: CampaignStats) => number;
-  rate: (s: CampaignStats) => number;
+  /** Null when the figure couldn't be measured, because the campaign wasn't tracked */
+  rate: (s: CampaignStats) => number | null;
   /**
    * Set where the contacts behind the figure are reachable by index, which makes the
    * figure a button that opens them. Bounces, complaints and opt-outs are each stamped
@@ -40,7 +41,7 @@ interface SupportingFigure {
  * they are the headline, and "sent" because it is always 100% of itself and already
  * stated in the card description.
  *
- * Every rate is measured against sentCount, the denominator the stats endpoint documents.
+ * Rates come from the stats endpoint: of the emails sent, or of the tracked ones for clicks.
  */
 const SUPPORTING_FIGURES: SupportingFigure[] = [
   {label: 'Delivered', count: s => s.deliveredCount, rate: s => s.deliveryRate},
@@ -74,10 +75,21 @@ function figureTone(figure: SupportingFigure, s: CampaignStats): string {
 
   if (figure.adverse) {
     if (count === 0) return 'text-neutral-500';
-    if (count >= figure.adverse.minCount && figure.rate(s) >= figure.adverse.warnRate) return 'text-red-600';
+    if (count >= figure.adverse.minCount && (figure.rate(s) ?? 0) >= figure.adverse.warnRate) return 'text-red-600';
   }
 
   return 'text-neutral-900';
+}
+
+/** What the open rate is and what it is measured against. */
+function openRateNote(s: CampaignStats): string {
+  if (s.sentCount === 0) return 'Nothing has been sent yet';
+  if (s.openRate === null) return 'This campaign was sent without open and click tracking.';
+
+  const rate = `${formatPercent(s.openRate)} open rate, measured against the`;
+  return s.untrackedCount === 0
+    ? `${rate} ${pluralize(s.sentCount, 'email')} sent`
+    : `${rate} ${formatCount(s.sentCount - s.untrackedCount)} of ${pluralize(s.sentCount, 'email')} sent with tracking`;
 }
 
 /** A campaign that is scheduled, going out or done: its results, its email and where it went. */
@@ -251,17 +263,19 @@ export function CampaignReport({
             </CardHeader>
             <CardContent className="space-y-6">
               <div>
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-neutral-900">
-                    <AnimatedNumber value={s.openedCount} />
-                  </span>
-                  <span className="text-lg font-medium text-neutral-500">{s.openedCount === 1 ? 'open' : 'opens'}</span>
-                </div>
-                <p className="mt-2 text-sm text-neutral-500">
-                  {s.sentCount > 0
-                    ? `${formatPercent(s.openRate)} open rate, measured against the ${pluralize(s.sentCount, 'email')} sent`
-                    : 'Nothing has been sent yet'}
-                </p>
+                {s.openRate === null ? (
+                  <p className="text-2xl font-semibold tracking-tight text-neutral-900">Opens not tracked</p>
+                ) : (
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-neutral-900">
+                      <AnimatedNumber value={s.openedCount} />
+                    </span>
+                    <span className="text-lg font-medium text-neutral-500">
+                      {s.openedCount === 1 ? 'open' : 'opens'}
+                    </span>
+                  </div>
+                )}
+                <p className="mt-2 text-sm text-neutral-500">{openRateNote(s)}</p>
               </div>
 
               {/* Supporting figures, in funnel order. Bounced and Spam reports open the
@@ -269,16 +283,20 @@ export function CampaignReport({
                   button that opens an empty list is a button that wasted a click. */}
               <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-t border-neutral-100 pt-5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-0">
                 {SUPPORTING_FIGURES.map(figure => {
-                  const value = (
-                    <>
-                      <span className={`text-xl font-semibold tabular-nums ${figureTone(figure, s)}`}>
-                        {formatCount(figure.count(s))}
-                      </span>
-                      {s.sentCount > 0 && (
-                        <span className="text-xs tabular-nums text-neutral-500">{formatPercent(figure.rate(s))}</span>
-                      )}
-                    </>
-                  );
+                  const rate = figure.rate(s);
+                  const value =
+                    rate === null ? (
+                      <span className="text-sm leading-7 text-neutral-500">Not tracked</span>
+                    ) : (
+                      <>
+                        <span className={`text-xl font-semibold tabular-nums ${figureTone(figure, s)}`}>
+                          {formatCount(figure.count(s))}
+                        </span>
+                        {s.sentCount > 0 && (
+                          <span className="text-xs tabular-nums text-neutral-500">{formatPercent(rate)}</span>
+                        )}
+                      </>
+                    );
                   const openable = figure.drillDown && figure.count(s) > 0;
 
                   return (

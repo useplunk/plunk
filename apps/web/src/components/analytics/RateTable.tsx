@@ -8,8 +8,8 @@ export interface Column<Row> {
   /** The first column holds names and stays left-aligned; figures align right */
   align?: 'left' | 'right';
   render: (row: Row) => ReactNode;
-  /** Present on sortable columns */
-  sortValue?: (row: Row) => number;
+  /** Present on sortable columns. Rows without a value sort last in either direction */
+  sortValue?: (row: Row) => number | null;
   /** Classes for the cell, e.g. a threshold colour */
   tone?: (row: Row) => string;
   className?: string;
@@ -46,7 +46,9 @@ export function RateTable<Row>({
     const lowVolume = (row: Row) => (volume ? volume(row) < minVolume : false);
     return [...rows].sort((a, b) => {
       if (lowVolume(a) !== lowVolume(b)) return lowVolume(a) ? 1 : -1;
-      const diff = column.sortValue!(a) - column.sortValue!(b);
+      const [left, right] = [column.sortValue!(a), column.sortValue!(b)];
+      if (left === null || right === null) return Number(left === null) - Number(right === null);
+      const diff = left - right;
       return sort.direction === 'asc' ? diff : -diff;
     });
   }, [rows, columns, sort, volume, minVolume]);

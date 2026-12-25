@@ -76,6 +76,12 @@ export interface SendRawParams {
   projectId?: string;
 }
 
+export interface SendRawResult {
+  messageId: string;
+  /** Whether SES was told to track it, which can differ from what was asked */
+  tracked: boolean;
+}
+
 /** Hand a built message to SES */
 export async function sendRaw({
   raw,
@@ -83,13 +89,13 @@ export async function sendRaw({
   destination,
   tracking = true,
   projectId,
-}: SendRawParams): Promise<{messageId: string}> {
-  const configurationSetName =
-    TRACKING_TOGGLE_ENABLED && !tracking ? SES_CONFIGURATION_SET_NO_TRACKING : SES_CONFIGURATION_SET;
+}: SendRawParams): Promise<SendRawResult> {
+  // Without a no-tracking configuration set every email is tracked, whatever was asked for
+  const tracked = tracking || !TRACKING_TOGGLE_ENABLED;
 
   const response = await ses.sendRawEmail({
     Destinations: [destination],
-    ConfigurationSetName: configurationSetName,
+    ConfigurationSetName: tracked ? SES_CONFIGURATION_SET : SES_CONFIGURATION_SET_NO_TRACKING,
     RawMessage: {Data: new TextEncoder().encode(raw)},
     Source: source,
     ...(projectId && {Tags: [{Name: SES_PROJECT_TAG, Value: projectId}]}),
@@ -99,7 +105,7 @@ export async function sendRaw({
     throw new Error('Could not send email');
   }
 
-  return {messageId: response.MessageId};
+  return {messageId: response.MessageId, tracked};
 }
 
 /** Build and send in one step, for a send that has no email row (a campaign test) */

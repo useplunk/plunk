@@ -35,6 +35,7 @@ export interface ActivityStats {
   totalEmailsOpened: number;
   totalEmailsClicked: number;
   totalWorkflowsStarted: number;
-  openRate: number;
-  clickRate: number;
+  /** Percentages of the emails sent, leaving out untracked ones; null when all were untracked */
+  openRate: number | null;
+  clickRate: number | null;
 }

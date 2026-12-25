@@ -39,18 +39,24 @@ export interface CampaignRecipient {
   occurredAt: string;
 }
 
-/** GET /campaigns/:id/stats. Every rate is a percentage (0-100) of the emails sent. */
+/**
+ * GET /campaigns/:id/stats. Every rate is a percentage (0-100) of the emails sent, except
+ * the open and click rates, which leave out the untracked ones.
+ */
 export interface CampaignStats {
   totalRecipients: number;
   sentCount: number;
+  /** Sent emails that went out without open and click tracking */
+  untrackedCount: number;
   deliveredCount: number;
   openedCount: number;
   clickedCount: number;
   bouncedCount: number;
   complainedCount: number;
   unsubscribedCount: number;
-  openRate: number;
-  clickRate: number;
+  /** Null when emails were sent and none was tracked */
+  openRate: number | null;
+  clickRate: number | null;
   bounceRate: number;
   deliveryRate: number;
   complaintRate: number;

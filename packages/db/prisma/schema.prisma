@@ -258,6 +258,10 @@ model Template {
   // Type
   type TemplateType @default(MARKETING)
 
+  // Open and click tracking for emails sent with this template: null follows the
+  // project's TrackingMode, true/false overrides it
+  tracking Boolean?
+
   // Relations
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   projectId String
@@ -380,6 +384,9 @@ model Campaign {
   // Campaign type
   type TemplateType @default(MARKETING)
 
+  // Open and click tracking: null follows the project's TrackingMode, true/false overrides it
+  tracking Boolean?
+
   // Audience selection
   audienceType      CampaignAudienceType @default(ALL)
   audienceCondition Json? // For FILTERED: manual filter condition with AND/OR logic (same structure as Segment.condition)
@@ -408,6 +415,10 @@ model Campaign {
   // unsubscribes only; bounce- and complaint-driven suppression is reported by
   // bouncedCount and complainedCount, and would otherwise be counted twice.
   unsubscribedCount Int @default(0)
+
+  // Sent emails that went out without tracking. Written together with sentCount;
+  // open and click rates are measured against the difference.
+  untrackedCount Int @default(0)
 
   // Hides a campaign from the default list without touching its data. Orthogonal to
   // `status` on purpose: a campaign is both SENT and archived, so this is not a sixth
@@ -663,6 +674,15 @@ model Email {
   workflowStepExecution   WorkflowStepExecution? @relation(fields: [workflowStepExecutionId], references: [id], onDelete: Cascade)
   workflowStepExecutionId String? // For WORKFLOW (specific step)
 
+  /// The `tracking` field of the `POST /v1/send` call that created this email. Null leaves the
+  /// decision to the template (or campaign), then the project's TrackingMode.
+  trackingOverride Boolean?
+
+  /// Whether this email went out with open and click tracking, stamped when SES accepts it, so
+  /// later setting changes do not rewrite history. Null until it is sent, and for emails sent
+  /// before this was recorded; reports count those as tracked.
+  tracked Boolean?
+
   // Delivery
   status EmailStatus @default(PENDING)
 
@@ -900,7 +920,7 @@ enum TemplateType {
 enum TrackingMode {
   ENABLED // Track opens and clicks for all emails
   DISABLED // No tracking for any emails
-  MARKETING_ONLY // Track only marketing/campaign emails, not transactional
+  MARKETING_ONLY // Track only emails whose template or campaign is of type MARKETING
 }
 
 enum CampaignStatus {

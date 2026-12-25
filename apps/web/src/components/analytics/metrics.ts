@@ -30,8 +30,20 @@ const ratio = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100
 export const METRICS: MetricDefinition[] = [
   {key: 'sent', label: 'Sent', kind: 'count', better: 'up', fromPoint: p => p.sent},
   {key: 'deliveryRate', label: 'Delivery rate', kind: 'rate', better: 'up', fromPoint: p => ratio(p.delivered, p.sent)},
-  {key: 'openRate', label: 'Open rate', kind: 'rate', better: 'up', fromPoint: p => ratio(p.opened, p.sent)},
-  {key: 'clickRate', label: 'Click rate', kind: 'rate', better: 'up', fromPoint: p => ratio(p.clicked, p.sent)},
+  {
+    key: 'openRate',
+    label: 'Open rate',
+    kind: 'rate',
+    better: 'up',
+    fromPoint: p => ratio(p.opened, p.sent - p.untracked),
+  },
+  {
+    key: 'clickRate',
+    label: 'Click rate',
+    kind: 'rate',
+    better: 'up',
+    fromPoint: p => ratio(p.clicked, p.sent - p.untracked),
+  },
   {
     key: 'clickToOpenRate',
     label: 'Click-to-open',
@@ -66,12 +78,12 @@ export const METRICS: MetricDefinition[] = [
 
 export const metric = (key: MetricKey) => METRICS.find(m => m.key === key)!;
 
-export function formatValue(def: Pick<MetricDefinition, 'kind'>, n: number): string {
-  return def.kind === 'count' ? formatCount(n) : formatRate(n);
+export function formatValue(def: Pick<MetricDefinition, 'kind'>, n: number | null): string {
+  return def.kind === 'count' && n !== null ? formatCount(n) : formatRate(n);
 }
 
-export function thresholdTone(def: MetricDefinition, value: number, volume: number): string {
-  if (!def.thresholds || volume < SENDING_LIMITS.minEmails) return 'text-neutral-900';
+export function thresholdTone(def: MetricDefinition, value: number | null, volume: number): string {
+  if (!def.thresholds || value === null || volume < SENDING_LIMITS.minEmails) return 'text-neutral-900';
   if (value >= def.thresholds.critical) return 'text-red-600';
   if (value >= def.thresholds.warning) return 'text-amber-600';
   return 'text-neutral-900';
@@ -90,11 +102,11 @@ export interface Delta {
  */
 export function computeDelta(
   def: Pick<MetricDefinition, 'kind' | 'better'>,
-  current: number,
-  previous: number,
+  current: number | null,
+  previous: number | null,
   previousVolume: number,
 ): Delta | null {
-  if (previousVolume === 0) return null;
+  if (previousVolume === 0 || current === null || previous === null) return null;
 
   let change: number;
   let label: string;

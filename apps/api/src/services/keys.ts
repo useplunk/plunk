@@ -153,6 +153,11 @@ export const Keys = {
       return `campaign:sent_progress:${campaignId}`;
     },
 
+    /** The part of `sentProgress` that went out without tracking; same lifetime. */
+    untrackedProgress(campaignId: string): string {
+      return `campaign:untracked_progress:${campaignId}`;
+    },
+
     /**
      * Set of campaigns whose materialized counters are behind their email rows.
      *

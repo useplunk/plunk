@@ -31,7 +31,11 @@ export function StatCards({
       </StatCard>
       <StatCard index={2} name="Open rate" corner={<CornerIcon icon={TrendingUp} />}>
         <Figure value={stats.openRate} isLoading={stats.isLoading} format={formatPercent} />
-        <Trend current={stats.openRate} previous={previous?.openRate} />
+        {stats.openRate === null ? (
+          <p className="mt-1 text-xs text-neutral-500">Sent without open tracking</p>
+        ) : (
+          <Trend current={stats.openRate} previous={previous?.openRate} />
+        )}
       </StatCard>
       <DeliverabilityCard index={3} metrics={securityMetrics} />
     </div>
@@ -95,13 +99,13 @@ function CornerIcon({icon: Icon}: {icon: LucideIcon}) {
   );
 }
 
-/** A figure that is undefined until it loads, and when it couldn't. */
+/** A figure that is undefined until it loads, and when it couldn't. Null when there is nothing to measure. */
 function Figure({
   value,
   isLoading,
   format,
 }: {
-  value: number | undefined;
+  value: number | null | undefined;
   isLoading: boolean;
   format?: (value: number) => string;
 }) {
@@ -109,7 +113,7 @@ function Figure({
     <CardTitle className="text-2xl tabular-nums">
       {isLoading ? (
         <Skeleton className="h-7 w-16" />
-      ) : value === undefined ? (
+      ) : value === undefined || value === null ? (
         <span className="text-neutral-400">—</span>
       ) : (
         <AnimatedNumber value={value} format={format} />
@@ -132,8 +136,8 @@ function trend(current: number, previous: number): {direction: keyof typeof TREN
   return {direction: change > 0 ? 'up' : 'down', text: formatPercent(size, size >= 100 ? 0 : 1)};
 }
 
-function Trend({current, previous}: {current: number | undefined; previous: number | undefined}) {
-  if (current === undefined || previous === undefined) return null;
+function Trend({current, previous}: {current: number | undefined; previous: number | null | undefined}) {
+  if (current === undefined || previous === undefined || previous === null) return null;
   if (current === 0 && previous === 0) return <p className="mt-1 text-xs text-neutral-400">No data yet</p>;
 
   const {direction, text} = trend(current, previous);

@@ -2,7 +2,7 @@ import type {AnalyticsOverview, AnalyticsStreamRow, AnalyticsTimeseries} from '@
 import {Skeleton, cn} from '@plunk/ui';
 import {useState} from 'react';
 
-import {formatCount, formatRate} from '../../lib/format';
+import {formatCount, formatRate, pluralize} from '../../lib/format';
 import {type AnalyticsFilters, STREAM_OPTIONS, useAnalyticsData} from '../../lib/hooks/useAnalytics';
 import {MetricChart} from './MetricChart';
 import {computeDelta, formatValue, METRICS, metric, type MetricKey, thresholdTone} from './metrics';
@@ -24,7 +24,15 @@ export function OverviewTab({filters}: {filters: AnalyticsFilters}) {
   if (filters.range === 'today') {
     notes.push('Emails sent today are still being opened and clicked, so the rates above rise through the day.');
   }
-  if (selected === 'openRate' || selected === 'clickToOpenRate') {
+  const untracked = current?.untracked ?? 0;
+  if (untracked > 0 && (selected === 'openRate' || selected === 'clickRate' || selected === 'clickToOpenRate')) {
+    notes.push(
+      untracked === current?.sent
+        ? 'No email in this period was sent with tracking, so there are no opens or clicks to measure.'
+        : `Open and click rates leave out the ${pluralize(untracked, 'email')} sent without tracking.`,
+    );
+  }
+  if (current?.openRate !== null && (selected === 'openRate' || selected === 'clickToOpenRate')) {
     notes.push(
       'Apple Mail and some corporate filters open every message on delivery, so open rates read high. Clicks are the more dependable signal of attention.',
     );

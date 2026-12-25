@@ -428,4 +428,28 @@ describe('getStats with inbound rows', () => {
     expect(stats.openRate).toBe(100);
     expect(stats.clickRate).toBe(100);
   });
+
+  it('leaves untracked emails out of the open and click rates', async () => {
+    const email = {projectId, contactId, subject: 'x', body: '<p>x</p>', from: 'a@plunk.test', sentAt: new Date()};
+    const untracked = {...email, sourceType: 'TRANSACTIONAL' as const, tracked: false};
+    await prisma.email.create({data: untracked});
+
+    expect(await ActivityService.getStats(projectId)).toMatchObject({totalEmailsSent: 1, openRate: null, clickRate: null});
+
+    await ActivityService.invalidateStatsCache(projectId);
+    await prisma.email.createMany({
+      data: [
+        {...untracked, tracked: true, openedAt: new Date()},
+        // Sent before tracking was recorded
+        {...untracked, tracked: null},
+      ],
+    });
+
+    expect(await ActivityService.getStats(projectId)).toMatchObject({
+      totalEmailsSent: 3,
+      totalEmailsOpened: 1,
+      openRate: 50,
+      clickRate: 0,
+    });
+  });
 });

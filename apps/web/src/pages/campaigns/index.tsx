@@ -1,4 +1,4 @@
-import {ARCHIVABLE_CAMPAIGN_STATUSES, type CampaignSchemas} from '@plunk/shared';
+import {ARCHIVABLE_CAMPAIGN_STATUSES, type CampaignSchemas, engagementRate} from '@plunk/shared';
 import type {CampaignListItem, CampaignListResponse} from '@plunk/types';
 import {Button, DropdownMenuSeparator, EmptyState} from '@plunk/ui';
 import dayjs from 'dayjs';
@@ -34,6 +34,8 @@ import {formatCount, formatPercent, formatRelativeTime, pluralize} from '../../l
 import {errorText, network} from '../../lib/network';
 
 const rate = (count: number, of: number) => (of > 0 ? (count / of) * 100 : 0);
+const engagement = (count: number, {sentCount, untrackedCount}: CampaignListItem) =>
+  engagementRate(count, {sent: sentCount, untracked: untrackedCount});
 
 const NO_SUBJECT = <span className="italic text-neutral-400">No subject</span>;
 
@@ -103,13 +105,21 @@ function CampaignCardStats({campaign}: {campaign: CampaignListItem}) {
   }
 
   if (campaign.status === 'SENT' || (campaign.status === 'CANCELLED' && campaign.sentCount > 0)) {
+    const openRate = engagement(campaign.openedCount, campaign);
+    const clickRate = engagement(campaign.clickedCount, campaign);
     return (
       <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
         {stat(formatCount(campaign.sentCount), 'sent')}
         {divider}
-        {stat(formatPercent(rate(campaign.openedCount, campaign.sentCount)), 'opened')}
-        {divider}
-        {stat(formatPercent(rate(campaign.clickedCount, campaign.sentCount)), 'clicked')}
+        {openRate === null || clickRate === null ? (
+          <span className="text-xs text-neutral-500">Opens and clicks not tracked</span>
+        ) : (
+          <>
+            {stat(formatPercent(openRate), 'opened')}
+            {divider}
+            {stat(formatPercent(clickRate), 'clicked')}
+          </>
+        )}
       </div>
     );
   }
@@ -126,14 +136,31 @@ function CampaignCardStats({campaign}: {campaign: CampaignListItem}) {
 }
 
 /** Rate over sent, with the raw count under it. Nothing to show until something has been sent. */
-function MetricCell({value, of, decimals = 1}: {value: number; of: number; decimals?: number}) {
+function MetricCell({
+  value,
+  of,
+  percent = rate(value, of),
+  decimals = 1,
+}: {
+  value: number;
+  of: number;
+  /** Set where the rate isn't simply over sent; null when it couldn't be measured */
+  percent?: number | null;
+  decimals?: number;
+}) {
   if (of === 0) return <span className="text-sm text-neutral-300">—</span>;
+  if (percent === null) return <span className="text-xs text-neutral-500">Not tracked</span>;
   return (
     <div className="text-sm tabular-nums">
-      <span className="font-semibold text-neutral-900">{formatPercent(rate(value, of), decimals)}</span>
+      <span className="font-semibold text-neutral-900">{formatPercent(percent, decimals)}</span>
       <span className="block text-xs text-neutral-400">{formatCount(value)}</span>
     </div>
   );
+}
+
+/** Opens or clicks, which only tracked emails can have */
+function EngagementCell({count, campaign}: {count: number; campaign: CampaignListItem}) {
+  return <MetricCell value={count} of={campaign.sentCount} percent={engagement(count, campaign)} />;
 }
 
 /** Recipient figure per state: who it reached once sent, who it will reach before that. */
@@ -197,13 +224,13 @@ const COLUMNS: ListColumn<CampaignListItem>[] = [
     id: 'opened',
     header: 'Opened',
     meta: {align: 'right'},
-    cell: ({row}) => <MetricCell value={row.original.openedCount} of={row.original.sentCount} />,
+    cell: ({row}) => <EngagementCell count={row.original.openedCount} campaign={row.original} />,
   },
   {
     id: 'clicked',
     header: 'Clicked',
     meta: {align: 'right'},
-    cell: ({row}) => <MetricCell value={row.original.clickedCount} of={row.original.sentCount} />,
+    cell: ({row}) => <EngagementCell count={row.original.clickedCount} campaign={row.original} />,
   },
   {
     id: 'bounced',

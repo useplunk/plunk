@@ -20,6 +20,7 @@ import {useConfig} from '../../lib/hooks/useConfig';
 import {useEditForm} from '../../lib/hooks/useEditForm';
 import {network} from '../../lib/network';
 import {FieldMessage} from '../FieldMessage';
+import {TRACKING_MODE_LABELS} from '../TrackingOverrideSelect';
 
 import {LanguagePicker} from './LanguagePicker';
 import {SettingsPanel} from './SettingsPanel';
@@ -69,7 +70,11 @@ export function ProjectSettings({project}: {project: ProjectRecord}) {
           </Field>
 
           {config?.features.email.trackingToggleEnabled && (
-            <Field id="project-tracking" label="Email tracking" hint="Opens and clicks.">
+            <Field
+              id="project-tracking"
+              label="Email tracking"
+              hint="Opens and clicks. Templates and campaigns can override it."
+            >
               <Select value={form.tracking} onValueChange={(tracking: TrackingMode) => set({tracking})}>
                 <SelectTrigger id="project-tracking">
                   <SelectValue />
@@ -77,18 +82,18 @@ export function ProjectSettings({project}: {project: ProjectRecord}) {
                 <SelectContent>
                   <SelectItemWithDescription
                     value={TrackingMode.ENABLED}
-                    title="Enabled"
+                    title={TRACKING_MODE_LABELS[TrackingMode.ENABLED]}
                     description="Track opens and clicks for all emails"
                   />
                   <SelectItemWithDescription
                     value={TrackingMode.DISABLED}
-                    title="Disabled"
+                    title={TRACKING_MODE_LABELS[TrackingMode.DISABLED]}
                     description="No tracking for any emails"
                   />
                   <SelectItemWithDescription
                     value={TrackingMode.MARKETING_ONLY}
-                    title="Marketing only"
-                    description="Track only campaigns and workflow emails, not transactional"
+                    title={TRACKING_MODE_LABELS[TrackingMode.MARKETING_ONLY]}
+                    description="Track only campaigns and templates marked as marketing"
                   />
                 </SelectContent>
               </Select>

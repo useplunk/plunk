@@ -1,6 +1,6 @@
 import type {Campaign, Contact} from '@plunk/db';
 import {CampaignAudienceType, CampaignStatus, EmailSourceType, EmailStatus, Prisma, TemplateType} from '@plunk/db';
-import {ARCHIVABLE_CAMPAIGN_STATUSES, type CampaignSchemas, compileTemplate} from '@plunk/shared';
+import {ARCHIVABLE_CAMPAIGN_STATUSES, type CampaignSchemas, compileTemplate, engagementRate} from '@plunk/shared';
 import type {CampaignListResponse, CampaignRecipient, CampaignRecipientType, CampaignStats, CursorPaginatedResponse} from '@plunk/types';
 import type {FilterCondition} from '@plunk/shared';
 import signale from 'signale';
@@ -64,6 +64,7 @@ export class CampaignService {
         fromName: data.fromName,
         replyTo: data.replyTo,
         type: data.type ?? TemplateType.MARKETING,
+        tracking: data.tracking,
         audienceType: data.audienceType,
         audienceCondition: toPrismaJson(data.audienceCondition || null),
         segmentId: data.segmentId,
@@ -447,6 +448,7 @@ export class CampaignService {
         fromName: campaign.fromName,
         replyTo: campaign.replyTo,
         type: campaign.type,
+        tracking: campaign.tracking,
         audienceType: campaign.audienceType,
         audienceCondition: campaign.audienceCondition as Prisma.InputJsonValue,
         segmentId: campaign.segmentId,
@@ -459,6 +461,7 @@ export class CampaignService {
         bouncedCount: 0,
         complainedCount: 0,
         unsubscribedCount: 0,
+        untrackedCount: 0,
       },
     });
 
@@ -793,10 +796,17 @@ export class CampaignService {
    * by the time this runs, and throwing here would retry the job and send it again.
    * A lost increment is corrected by `reconcileStats` at finalization.
    */
-  public static async countCampaignSent(campaignId: string): Promise<void> {
+  public static async countCampaignSent(campaignId: string, tracked: boolean): Promise<void> {
     try {
-      const key = Keys.Campaign.sentProgress(campaignId);
-      await redis.multi().incr(key).expire(key, this.SENT_PROGRESS_TTL_SECONDS).exec();
+      const keys = [
+        Keys.Campaign.sentProgress(campaignId),
+        ...(tracked ? [] : [Keys.Campaign.untrackedProgress(campaignId)]),
+      ];
+      const multi = redis.multi();
+      for (const key of keys) {
+        multi.incr(key).expire(key, this.SENT_PROGRESS_TTL_SECONDS);
+      }
+      await multi.exec();
     } catch (error) {
       signale.warn(`[CAMPAIGN] Failed to record sent progress for campaign ${campaignId}:`, error);
     }
@@ -805,17 +815,20 @@ export class CampaignService {
   /**
    * Read the live sent progress for an in-flight campaign.
    *
-   * Returns 0 when Redis is unavailable rather than throwing: a missing progress
+   * Returns zeroes when Redis is unavailable rather than throwing: a missing progress
    * number should render the campaign as "nothing sent yet", not fail the stats
    * endpoint outright.
    */
-  private static async readSentProgress(campaignId: string): Promise<number> {
+  private static async readSentProgress(campaignId: string): Promise<{sent: number; untracked: number}> {
     try {
-      const value = await redis.get(Keys.Campaign.sentProgress(campaignId));
-      return value ? Number.parseInt(value, 10) || 0 : 0;
+      const [sent, untracked] = await redis.mget(
+        Keys.Campaign.sentProgress(campaignId),
+        Keys.Campaign.untrackedProgress(campaignId),
+      );
+      return {sent: Number(sent) || 0, untracked: Number(untracked) || 0};
     } catch (error) {
       signale.warn(`[CAMPAIGN] Failed to read sent progress for campaign ${campaignId}:`, error);
-      return 0;
+      return {sent: 0, untracked: 0};
     }
   }
 
@@ -894,9 +907,9 @@ export class CampaignService {
    * ContactService.recordCampaignUnsubscribe, so it is already exact, and recounting it
    * here would also count rows the backfill stamped for opt-outs older than that write.
    *
-   * `foldSentProgress` folds `sentCount` in as well and drops the Redis delta that
-   * tracked it. Only the finalization caller may ask for that: while the send is
-   * still running, the count of rows read here and the delta are moving
+   * `foldSentProgress` folds `sentCount` and `untrackedCount` in as well and drops the
+   * Redis deltas behind them. Only the finalization caller may ask for that: while the
+   * send is still running, the count of rows read here and the delta are moving
    * independently, so writing the total and deleting the key would drop every send
    * that landed in between and walk the progress number backwards. Between sends
    * the two agree, and the send path is the authority on `sentCount` regardless.
@@ -905,6 +918,7 @@ export class CampaignService {
     const [totals] = await prisma.$queryRaw<
       {
         sent: bigint;
+        untracked: bigint;
         delivered: bigint;
         opened: bigint;
         clicked: bigint;
@@ -914,6 +928,7 @@ export class CampaignService {
     >`
       SELECT
         COUNT(*) FILTER (WHERE "sentAt" IS NOT NULL) AS sent,
+        COUNT(*) FILTER (WHERE "sentAt" IS NOT NULL AND "tracked" = false) AS untracked,
         COUNT(*) FILTER (WHERE "deliveredAt" IS NOT NULL) AS delivered,
         COUNT(*) FILTER (WHERE "openedAt" IS NOT NULL) AS opened,
         COUNT(*) FILTER (WHERE "clickedAt" IS NOT NULL) AS clicked,
@@ -933,7 +948,7 @@ export class CampaignService {
     await prisma.campaign.updateMany({
       where: {id: campaignId},
       data: {
-        ...(foldSentProgress ? {sentCount: Number(totals.sent)} : {}),
+        ...(foldSentProgress ? {sentCount: Number(totals.sent), untrackedCount: Number(totals.untracked)} : {}),
         deliveredCount: Number(totals.delivered),
         openedCount: Number(totals.opened),
         clickedCount: Number(totals.clicked),
@@ -946,10 +961,10 @@ export class CampaignService {
       return;
     }
 
-    // The column now carries the full total, so the live delta must go or it would
-    // be counted a second time on top of it.
+    // The columns now carry the full totals, so the live deltas must go or they would
+    // be counted a second time on top of them.
     try {
-      await redis.del(Keys.Campaign.sentProgress(campaignId));
+      await redis.del(Keys.Campaign.sentProgress(campaignId), Keys.Campaign.untrackedProgress(campaignId));
     } catch (error) {
       signale.warn(`[CAMPAIGN] Failed to clear sent progress for campaign ${campaignId}:`, error);
     }
@@ -993,7 +1008,7 @@ export class CampaignService {
       return;
     }
 
-    const [processedCount, sentCount] = await Promise.all([
+    const [processedCount, sentCount, untrackedCount] = await Promise.all([
       prisma.email.count({
         where: {
           campaignId,
@@ -1001,15 +1016,18 @@ export class CampaignService {
         },
       }),
       prisma.email.count({where: {campaignId, sentAt: {not: null}}}),
+      prisma.email.count({where: {campaignId, sentAt: {not: null}, tracked: false}}),
     ]);
 
     if (campaign.totalRecipients > 0 && processedCount < campaign.totalRecipients) {
       return;
     }
 
+    // Both totals go in with the status: later sweeps leave them alone, so if the reconcile
+    // below fails, nothing would correct a missing one.
     await prisma.campaign.update({
       where: {id: campaignId},
-      data: {status: CampaignStatus.SENT, sentCount},
+      data: {status: CampaignStatus.SENT, sentCount, untrackedCount},
     });
 
     // Fold every counter back to what the emails actually say, now that the send is
@@ -1220,6 +1238,7 @@ export class CampaignService {
         bouncedCount: 0,
         complainedCount: 0,
         unsubscribedCount: 0,
+        untrackedCount: 0,
       },
       include: {
         project: {
@@ -1235,7 +1254,7 @@ export class CampaignService {
     // self-correcting (the progress key expires, the dirty flag reconciles a campaign
     // whose counters are all zero to zero).
     try {
-      await redis.del(Keys.Campaign.sentProgress(campaignId));
+      await redis.del(Keys.Campaign.sentProgress(campaignId), Keys.Campaign.untrackedProgress(campaignId));
       await redis.srem(Keys.Campaign.statsDirty(), campaignId);
     } catch (error) {
       signale.warn(`[CAMPAIGN] Failed to clear send progress for reverted campaign ${campaignId}:`, error);
@@ -1285,31 +1304,32 @@ export class CampaignService {
     } = campaign;
 
     // `sentCount` is only written to the row when the send finalizes, so while a
-    // campaign is in flight the progress lives in Redis. One GET, and only for a
+    // campaign is in flight the progress lives in Redis. One MGET, and only for a
     // campaign that is actually sending.
-    const sentCount =
-      campaign.status === CampaignStatus.SENDING
-        ? campaign.sentCount + (await this.readSentProgress(campaignId))
-        : campaign.sentCount;
+    const progress =
+      campaign.status === CampaignStatus.SENDING ? await this.readSentProgress(campaignId) : {sent: 0, untracked: 0};
+    const sentCount = campaign.sentCount + progress.sent;
+    const untrackedCount = campaign.untrackedCount + progress.untracked;
+    const outOf = {sent: sentCount, untracked: untrackedCount};
 
     return {
       totalRecipients,
       sentCount,
+      untrackedCount,
       deliveredCount,
       openedCount,
       clickedCount,
       bouncedCount,
       complainedCount,
       unsubscribedCount,
-      openRate: sentCount > 0 ? (openedCount / sentCount) * 100 : 0,
-      clickRate: sentCount > 0 ? (clickedCount / sentCount) * 100 : 0,
+      openRate: engagementRate(openedCount, outOf),
+      clickRate: engagementRate(clickedCount, outOf),
       bounceRate: sentCount > 0 ? (bouncedCount / sentCount) * 100 : 0,
       deliveryRate: sentCount > 0 ? (deliveredCount / sentCount) * 100 : 0,
-      // Every rate on this object divides by sentCount, which is what the API
-      // documents. Complaints in particular must match that convention: the
-      // project-level complaint rate SES enforcement watches is also measured
-      // against emails sent, and two rates for the same thing that disagree are
-      // worse than either.
+      // Every other rate divides by sentCount, which is what the API documents.
+      // Complaints in particular must match that convention: the project-level
+      // complaint rate SES enforcement watches is also measured against emails sent,
+      // and two rates for the same thing that disagree are worse than either.
       complaintRate: sentCount > 0 ? (complainedCount / sentCount) * 100 : 0,
       unsubscribeRate: sentCount > 0 ? (unsubscribedCount / sentCount) * 100 : 0,
     };
