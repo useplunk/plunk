@@ -1,7 +1,5 @@
 import {useMemo} from 'react';
 import {
-  Alert,
-  AlertDescription,
   Input,
   Label,
   Select,
@@ -10,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@plunk/ui';
-import {AlertCircle} from 'lucide-react';
+import {TriangleAlert} from 'lucide-react';
 import Link from 'next/link';
 import {useDomains} from '../lib/hooks/useDomains';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
@@ -22,9 +20,11 @@ interface EmailDomainInputProps {
   placeholder?: string;
   required?: boolean;
   label?: string;
+  /** The address is one we send from, so nothing can be saved until its domain is verified. */
+  isSender?: boolean;
 }
 
-export function EmailDomainInput({value, onChange, id, placeholder, required, label}: EmailDomainInputProps) {
+export function EmailDomainInput({value, onChange, id, placeholder, required, label, isSender}: EmailDomainInputProps) {
   const {activeProject} = useActiveProject();
   const {domains, isLoading} = useDomains(activeProject?.id);
 
@@ -56,31 +56,15 @@ export function EmailDomainInput({value, onChange, id, placeholder, required, la
           {required && <span className="text-red-500"> *</span>}
         </Label>
       )}
-      {noDomains ? (
-        <>
-          <Alert variant="destructive" className="mt-2">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-              <p className="font-medium text-sm">No verified domains</p>
-              <p className="text-xs mt-1">
-                Please add and verify a domain in{' '}
-                <Link href="/settings?tab=domains" className="underline hover:text-red-800">
-                  Settings → Domains
-                </Link>{' '}
-                before creating templates.
-              </p>
-            </AlertDescription>
-          </Alert>
-          <Input
-            id={id}
-            type="email"
-            value={value}
-            onChange={e => onChange(e.target.value)}
-            placeholder={placeholder || 'email@example.com'}
-            required={required}
-            className="mt-2"
-          />
-        </>
+      {noDomains && !isSender ? (
+        <Input
+          id={id}
+          type="email"
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder="hello@example.com"
+          required={required}
+        />
       ) : (
         <div className="flex items-center gap-2">
           <Input
@@ -89,16 +73,21 @@ export function EmailDomainInput({value, onChange, id, placeholder, required, la
             value={isLoading ? '' : localPart}
             onChange={handleLocalPartChange}
             placeholder={isLoading ? 'Loading…' : placeholder || 'hello'}
-            disabled={isLoading}
+            disabled={isLoading || noDomains}
             required={required}
             className="flex-1"
           />
           {!isLoading && (
             <>
               <span className="text-neutral-500">@</span>
-              <Select value={displayDomain} onValueChange={handleDomainChange} required={required}>
+              <Select
+                value={noDomains ? '' : displayDomain}
+                onValueChange={handleDomainChange}
+                disabled={noDomains}
+                required={required}
+              >
                 <SelectTrigger className="w-[200px] shrink-0">
-                  <SelectValue />
+                  <SelectValue placeholder={domain || 'No verified domain'} />
                 </SelectTrigger>
                 <SelectContent>
                   {verifiedDomains.map(domain => (
@@ -111,6 +100,18 @@ export function EmailDomainInput({value, onChange, id, placeholder, required, la
             </>
           )}
         </div>
+      )}
+      {noDomains && isSender && (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-amber-700">
+          <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            {/* A new tab, because the create pages would lose what was typed. */}
+            <Link href="/settings?tab=domains" target="_blank" className="font-medium underline underline-offset-2">
+              Verify a domain
+            </Link>{' '}
+            to choose a sender.
+          </span>
+        </p>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import {detectUnsubscribeSignal} from '@plunk/shared';
-import {Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label} from '@plunk/ui';
+import {Card, CardContent, CardHeader, CardTitle, Input, Label, RadioGroup, RadioGroupItem} from '@plunk/ui';
 import {TriangleAlert} from 'lucide-react';
 
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
@@ -41,6 +41,7 @@ export function EmailFormFields({
   const {activeProject} = useActiveProject();
   const title = kind === 'template' ? 'Template' : 'Campaign';
   const placeholders = PLACEHOLDERS[kind];
+  const lacksUnsubscribeLink = form.type === 'HEADLESS' && !detectUnsubscribeSignal(form.body);
 
   return (
     <>
@@ -79,28 +80,37 @@ export function EmailFormFields({
         <Card>
           <CardHeader>
             <CardTitle>{title} type</CardTitle>
-            <CardDescription>Transactional {kind}s skip the subscription check and the footer.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col gap-2">
+            <RadioGroup
+              aria-label={`${title} type`}
+              value={form.type}
+              onValueChange={type => set({type: type as EmailForm['type']})}
+              className="-my-2 gap-1"
+            >
               {EMAIL_TYPES.map(({value, label, description}) => (
-                <button
+                <label
                   key={value}
-                  type="button"
-                  aria-pressed={form.type === value}
-                  onClick={() => set({type: value})}
-                  className={`flex items-center justify-between w-full min-h-[44px] px-4 py-3 rounded-lg border-2 text-left transition-colors ${
-                    form.type === value
-                      ? 'border-neutral-900 bg-hover'
-                      : 'border-neutral-200 hover:border-neutral-300'
-                  }`}
+                  htmlFor={`type-${value}`}
+                  className="-mx-3 flex cursor-pointer items-start gap-3 rounded-md px-3 py-2 transition-colors hover:bg-hover"
                 >
-                  <span className="font-medium text-sm text-neutral-900 shrink-0">{label}</span>
-                  <span className="text-xs text-neutral-500 ml-4 text-right">{description}</span>
-                </button>
+                  <RadioGroupItem id={`type-${value}`} value={value} className="mt-0.5 border-neutral-300" />
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-medium text-neutral-900">{label}</div>
+                    {value === 'HEADLESS' && lacksUnsubscribeLink ? (
+                      <div className="flex gap-1.5 text-xs text-amber-700">
+                        <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          No unsubscribe link yet. Add <code>{'{{unsubscribeUrl}}'}</code> to the body.
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-neutral-500">{description}</div>
+                    )}
+                  </div>
+                </label>
               ))}
-            </div>
-            {form.type === 'HEADLESS' && !detectUnsubscribeSignal(form.body) && <NoUnsubscribeLink />}
+            </RadioGroup>
           </CardContent>
         </Card>
       </div>
@@ -129,6 +139,7 @@ export function EmailFormFields({
               value={form.from}
               onChange={from => set({from})}
               required
+              isSender
               placeholder="hello"
             />
             <div>
@@ -164,32 +175,5 @@ export function EmailFormFields({
         </CardContent>
       </Card>
     </>
-  );
-}
-
-function NoUnsubscribeLink() {
-  return (
-    <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 overflow-hidden">
-      <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-100/60 px-3 py-2">
-        <TriangleAlert className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-        <p className="text-xs font-semibold text-amber-900">No unsubscribe link detected</p>
-      </div>
-      <div className="px-3 py-2.5 space-y-2">
-        <p className="text-xs text-amber-800 leading-relaxed">
-          You are responsible for providing recipients a way to opt out. Use the Plunk variables below to build your own
-          footer.
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {['unsubscribeUrl', 'manageUrl'].map(variable => (
-            <code
-              key={variable}
-              className="inline-flex items-center rounded bg-amber-100 border border-amber-200 px-1.5 py-0.5 font-mono text-[11px] text-amber-900"
-            >
-              {`{{${variable}}}`}
-            </code>
-          ))}
-        </div>
-      </div>
-    </div>
   );
 }
