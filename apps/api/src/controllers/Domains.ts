@@ -7,6 +7,7 @@ import {HttpException, NotAllowed, NotFound} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {sessionUserId} from '../middleware/authContext.js';
 import {requirePermission} from '../middleware/permissions.js';
+import {DomainDnsService} from '../services/DomainDnsService.js';
 import {DomainService} from '../services/DomainService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
@@ -131,7 +132,7 @@ export class Domains {
   }
 
   /**
-   * Where a domain's DNS is managed
+   * Where a domain's DNS is managed, and which of its records are there
    */
   @Get(':id/dns')
   @Middleware([requireAuth, requirePermission('domains', 'read'), requireEmailVerified])
@@ -146,7 +147,7 @@ export class Domains {
       throw new NotFound('domain');
     }
 
-    return res.status(200).json(await DomainService.getDns(domain));
+    return res.status(200).json(await DomainDnsService.check(domain));
   }
 
   /**

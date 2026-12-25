@@ -1,15 +1,15 @@
 import type {Domain} from '@plunk/db';
 import {Button, IconSpinner, Label, Skeleton} from '@plunk/ui';
-import {CircleCheck, Clock, ExternalLink} from 'lucide-react';
+import {CircleCheck, ExternalLink} from 'lucide-react';
 import {useId, useState} from 'react';
 
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
-import {useDomainDns, useDomains} from '../../lib/hooks/useDomains';
+import {useDomains} from '../../lib/hooks/useDomains';
 import {canManageProject} from '../../lib/hooks/useProject';
 import {DomainInput, useAddDomain} from '../domains/AddDomain';
 import {DeleteDomainDialog} from '../domains/DeleteDomainDialog';
 import {DnsRecordsPanel} from '../domains/DnsRecords';
-import {useDnsRecords, useDomainCheck, VerificationCheck} from '../domains/VerificationCheck';
+import {PendingStatus, useDnsRecords, useDomainCheck, VerificationProgress} from '../domains/VerificationCheck';
 import {FieldMessage} from '../FieldMessage';
 
 /** The domain step on the page itself: add one, get its DNS records, see it verified. */
@@ -75,7 +75,7 @@ function AddedDomain({
 }) {
   const check = useDomainCheck(domain, refresh);
   const {groups, mailFromHost} = useDnsRecords(domain, check.tokens);
-  const {provider} = useDomainDns(domain.id, !check.verified);
+  const provider = check.dns?.provider;
   const [deleting, setDeleting] = useState<Domain | null>(null);
 
   if (check.verified) {
@@ -93,10 +93,7 @@ function AddedDomain({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="min-w-0 break-all text-sm font-medium text-neutral-900">{domain.domain}</p>
-        <p className="flex items-center gap-1 text-xs text-amber-700">
-          <Clock className="h-3.5 w-3.5" />
-          Waiting for DNS
-        </p>
+        <PendingStatus dns={check.dns} />
       </div>
 
       <div className="space-y-2">
@@ -123,17 +120,14 @@ function AddedDomain({
           )}
         </p>
         {check.tokens.length > 0 ? (
-          <DnsRecordsPanel domain={domain.domain} groups={groups} mailFromHost={mailFromHost} />
+          <DnsRecordsPanel domain={domain.domain} groups={groups} mailFromHost={mailFromHost} dns={check.dns} />
         ) : (
           <p className="text-sm text-neutral-600">The records are still being generated. Check back in a minute.</p>
         )}
       </div>
 
-      <div className="space-y-3 border-t border-neutral-200 pt-4">
-        <p className="text-sm text-pretty text-neutral-700">
-          We check every few minutes and email you once it’s verified. You can do the other steps in the meantime.
-        </p>
-        <VerificationCheck check={check} />
+      <div className="border-t border-neutral-200 pt-4">
+        <VerificationProgress domain={domain.domain} check={check} />
       </div>
 
       {canManage && (

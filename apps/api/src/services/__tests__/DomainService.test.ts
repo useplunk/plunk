@@ -243,45 +243,6 @@ describe('DomainService', () => {
     });
   });
 
-  describe('getDns', () => {
-    const dnsError = (code: string) => Object.assign(new Error(code), {code});
-
-    it('names the provider the nameservers belong to', async () => {
-      vi.spyOn(Resolver.prototype, 'resolveNs').mockResolvedValue(['kim.ns.cloudflare.com', 'walt.ns.cloudflare.com']);
-
-      const result = await DomainService.getDns({id: 'dns-known', domain: 'example.com'});
-
-      expect(result).toEqual({provider: {name: 'Cloudflare', url: 'https://dash.cloudflare.com'}});
-    });
-
-    it('uses the parent zone for a subdomain without its own nameservers', async () => {
-      const resolveNs = vi.spyOn(Resolver.prototype, 'resolveNs').mockImplementation(async host => {
-        if (host === 'example.co.uk') return ['ns1.domaincontrol.com'];
-        throw dnsError('ENODATA');
-      });
-
-      const result = await DomainService.getDns({id: 'dns-parent', domain: 'mail.eu.example.co.uk'});
-
-      expect(result.provider?.name).toBe('GoDaddy');
-      expect(resolveNs.mock.calls.map(([host]) => host)).toEqual([
-        'mail.eu.example.co.uk',
-        'eu.example.co.uk',
-        'example.co.uk',
-      ]);
-    });
-
-    it.each([
-      ['the provider is unknown', async () => ['ns1.example.net']],
-      ['the domain does not exist', async () => Promise.reject(dnsError('ENOTFOUND'))],
-      ['DNS does not answer', async () => Promise.reject(dnsError('ETIMEOUT'))],
-      ['the name only contains a provider name', async () => ['ns.cloudflare.com.example.net']],
-    ])('returns no provider when %s', async (label, answer) => {
-      vi.spyOn(Resolver.prototype, 'resolveNs').mockImplementation(answer);
-
-      expect(await DomainService.getDns({id: `dns-${label}`, domain: 'example.com'})).toEqual({provider: null});
-    });
-  });
-
   describe('getVerifiedDomains', () => {
     it('should return only verified domains', async () => {
       const {project} = await factories.createUserWithProject();

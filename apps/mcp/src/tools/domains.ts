@@ -81,7 +81,10 @@ export function registerDomainTools(ctx: ToolContext, client: PlunkClient): void
               'here. Point the user at Plunk → Settings → Domains for those.',
             ]),
         '',
-        '**Returns:** The current verification status for the domain.',
+        '**Returns:** The current verification status, and under `dns` where the DNS is managed and the state of each',
+        'record: `found`, `missing`, `different` (another value, in `found`), `misplaced` (under the wrong name, in',
+        '`found`), `proxied` (turn the Cloudflare proxy off) or `unknown`. The `dkim-*` records verify the domain; the',
+        '`mail-from-*` ones are recommended. `isReady` means the user is done and only Amazon still has to confirm.',
         '',
         '**Note:** This performs a live DNS check rather than reading a cached flag, so call it when',
         'the user has just added DNS records and wants to know whether they have propagated — not in a',
@@ -96,8 +99,13 @@ export function registerDomainTools(ctx: ToolContext, client: PlunkClient): void
     },
     async ({id}) =>
       runTool(async () => {
-        const status = await client.request({path: `/domains/${encodeURIComponent(id)}/verify`});
-        return jsonResult('Domain verification status:', status);
+        const path = `/domains/${encodeURIComponent(id)}`;
+        const [status, dns] = await Promise.all([
+          client.request<Record<string, unknown>>({path: `${path}/verify`}),
+          // Self-hosted servers from before this route have only the status
+          client.request({path: `${path}/dns`}).catch(() => undefined),
+        ]);
+        return jsonResult('Domain verification status:', {...status, dns});
       }),
   );
 

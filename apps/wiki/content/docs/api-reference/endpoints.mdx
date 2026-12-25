@@ -145,7 +145,7 @@ Each workflow consists of a **workflow** record, a graph of **steps**, **transit
 | GET    | `/domains/project/:projectId/authentication` | SPF, DKIM and DMARC state of each domain. |
 | POST   | `/domains`                    | Add a domain for verification. Returns the DNS records you need to add.                      |
 | GET    | `/domains/:id/verify`         | Force a verification check now (otherwise checked every 5 minutes in the background).        |
-| GET    | `/domains/:id/dns`            | Where the domain's DNS is managed, when we recognise its nameservers.                        |
+| GET    | `/domains/:id/dns`            | Which DNS records are in place right now, and where the DNS is managed.                      |
 | DELETE | `/domains/:id`                | Remove a domain.                                                                             |
 
 ### Activity & analytics

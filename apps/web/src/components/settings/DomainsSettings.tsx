@@ -22,7 +22,7 @@ import {useDomainAuthentication, useDomains} from '../../lib/hooks/useDomains';
 import {DomainInput, useAddDomain} from '../domains/AddDomain';
 import {DeleteDomainDialog} from '../domains/DeleteDomainDialog';
 import {DnsRecordsPanel, RecordList} from '../domains/DnsRecords';
-import {useDnsRecords, useDomainCheck, VerificationCheck} from '../domains/VerificationCheck';
+import {PendingStatus, useDnsRecords, useDomainCheck, VerificationProgress} from '../domains/VerificationCheck';
 import {FieldMessage} from '../FieldMessage';
 
 import {SettingsPanel, type Verdict, VerdictHeader} from './SettingsPanel';
@@ -254,10 +254,7 @@ function DomainRow({
         </span>
         <span className="pl-6 sm:pl-0">
           {!verified ? (
-            <span className="flex items-center gap-1 text-xs text-amber-700">
-              <Clock className="h-3.5 w-3.5" />
-              Waiting for DNS
-            </span>
+            <PendingStatus dns={check.dns} />
           ) : checks ? (
             <CheckChips checks={checks} />
           ) : (
@@ -291,7 +288,12 @@ function DomainRow({
               <ol>
                 <Step number={1} title="Add these records at your DNS provider">
                   {check.tokens.length > 0 ? (
-                    <DnsRecordsPanel domain={domain.domain} groups={groups} mailFromHost={mailFromHost} />
+                    <DnsRecordsPanel
+                      domain={domain.domain}
+                      groups={groups}
+                      mailFromHost={mailFromHost}
+                      dns={check.dns}
+                    />
                   ) : (
                     <p className="text-sm text-neutral-600">
                       The records are still being generated. Check back in a minute.
@@ -299,10 +301,7 @@ function DomainRow({
                   )}
                 </Step>
                 <Step number={2} title="Wait for verification" last>
-                  <p className="text-sm text-neutral-700">
-                    We check every few minutes, so you can leave this page. DNS changes can take up to 48 hours.
-                  </p>
-                  <VerificationCheck check={check} className="mt-3" />
+                  <VerificationProgress domain={domain.domain} check={check} />
                 </Step>
               </ol>
             )}
@@ -354,8 +353,8 @@ function verdict(domains: Domain[], authentication: DomainAuthenticationResponse
     return {
       tone: 'warning',
       icon: Clock,
-      title: `Waiting for DNS on ${names(pending)}`,
-      body: 'Add the records below at your DNS provider. We check every few minutes and email you once it’s verified.',
+      title: `${names(pending)} ${pending.length === 1 ? 'isn’t' : 'aren’t'} verified yet`,
+      body: 'Add the records below at your DNS provider. We’ll email you once it’s verified.',
     };
   }
   if (improvable.length > 0) {

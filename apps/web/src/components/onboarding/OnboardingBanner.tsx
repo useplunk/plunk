@@ -6,10 +6,13 @@ import Link from 'next/link';
 import {useRouter} from 'next/router';
 
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
+import {useDomainDns, useDomains} from '../../lib/hooks/useDomains';
 import {useOnboardingComplete} from '../../lib/hooks/useOnboardingComplete';
 import {type OnboardingPath, useOnboardingPath} from '../../lib/hooks/useOnboardingPath';
 import {useOnboardingStatus} from '../../lib/hooks/useOnboardingStatus';
 import {useProjectSetupState} from '../../lib/hooks/useProjectSetupState';
+
+import {pendingText} from '../domains/VerificationCheck';
 
 import {ONBOARDING} from './paths';
 
@@ -38,6 +41,11 @@ function ActiveBanner({projectId, path}: {projectId: string; path: OnboardingPat
 
   const steps = setupState ? bannerSteps(path, setupState) : [];
   const visible = status === 'show' && steps.length > 0;
+
+  // The banner is on every page, so it looks less often than the page with the records.
+  const isDomainPending = visible && !setupState?.hasVerifiedDomain;
+  const {domains} = useDomains(isDomainPending ? projectId : undefined);
+  const {dns} = useDomainDns(isDomainPending ? domains?.[0]?.id : undefined, {every: 30_000});
 
   const doneCount = steps.filter(s => s.done).length;
   const currentStepId = steps.find(s => !s.done)?.id;
@@ -100,7 +108,12 @@ function ActiveBanner({projectId, path}: {projectId: string; path: OnboardingPat
                       {step.done ? <Check className="h-2.5 w-2.5" /> : index + 1}
                     </span>
                     <Icon className="h-3.5 w-3.5 opacity-80" />
-                    <span>{step.title}</span>
+                    <span>
+                      {step.title}
+                      {step.id === 'domain' && !step.done && dns && (
+                        <span className="font-normal opacity-80"> · {pendingText(dns)}</span>
+                      )}
+                    </span>
                     {isCurrent && (
                       <ArrowRight className="h-3 w-3 opacity-80 transition-transform group-hover:translate-x-0.5" />
                     )}

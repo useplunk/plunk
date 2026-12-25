@@ -30,10 +30,29 @@ export interface DnsProvider {
   url: string;
 }
 
+/**
+ * - `different`: the name exists with another value, in `found`
+ * - `misplaced`: the right value is under another name, in `found`
+ * - `proxied`: Cloudflare's proxy hides the record
+ * - `unknown`: DNS didn't answer, so a missing record is not claimed
+ */
+export type DnsRecordStatus = 'found' | 'missing' | 'different' | 'misplaced' | 'proxied' | 'unknown';
+
+export interface DnsRecordCheck {
+  key: string;
+  status: DnsRecordStatus;
+  found?: string;
+}
+
 /** GET /domains/:id/dns */
 export interface DomainDnsResponse {
   /** Null when the nameservers aren't a provider we know, or the lookup failed. */
   provider: DnsProvider | null;
+  /** The records that verify the domain and the recommended MAIL FROM ones, by the key of `DnsRecord`. */
+  records: DnsRecordCheck[];
+  /** Every record that verifies the domain is there: only SES still has to confirm. */
+  isReady: boolean;
+  verified: boolean;
 }
 
 /** GET /domains/:id/verify */

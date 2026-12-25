@@ -25,9 +25,11 @@ export function useDomainAuthentication(projectId: string | undefined, enabled: 
   return {authentication: data, error};
 }
 
-/** Where a domain's DNS is managed. Nothing until that is known, or when it can't be told. */
-export function useDomainDns(domainId: string, enabled: boolean) {
-  const {data} = useSWR<DomainDnsResponse>(enabled ? `/domains/${domainId}/dns` : null, {revalidateOnFocus: false});
+/** Which of a domain's records are in DNS right now. SWR pauses the polling while the tab is hidden. */
+export function useDomainDns(domainId: string | undefined, {every}: {every: number}) {
+  const {data, error} = useSWR<DomainDnsResponse>(domainId ? `/domains/${domainId}/dns` : null, {
+    refreshInterval: every,
+  });
 
-  return {provider: data?.provider ?? null};
+  return {dns: data, error};
 }
