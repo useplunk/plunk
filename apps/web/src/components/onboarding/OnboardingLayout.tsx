@@ -2,11 +2,7 @@ import {EASE_OUT} from '@plunk/ui';
 import {motion} from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
-import {useRouter} from 'next/router';
 import {type CSSProperties, type ReactNode} from 'react';
-
-import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
-import {useOnboardingComplete} from '../../lib/hooks/useOnboardingComplete';
 
 const STEPS = [1, 2] as const;
 
@@ -31,15 +27,6 @@ export function OnboardingLayout({
   wide?: boolean;
   children: ReactNode;
 }) {
-  const router = useRouter();
-  const {activeProject} = useActiveProject();
-  const {markComplete} = useOnboardingComplete(activeProject?.id);
-
-  const skip = () => {
-    markComplete();
-    void router.push('/');
-  };
-
   return (
     <div className="h-screen flex flex-col overflow-y-auto" style={backgroundStyle}>
       <header className="flex items-center justify-between px-6 py-5 sm:px-10">
@@ -68,13 +55,10 @@ export function OnboardingLayout({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={skip}
-              className="text-sm text-neutral-500 hover:text-neutral-900 transition-colors"
-            >
-              Skip setup
-            </button>
+            {/* The guide above the dashboard goes on from here, and can be hidden there */}
+            <Link href="/" className="text-sm text-neutral-500 hover:text-neutral-900 transition-colors">
+              Skip for now
+            </Link>
           </>
         )}
       </header>

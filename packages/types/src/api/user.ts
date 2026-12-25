@@ -39,6 +39,9 @@ export interface ProjectSetupState {
   contactCount: number;
   lastCampaignSentAt: Date | string | null;
   hasEnabledWorkflow: boolean;
+  hasTemplate: boolean;
+  /** Whether an email ever left for its recipient. One that failed or bounced doesn't count. */
+  hasSentEmail: boolean;
   /** Of the last email the project sent, however it was sent. Null when it never sent one. */
   latestEmailStatus: EmailStatus | null;
 }

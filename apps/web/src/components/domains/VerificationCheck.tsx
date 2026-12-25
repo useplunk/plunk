@@ -103,9 +103,16 @@ export function PendingStatus({dns}: {dns: DomainCheck['dns']}) {
 
 export function pendingText(dns: DomainCheck['dns']): string {
   if (dns?.isReady) return 'Waiting for Amazon';
+  const {found, total} = countRecords(dns);
+  return total === 0 ? 'Waiting for DNS' : `${found} of ${total} records found`;
+}
+
+/** The records that verify the domain, by what DNS says about them. All zero while DNS can't be read. */
+export function countRecords(dns: DomainCheck['dns']): {found: number; wrong: number; total: number} {
   const records = dns?.records.filter(({key, status}) => key.startsWith('dkim-') && status !== 'unknown') ?? [];
-  if (records.length === 0) return 'Waiting for DNS';
-  return `${records.filter(({status}) => status === 'found').length} of ${records.length} records found`;
+  const found = records.filter(({status}) => status === 'found').length;
+  const missing = records.filter(({status}) => status === 'missing').length;
+  return {found, wrong: records.length - found - missing, total: records.length};
 }
 
 /** What happens next for a pending domain, under its records. */

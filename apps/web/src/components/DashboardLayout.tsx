@@ -21,6 +21,7 @@ import {
   ChevronsUpDown,
   ExternalLink,
   Heart,
+  ListChecks,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -45,6 +46,7 @@ import {logout} from '../lib/session';
 import {Avatar} from './Avatar';
 import {useOpenCommandPalette} from './CommandPalette';
 import {OnboardingBanner} from './onboarding/OnboardingBanner';
+import {useOnboarding} from './onboarding/useOnboarding';
 
 const menuItemClass = 'gap-2.5 px-2.5 py-2 cursor-pointer rounded-md text-neutral-700';
 
@@ -146,6 +148,7 @@ export function DashboardLayout({children}: {children: ReactNode}) {
   const {data: config} = useConfig();
   const {activeProject, availableProjects, setActiveProject} = useActiveProject();
   const openCommandPalette = useOpenCommandPalette();
+  const onboarding = useOnboarding();
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const closeMobileMenu = () => setShowMobileMenu(false);
   const modifier = modifierKey();
@@ -286,8 +289,23 @@ export function DashboardLayout({children}: {children: ReactNode}) {
             </div>
           </div>
         ))}
-        <div className="mt-6">
+        <div className="mt-6 space-y-1">
           <NavLink page={SETTINGS_PAGE} collapsed={collapsed} onNavigate={closeMobileMenu} />
+          {onboarding.phase === 'dismissed' && (
+            <RowTooltip name="Finish setup" show={collapsed}>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileMenu();
+                  onboarding.choose(null);
+                }}
+                className={`${rowClass} ${idleRowClass}`}
+              >
+                <ListChecks className={rowIconClass} />
+                Finish setup
+              </button>
+            </RowTooltip>
+          )}
         </div>
       </nav>
 

@@ -78,6 +78,7 @@ export class Projects {
             workflows: {
               where: {enabled: true},
             },
+            templates: true,
           },
         },
       },
@@ -109,6 +110,8 @@ export class Projects {
         contactCount: project._count.contacts,
         lastCampaignSentAt: lastCampaign?.sentAt || null,
         hasEnabledWorkflow: project._count.workflows > 0,
+        hasTemplate: project._count.templates > 0,
+        hasSentEmail: await EmailService.hasSent(id),
         latestEmailStatus: await EmailService.latestStatus(id),
       } satisfies ProjectSetupState,
     });

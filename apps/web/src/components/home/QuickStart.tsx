@@ -50,7 +50,7 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
       action: 'Add domain',
     },
     setup.hasVerifiedDomain &&
-      setup.latestEmailStatus === null && {
+      !setup.hasSentEmail && {
         icon: Mail,
         title: 'Send your first email',
         description: 'It’s written already. Send it to yourself.',

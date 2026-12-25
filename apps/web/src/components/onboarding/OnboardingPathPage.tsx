@@ -6,13 +6,13 @@ import Link from 'next/link';
 import {type ReactNode, useEffect} from 'react';
 
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
-import {useOnboardingGate} from '../../lib/hooks/useOnboardingGate';
 import {type OnboardingPath, useOnboardingPath} from '../../lib/hooks/useOnboardingPath';
 
 import {DomainStep} from './DomainStep';
 import {FirstEmail} from './FirstEmail';
 import {OnboardingLayout} from './OnboardingLayout';
 import {ONBOARDING} from './paths';
+import {useOnboardingGate} from './useOnboarding';
 
 /** The page of one onboarding path: its steps, with whatever a step needs on the page itself under it. */
 export function OnboardingPathPage({path, content = {}}: {path: OnboardingPath; content?: Record<string, ReactNode>}) {
@@ -21,7 +21,7 @@ export function OnboardingPathPage({path, content = {}}: {path: OnboardingPath; 
   const {path: chosen, setPath} = useOnboardingPath(activeProject?.id);
   const {page, steps} = ONBOARDING[path];
 
-  // Opened directly: remember the path, so the banner can guide the rest. An earlier choice stays.
+  // Opened directly: remember the path, so the guide can follow it. An earlier choice stays.
   useEffect(() => {
     if (activeProject && !chosen) setPath(path);
   }, [activeProject, chosen, setPath, path]);
@@ -36,10 +36,11 @@ export function OnboardingPathPage({path, content = {}}: {path: OnboardingPath; 
           {steps.map((step, index) => (
             <motion.div
               key={step.id}
+              id={step.id}
               initial={{opacity: 0, y: 6}}
               animate={{opacity: 1, y: 0}}
               transition={{duration: 0.3, delay: 0.05 + index * 0.06, ease: EASE_OUT}}
-              className="flex flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 shadow-sm"
+              className="flex scroll-mt-4 flex-col gap-4 rounded-xl border border-neutral-200 bg-white p-5 shadow-sm"
             >
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-4">

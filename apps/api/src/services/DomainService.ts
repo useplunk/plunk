@@ -262,7 +262,7 @@ export class DomainService {
       };
 
       if (verified) {
-        const hasSent = (await EmailService.latestStatus(domain.projectId)) !== null;
+        const hasSent = await EmailService.hasSent(domain.projectId);
         await MembershipService.emailMembers(
           domain.projectId,
           hasSent ? 'Domain Verified Successfully' : `${domain.domain} is verified. Send your first email`,

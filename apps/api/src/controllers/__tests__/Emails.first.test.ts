@@ -84,14 +84,17 @@ describe('the first email', () => {
   it('shows in the setup state, without counting the sender as a contact', async () => {
     const domain = `state-${projectId}.com`;
     await factories.createDomain({projectId, domain, verified: true});
-    expect(await setupState()).toMatchObject({latestEmailStatus: null, contactCount: 0});
+    expect(await setupState()).toMatchObject({latestEmailStatus: null, hasSentEmail: false, contactCount: 0});
 
     const {body} = await send(domain);
-    expect(await setupState()).toMatchObject({latestEmailStatus: 'PENDING', contactCount: 0});
+    expect(await setupState()).toMatchObject({latestEmailStatus: 'PENDING', hasSentEmail: false, contactCount: 0});
+
+    await prisma.email.update({where: {id: body.id}, data: {status: 'BOUNCED'}});
+    expect(await setupState()).toMatchObject({latestEmailStatus: 'BOUNCED', hasSentEmail: false});
 
     await prisma.email.update({where: {id: body.id}, data: {status: 'DELIVERED'}});
     await factories.createContact({projectId});
-    expect(await setupState()).toMatchObject({latestEmailStatus: 'DELIVERED', contactCount: 1});
+    expect(await setupState()).toMatchObject({latestEmailStatus: 'DELIVERED', hasSentEmail: true, contactCount: 1});
   });
 
   it('reads the last email of any kind the project sent, not received ones', async () => {
@@ -115,9 +118,9 @@ describe('the first email', () => {
       });
 
     await email('INBOUND', 'RECEIVED', 5);
-    expect((await setupState()).latestEmailStatus).toBeNull();
+    expect(await setupState()).toMatchObject({latestEmailStatus: null, hasSentEmail: false});
     await email('TRANSACTIONAL', 'SENT', 1);
     await email('CAMPAIGN', 'BOUNCED', 2);
-    expect((await setupState()).latestEmailStatus).toBe('BOUNCED');
+    expect(await setupState()).toMatchObject({latestEmailStatus: 'BOUNCED', hasSentEmail: true});
   });
 });

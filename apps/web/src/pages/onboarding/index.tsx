@@ -6,8 +6,8 @@ import {useRouter} from 'next/router';
 
 import {OnboardingLayout} from '../../components/onboarding/OnboardingLayout';
 import {ONBOARDING} from '../../components/onboarding/paths';
+import {useOnboardingGate} from '../../components/onboarding/useOnboarding';
 import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
-import {useOnboardingGate} from '../../lib/hooks/useOnboardingGate';
 import {ONBOARDING_PATHS, type OnboardingPath, useOnboardingPath} from '../../lib/hooks/useOnboardingPath';
 
 export default function OnboardingWelcome() {

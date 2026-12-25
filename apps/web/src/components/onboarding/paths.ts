@@ -14,6 +14,9 @@ import {
 
 import type {OnboardingPath} from '../../lib/hooks/useOnboardingPath';
 
+/** What the steps are ticked off by. */
+export type SetupProgress = ProjectSetupState & {hasTrackedEvent: boolean};
+
 export interface SetupStep {
   id: string;
   icon: LucideIcon;
@@ -22,14 +25,13 @@ export interface SetupStep {
   required?: boolean;
   /** Where the step is done. Without one, the onboarding page shows what it needs itself. */
   action?: {text: string; href: string};
-  /**
-   * The step in the banner that stays above the dashboard, for the ones that belong there. It links
-   * to `action`, or to the onboarding page when the step is done there.
-   */
-  banner?: {
+  /** The step in the guide above the dashboard, for the ones that can be followed from there. */
+  guide?: {
     title: string;
-    /** Left out when the API doesn't say. */
-    isDone?: (setup: ProjectSetupState) => boolean;
+    /** What to do, and what for, once this is the next step. The domain and the first email say more themselves. */
+    message: string;
+    action: string;
+    isDone: (progress: SetupProgress) => boolean;
   };
 }
 
@@ -49,7 +51,12 @@ const VERIFY_DOMAIN: SetupStep = {
   title: 'Add your sending domain',
   description: 'Emails go out from a domain you own. Three DNS records prove it’s yours.',
   required: true,
-  banner: {title: 'Verify your domain', isDone: setup => setup.hasVerifiedDomain},
+  guide: {
+    title: 'Verify your domain',
+    message: 'Verify your domain to start sending.',
+    action: 'Verify domain',
+    isDone: ({hasVerifiedDomain}) => hasVerifiedDomain,
+  },
 };
 
 const SEND_FIRST_EMAIL: SetupStep = {
@@ -57,10 +64,15 @@ const SEND_FIRST_EMAIL: SetupStep = {
   icon: Mail,
   title: 'Send your first email',
   description: 'It’s written already. Send it to yourself and see it arrive.',
-  banner: {title: 'Send your first email', isDone: setup => setup.latestEmailStatus !== null},
+  guide: {
+    title: 'Send your first email',
+    message: 'Send your first email. It’s written already.',
+    action: 'Send first email',
+    isDone: ({hasSentEmail}) => hasSentEmail,
+  },
 };
 
-/** The three ways to set up a project, for the page that offers them, their own pages and the banner. */
+/** The three ways to set up a project, for the page that offers them, their own pages and the guide. */
 export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
   developer: {
     icon: Code2,
@@ -98,7 +110,12 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
         title: 'Add your contacts',
         description: 'Import a CSV, paste a list, or sync contacts from your app.',
         action: {text: 'Add contacts', href: '/contacts'},
-        banner: {title: 'Add contacts', isDone: setup => setup.contactCount > 0},
+        guide: {
+          title: 'Add your contacts',
+          message: 'Add the contacts you want to reach.',
+          action: 'Add contacts',
+          isDone: ({contactCount}) => contactCount > 0,
+        },
       },
       {
         id: 'campaign',
@@ -106,7 +123,12 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
         title: 'Draft your first campaign',
         description: 'Compose in the editor, preview, and schedule — or send when you are ready.',
         action: {text: 'Draft campaign', href: '/campaigns/create'},
-        banner: {title: 'Draft your first campaign', isDone: setup => setup.lastCampaignSentAt !== null},
+        guide: {
+          title: 'Send your first campaign',
+          message: 'Write your first campaign and send it to your contacts.',
+          action: 'Create campaign',
+          isDone: ({lastCampaignSentAt}) => lastCampaignSentAt !== null,
+        },
       },
     ],
   },
@@ -126,7 +148,12 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
         icon: Zap,
         title: 'Fire events from your app',
         description: 'Call /v1/track whenever something interesting happens. Workflows listen and respond.',
-        banner: {title: 'Fire your first event'},
+        guide: {
+          title: 'Send an event from your app',
+          message: 'Send an event from your app, so a workflow can respond to it.',
+          action: 'See the code',
+          isDone: ({hasTrackedEvent}) => hasTrackedEvent,
+        },
       },
       {
         id: 'template',
@@ -134,7 +161,12 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
         title: 'Create an email template',
         description: 'Design the email your workflow will send — drag blocks or write HTML.',
         action: {text: 'Create template', href: '/templates/create'},
-        banner: {title: 'Create a template'},
+        guide: {
+          title: 'Create an email template',
+          message: 'Create the email your workflow will send.',
+          action: 'Create template',
+          isDone: ({hasTemplate}) => hasTemplate,
+        },
       },
       {
         id: 'workflow',
@@ -142,8 +174,41 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
         title: 'Build your first workflow',
         description: 'Pick a trigger event, attach your template, chain delays, hit publish.',
         action: {text: 'Open workflow builder', href: '/workflows'},
-        banner: {title: 'Build a workflow', isDone: setup => setup.hasEnabledWorkflow},
+        guide: {
+          title: 'Turn on your first workflow',
+          message: 'Build your first workflow and turn it on.',
+          action: 'Build workflow',
+          isDone: ({hasEnabledWorkflow}) => hasEnabledWorkflow,
+        },
       },
     ],
   },
 };
+
+export interface GuideStep {
+  id: string;
+  icon: LucideIcon;
+  title: string;
+  message: string;
+  action: string;
+  href: string;
+  done: boolean;
+}
+
+/** Where the two steps every project needs are done when no path was chosen on this device. */
+const WITHOUT_PATH: [SetupStep, string][] = [
+  [VERIFY_DOMAIN, '/settings?tab=domains'],
+  [SEND_FIRST_EMAIL, '/onboarding/send'],
+];
+
+export function guideSteps(path: OnboardingPath | null, progress: SetupProgress): GuideStep[] {
+  const steps: [SetupStep, string][] = path
+    ? ONBOARDING[path].steps.map(step => [step, step.action?.href ?? `/onboarding/${path}#${step.id}`])
+    : WITHOUT_PATH;
+
+  return steps.flatMap(([{id, icon, guide}, href]) => {
+    if (!guide) return [];
+    const {isDone, ...text} = guide;
+    return [{id, icon, ...text, href, done: isDone(progress)}];
+  });
+}

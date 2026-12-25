@@ -66,6 +66,8 @@ export type OutboundEmail = EmailContent &
  */
 const RECIPIENT_OVERRIDE_HEADER = 'X-Plunk-Recipient-Override';
 
+const OUTBOUND_SOURCE_TYPES = [EmailSourceType.TRANSACTIONAL, EmailSourceType.CAMPAIGN, EmailSourceType.WORKFLOW];
+
 /** The address to send to, and the headers to send, for a stored email */
 export function resolveRecipient(
   contactEmail: string,
@@ -219,17 +221,39 @@ export class EmailService {
 
     const email = await this.enqueue({kind: 'transactional', projectId, contactId: contact.id, from, subject, body});
 
-    // The dashboard ends the setup at the first sent email, and would show it for minutes longer from the cache
+    // The dashboard would say for minutes longer, from the cache, that nothing was sent yet
     await redis.del(Keys.Activity.stats(projectId, 'all', 'now'));
 
     return email;
+  }
+
+  /** Whether an email of the project ever left for its recipient. One that failed or bounced doesn't count. */
+  public static async hasSent(projectId: string): Promise<boolean> {
+    const sent = await prisma.email.findFirst({
+      where: {
+        projectId,
+        sourceType: {in: OUTBOUND_SOURCE_TYPES},
+        status: {
+          in: [
+            EmailStatus.SENT,
+            EmailStatus.DELIVERED,
+            EmailStatus.OPENED,
+            EmailStatus.CLICKED,
+            EmailStatus.COMPLAINED,
+          ],
+        },
+      },
+      select: {id: true},
+    });
+
+    return sent !== null;
   }
 
   /** The status of the last email the project sent, or null when it never sent one. */
   public static async latestStatus(projectId: string): Promise<EmailStatus | null> {
     // One lookup per type, because the index on a project's emails has the type before the date
     const latest = await Promise.all(
-      [EmailSourceType.TRANSACTIONAL, EmailSourceType.CAMPAIGN, EmailSourceType.WORKFLOW].map(sourceType =>
+      OUTBOUND_SOURCE_TYPES.map(sourceType =>
         prisma.email.findFirst({
           where: {projectId, sourceType},
           orderBy: {createdAt: 'desc'},

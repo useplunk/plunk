@@ -383,7 +383,7 @@ export function DomainsSettings({projectId}: {projectId: string}) {
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Domain | null>(null);
 
-  const isReadyForFirst = setupState?.latestEmailStatus === null && (domains?.some(domain => domain.verified) ?? false);
+  const isReadyForFirst = setupState?.hasSentEmail === false && (domains?.some(domain => domain.verified) ?? false);
 
   // Domains that still need the customer's action come first.
   const sortedDomains = domains && [...domains].sort((a, b) => Number(a.verified) - Number(b.verified));

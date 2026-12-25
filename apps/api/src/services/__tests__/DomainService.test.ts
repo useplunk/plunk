@@ -352,7 +352,7 @@ describe('DomainService', () => {
       );
 
       const contact = await factories.createContact({projectId: project.id});
-      await factories.createEmail({projectId: project.id, contactId: contact.id});
+      await factories.createEmail({projectId: project.id, contactId: contact.id, status: 'DELIVERED'});
       await DomainService.checkVerification((await DomainService.addDomain(project.id, 'second.com')).id);
       expect(email).toHaveBeenLastCalledWith(project.id, 'Domain Verified Successfully', expect.anything());
     });
