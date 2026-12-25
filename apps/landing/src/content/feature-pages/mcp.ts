@@ -7,7 +7,7 @@ import type {FeaturePageContent} from './types';
  * Sends that ask first: campaigns, emails to several recipients and workflows
  * that send (mcp-server.mdx); one email to one address does not, so the copy
  * never says "every send". Billing, team members, API keys and editing
- * templates or campaigns are dashboard-only (landing-playbook.md section 2).
+ * templates or campaigns are dashboard-only.
  */
 export const mcp = {
   slug: 'mcp',

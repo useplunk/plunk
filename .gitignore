@@ -48,3 +48,6 @@ install-state.gz
 
 tsconfig.tsbuildinfo
 next-env.d.ts
+
+# Internal notes, never part of the public repository
+.agents
