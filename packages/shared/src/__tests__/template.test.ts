@@ -75,6 +75,14 @@ describe('renderTemplate', () => {
       expect(renderTemplate('{{profile.first name}}', {profile: {'first name': 'Ada'}})).toBe('Ada');
     });
 
+    it('resolves keys containing spaces in any language, or starting with a digit', () => {
+      expect(renderTemplate('Hi {{prénom client}}!', {'prénom client': 'Zoé'})).toBe('Hi Zoé!');
+      expect(renderTemplate('{{data.código postal}}', {data: {'código postal': '28001'}})).toBe('28001');
+      expect(renderTemplate('{{姓 名}}', {'姓 名': '李雷'})).toBe('李雷');
+      expect(renderTemplate('{{2024 plan}}', {'2024 plan': 'Pro'})).toBe('Pro');
+      expect(renderTemplate('Hi {{prénom client ?? toi}}!', {})).toBe('Hi toi!');
+    });
+
     it('renders an empty placeholder as an empty string', () => {
       expect(renderTemplate('[{{}}][{{ }}]', {})).toBe('[][]');
     });
