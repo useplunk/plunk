@@ -3,7 +3,7 @@ import {Label, Select, SelectContent, SelectItemWithDescription, SelectTrigger, 
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {useConfig} from '../lib/hooks/useConfig';
 
-const TRACKING_MODE_LABELS: Record<TrackingMode, string> = {
+export const TRACKING_MODE_LABELS: Record<TrackingMode, string> = {
   [TrackingMode.ENABLED]: 'Enabled',
   [TrackingMode.DISABLED]: 'Disabled',
   [TrackingMode.MARKETING_ONLY]: 'Marketing only',
@@ -37,17 +37,22 @@ export function TrackingOverrideSelect({value, onChange, appliesTo}: TrackingOve
   const selected = value === null ? 'project' : value ? 'on' : 'off';
 
   return (
-    <div className="space-y-2">
-      <Label htmlFor="tracking">Open and click tracking</Label>
+    <div className="-mx-6 grid gap-x-4 gap-y-2 border-t border-neutral-100 px-6 pt-5 md:grid-cols-2 md:items-center">
+      <div>
+        <Label htmlFor="tracking">Open and click tracking</Label>
+        <p id="tracking-hint" className="mt-0.5 text-xs text-neutral-500">
+          {HELP_TEXT[appliesTo]}
+        </p>
+      </div>
       <Select value={selected} onValueChange={v => onChange(v === 'project' ? null : v === 'on')}>
-        <SelectTrigger id="tracking">
+        <SelectTrigger id="tracking" aria-describedby="tracking-hint">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItemWithDescription
             value="project"
-            title="Project setting"
-            description={`Follow the project's tracking mode (${TRACKING_MODE_LABELS[projectMode]})`}
+            title={`Project setting (${TRACKING_MODE_LABELS[projectMode]})`}
+            description="Changes along with the project"
           />
           <SelectItemWithDescription value="on" title="Track" description="Track opens and clicks" />
           <SelectItemWithDescription
@@ -57,7 +62,6 @@ export function TrackingOverrideSelect({value, onChange, appliesTo}: TrackingOve
           />
         </SelectContent>
       </Select>
-      <p className="text-xs text-neutral-500">{HELP_TEXT[appliesTo]}</p>
     </div>
   );
 }

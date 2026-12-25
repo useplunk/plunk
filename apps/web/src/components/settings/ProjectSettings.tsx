@@ -20,6 +20,7 @@ import {useConfig} from '../../lib/hooks/useConfig';
 import {useEditForm} from '../../lib/hooks/useEditForm';
 import {network} from '../../lib/network';
 import {FieldMessage} from '../FieldMessage';
+import {TRACKING_MODE_LABELS} from '../TrackingOverrideSelect';
 
 import {LanguagePicker} from './LanguagePicker';
 import {SettingsPanel} from './SettingsPanel';
@@ -81,17 +82,17 @@ export function ProjectSettings({project}: {project: ProjectRecord}) {
                 <SelectContent>
                   <SelectItemWithDescription
                     value={TrackingMode.ENABLED}
-                    title="Enabled"
+                    title={TRACKING_MODE_LABELS[TrackingMode.ENABLED]}
                     description="Track opens and clicks for all emails"
                   />
                   <SelectItemWithDescription
                     value={TrackingMode.DISABLED}
-                    title="Disabled"
+                    title={TRACKING_MODE_LABELS[TrackingMode.DISABLED]}
                     description="No tracking for any emails"
                   />
                   <SelectItemWithDescription
                     value={TrackingMode.MARKETING_ONLY}
-                    title="Marketing only"
+                    title={TRACKING_MODE_LABELS[TrackingMode.MARKETING_ONLY]}
                     description="Track only campaigns and workflow emails, not transactional"
                   />
                 </SelectContent>
