@@ -302,33 +302,33 @@ export class EmailService {
   /**
    * Decide whether one email is tracked. The most specific setting wins: the `tracking`
    * field of the `POST /v1/send` call that created it, then its campaign's or template's
-   * own setting, then the project's tracking mode for its source type. Null at any level
-   * means "no opinion", so the decision falls through to the next.
+   * own setting, then the project's tracking mode. Null at any level means "no opinion", so
+   * the decision falls through to the next.
+   *
+   * `source` is the campaign or template the email was written in, null for a send with
+   * inline content.
    */
   public static resolveTracking(params: {
     trackingMode: TrackingMode;
-    sourceType: EmailSourceType;
     emailOverride?: boolean | null;
-    campaignTracking?: boolean | null;
-    templateTracking?: boolean | null;
+    source?: {type: TemplateType; tracking: boolean | null} | null;
   }): boolean {
     return (
-      params.emailOverride ??
-      params.campaignTracking ??
-      params.templateTracking ??
-      this.shouldTrackEmail(params.trackingMode, params.sourceType)
+      params.emailOverride ?? params.source?.tracking ?? this.shouldTrackEmail(params.trackingMode, params.source?.type)
     );
   }
 
-  public static shouldTrackEmail(trackingMode: TrackingMode, sourceType: EmailSourceType): boolean {
+  /** What the project's mode says for an email of this template or campaign type */
+  private static shouldTrackEmail(trackingMode: TrackingMode, type?: TemplateType): boolean {
     switch (trackingMode) {
       case TrackingMode.ENABLED:
         return true;
       case TrackingMode.DISABLED:
         return false;
       case TrackingMode.MARKETING_ONLY:
-        // Track only campaigns and workflows (marketing), not transactional emails
-        return sourceType !== EmailSourceType.TRANSACTIONAL;
+        // The template's or campaign's own type, not how the email was triggered: a marketing
+        // template counts through /v1/send too, and inline content is never marked as marketing
+        return type === TemplateType.MARKETING;
       default:
         return true;
     }

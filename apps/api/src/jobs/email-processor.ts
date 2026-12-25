@@ -172,10 +172,8 @@ export async function processEmailJob(emailId: string): Promise<void> {
       destination: message.recipient,
       tracking: EmailService.resolveTracking({
         trackingMode: email.project.tracking,
-        sourceType: email.sourceType,
         emailOverride: email.trackingOverride,
-        campaignTracking: email.campaign?.tracking,
-        templateTracking: email.template?.tracking,
+        source: email.campaign ?? email.template,
       }),
       projectId: email.projectId,
     });

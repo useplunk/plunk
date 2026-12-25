@@ -93,7 +93,7 @@ export function ProjectSettings({project}: {project: ProjectRecord}) {
                   <SelectItemWithDescription
                     value={TrackingMode.MARKETING_ONLY}
                     title={TRACKING_MODE_LABELS[TrackingMode.MARKETING_ONLY]}
-                    description="Track only campaigns and workflow emails, not transactional"
+                    description="Track only campaigns and templates marked as marketing"
                   />
                 </SelectContent>
               </Select>

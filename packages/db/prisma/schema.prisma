@@ -920,7 +920,7 @@ enum TemplateType {
 enum TrackingMode {
   ENABLED // Track opens and clicks for all emails
   DISABLED // No tracking for any emails
-  MARKETING_ONLY // Track only marketing/campaign emails, not transactional
+  MARKETING_ONLY // Track only emails whose template or campaign is of type MARKETING
 }
 
 enum CampaignStatus {

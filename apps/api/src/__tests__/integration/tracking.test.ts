@@ -105,6 +105,21 @@ describe('Tracking overrides', () => {
       expect(sentWithTracking()).toBe(false);
     });
 
+    it.each([
+      [TemplateType.MARKETING, true],
+      [TemplateType.TRANSACTIONAL, false],
+      [TemplateType.HEADLESS, false],
+    ])('goes by the template type on a marketing-only project: %s through /v1/send', async (type, tracked) => {
+      await useProject(TrackingMode.MARKETING_ONLY);
+      const template = await factories.createTemplate({projectId, from, type});
+      await factories.createContact({projectId, email: 'ana@acme.test', subscribed: true});
+
+      const {emails} = await send({to: 'ana@acme.test', template: template.id});
+      await processEmailJob(emails[0]!.email!);
+
+      expect(sentWithTracking()).toBe(tracked);
+    });
+
     it('applies to workflow emails sent with the template', async () => {
       await useProject(TrackingMode.ENABLED);
       const template = await factories.createTemplate({projectId, from, tracking: false});
@@ -164,6 +179,15 @@ describe('Tracking overrides', () => {
 
       const email = await prisma.email.findUniqueOrThrow({where: {id: emails[0]!.email!}});
       expect(email.trackingOverride).toBeNull();
+    });
+
+    it('leaves inline content untracked on a marketing-only project', async () => {
+      await useProject(TrackingMode.MARKETING_ONLY);
+
+      const {emails} = await send({to: 'ana@acme.test', subject: 'Invoice', body: '<p>Hi</p>', from});
+      await processEmailJob(emails[0]!.email!);
+
+      expect(sentWithTracking()).toBe(false);
     });
   });
 
@@ -247,26 +271,34 @@ describe('Tracking overrides', () => {
 
       expect(sentWithTracking()).toBe(false);
     });
+
+    it.each([
+      [TemplateType.MARKETING, true],
+      [TemplateType.TRANSACTIONAL, false],
+      [TemplateType.HEADLESS, false],
+    ])('goes by the campaign type on a marketing-only project: %s', async (type, tracked) => {
+      await useProject(TrackingMode.MARKETING_ONLY);
+      await sendCampaignEmail(null, type);
+
+      expect(sentWithTracking()).toBe(tracked);
+    });
   });
 
   describe('resolveTracking', () => {
-    const base = {trackingMode: TrackingMode.ENABLED, sourceType: EmailSourceType.TRANSACTIONAL};
+    const base = {trackingMode: TrackingMode.ENABLED};
+    const untracked = {type: TemplateType.MARKETING, tracking: false};
+    const unset = {type: TemplateType.MARKETING, tracking: null};
 
     it('lets the most specific setting win', () => {
-      expect(EmailService.resolveTracking({...base, emailOverride: true, templateTracking: false})).toBe(true);
-      expect(EmailService.resolveTracking({...base, emailOverride: null, templateTracking: false})).toBe(false);
-      expect(EmailService.resolveTracking({...base, campaignTracking: false})).toBe(false);
+      expect(EmailService.resolveTracking({...base, emailOverride: true, source: untracked})).toBe(true);
+      expect(EmailService.resolveTracking({...base, emailOverride: null, source: untracked})).toBe(false);
     });
 
     it("falls back to the project's mode when nothing overrides it", () => {
-      expect(EmailService.resolveTracking({...base, emailOverride: null, templateTracking: null})).toBe(true);
-      expect(EmailService.resolveTracking({...base, trackingMode: TrackingMode.MARKETING_ONLY})).toBe(false);
-      expect(
-        EmailService.resolveTracking({
-          trackingMode: TrackingMode.MARKETING_ONLY,
-          sourceType: EmailSourceType.CAMPAIGN,
-        }),
-      ).toBe(true);
+      expect(EmailService.resolveTracking({...base, emailOverride: null, source: unset})).toBe(true);
+      expect(EmailService.resolveTracking({trackingMode: TrackingMode.DISABLED, source: unset})).toBe(false);
+      expect(EmailService.resolveTracking({trackingMode: TrackingMode.MARKETING_ONLY, source: unset})).toBe(true);
+      expect(EmailService.resolveTracking({trackingMode: TrackingMode.MARKETING_ONLY, source: null})).toBe(false);
     });
   });
 

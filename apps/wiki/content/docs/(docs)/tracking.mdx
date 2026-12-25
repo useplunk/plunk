@@ -34,7 +34,7 @@ Tracking is configured per project under **Settings → Tracking**. Three modes 
 | ---------------- | ------------------------------------------------------------------------------------------ |
 | **Enabled**      | Tracking is applied to every email.                                                        |
 | **Disabled**     | No tracking is applied to any email.                                                       |
-| **Marketing only** | Tracking is applied to marketing sends (campaigns and emails sent by workflow steps using marketing or headless templates). Transactional sends — anything via `/v1/send` using a transactional template, or campaigns of type `TRANSACTIONAL` — are sent without tracking. |
+| **Marketing only** | Tracking is applied to campaigns and templates marked as marketing, however the template is sent: from a workflow or through `/v1/send`. Transactional and headless campaigns and templates are sent without tracking, and so are `/v1/send` calls that pass their own `body` instead of a template. |
 
 Tracking is **all or nothing** within a single send — there's no separate toggle for opens vs clicks. Pick the mode that fits your privacy and analytics requirements.
 
