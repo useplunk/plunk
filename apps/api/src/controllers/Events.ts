@@ -7,6 +7,7 @@ import {requirePermission} from '../middleware/permissions.js';
 import {ContactService} from '../services/ContactService.js';
 import {EventService} from '../services/EventService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {parseDateRangeParams} from '../utils/dateParam.js';
 import {parseIntParam} from '../utils/intParam.js';
 
 @Controller('events')
@@ -77,8 +78,7 @@ export class Events {
   @CatchAsync
   public async stats(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
-    const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+    const {startDate, endDate} = parseDateRangeParams(req.query);
 
     const stats = await EventService.getEventStats(auth.projectId, startDate, endDate);
 
