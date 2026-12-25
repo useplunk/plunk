@@ -4,7 +4,15 @@ import signale from 'signale';
 import {getDomain} from 'tldts';
 import {DomainUnverifiedEmail, DomainVerifiedEmail} from '@plunk/email';
 import {normalizeDomain} from '@plunk/shared';
-import type {DomainVerificationStatus, DmarcPolicy, DomainAuthenticationResponse, DomainCheckStatus, DomainDmarc} from '@plunk/types';
+import type {
+  DmarcPolicy,
+  DnsProvider,
+  DomainAuthenticationResponse,
+  DomainCheckStatus,
+  DomainDmarc,
+  DomainDnsResponse,
+  DomainVerificationStatus,
+} from '@plunk/types';
 import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
@@ -78,6 +86,45 @@ async function lookupDmarc(domain: string, root: string): Promise<DomainDmarc> {
   return {status: 'found', policy: policy(inherited.sp) ?? policy(inherited.p), inheritedFrom: root};
 }
 
+/** Nameserver hostnames of the DNS hosts our customers are most likely to use. */
+const DNS_PROVIDERS: (DnsProvider & {nameserver: RegExp})[] = [
+  {name: 'Cloudflare', url: 'https://dash.cloudflare.com', nameserver: /\.ns\.cloudflare\.com$/},
+  {name: 'GoDaddy', url: 'https://dcc.godaddy.com/control/portfolio', nameserver: /\.domaincontrol\.com$/},
+  {name: 'Namecheap', url: 'https://ap.www.namecheap.com/domains/list', nameserver: /\.registrar-servers\.com$/},
+  {
+    name: 'Route 53',
+    url: 'https://console.aws.amazon.com/route53/v2/hostedzones',
+    nameserver: /\.awsdns-\d+\.(com|net|org|co\.uk)$/,
+  },
+  {name: 'Vercel', url: 'https://vercel.com/dashboard/domains', nameserver: /\.vercel-dns\.com$/},
+  {name: 'Hostinger', url: 'https://hpanel.hostinger.com/domains', nameserver: /\.dns-parking\.com$/},
+  {name: 'Porkbun', url: 'https://porkbun.com/account/domainsSpeedy', nameserver: /\.porkbun\.com$/},
+  {
+    name: 'DigitalOcean',
+    url: 'https://cloud.digitalocean.com/networking/domains',
+    nameserver: /^ns\d\.digitalocean\.com$/,
+  },
+  {name: 'Squarespace', url: 'https://account.squarespace.com/domains', nameserver: /\.squarespacedns\.com$/},
+  {name: 'IONOS', url: 'https://my.ionos.com/domains', nameserver: /\.ui-dns\.(com|org|de|biz)$/},
+  {name: 'OVHcloud', url: 'https://www.ovh.com/manager', nameserver: /\.(ovh\.net|anycast\.me)$/},
+  {name: 'Gandi', url: 'https://admin.gandi.net/domain', nameserver: /\.gandi\.net$/},
+  {name: 'Wix', url: 'https://manage.wix.com/account/domains', nameserver: /\.wixdns\.net$/},
+];
+
+/** The nameservers of the zone a domain is in: its own when it is delegated, else those of the nearest parent. */
+async function lookupNameservers(domain: string, root: string): Promise<string[]> {
+  for (let host = domain; ; host = host.slice(host.indexOf('.') + 1)) {
+    try {
+      const nameservers = await resolver.resolveNs(host);
+      if (nameservers.length > 0) return nameservers.map(name => name.toLowerCase());
+    } catch (error) {
+      const code = (error as {code?: string}).code;
+      if (code !== 'ENOTFOUND' && code !== 'ENODATA') return [];
+    }
+    if (host === root) return [];
+  }
+}
+
 export class DomainService {
   public static async id(id: string) {
     return wrapRedis(Keys.Domain.id(id), async () => {
@@ -111,6 +158,19 @@ export class DomainService {
           }),
         );
         return Object.fromEntries(entries);
+      },
+      TEN_MINUTES_IN_SECONDS,
+    );
+  }
+
+  /** Where a domain's DNS is managed, so the dashboard can name it and link there. */
+  public static async getDns(domain: {id: string; domain: string}): Promise<DomainDnsResponse> {
+    return wrapRedis(
+      Keys.Domain.dns(domain.id),
+      async () => {
+        const nameservers = await lookupNameservers(domain.domain, this.rootDomain(domain.domain));
+        const match = DNS_PROVIDERS.find(({nameserver}) => nameservers.some(name => nameserver.test(name)));
+        return {provider: match ? {name: match.name, url: match.url} : null};
       },
       TEN_MINUTES_IN_SECONDS,
     );

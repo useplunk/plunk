@@ -51,6 +51,10 @@ export const Keys = {
     authentication(projectId: string): string {
       return `domain:authentication:${projectId}`;
     },
+    /** Where the domain's DNS is managed. */
+    dns(domainId: string): string {
+      return `domain:dns:${domainId}`;
+    },
     verifiedEmail(domainId: string): string {
       return `domain:verified_email:${domainId}`;
     },

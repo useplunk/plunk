@@ -1,5 +1,5 @@
 import type {Domain} from '@plunk/db';
-import type {DomainAuthenticationResponse} from '@plunk/types';
+import type {DomainAuthenticationResponse, DomainDnsResponse} from '@plunk/types';
 import useSWR from 'swr';
 
 export function useDomains(projectId: string | undefined) {
@@ -23,4 +23,11 @@ export function useDomainAuthentication(projectId: string | undefined, enabled: 
   );
 
   return {authentication: data, error};
+}
+
+/** Where a domain's DNS is managed. Nothing until that is known, or when it can't be told. */
+export function useDomainDns(domainId: string, enabled: boolean) {
+  const {data} = useSWR<DomainDnsResponse>(enabled ? `/domains/${domainId}/dns` : null, {revalidateOnFocus: false});
+
+  return {provider: data?.provider ?? null};
 }

@@ -23,6 +23,19 @@ export interface DomainAuthentication {
 /** Keyed by domain id. */
 export type DomainAuthenticationResponse = Record<string, DomainAuthentication>;
 
+/** Where a domain's DNS is managed. */
+export interface DnsProvider {
+  name: string;
+  /** The page in its console that lists the domains. */
+  url: string;
+}
+
+/** GET /domains/:id/dns */
+export interface DomainDnsResponse {
+  /** Null when the nameservers aren't a provider we know, or the lookup failed. */
+  provider: DnsProvider | null;
+}
+
 /** GET /domains/:id/verify */
 export interface DomainVerificationStatus {
   domain: string;

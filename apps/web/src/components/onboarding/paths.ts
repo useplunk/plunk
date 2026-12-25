@@ -22,11 +22,12 @@ export interface SetupStep {
   required?: boolean;
   /** Where the step is done. Without one, the onboarding page shows what it needs itself. */
   action?: {text: string; href: string};
-  /** The step in the banner that stays above the dashboard, for the ones that belong there. */
+  /**
+   * The step in the banner that stays above the dashboard, for the ones that belong there. It links
+   * to `action`, or to the onboarding page when the step is done there.
+   */
   banner?: {
     title: string;
-    /** Where the step is done, when that isn't `action`. */
-    href?: string;
     /** Left out when the API doesn't say. */
     isDone?: (setup: ProjectSetupState) => boolean;
   };
@@ -37,7 +38,6 @@ interface PathDefinition {
   /** The card that offers this path. */
   title: string;
   description: string;
-  duration: string;
   /** The path's own page. */
   page: {title: string; intro: string};
   steps: SetupStep[];
@@ -46,10 +46,9 @@ interface PathDefinition {
 const VERIFY_DOMAIN: SetupStep = {
   id: 'domain',
   icon: ShieldCheck,
-  title: 'Verify your sender domain',
-  description: 'Emails go out from a domain you own. Three DNS records and you’re set.',
+  title: 'Add your sending domain',
+  description: 'Emails go out from a domain you own. Three DNS records prove it’s yours.',
   required: true,
-  action: {text: 'Verify domain', href: '/settings?tab=domains'},
   banner: {title: 'Verify your domain', isDone: setup => setup.hasVerifiedDomain},
 };
 
@@ -59,7 +58,6 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
     icon: Code2,
     title: 'Send transactional emails',
     description: 'Wire Plunk into your app for password resets, receipts, and notifications.',
-    duration: '~1 minute',
     page: {
       title: 'Send your first email',
       intro: 'Three steps to your first send. Start with your domain so emails actually reach the inbox.',
@@ -77,7 +75,7 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
         icon: Mail,
         title: 'Send your first email',
         description: 'One API call. Pick your language and drop it into your app.',
-        banner: {title: 'Send your first email', href: '/onboarding/developer'},
+        banner: {title: 'Send your first email'},
       },
     ],
   },
@@ -85,7 +83,6 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
     icon: Megaphone,
     title: 'Run email campaigns',
     description: 'Import contacts, draft campaigns, and broadcast to your audience.',
-    duration: '~5 minutes',
     page: {
       title: 'Set up for campaigns',
       intro: 'Three steps to your first broadcast. Start anywhere — you can come back to finish the rest.',
@@ -114,7 +111,6 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
     icon: Workflow,
     title: 'Automate with workflows',
     description: 'Trigger emails from events in your app — onboarding, retention, receipts.',
-    duration: '~5 minutes',
     page: {
       title: 'Automate with workflows',
       intro: 'Four steps to your first automated email. Start with your domain so emails actually reach the inbox.',
@@ -126,7 +122,7 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
         icon: Zap,
         title: 'Fire events from your app',
         description: 'Call /v1/track whenever something interesting happens. Workflows listen and respond.',
-        banner: {title: 'Fire your first event', href: '/onboarding/workflows'},
+        banner: {title: 'Fire your first event'},
       },
       {
         id: 'template',

@@ -15,8 +15,8 @@ import {ONBOARDING} from './paths';
 
 function bannerSteps(path: OnboardingPath, setup: ProjectSetupState) {
   return ONBOARDING[path].steps.flatMap(({id, icon, action, banner}) => {
-    const href = banner?.href ?? action?.href;
-    return banner && href ? [{id, icon, title: banner.title, href, done: banner.isDone?.(setup) ?? false}] : [];
+    const href = action?.href ?? `/onboarding/${path}`;
+    return banner ? [{id, icon, title: banner.title, href, done: banner.isDone?.(setup) ?? false}] : [];
   });
 }
 

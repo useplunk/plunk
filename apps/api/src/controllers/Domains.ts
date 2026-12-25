@@ -131,6 +131,25 @@ export class Domains {
   }
 
   /**
+   * Where a domain's DNS is managed
+   */
+  @Get(':id/dns')
+  @Middleware([requireAuth, requirePermission('domains', 'read'), requireEmailVerified])
+  @CatchAsync
+  public async getDns(req: Request, res: Response, _next: NextFunction) {
+    const auth = res.locals.auth;
+    const {id} = UtilitySchemas.id.parse(req.params);
+
+    const domain = await DomainService.id(id);
+
+    if (!domain || domain.projectId !== auth.projectId) {
+      throw new NotFound('domain');
+    }
+
+    return res.status(200).json(await DomainService.getDns(domain));
+  }
+
+  /**
    * Remove a domain from a project
    */
   @Delete(':id')

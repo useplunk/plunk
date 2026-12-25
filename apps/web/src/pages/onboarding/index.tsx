@@ -30,7 +30,7 @@ export default function OnboardingWelcome() {
         step={1}
         wide
         title="Welcome to Plunk."
-        intro="Two minutes of setup and you’ll be sending. How do you plan to use Plunk?"
+        intro="To send, you need a domain you own and access to its DNS. How do you plan to use Plunk?"
       >
         <div className="grid gap-4 md:grid-cols-3">
           {ONBOARDING_PATHS.map((id, index) => {
@@ -47,12 +47,9 @@ export default function OnboardingWelcome() {
                 whileTap={{scale: 0.995}}
                 className="group flex flex-col gap-5 rounded-xl border border-neutral-200 bg-white p-6 text-left shadow-sm transition-colors hover:border-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <div className="flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-900">
-                    <path.icon className="h-5 w-5" />
-                  </span>
-                  <span className="text-xs font-medium text-neutral-400 tabular-nums">{path.duration}</span>
-                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-900">
+                  <path.icon className="h-5 w-5" />
+                </span>
                 <div className="flex flex-col gap-1.5">
                   <h2 className="text-base font-semibold text-neutral-900">{path.title}</h2>
                   <p className="text-sm text-neutral-600 leading-relaxed">{path.description}</p>

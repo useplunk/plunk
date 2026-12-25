@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {buildDnsRecordGroups, quoteTxt, toZoneFile} from '../dns-records';
+import {buildDnsRecordGroups, quoteTxt, toDnsMessage, toZoneFile} from '../dns-records';
 
 const TOKENS = ['tok1', 'tok2', 'tok3'];
 
@@ -73,5 +73,22 @@ describe('quoteTxt', () => {
   it('quotes and escapes TXT content', () => {
     expect(quoteTxt('v=spf1 ~all')).toBe('"v=spf1 ~all"');
     expect(quoteTxt('a "b" \\c')).toBe('"a \\"b\\" \\\\c"');
+  });
+});
+
+describe('toDnsMessage', () => {
+  const groups = buildDnsRecordGroups({dkimTokens: TOKENS, mailFromSubdomain: 'plunk', sesRegion: 'eu-west-1'});
+  const message = toDnsMessage('example.com', groups);
+
+  it('writes every field of a record, with its full name', () => {
+    expect(message).toContain('Type: CNAME\nName: tok1._domainkey.example.com\nValue: tok1.dkim.amazonses.com');
+    expect(message).toContain(
+      'Type: MX\nName: plunk.example.com\nPriority: 10\nValue: feedback-smtp.eu-west-1.amazonses.com',
+    );
+  });
+
+  // The reader would add it next to their own MX and split the incoming mail.
+  it('leaves the inbound MX record out', () => {
+    expect(message).not.toContain('inbound-smtp');
   });
 });

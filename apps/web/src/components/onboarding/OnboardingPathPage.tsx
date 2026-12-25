@@ -9,6 +9,7 @@ import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
 import {useOnboardingGate} from '../../lib/hooks/useOnboardingGate';
 import {type OnboardingPath, useOnboardingPath} from '../../lib/hooks/useOnboardingPath';
 
+import {DomainStep} from './DomainStep';
 import {OnboardingLayout} from './OnboardingLayout';
 import {ONBOARDING} from './paths';
 
@@ -71,7 +72,13 @@ export function OnboardingPathPage({path, content = {}}: {path: OnboardingPath; 
                 )}
               </div>
 
-              {content[step.id]}
+              {step.id === 'domain' ? (
+                <div className="border-t border-neutral-100 pt-4">
+                  <DomainStep />
+                </div>
+              ) : (
+                content[step.id]
+              )}
             </motion.div>
           ))}
         </div>
