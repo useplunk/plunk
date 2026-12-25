@@ -26,7 +26,7 @@ import {z} from 'zod';
 
 import {AccountRow, AccountRows, AccountSection} from '../../components/account/AccountSection';
 import {ConnectedApps} from '../../components/account/ConnectedApps';
-import {TwoFactorRows} from '../../components/account/TwoFactorRows';
+import {TwoFactorSection} from '../../components/account/TwoFactorSection';
 import {PASSWORD_HINT} from '../../components/auth/AuthLayout';
 import {Avatar} from '../../components/Avatar';
 import {DashboardLayout} from '../../components/DashboardLayout';
@@ -255,10 +255,11 @@ export default function Account() {
                       </Button>
                     }
                   />
-                  <TwoFactorRows email={user.email} />
                 </AccountRows>
               </AccountSection>
             )}
+
+            {user.type === 'PASSWORD' && <TwoFactorSection email={user.email} />}
 
             <ConnectedApps />
 
