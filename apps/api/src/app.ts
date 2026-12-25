@@ -17,6 +17,7 @@ import {
   MCP_URI,
   NODE_ENV,
   PLUNK_ENABLED,
+  PASSKEYS_AVAILABLE,
   PORT,
   RATE_LIMIT_CONTACTS_PER_SECOND,
   RATE_LIMIT_ENABLED,
@@ -321,7 +322,9 @@ void prisma.$connect().then(async () => {
     {
       name: 'Two-factor authentication',
       enabled: TWO_FACTOR_ENABLED,
-      details: TWO_FACTOR_ENABLED ? 'Authenticator apps for password logins' : 'TWO_FACTOR_ENABLED not set',
+      details: TWO_FACTOR_ENABLED
+        ? `Authenticator apps${PASSKEYS_AVAILABLE ? ' and passkeys' : ''} for password logins`
+        : 'TWO_FACTOR_ENABLED not set',
     },
     {
       name: 'Hosted MCP server',

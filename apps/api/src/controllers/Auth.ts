@@ -73,10 +73,12 @@ export class Auth {
 
     // Checked on every login, not only while TWO_FACTOR_ENABLED is on, so turning the flag off
     // never silently drops a second factor someone set up.
-    if (await MfaService.isEnabled(user.id)) {
+    const methods = await MfaService.methods(user.id);
+
+    if (methods.length > 0) {
       const response: LoginMfaRequired = {
         success: 'mfa',
-        data: {challenge: await MfaService.createChallenge(user.id), methods: ['totp', 'recovery']},
+        data: {challenge: await MfaService.createChallenge(user.id), methods},
       };
       return res.json(response);
     }
@@ -84,15 +86,28 @@ export class Auth {
     return startSession(res, user);
   }
 
+  /** Start the passkey prompt for the second step. The challenge proves the password was right. */
+  @Post('login/mfa/passkey')
+  @CatchAsync
+  public async loginMfaPasskey(req: Request, res: Response, _next: NextFunction) {
+    const {challenge} = AuthenticationSchemas.loginMfaPasskey.parse(req.body);
+
+    return res.json(await MfaService.challengePasskeyOptions(challenge));
+  }
+
   @Post('login/mfa')
   @CatchAsync
   public async loginMfa(req: Request, res: Response, _next: NextFunction) {
-    const {challenge, code} = AuthenticationSchemas.loginMfa.parse(req.body);
+    const {challenge, ...secondFactor} = AuthenticationSchemas.loginMfa.parse(req.body);
 
-    const answer = await MfaService.answerChallenge(challenge, code);
+    const answer = await MfaService.answerChallenge(challenge, secondFactor);
 
     if (!answer) {
-      throw new HttpException(401, 'That code didn’t work. Try again.', ErrorCode.INVALID_CREDENTIALS);
+      throw new HttpException(
+        401,
+        `That ${secondFactor.passkey ? 'passkey' : 'code'} didn’t work. Try again.`,
+        ErrorCode.INVALID_CREDENTIALS,
+      );
     }
 
     const user = await UserService.id(answer.userId);

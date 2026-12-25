@@ -56,6 +56,30 @@ export const UtilitySchemas = {
  */
 const mfaCode = z.string().trim().min(6, 'Enter the code from your authenticator app').max(32, 'That code is too long');
 
+/**
+ * What the browser returns for a passkey. Only the envelope is checked here: the WebAuthn library
+ * parses and verifies the signed parts.
+ */
+const passkeyResponse = z.looseObject({
+  id: z.string().min(1).max(2048),
+  rawId: z.string().min(1).max(2048),
+  type: z.literal('public-key'),
+  response: z.looseObject({}),
+  clientExtensionResults: z.looseObject({}),
+});
+
+/** A passkey's answer as sent to the API, before the WebAuthn library has checked it. */
+export type PasskeyResponse = z.infer<typeof passkeyResponse>;
+
+/** One answer to the second step: a typed code, or a passkey. */
+const secondFactor = {code: mfaCode.optional(), passkey: passkeyResponse.optional()};
+
+const hasOneFactor = (value: {code?: unknown; passkey?: unknown}) =>
+  (value.code === undefined) !== (value.passkey === undefined);
+const ONE_FACTOR_MESSAGE = 'Enter a code or use a passkey';
+
+const passkeyName = z.string().trim().min(1, 'Enter a name').max(64, 'Use at most 64 characters');
+
 export const PASSWORD_MIN_LENGTH = 6;
 
 const password = z.string().min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`);
@@ -82,9 +106,11 @@ export const AuthenticationSchemas = {
     token: z.string().length(64, 'Invalid reset token'),
     newPassword: password,
   }),
-  loginMfa: z.object({
+  loginMfa: z
+    .object({challenge: z.string().length(64, 'Your sign-in expired. Log in again.'), ...secondFactor})
+    .refine(hasOneFactor, ONE_FACTOR_MESSAGE),
+  loginMfaPasskey: z.object({
     challenge: z.string().length(64, 'Your sign-in expired. Log in again.'),
-    code: mfaCode,
   }),
 } as const;
 
@@ -93,8 +119,14 @@ export const UserSchemas = {
     currentPassword: z.string().min(1, 'Enter your current password'),
     newPassword: password,
   }),
-  mfaTotpStart: z.object({
+  /** Starts a passkey prompt for a change to 2FA. The password is checked before the browser asks. */
+  mfaPassword: z.object({
     password: z.string().min(1, 'Enter your password'),
+  }),
+  /** Adds a factor. The first one needs only the password, a later one also an existing factor. */
+  mfaAddFactor: z.object({
+    password: z.string().min(1, 'Enter your password'),
+    ...secondFactor,
   }),
   /** Confirms a new authenticator app with its first code. */
   mfaTotpVerify: z.object({
@@ -103,11 +135,18 @@ export const UserSchemas = {
       .transform(value => value.replace(/\s/g, ''))
       .pipe(z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your app')),
   }),
-  /** Re-authentication for turning 2FA off or replacing recovery codes. */
-  mfaConfirm: z.object({
-    password: z.string().min(1, 'Enter your password'),
-    code: mfaCode,
+  /** Confirms a new passkey with the credential the browser made. */
+  mfaPasskeyVerify: z.object({
+    passkey: passkeyResponse,
+    name: passkeyName,
   }),
+  mfaPasskeyRename: z.object({
+    name: passkeyName,
+  }),
+  /** Re-authentication for turning 2FA off, removing a factor or replacing recovery codes. */
+  mfaConfirm: z
+    .object({password: z.string().min(1, 'Enter your password'), ...secondFactor})
+    .refine(hasOneFactor, ONE_FACTOR_MESSAGE),
 } as const;
 
 // Zero-width / bidi / formatting characters that render invisibly and aren't normalized away by NFKC.
@@ -834,7 +873,5 @@ export const ApiKeySchemas = {
   revoke: z.object({
     reason: z.string().trim().max(200, 'Use at most 200 characters').optional(),
   }),
-  stepUp: z.object({
-    code: mfaCode,
-  }),
+  stepUp: z.object(secondFactor).refine(hasOneFactor, ONE_FACTOR_MESSAGE),
 } as const;

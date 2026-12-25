@@ -25,6 +25,10 @@ export const Keys = {
     mfaChallenge(challenge: string): string {
       return `auth:mfa_challenge:${challenge}`;
     },
+    /** A passkey prompt waiting for its answer: what was asked, and for whom. */
+    passkeyChallenge(challenge: string): string {
+      return `auth:passkey_challenge:${challenge}`;
+    },
     /** Failed second-factor attempts per user, across every login challenge and settings action. */
     mfaAttempts(userId: string): string {
       return `auth:mfa_attempts:${userId}`;

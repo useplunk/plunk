@@ -40,16 +40,31 @@ export interface ProjectSetupState {
   hasEnabledWorkflow: boolean;
 }
 
+export type MfaMethod = 'passkey' | 'totp' | 'recovery';
+
+/** A confirmed second factor: the authenticator app, or one passkey. */
+export interface MfaFactorSummary {
+  id: string;
+  type: 'passkey' | 'totp';
+  /** What the user calls a passkey; null for the authenticator app. */
+  name: string | null;
+  addedAt: Date;
+  lastUsedAt: Date | null;
+}
+
 /**
- * The current user's two-factor setup, as returned by GET /users/@me/mfa.
+ * The current user's two-factor setup, as returned by GET /users/@me/mfa. It is on while there is
+ * at least one factor.
  */
 export interface MfaStatus {
   /** Whether this instance lets users set up two-factor authentication (TWO_FACTOR_ENABLED). */
   available: boolean;
-  /** Whether the user has a confirmed authenticator app. */
-  totpEnabled: boolean;
-  /** When the authenticator app was confirmed. */
-  totpEnabledAt: Date | null;
+  /** Whether passkeys can be added: also needs the dashboard on HTTPS and a domain name. */
+  passkeysAvailable: boolean;
+  /** Oldest first. */
+  factors: MfaFactorSummary[];
+  /** What the user can confirm with, the preferred one first. Empty while 2FA is off. */
+  methods: MfaMethod[];
   /** Unused recovery codes left. */
   recoveryCodesRemaining: number;
 }
@@ -72,14 +87,22 @@ export interface MfaRecoveryCodes {
 }
 
 /**
+ * Returned when a factor is confirmed. The first one comes with recovery codes; later ones leave
+ * the codes the user already saved alone, so this is null.
+ */
+export interface MfaFactorAdded {
+  recoveryCodes: string[] | null;
+}
+
+/**
  * POST /auth/login when the password was right and the account has a second factor. No session
- * cookie is set; the client sends `challenge` with a code to POST /auth/login/mfa.
+ * cookie is set; the client sends `challenge` with a code or a passkey to POST /auth/login/mfa.
  */
 export interface LoginMfaRequired {
   success: 'mfa';
   data: {
     challenge: string;
-    /** Second factors the user can answer with. Passkeys would join this list. */
-    methods: ('totp' | 'recovery')[];
+    /** Second factors the user can answer with, the preferred one first. */
+    methods: MfaMethod[];
   };
 }

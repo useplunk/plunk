@@ -1,11 +1,11 @@
 import {AuthenticationSchemas} from '@plunk/shared';
-import {ErrorCode, type LoginMfaRequired} from '@plunk/types';
-import {Input, Label} from '@plunk/ui';
-import {ArrowLeft} from 'lucide-react';
+import {ErrorCode, type LoginMfaRequired, type MfaMethod} from '@plunk/types';
+import {cn, Input, Label} from '@plunk/ui';
+import {ArrowLeft, Fingerprint} from 'lucide-react';
 import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 
 import {
   authInputClassName,
@@ -24,14 +24,38 @@ import {
   useLastAuthMethod,
 } from '../../components/auth/OAuthButtons';
 import {OneTimeCodeInput} from '../../components/auth/OneTimeCodeInput';
-import {useOneTimeCode} from '../../components/auth/useOneTimeCode';
+import {PASSKEY_CANCELLED_HINT, SecondFactorLinks} from '../../components/auth/SecondFactorField';
+import {useSecondFactor} from '../../components/auth/useSecondFactor';
 import {FieldMessage} from '../../components/FieldMessage';
 import {useConfig} from '../../lib/hooks/useConfig';
 import {useProjects} from '../../lib/hooks/useProject';
 import {useUser} from '../../lib/hooks/useUser';
 import {ApiError, errorText, network} from '../../lib/network';
+import {PasskeyCancelled, type PasskeyRequestOptions} from '../../lib/passkeys';
 
 type LoginResponse = {success: true; data: {id: string; email: string}} | LoginMfaRequired;
+
+const SECOND_STEP: Record<MfaMethod, {title: string; description: string; submit: string; busy: string}> = {
+  passkey: {
+    title: 'Two-factor authentication',
+    description: 'Your browser asks for your fingerprint, face, device PIN or security key.',
+    submit: 'Use passkey',
+    busy: 'Waiting for your passkey…',
+  },
+  totp: {
+    title: 'Two-factor authentication',
+    description: 'Enter the 6-digit code from your authenticator app.',
+    submit: 'Log in',
+    busy: 'Checking code…',
+  },
+  recovery: {
+    title: 'Use a recovery code',
+    description:
+      'Enter one of the recovery codes you saved when you set up two-factor authentication. Each code works once.',
+    submit: 'Log in',
+    busy: 'Checking code…',
+  },
+};
 
 /**
  * The second step of a password login, for accounts with two-factor authentication. The password
@@ -39,32 +63,70 @@ type LoginResponse = {success: true; data: {id: string; email: string}} | LoginM
  */
 function TwoFactorStep({
   challenge,
+  methods,
   onSuccess,
   onRestart,
 }: {
   challenge: string;
+  methods: MfaMethod[];
   onSuccess: () => Promise<void>;
   /** Back to the password step, optionally explaining why. */
   onRestart: (message?: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [cancelled, setCancelled] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const code = useOneTimeCode(submitting);
-  const isTotp = code.mode === 'totp';
+  const factor = useSecondFactor(submitting, methods);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const isPasskey = factor.method === 'passkey';
+  const copy = SECOND_STEP[factor.method];
+  const opened = useRef(false);
 
-  async function submit(value = code.code) {
-    setSubmitting(true);
+  // Nothing to type with a passkey, so Enter should ask for it: also again after it was closed.
+  useEffect(() => {
+    if (isPasskey && !submitting) submitRef.current?.focus();
+  }, [isPasskey, submitting]);
+
+  // With only a passkey there is nothing to choose, so its prompt opens by itself. Some browsers
+  // refuse that without a click; the button is there for them, and for when the prompt is closed.
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    if (isPasskey && !methods.includes('totp')) void submit({automatic: true});
+  });
+
+  const clearMessages = () => {
     setError(null);
+    setCancelled(false);
+  };
+
+  async function submit({typed, automatic = false}: {typed?: string; automatic?: boolean} = {}) {
+    setSubmitting(true);
+    clearMessages();
     try {
+      const answer = await factor.answer(
+        () =>
+          network.fetch<PasskeyRequestOptions, typeof AuthenticationSchemas.loginMfaPasskey>(
+            'POST',
+            '/auth/login/mfa/passkey',
+            {challenge},
+          ),
+        typed,
+      );
       await network.fetch<{success: true}, typeof AuthenticationSchemas.loginMfa>('POST', '/auth/login/mfa', {
         challenge,
-        code: value,
+        ...answer,
       });
       await onSuccess();
     } catch (err) {
-      if (err instanceof ApiError && err.code === ErrorCode.INVALID_CREDENTIALS) {
-        setError(err.message);
-        code.clear();
+      if (err instanceof PasskeyCancelled) {
+        setCancelled(!automatic);
+        return;
+      }
+      // Only the API's other answers end the attempt; a browser that can't do it leaves the other methods.
+      if (!(err instanceof ApiError) || err.code === ErrorCode.INVALID_CREDENTIALS) {
+        setError(errorText(err, 'Something went wrong. Try again.'));
+        factor.clear();
         return;
       }
       // Expired, or too many wrong codes for this attempt: the password has to be entered again.
@@ -75,40 +137,45 @@ function TwoFactorStep({
   }
 
   return (
-    <AuthLayout
-      title={isTotp ? 'Two-factor authentication' : 'Use a recovery code'}
-      description={
-        isTotp
-          ? 'Enter the 6-digit code from your authenticator app.'
-          : 'Enter one of the recovery codes you saved when you set up two-factor authentication. Each code works once.'
-      }
-    >
+    <AuthLayout title={copy.title} description={copy.description}>
       <form
         onSubmit={e => {
           e.preventDefault();
-          if (code.isComplete && !submitting) void submit();
+          if (factor.isComplete && !submitting) void submit();
         }}
       >
-        <Label htmlFor="mfa-code" className="sr-only">
-          {isTotp ? 'Authentication code' : 'Recovery code'}
-        </Label>
-        <OneTimeCodeInput
-          {...code.inputProps}
-          id="mfa-code"
-          onChange={value => {
-            code.inputProps.onChange(value);
-            setError(null);
-          }}
-          onComplete={value => void submit(value)}
-          aria-invalid={error !== null}
-          autoFocus
-        />
-        <FieldMessage error={error} className="mt-2 text-center" />
-        <AuthSubmit busy={submitting} busyText="Checking code…" disabled={!code.isComplete}>
-          Log in
+        {!isPasskey && (
+          <>
+            <Label htmlFor="mfa-code" className="sr-only">
+              {factor.method === 'totp' ? 'Authentication code' : 'Recovery code'}
+            </Label>
+            <OneTimeCodeInput
+              {...factor.inputProps}
+              id="mfa-code"
+              onChange={value => {
+                factor.inputProps.onChange(value);
+                clearMessages();
+              }}
+              onComplete={value => void submit({typed: value})}
+              aria-invalid={error !== null}
+              autoFocus
+            />
+            <FieldMessage error={error} className="mt-2 text-center" />
+          </>
+        )}
+        <AuthSubmit ref={submitRef} busy={submitting} busyText={copy.busy} disabled={!factor.isComplete}>
+          {isPasskey && <Fingerprint />}
+          {copy.submit}
         </AuthSubmit>
+        {isPasskey && (
+          <FieldMessage
+            error={error}
+            hint={cancelled ? PASSKEY_CANCELLED_HINT : undefined}
+            className="mt-2 text-center"
+          />
+        )}
 
-        <div className="mt-6 flex items-center justify-between text-sm">
+        <div className={cn('flex items-start justify-between gap-4 text-sm', isPasskey ? 'mt-4' : 'mt-6')}>
           <button
             type="button"
             onClick={() => onRestart()}
@@ -117,16 +184,7 @@ function TwoFactorStep({
             <ArrowLeft className="h-3.5 w-3.5" />
             Back
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              code.switchMode();
-              setError(null);
-            }}
-            className={quietLinkClassName}
-          >
-            {isTotp ? 'Use a recovery code' : 'Use your authenticator app'}
-          </button>
+          <SecondFactorLinks factor={factor} disabled={submitting} onSwitch={clearMessages} />
         </div>
       </form>
     </AuthLayout>
@@ -234,7 +292,7 @@ export default function Login() {
   const lastUsed = useLastAuthMethod();
   const hasProviders = useAuthProviders().length > 0;
 
-  const [step, setStep] = useState<'credentials' | 'reset' | {challenge: string}>('credentials');
+  const [step, setStep] = useState<'credentials' | 'reset' | LoginMfaRequired['data']>('credentials');
   // Both outlive the credentials step, which the others replace.
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -255,6 +313,7 @@ export default function Login() {
         <NextSeo title="Log in" />
         <TwoFactorStep
           challenge={step.challenge}
+          methods={step.methods}
           onSuccess={completeLogin}
           onRestart={reason => {
             setMessage(reason ?? null);
@@ -306,7 +365,7 @@ export default function Login() {
             );
             if (response.success === 'mfa') {
               setEmail(values.email);
-              setStep({challenge: response.data.challenge});
+              setStep(response.data);
             } else {
               await completeLogin();
             }

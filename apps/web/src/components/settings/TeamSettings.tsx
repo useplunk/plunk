@@ -8,7 +8,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  cn,
   Form,
   FormControl,
   FormDialog,
@@ -39,6 +38,7 @@ import type {z} from 'zod';
 
 import {useProjectMembers} from '../../lib/hooks/useProjectMembers';
 import {errorText, network} from '../../lib/network';
+import {ChoiceCards} from '../ChoiceCards';
 import {FieldMessage} from '../FieldMessage';
 import {isStepUpCancelled, useStepUp} from '../StepUp';
 import {useRequest} from '../useRequest';
@@ -287,46 +287,13 @@ function AddMemberForm({projectId, onAdded}: {projectId: string; onAdded: () => 
                 <FormLabel asChild>
                   <span>Role</span>
                 </FormLabel>
-                <div role="radiogroup" aria-label="Role" className="grid gap-2">
-                  {ROLE_CHOICES.map(choice => {
-                    const selected = field.value === choice.value;
-                    return (
-                      <label
-                        key={choice.value}
-                        className={cn(
-                          'flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-neutral-900',
-                          selected
-                            ? 'border-neutral-900 bg-hover'
-                            : 'border-neutral-200 hover:border-neutral-300 hover:bg-hover',
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name={field.name}
-                          value={choice.value}
-                          checked={selected}
-                          onChange={() => field.onChange(choice.value)}
-                          className="sr-only"
-                        />
-                        <span
-                          aria-hidden
-                          className={cn(
-                            'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors',
-                            selected ? 'border-neutral-900 bg-neutral-900' : 'border-neutral-300 bg-white',
-                          )}
-                        >
-                          <span className={cn('h-1.5 w-1.5 rounded-full bg-white', !selected && 'hidden')} />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium text-neutral-900">{choice.title}</span>
-                          <span className="mt-0.5 block text-[13px] text-pretty text-neutral-500">
-                            {choice.description}
-                          </span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
+                <ChoiceCards
+                  name={field.name}
+                  label="Role"
+                  choices={ROLE_CHOICES}
+                  value={field.value ?? 'MEMBER'}
+                  onChange={field.onChange}
+                />
                 <FormMessage />
               </FormItem>
             )}
