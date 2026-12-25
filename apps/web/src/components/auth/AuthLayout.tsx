@@ -80,15 +80,17 @@ export function AuthSubmit({
   busy,
   busyText,
   disabled = false,
+  ref,
   children,
 }: {
   busy: boolean;
   busyText: string;
   disabled?: boolean;
+  ref?: React.Ref<HTMLButtonElement>;
   children: React.ReactNode;
 }) {
   return (
-    <Button type="submit" className="mt-3 h-10 w-full" disabled={busy || disabled}>
+    <Button ref={ref} type="submit" className="mt-3 h-10 w-full" disabled={busy || disabled}>
       {busy && <IconSpinner size="sm" />}
       {busy ? busyText : children}
     </Button>

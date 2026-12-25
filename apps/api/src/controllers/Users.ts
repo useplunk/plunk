@@ -34,6 +34,7 @@ import {McpConnectionService} from '../services/McpConnectionService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {NtfyService} from '../services/NtfyService.js';
 import {OutstandingInvoiceService} from '../services/OutstandingInvoiceService.js';
+import {PasskeyService} from '../services/PasskeyService.js';
 import {SecurityService} from '../services/SecurityService.js';
 import {SessionService} from '../services/SessionService.js';
 import {UserService} from '../services/UserService.js';
@@ -149,6 +150,14 @@ export class Users {
     return SessionService.end(res.status(200)).json({success: true, message: 'Account deleted successfully'});
   }
 
+  /** Start the passkey prompt for a step-up. */
+  @Post('@me/step-up/passkey')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  @CatchAsync
+  public async stepUpPasskey(req: Request, res: Response, _next: NextFunction) {
+    return res.json(await PasskeyService.authenticationOptions(sessionUserId(res), 'step-up'));
+  }
+
   /**
    * Answer a second-factor prompt before a sensitive action (API keys, adding or promoting
    * members). Opens a five-minute window for this session only. Wrong codes count against the
@@ -159,15 +168,15 @@ export class Users {
   @CatchAsync
   public async stepUp(req: Request, res: Response, _next: NextFunction) {
     const userId = sessionUserId(res);
-    const {code} = ApiKeySchemas.stepUp.parse(req.body);
+    const answer = ApiKeySchemas.stepUp.parse(req.body);
 
     if (!(await MfaService.isEnabled(userId))) {
       throw new BadRequest('Two-factor authentication is not turned on for your account.');
     }
 
-    const result = await MfaService.verifySecondFactor(userId, code);
+    const result = await MfaService.verifySecondFactor(userId, answer, 'step-up');
     if (!result.ok) {
-      throw new BadRequest('That code didn’t work. Try again.');
+      throw new BadRequest(`That ${answer.passkey ? 'passkey' : 'code'} didn’t work. Try again.`);
     }
 
     // Same warning as a recovery-code sign-in: a burnt code the owner didn't use means a takeover.

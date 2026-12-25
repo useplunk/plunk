@@ -63,6 +63,15 @@ export type ChangelogEntry =
 export const CHANGELOG: ChangelogEntry[] = [
   {
     kind: 'minor',
+    date: '2026-12-25',
+    title: 'Passkeys and security keys',
+    description:
+      'Use Touch ID, Windows Hello, your phone, or a YubiKey as the second step after your password. Add several, or keep an authenticator app next to them, and log in with any one.',
+    href: `${WIKI_URI}/two-factor-authentication#choose-a-method`,
+    tag: 'passkey',
+  },
+  {
+    kind: 'minor',
     date: '2026-12-24',
     title: '10 more languages',
     description:

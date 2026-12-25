@@ -131,6 +131,7 @@ services:
       # Optional: two-factor authentication
       TWO_FACTOR_ENABLED: ${TWO_FACTOR_ENABLED:-}
       TWO_FACTOR_ENCRYPTION_KEY: ${TWO_FACTOR_ENCRYPTION_KEY:-}
+      PASSKEY_RP_ID: ${PASSKEY_RP_ID:-}
 
       # Nginx configuration
       NGINX_PORT: ${NGINX_PORT:-80}
