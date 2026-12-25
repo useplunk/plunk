@@ -8,6 +8,10 @@ import {Note} from '../common/Note';
 type TwoFactorEvent =
   | 'enabled'
   | 'disabled'
+  | 'totp-added'
+  | 'totp-removed'
+  | 'passkey-added'
+  | 'passkey-removed'
   | 'recovery-codes-regenerated'
   | 'recovery-code-used'
   | 'recovery-code-used-to-confirm';
@@ -23,11 +27,27 @@ interface TwoFactorChangedEmailProps {
 const COPY: Record<TwoFactorEvent, {heading: string; body: string}> = {
   'enabled': {
     heading: 'Two-factor authentication is on',
-    body: 'From now on, signing in to Plunk with your password also asks for a code from your authenticator app.',
+    body: 'From now on, signing in to Plunk with your password also asks for a second step: a passkey, or a code from your authenticator app.',
   },
   'disabled': {
     heading: 'Two-factor authentication is off',
-    body: 'Signing in to Plunk now only needs your password. Your authenticator app and recovery codes no longer work.',
+    body: 'Signing in to Plunk now only needs your password. Your passkeys, authenticator app and recovery codes no longer work.',
+  },
+  'totp-added': {
+    heading: 'An authenticator app was added',
+    body: 'You can now also use a code from your authenticator app when you sign in to Plunk. Your recovery codes stay the same.',
+  },
+  'totp-removed': {
+    heading: 'Your authenticator app was removed',
+    body: 'Codes from your authenticator app no longer work in Plunk. Two-factor authentication stays on with your other methods.',
+  },
+  'passkey-added': {
+    heading: 'A passkey was added',
+    body: 'You can now also use this passkey when you sign in to Plunk with your password. Your recovery codes stay the same.',
+  },
+  'passkey-removed': {
+    heading: 'A passkey was removed',
+    body: 'It no longer works in Plunk. Two-factor authentication stays on with your other methods.',
   },
   'recovery-codes-regenerated': {
     heading: 'New recovery codes were created',
@@ -69,7 +89,7 @@ export function TwoFactorChangedEmail({
           <Text className="mb-8 mt-0 text-base leading-relaxed text-gray-600">
             {recoveryCodesRemaining === 0
               ? 'You have no recovery codes left. Create new ones from your account page.'
-              : `You have ${recoveryCodesRemaining} recovery ${recoveryCodesRemaining === 1 ? 'code' : 'codes'} left. If you lost your phone, set up your authenticator app again from your account page.`}
+              : `You have ${recoveryCodesRemaining} recovery ${recoveryCodesRemaining === 1 ? 'code' : 'codes'} left. If you lost a device, remove it from your account page and add a new one.`}
           </Text>
         )}
 

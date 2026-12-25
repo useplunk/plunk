@@ -4,6 +4,13 @@ import * as React from 'react';
 
 import {cn} from '../../lib';
 
+/** Shared with `Combobox`, so that a dropdown looks the same with and without a search field. */
+export const selectTriggerClass =
+  'flex h-9 w-full items-center justify-between rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+
+export const selectItemClass =
+  'relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none';
+
 const Select = SelectPrimitive.Root;
 
 const SelectValue = SelectPrimitive.Value;
@@ -12,10 +19,7 @@ function SelectTrigger({className, children, ref, ...props}: React.ComponentProp
   return (
     <SelectPrimitive.Trigger
       ref={ref}
-      className={cn(
-        'flex h-9 w-full items-center justify-between rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
-        className,
-      )}
+      className={cn(selectTriggerClass, '[&>span]:line-clamp-1', className)}
       {...props}
     >
       {children}
@@ -104,7 +108,8 @@ function SelectItem({className, children, ref, ...props}: React.ComponentProps<t
     <SelectPrimitive.Item
       ref={ref}
       className={cn(
-        'relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-neutral-100 focus:text-neutral-900 data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        selectItemClass,
+        'focus:bg-neutral-100 focus:text-neutral-900 data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className,
       )}
       {...props}

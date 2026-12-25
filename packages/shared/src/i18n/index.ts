@@ -20,10 +20,23 @@ import lvTranslations from './locales/lv.json' with {type: 'json'};
 import etTranslations from './locales/et.json' with {type: 'json'};
 import arTranslations from './locales/ar.json' with {type: 'json'};
 import trTranslations from './locales/tr.json' with {type: 'json'};
+import daTranslations from './locales/da.json' with {type: 'json'};
+import nbTranslations from './locales/nb.json' with {type: 'json'};
+import fiTranslations from './locales/fi.json' with {type: 'json'};
+import roTranslations from './locales/ro.json' with {type: 'json'};
+import huTranslations from './locales/hu.json' with {type: 'json'};
+import elTranslations from './locales/el.json' with {type: 'json'};
+import ukTranslations from './locales/uk.json' with {type: 'json'};
+import koTranslations from './locales/ko.json' with {type: 'json'};
+import idTranslations from './locales/id.json' with {type: 'json'};
+import viTranslations from './locales/vi.json' with {type: 'json'};
+
+import {type Language, matchLanguage} from './languages.js';
 
 export {
   SUPPORTED_LANGUAGES,
-  isValidLanguageCode,
+  contactLocale,
+  matchLanguage,
   type Language,
 } from './languages.js';
 
@@ -42,7 +55,7 @@ export interface Translations {
   };
 }
 
-const translationsMap: Record<string, Translations> = {
+const translationsMap: Record<Language['code'], Translations> = {
   'en': enTranslations,
   'nl': nlTranslations,
   'de': deTranslations,
@@ -65,55 +78,21 @@ const translationsMap: Record<string, Translations> = {
   'et': etTranslations,
   'ar': arTranslations,
   'tr': trTranslations,
+  'da': daTranslations,
+  'nb': nbTranslations,
+  'fi': fiTranslations,
+  'ro': roTranslations,
+  'hu': huTranslations,
+  'el': elTranslations,
+  'uk': ukTranslations,
+  'ko': koTranslations,
+  'id': idTranslations,
+  'vi': viTranslations,
 };
 
-const translationCache = new Map<string, Translations>();
-
-/**
- * Load translations for a given language code (async)
- * Uses static imports for reliable resolution
- */
-export async function loadTranslations(languageCode: string): Promise<Translations> {
-  if (translationCache.has(languageCode)) {
-    return translationCache.get(languageCode)!;
-  }
-
-  const translations = translationsMap[languageCode];
-
-  if (translations) {
-    translationCache.set(languageCode, translations);
-    return translations;
-  }
-
-  console.warn(`Translation file not found for ${languageCode}, falling back to English`);
-  if (languageCode !== 'en') {
-    return loadTranslations('en');
-  }
-
-  throw new Error(`Failed to load translations for ${languageCode}`);
-}
-
-/**
- * Synchronous translation loader (requires pre-built translations)
- * For API server use (compiled at build time)
- */
-export function loadTranslationsSync(languageCode: string): Translations {
-  if (translationCache.has(languageCode)) {
-    return translationCache.get(languageCode)!;
-  }
-
-  const translations = translationsMap[languageCode];
-
-  if (translations) {
-    translationCache.set(languageCode, translations);
-    return translations;
-  }
-
-  if (languageCode !== 'en') {
-    return loadTranslationsSync('en');
-  }
-
-  throw new Error(`Failed to load translations for ${languageCode}`);
+/** The translations for a locale, or the English ones when we don't support its language. */
+export function loadTranslations(locale: string): Translations {
+  return translationsMap[matchLanguage(locale) ?? 'en'];
 }
 
 /**
@@ -162,17 +141,21 @@ export class Translator {
     return values ? interpolate(translation, values) : translation;
   }
 
+  /** The direction the texts read in, for the `dir` of the element around them. */
+  get dir(): 'ltr' | 'rtl' {
+    return matchLanguage(this.languageCode) === 'ar' ? 'rtl' : 'ltr';
+  }
+
   getLanguageCode(): string {
     return this.languageCode;
   }
 }
 
 export async function createTranslator(languageCode: string): Promise<Translator> {
-  const translations = await loadTranslations(languageCode);
-  return new Translator(translations, languageCode);
+  return createTranslatorSync(languageCode);
 }
 
 export function createTranslatorSync(languageCode: string): Translator {
-  const translations = loadTranslationsSync(languageCode);
+  const translations = loadTranslations(languageCode);
   return new Translator(translations, languageCode);
 }

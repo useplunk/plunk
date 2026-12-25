@@ -1,13 +1,14 @@
 import type {ApiKeySchemas} from '@plunk/shared';
-import {ErrorCode, type StepUpResult} from '@plunk/types';
+import {ErrorCode, type MfaMethod, type MfaStatus, type StepUpResult} from '@plunk/types';
 import {FormDialog, FormDialogBody} from '@plunk/ui';
 import {ShieldCheck} from 'lucide-react';
 import {createContext, type ReactNode, use, useCallback, useMemo, useRef, useState} from 'react';
 
 import {ApiError, errorText, network} from '../lib/network';
+import {PasskeyCancelled, type PasskeyRequestOptions} from '../lib/passkeys';
 
-import {SecondFactorField} from './auth/SecondFactorField';
-import {useOneTimeCode} from './auth/useOneTimeCode';
+import {PASSKEY_CANCELLED_HINT, SecondFactorField} from './auth/SecondFactorField';
+import {useSecondFactor} from './auth/useSecondFactor';
 
 const CANCELLED = 'STEP_UP_CANCELLED';
 
@@ -30,7 +31,11 @@ interface StepUpContextValue {
 const StepUpContext = createContext<StepUpContextValue | undefined>(undefined);
 
 export function StepUpProvider({children}: {children: ReactNode}) {
-  const [pending, setPending] = useState<{resolve: () => void; reject: (error: unknown) => void} | null>(null);
+  const [pending, setPending] = useState<{
+    methods: MfaMethod[];
+    resolve: () => void;
+    reject: (error: unknown) => void;
+  } | null>(null);
   const isPrompting = pending !== null;
   // One prompt answers every action waiting on it; a second would orphan the first one's promise.
   const prompt = useRef<Promise<void> | null>(null);
@@ -40,7 +45,11 @@ export function StepUpProvider({children}: {children: ReactNode}) {
       return await action();
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== ErrorCode.STEP_UP_REQUIRED) throw error;
-      prompt.current ??= new Promise<void>((resolve, reject) => setPending({resolve, reject})).finally(() => {
+      prompt.current ??= (async () => {
+        // Asked for now, not cached: it decides what the prompt opens with
+        const {methods} = await network.fetch<MfaStatus>('GET', '/users/@me/mfa');
+        await new Promise<void>((resolve, reject) => setPending({methods, resolve, reject}));
+      })().finally(() => {
         prompt.current = null;
       });
       await prompt.current;
@@ -60,6 +69,7 @@ export function StepUpProvider({children}: {children: ReactNode}) {
         }}
       >
         <StepUpForm
+          methods={pending?.methods ?? []}
           onVerified={() => {
             pending?.resolve();
             setPending(null);
@@ -76,20 +86,32 @@ export function useStepUp(): StepUpContextValue {
   return context;
 }
 
-function StepUpForm({onVerified}: {onVerified: () => void}) {
+function StepUpForm({methods, onVerified}: {methods: MfaMethod[]; onVerified: () => void}) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const code = useOneTimeCode(isBusy);
+  const [cancelled, setCancelled] = useState(false);
+  const factor = useSecondFactor(isBusy, methods);
+  const isPasskey = factor.method === 'passkey';
 
-  const submit = async (value = code.code) => {
-    setIsBusy(true);
+  const clearMessages = () => {
     setError(null);
+    setCancelled(false);
+  };
+
+  const submit = async (typed?: string) => {
+    setIsBusy(true);
+    clearMessages();
     try {
-      await network.fetch<StepUpResult, typeof ApiKeySchemas.stepUp>('POST', '/users/@me/step-up', {code: value});
+      const answer = await factor.answer(
+        () => network.fetch<PasskeyRequestOptions>('POST', '/users/@me/step-up/passkey'),
+        typed,
+      );
+      await network.fetch<StepUpResult, typeof ApiKeySchemas.stepUp>('POST', '/users/@me/step-up', answer);
       onVerified();
     } catch (error) {
-      setError(errorText(error, 'That code didn’t work. Try the newest one.'));
-      code.clear();
+      if (error instanceof PasskeyCancelled) setCancelled(true);
+      else setError(errorText(error, 'That didn’t work. Try again.'));
+      factor.clear();
     } finally {
       setIsBusy(false);
     }
@@ -99,14 +121,22 @@ function StepUpForm({onVerified}: {onVerified: () => void}) {
     <FormDialogBody
       icon={ShieldCheck}
       title="Confirm it’s you"
-      description="Enter the code from your authenticator app. You won’t be asked again for 5 minutes."
-      onSubmit={submit}
-      submitText="Continue"
-      busyText="Checking…"
-      canSubmit={code.isComplete}
+      description={`${isPasskey ? 'Use your passkey' : factor.method === 'totp' ? 'Enter the code from your authenticator app' : 'Enter one of your recovery codes'}. You won’t be asked again for 5 minutes.`}
+      onSubmit={() => submit()}
+      submitText={isPasskey ? 'Use passkey' : 'Continue'}
+      busyText={isPasskey ? 'Waiting…' : 'Checking…'}
+      canSubmit={factor.isComplete}
       busy={isBusy}
     >
-      <SecondFactorField code={code} error={error} onEdit={() => setError(null)} onComplete={submit} autoFocus />
+      <SecondFactorField
+        factor={factor}
+        busy={isBusy}
+        error={error}
+        hint={cancelled ? PASSKEY_CANCELLED_HINT : undefined}
+        onEdit={clearMessages}
+        onComplete={submit}
+        autoFocus
+      />
     </FormDialogBody>
   );
 }

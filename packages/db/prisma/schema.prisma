@@ -42,8 +42,8 @@ model User {
 }
 
 /// A second factor a user signs in with. Kept off the User row because UserService caches whole
-/// users in Redis, and secrets must not be copied there. One row per factor, so passkeys can be
-/// added later as another type with their own columns.
+/// users in Redis, and secrets must not be copied there. One row per factor: at most one
+/// authenticator app, and any number of passkeys.
 model MfaFactor {
   id     String        @id @default(uuid())
   user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -54,6 +54,14 @@ model MfaFactor {
   secret       String?
   // TOTP: the last 30-second time step accepted, so a code cannot be used twice
   lastUsedStep Int?
+
+  // Passkey: the WebAuthn credential, and the name the user knows it by
+  credentialId String?  @unique
+  publicKey    Bytes?
+  // A signature counter is an unsigned 32-bit number, which does not fit Int
+  counter      BigInt?
+  transports   String[]
+  name         String?
 
   // Null while setup is unfinished: the user has scanned the secret but not yet confirmed a code
   verifiedAt DateTime?
@@ -878,6 +886,7 @@ enum ApiKeyFormat {
 
 enum MfaFactorType {
   TOTP
+  PASSKEY
 }
 
 enum AuthMethod {

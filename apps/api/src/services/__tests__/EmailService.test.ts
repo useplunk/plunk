@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi, type Mock} from 'vitest';
-import {EmailSourceType, EmailStatus, TemplateType} from '@plunk/db';
+import {type Contact, EmailSourceType, EmailStatus, type Project, TemplateType} from '@plunk/db';
 import {ActionSchemas} from '@plunk/shared';
 import {EmailService} from '../EmailService';
 import {sendRawEmail} from '../SESService';
@@ -1008,5 +1008,27 @@ describe('Template rendering — hostile contact data keys (no DB)', () => {
     expect(EmailService.format({subject: 'Hi {{name ?? Guest}}', body: 'x', data: {}}).subject).toBe('Hi Guest');
     // A missing field with no fallback renders empty rather than leaking `{{...}}`.
     expect(EmailService.format({subject: 'Hi {{missing}}', body: 'x', data: {}}).subject).toBe('Hi ');
+  });
+});
+
+describe('Unsubscribe footer language (no DB)', () => {
+  const footer = (data: object, language: string) =>
+    EmailService.compile({
+      content: '<p>Hi</p>',
+      contact: {id: 'contact-id', data} as unknown as Contact,
+      project: {name: 'Acme', language, subscription: 'sub_1'} as unknown as Project,
+    });
+
+  it("uses the contact's language for a regional locale", () => {
+    expect(footer({locale: 'fr-FR'}, 'en')).toContain('mettre à jour vos préférences');
+  });
+
+  it("uses the project's language when the contact's is not supported", () => {
+    expect(footer({locale: 'th'}, 'fr')).toContain('mettre à jour vos préférences');
+  });
+
+  it('reads right to left in Arabic', () => {
+    expect(footer({locale: 'ar'}, 'en')).toContain('<p dir="rtl"');
+    expect(footer({}, 'en')).toContain('<p dir="ltr"');
   });
 });

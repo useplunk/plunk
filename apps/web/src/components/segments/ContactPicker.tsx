@@ -1,8 +1,18 @@
 import type {Contact} from '@plunk/db';
 import type {ContactSchemas} from '@plunk/shared';
 import type {CursorPaginatedResponse} from '@plunk/types';
-import {Button, IconSpinner, Input, Label, Popover, PopoverContent, PopoverTrigger, Switch, Textarea} from '@plunk/ui';
-import {Check, ChevronsUpDown, MailCheck, Search, Sparkles, X} from 'lucide-react';
+import {
+  Button,
+  Combobox,
+  ComboboxContent,
+  ComboboxItem,
+  ComboboxTrigger,
+  IconSpinner,
+  Label,
+  Switch,
+  Textarea,
+} from '@plunk/ui';
+import {MailCheck, Sparkles, X} from 'lucide-react';
 import {useState} from 'react';
 import useSWR from 'swr';
 
@@ -84,12 +94,18 @@ export function ContactPicker({selected, onChange, onPaste, existing = []}: Cont
 function SearchContacts({selected, onChange, existing}: Required<Omit<ContactPickerProps, 'onPaste'>>) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const [highlighted, setHighlighted] = useState('');
   const search = useDebounced(input);
 
   const {data, isLoading} = useSWR<CursorPaginatedResponse<Contact>>(
     open && search ? `/contacts?limit=20&search=${encodeURIComponent(search)}` : null,
     {revalidateOnFocus: false},
   );
+
+  const contacts = data?.data ?? [];
+  // Command loses its highlight when a search replaces the options, and Enter would then do nothing
+  const available = contacts.filter(contact => !existing.includes(contact.email));
+  const current = available.some(contact => contact.id === highlighted) ? highlighted : (available[0]?.id ?? '');
 
   const isSelected = (email: string) => selected.some(member => member.email === email);
   const toggle = ({email, subscribed}: Contact) =>
@@ -98,61 +114,45 @@ function SearchContacts({selected, onChange, existing}: Required<Omit<ContactPic
     );
 
   return (
-    <Popover
+    <Combobox
       open={open}
       onOpenChange={next => {
         setOpen(next);
         if (!next) setInput('');
       }}
     >
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="flex h-10 w-full items-center justify-between rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-500 hover:border-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-colors"
-        >
-          <span>Search contacts…</span>
-          <ChevronsUpDown className="h-4 w-4 opacity-40 shrink-0" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="p-0" style={{width: 'var(--radix-popover-trigger-width)'}} align="start">
-        <div className="flex items-center border-b border-neutral-200 px-3 py-2">
-          <Search className="mr-2 h-4 w-4 shrink-0 text-neutral-400" />
-          <Input
-            aria-label="Search contacts by email"
-            placeholder="Type an email to search…"
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            className="border-0 p-0 h-8 focus-visible:ring-0 focus-visible:ring-offset-0 text-sm"
-            autoFocus
-          />
-        </div>
-        <div className="max-h-[240px] overflow-y-auto p-1">
-          {!data?.data.length ? (
-            <p className="py-6 text-center text-sm text-neutral-500">
-              {!search ? 'Type to search contacts' : isLoading ? 'Searching…' : 'No contacts found'}
-            </p>
-          ) : (
-            data.data.map(contact => {
-              const isExisting = existing.includes(contact.email);
-              return (
-                <button
-                  key={contact.id}
-                  type="button"
-                  disabled={isExisting}
-                  onClick={() => toggle(contact)}
-                  className="w-full flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-hover disabled:opacity-40 disabled:cursor-not-allowed text-left transition-colors"
-                >
-                  <ContactStatusIcon contact={contact} />
-                  <span className="flex-1 truncate text-neutral-900">{contact.email}</span>
-                  {isExisting && <span className="text-xs text-neutral-400 shrink-0">already member</span>}
-                  {isSelected(contact.email) && <Check className="h-4 w-4 text-neutral-900 shrink-0" />}
-                </button>
-              );
-            })
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+      <ComboboxTrigger>
+        <span className="text-neutral-500">Search contacts…</span>
+      </ComboboxTrigger>
+      <ComboboxContent
+        label="Contacts"
+        searchPlaceholder="Type an email to search…"
+        search={input}
+        onSearchChange={setInput}
+        empty={!search ? 'Type to search contacts' : isLoading ? 'Searching…' : 'No contacts found'}
+        shouldFilter={false}
+        value={current}
+        onValueChange={setHighlighted}
+      >
+        {contacts.map(contact => {
+          const isExisting = existing.includes(contact.email);
+          return (
+            <ComboboxItem
+              key={contact.id}
+              value={contact.id}
+              checked={isSelected(contact.email)}
+              disabled={isExisting}
+              onSelect={() => toggle(contact)}
+              className="gap-2"
+            >
+              <ContactStatusIcon contact={contact} />
+              <span className="flex-1 truncate">{contact.email}</span>
+              {isExisting && <span className="shrink-0 text-xs">already member</span>}
+            </ComboboxItem>
+          );
+        })}
+      </ComboboxContent>
+    </Combobox>
   );
 }
 

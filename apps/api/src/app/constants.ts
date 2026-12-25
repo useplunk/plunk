@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 
+import {isPasskeyDomain, supportsPasskeys} from '../utils/passkeyDomain.js';
 import type {ReasoningEffort} from '../utils/phishingModel.js';
 
 dotenv.config({quiet: true});
@@ -200,9 +201,9 @@ export const PASSWORD_CHANGE_RATE_LIMIT = 5; // Max 5 attempts per window
 export const PASSWORD_CHANGE_RATE_WINDOW = 900; // 15 minutes in seconds
 
 // Two-factor authentication (optional)
-// TWO_FACTOR_ENABLED lets password users set up an authenticator app. Users who already set one up
-// are always asked for it at login, even if the flag is turned off later, so turning it off never
-// silently drops anyone's second factor.
+// TWO_FACTOR_ENABLED lets password users set up an authenticator app or a passkey. Users who already
+// set one up are always asked for it at login, even if the flag is turned off later, so turning it
+// off never silently drops anyone's second factor.
 export const TWO_FACTOR_ENABLED = process.env.TWO_FACTOR_ENABLED === 'true';
 // 32 random bytes, base64-encoded (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the
 // recovery-code hashes, so changing it invalidates every user's 2FA setup.
@@ -214,6 +215,18 @@ if (
 ) {
   throw new Error(
     'TWO_FACTOR_ENCRYPTION_KEY must be 32 base64-encoded bytes when two-factor authentication is enabled. Generate one with `openssl rand -base64 32`.',
+  );
+}
+
+// The domain passkeys are bound to (the WebAuthn RP ID): the dashboard's hostname, or a parent domain
+// of it. Changing it makes every passkey on the instance stop working.
+export const PASSKEY_RP_ID = validateEnv('PASSKEY_RP_ID', new URL(DASHBOARD_URI).hostname);
+// Browsers only offer passkeys on HTTPS or localhost, and never on an IP address
+export const PASSKEYS_AVAILABLE = supportsPasskeys(DASHBOARD_URI);
+
+if (!isPasskeyDomain(PASSKEY_RP_ID, DASHBOARD_URI)) {
+  throw new Error(
+    `PASSKEY_RP_ID must be the hostname of DASHBOARD_URI (${new URL(DASHBOARD_URI).hostname}) or a parent domain of it, without a scheme or port.`,
   );
 }
 

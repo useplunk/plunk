@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Відписатися",
+      "description": "Більше не отримувати листи від {projectName} на {email}?",
+      "button": "Відписатися",
+      "buttonLoading": "Відписуємо...",
+      "managePreferences": "Натомість керувати налаштуваннями",
+      "successTitle": "Вас відписано",
+      "successDescription": "На {email} більше не надходитимуть листи від {projectName}.",
+      "changedMind": "Передумали?",
+      "subscribeAgain": "Підписатися знову"
+    },
+    "subscribe": {
+      "title": "Підписатися на новини",
+      "description": "Отримувати листи від {projectName} на {email}?",
+      "button": "Підписатися",
+      "buttonLoading": "Підписуємо...",
+      "successTitle": "Вас підписано!",
+      "successDescription": "Тепер на {email} надходитимуть листи від {projectName}."
+    },
+    "manage": {
+      "title": "Керування налаштуваннями",
+      "description": "Керуйте листами, які {projectName} надсилає на {email}.",
+      "subscriptionLabel": "Підписка на листи",
+      "subscribedStatus": "Зараз ви підписані на листи",
+      "unsubscribedStatus": "Зараз ви не підписані на листи",
+      "subscribedSuccess": "Підписку оформлено!",
+      "unsubscribedSuccess": "Підписку скасовано!",
+      "unsubscribeCompletely": "Відписатися повністю",
+      "subscribeToEmails": "Підписатися на листи",
+      "disclaimer": "На цій сторінці ви можете керувати налаштуваннями листів. Статус підписки оновлюється в реальному часі."
+    },
+    "snooze": {
+      "cta": "Натомість призупинити",
+      "prompt": "На який час призупинити надсилання листів?",
+      "duration_2_weeks": "2 тижні",
+      "duration_1_month": "1 місяць",
+      "duration_6_months": "6 місяців",
+      "duration_1_year": "1 рік",
+      "buttonLoading": "Призупиняємо...",
+      "cancel": "Скасувати",
+      "successTitle": "Надсилання листів призупинено",
+      "successDescription": "До {date} на {email} не надходитимуть листи від {projectName}. Потім надсилання відновиться автоматично.",
+      "status": "Призупинено до {date}",
+      "resume": "Відновити листи зараз"
+    },
+    "common": {
+      "loading": "Завантаження...",
+      "error": "Помилка",
+      "loadFailed": "Не вдалося завантажити ваші налаштування листів. Перевірте посилання та спробуйте ще раз.",
+      "actionFailed": "Щось пішло не так. Спробуйте ще раз.",
+      "sentWith": "Надіслано за допомогою {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Ви отримали цей лист, тому що погодилися отримувати листи від {projectName}. Якщо ви більше не хочете отримувати такі листи,",
+      "updatePreferences": "оновіть свої налаштування"
+    }
+  }
+}
