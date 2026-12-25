@@ -110,3 +110,24 @@ export function toZoneFile(domain: string, groups: DnsRecordGroup[]): string {
 
   return `${lines.join('\n')}\n`;
 }
+
+/**
+ * The exportable records as a message to forward to whoever manages the DNS. Names are written in
+ * full, because the reader has no page beside it that says what they are relative to.
+ */
+export function toDnsMessage(domain: string, groups: DnsRecordGroup[]): string {
+  const records = groups.filter(group => group.exportable).flatMap(group => group.records);
+
+  return [
+    `Please add these DNS records for ${domain}, so we can send email from it with Plunk.`,
+    ...records.map(record =>
+      [
+        `Type: ${record.type}`,
+        `Name: ${record.name === '@' ? domain : `${record.name}.${domain}`}`,
+        ...(record.priority === undefined ? [] : [`Priority: ${record.priority}`]),
+        `Value: ${record.value}`,
+      ].join('\n'),
+    ),
+    `If the DNS provider adds the domain to names itself, leave .${domain} off the end. On Cloudflare, set the CNAME records to "DNS only".`,
+  ].join('\n\n');
+}

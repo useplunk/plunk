@@ -2,11 +2,7 @@ import {EASE_OUT} from '@plunk/ui';
 import {motion} from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
-import {useRouter} from 'next/router';
 import {type CSSProperties, type ReactNode} from 'react';
-
-import {useActiveProject} from '../../lib/contexts/ActiveProjectProvider';
-import {useOnboardingComplete} from '../../lib/hooks/useOnboardingComplete';
 
 const STEPS = [1, 2] as const;
 
@@ -24,21 +20,13 @@ export function OnboardingLayout({
   wide = false,
   children,
 }: {
-  step: (typeof STEPS)[number];
+  /** Left out on a page outside the setup, which has no progress and nothing to skip. */
+  step?: (typeof STEPS)[number];
   title: string;
   intro: string;
   wide?: boolean;
   children: ReactNode;
 }) {
-  const router = useRouter();
-  const {activeProject} = useActiveProject();
-  const {markComplete} = useOnboardingComplete(activeProject?.id);
-
-  const skip = () => {
-    markComplete();
-    void router.push('/');
-  };
-
   return (
     <div className="h-screen flex flex-col overflow-y-auto" style={backgroundStyle}>
       <header className="flex items-center justify-between px-6 py-5 sm:px-10">
@@ -49,29 +37,30 @@ export function OnboardingLayout({
           <span className="text-lg font-bold tracking-tight text-neutral-900">Plunk</span>
         </Link>
 
-        <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-neutral-500">
-          <span className="tabular-nums">
-            Step {step} of {STEPS.length}
-          </span>
-          <div className="flex items-center gap-1.5 ml-1">
-            {STEPS.map(d => (
-              <span
-                key={d}
-                className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                  d <= step ? 'bg-neutral-900' : 'bg-neutral-300'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
+        {step && (
+          <>
+            <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-neutral-500">
+              <span className="tabular-nums">
+                Step {step} of {STEPS.length}
+              </span>
+              <div className="flex items-center gap-1.5 ml-1">
+                {STEPS.map(d => (
+                  <span
+                    key={d}
+                    className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                      d <= step ? 'bg-neutral-900' : 'bg-neutral-300'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
 
-        <button
-          type="button"
-          onClick={skip}
-          className="text-sm text-neutral-500 hover:text-neutral-900 transition-colors"
-        >
-          Skip setup
-        </button>
+            {/* The guide above the dashboard goes on from here, and can be hidden there */}
+            <Link href="/" className="text-sm text-neutral-500 hover:text-neutral-900 transition-colors">
+              Skip for now
+            </Link>
+          </>
+        )}
       </header>
 
       <main className="flex-1 flex justify-center px-4 pb-16 pt-4 sm:pb-24 sm:pt-8">

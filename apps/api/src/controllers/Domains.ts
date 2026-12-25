@@ -7,6 +7,7 @@ import {HttpException, NotAllowed, NotFound} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {sessionUserId} from '../middleware/authContext.js';
 import {requirePermission} from '../middleware/permissions.js';
+import {DomainDnsService} from '../services/DomainDnsService.js';
 import {DomainService} from '../services/DomainService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
@@ -128,6 +129,25 @@ export class Domains {
     const verificationStatus = await DomainService.checkVerification(id);
 
     return res.status(200).json(verificationStatus);
+  }
+
+  /**
+   * Where a domain's DNS is managed, and which of its records are there
+   */
+  @Get(':id/dns')
+  @Middleware([requireAuth, requirePermission('domains', 'read'), requireEmailVerified])
+  @CatchAsync
+  public async getDns(req: Request, res: Response, _next: NextFunction) {
+    const auth = res.locals.auth;
+    const {id} = UtilitySchemas.id.parse(req.params);
+
+    const domain = await DomainService.id(id);
+
+    if (!domain || domain.projectId !== auth.projectId) {
+      throw new NotFound('domain');
+    }
+
+    return res.status(200).json(await DomainDnsService.check(domain));
   }
 
   /**

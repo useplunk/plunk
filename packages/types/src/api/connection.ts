@@ -5,6 +5,7 @@ export interface ConnectedApp {
   /** Includes projects the user joins or creates later. */
   allProjects: boolean;
   /** The allowed projects, when not all of them. */
+  projectIds: string[];
   projectNames: string[];
   readOnly: boolean;
   canCreateProjects: boolean;

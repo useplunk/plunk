@@ -11,7 +11,10 @@ import {
   SES_CONFIGURATION_SET_NO_TRACKING,
   TRACKING_TOGGLE_ENABLED,
 } from '../app/constants.js';
+import {redis} from '../database/redis.js';
 import {buildRawMessage, type RawMessageParams} from '../utils/mime.js';
+
+import {Keys} from './keys.js';
 
 export const ses = new SES({
   apiVersion: '2010-12-01',
@@ -122,9 +125,24 @@ export async function sendRawEmail(
 }
 
 /**
- * Get verification attributes for multiple domain identities
+ * SES throttles GetIdentityVerificationAttributes at one request per second per account, and a
+ * throttled lookup ends the sweep.
+ */
+export const IDENTITY_LOOKUP_INTERVAL_MS = 1100;
+
+/** Waits until no lookup, by any process, started less than the interval ago. */
+async function identityLookupTurn(): Promise<void> {
+  while (!(await redis.set(Keys.Domain.identityLookup(), '1', 'PX', IDENTITY_LOOKUP_INTERVAL_MS, 'NX'))) {
+    // Random, so the sweep's many lookups don't always win from a single one
+    await new Promise(resolve => setTimeout(resolve, 50 + Math.random() * 100));
+  }
+}
+
+/**
+ * Get verification attributes for multiple domain identities. Waits for its turn at SES.
  */
 export const getIdentities = async (domains: string[]): Promise<{domain: string; status: string}[]> => {
+  await identityLookupTurn();
   const res = await ses.getIdentityVerificationAttributes({
     Identities: domains,
   });

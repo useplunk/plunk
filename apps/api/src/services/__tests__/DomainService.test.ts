@@ -340,6 +340,23 @@ describe('DomainService', () => {
       expect(write).toHaveBeenCalledTimes(1);
     });
 
+    it('points a project that never sent at its first send', async () => {
+      const {project} = await factories.createUserWithProject();
+      const email = vi.spyOn(MembershipService, 'emailMembers').mockResolvedValue(undefined);
+
+      await DomainService.checkVerification((await DomainService.addDomain(project.id, 'first.com')).id);
+      expect(email).toHaveBeenLastCalledWith(
+        project.id,
+        'first.com is verified. Send your first email',
+        expect.anything(),
+      );
+
+      const contact = await factories.createContact({projectId: project.id});
+      await factories.createEmail({projectId: project.id, contactId: contact.id, status: 'DELIVERED'});
+      await DomainService.checkVerification((await DomainService.addDomain(project.id, 'second.com')).id);
+      expect(email).toHaveBeenLastCalledWith(project.id, 'Domain Verified Successfully', expect.anything());
+    });
+
     it('shows the new status on the next read, without waiting for the cache', async () => {
       const {project} = await factories.createUserWithProject();
       const domain = await DomainService.addDomain(project.id, 'cached.com');

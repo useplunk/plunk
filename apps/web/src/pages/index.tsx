@@ -8,12 +8,11 @@ import {HomeNotice} from '../components/home/HomeNotice';
 import {QuickStart} from '../components/home/QuickStart';
 import {RecentActivity} from '../components/home/RecentActivity';
 import {StatCards} from '../components/home/StatCards';
+import {useOnboarding} from '../components/onboarding/useOnboarding';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {pluralize} from '../lib/format';
 import {useConfig} from '../lib/hooks/useConfig';
 import {useDashboardStats} from '../lib/hooks/useDashboardStats';
-import {useOnboardingPath} from '../lib/hooks/useOnboardingPath';
-import {useOnboardingStatus} from '../lib/hooks/useOnboardingStatus';
 import {useProjectSecurity} from '../lib/hooks/useProjectSecurity';
 import {useProjectSetupState} from '../lib/hooks/useProjectSetupState';
 import {useUser} from '../lib/hooks/useUser';
@@ -25,14 +24,13 @@ export default function Index() {
   const {securityMetrics} = useProjectSecurity(activeProject?.id);
   const {data: config} = useConfig();
   const {data: user} = useUser();
-  const onboardingStatus = useOnboardingStatus();
-  const {path: onboardingPath} = useOnboardingPath(activeProject?.id);
+  const {phase} = useOnboarding();
   const [greeting] = useState(getGreeting);
 
   useConsoleGreeting();
 
-  // The onboarding banner above the page already says what to do next
-  const showQuickStart = !(onboardingStatus === 'show' && onboardingPath);
+  // Until then the setup guide above the page says what to do next
+  const showQuickStart = phase === 'none' || phase === 'dismissed';
 
   return (
     <>

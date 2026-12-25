@@ -4,12 +4,19 @@ import signale from 'signale';
 import {getDomain} from 'tldts';
 import {DomainUnverifiedEmail, DomainVerifiedEmail} from '@plunk/email';
 import {normalizeDomain} from '@plunk/shared';
-import type {DomainVerificationStatus, DmarcPolicy, DomainAuthenticationResponse, DomainCheckStatus, DomainDmarc} from '@plunk/types';
+import type {
+  DmarcPolicy,
+  DomainAuthenticationResponse,
+  DomainCheckStatus,
+  DomainDmarc,
+  DomainVerificationStatus,
+} from '@plunk/types';
 import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {DASHBOARD_URI, LANDING_URI} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {redis, TEN_MINUTES_IN_SECONDS, wrapRedis} from '../database/redis.js';
 import {ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
+import {EmailService} from './EmailService.js';
 import {Keys} from './keys.js';
 import {MembershipService} from './MembershipService.js';
 import {NtfyService} from './NtfyService.js';
@@ -171,10 +178,9 @@ export class DomainService {
 
     // Verified-ness comes from the identity status, the same source the five-minute sweep reads,
     // so the button and the sweep cannot disagree. The DKIM lookup only supplies the tokens.
-    const [identities, attributes] = await Promise.all([
-      getIdentities([domain.domain]),
-      getDomainVerificationAttributes(domain.domain),
-    ]);
+    // One after the other: SES allows one of each a second, and getIdentities waits its turn.
+    const identities = await getIdentities([domain.domain]);
+    const attributes = await getDomainVerificationAttributes(domain.domain);
     const status = identities[0]?.status ?? 'NotStarted';
 
     await this.applyStatus(domain, status);
@@ -247,18 +253,28 @@ export class DomainService {
         };
 
     if (await redis.set(notice.key, '1', 'EX', notice.ttl, 'NX')) {
-      const Template = verified ? DomainVerifiedEmail : DomainUnverifiedEmail;
-      await MembershipService.emailMembers(
-        domain.projectId,
-        verified ? 'Domain Verified Successfully' : 'Domain Verification Failed',
-        React.createElement(Template, {
-          projectName: project.name,
-          projectId: domain.projectId,
-          domain: domain.domain,
-          dashboardUrl: DASHBOARD_URI,
-          landingUrl: LANDING_URI,
-        }),
-      );
+      const props = {
+        projectName: project.name,
+        projectId: domain.projectId,
+        domain: domain.domain,
+        dashboardUrl: DASHBOARD_URI,
+        landingUrl: LANDING_URI,
+      };
+
+      if (verified) {
+        const hasSent = await EmailService.hasSent(domain.projectId);
+        await MembershipService.emailMembers(
+          domain.projectId,
+          hasSent ? 'Domain Verified Successfully' : `${domain.domain} is verified. Send your first email`,
+          React.createElement(DomainVerifiedEmail, {...props, hasSent}),
+        );
+      } else {
+        await MembershipService.emailMembers(
+          domain.projectId,
+          'Domain Verification Failed',
+          React.createElement(DomainUnverifiedEmail, props),
+        );
+      }
     }
   }
 
@@ -472,7 +488,7 @@ export class DomainService {
    * Extract the registrable root domain from a domain name using the Public Suffix List.
    * e.g. "mail.example.com" → "example.com", "mail.example.com.br" → "example.com.br"
    */
-  private static rootDomain(domain: string): string {
+  public static rootDomain(domain: string): string {
     return getDomain(domain, {allowPrivateDomains: true}) ?? domain;
   }
 

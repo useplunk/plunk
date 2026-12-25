@@ -51,6 +51,22 @@ export const Keys = {
     authentication(projectId: string): string {
       return `domain:authentication:${projectId}`;
     },
+    /** The DNS zone the domain is in, and its nameservers. */
+    zone(domainId: string): string {
+      return `domain:zone:${domainId}`;
+    },
+    /** Which of the domain's records are in DNS. */
+    dnsRecords(domainId: string): string {
+      return `domain:dns_records:${domainId}`;
+    },
+    /** Set while the domain has to wait before asking SES again by itself. */
+    sesConfirmation(domainId: string): string {
+      return `domain:ses_confirmation:${domainId}`;
+    },
+    /** Held by whoever last looked up identities at SES, until the next lookup is allowed. */
+    identityLookup(): string {
+      return 'domain:identity_lookup';
+    },
     verifiedEmail(domainId: string): string {
       return `domain:verified_email:${domainId}`;
     },

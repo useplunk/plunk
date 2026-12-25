@@ -1,222 +1,33 @@
 import type {Domain} from '@plunk/db';
-import {
-  buildDnsRecordGroups,
-  type DnsRecord,
-  type DnsRecordGroup,
-  DomainSchemas,
-  quoteTxt,
-  toZoneFile,
-} from '@plunk/shared';
-import type {DomainAuthentication, DomainAuthenticationResponse, DomainVerificationStatus} from '@plunk/types';
-import {Button, cn, ConfirmDialog, FormDialog, FormDialogBody, IconSpinner, Input, Label} from '@plunk/ui';
+import type {DnsRecord, DnsRecordGroup} from '@plunk/shared';
+import type {DomainAuthentication, DomainAuthenticationResponse} from '@plunk/types';
+import {Button, cn, FormDialog, FormDialogBody, Label} from '@plunk/ui';
 import {
   Check,
   ChevronDown,
   CircleAlert,
   CircleCheck,
   Clock,
-  Copy,
-  Download,
   Globe,
   Minus,
   Plus,
-  RefreshCw,
   ShieldCheck,
   Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react';
-import {type ReactNode, useEffect, useId, useState} from 'react';
-import {toast} from 'sonner';
+import Link from 'next/link';
+import {type ReactNode, useId, useState} from 'react';
 
-import {downloadText} from '../../lib/downloadText';
-import {useConfig} from '../../lib/hooks/useConfig';
-import {useCopy, useTransientFlag} from '../../lib/hooks/useCopy';
 import {useDomainAuthentication, useDomains} from '../../lib/hooks/useDomains';
-import {errorText, network} from '../../lib/network';
-import {CopiedSwap} from '../CopiedSwap';
-import {FieldMessage, invalidFieldClass} from '../FieldMessage';
-import {useRequest} from '../useRequest';
+import {useProjectSetupState} from '../../lib/hooks/useProjectSetupState';
+import {DomainInput, useAddDomain} from '../domains/AddDomain';
+import {DeleteDomainDialog} from '../domains/DeleteDomainDialog';
+import {DnsRecordsPanel, RecordList} from '../domains/DnsRecords';
+import {PendingStatus, useDnsRecords, useDomainCheck, VerificationProgress} from '../domains/VerificationCheck';
+import {FieldMessage} from '../FieldMessage';
 
 import {SettingsPanel, type Verdict, VerdictHeader} from './SettingsPanel';
-
-const CHECK_COOLDOWN_SECONDS = 10;
-
-interface DnsField {
-  label: string;
-  /** The exact string the user pastes into their DNS provider. */
-  value: string;
-  /** Muted trailing context that is deliberately NOT copied, e.g. the zone a name is relative to. */
-  suffix?: string;
-}
-
-/**
- * The fields a DNS provider's form asks for, in the order it asks for them. Priority simply
- * exists on MX records and is absent everywhere else, exactly as the provider's own form works.
- */
-function recordFields(record: DnsRecord, domain: string): DnsField[] {
-  return [
-    {label: 'Name', value: record.name, suffix: record.name === '@' ? ` (${domain})` : `.${domain}`},
-    ...(record.priority === undefined ? [] : [{label: 'Priority', value: String(record.priority)}]),
-    {label: 'Value', value: record.type === 'TXT' ? quoteTxt(record.value) : record.value},
-  ];
-}
-
-/** The whole value is the click target: a DNS value is long and fiddly to hit with a small icon. */
-function CopyField({field}: {field: DnsField}) {
-  const {copied, copy} = useCopy();
-
-  return (
-    <div className="contents">
-      <dt className="py-1 text-[11px] leading-5 text-neutral-500">{field.label}</dt>
-      <dd className="col-span-2 grid grid-cols-subgrid">
-        <button
-          type="button"
-          aria-label={`Copy ${field.label.toLowerCase()}: ${field.value}`}
-          onClick={() => void copy(field.value)}
-          className="group col-span-2 -mx-1.5 grid cursor-pointer grid-cols-subgrid items-start rounded-md px-1.5 py-1 text-left transition-colors hover:bg-neutral-900/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
-        >
-          <span className="min-w-0 break-all font-mono text-xs leading-5">
-            <span className="text-neutral-900">{field.value}</span>
-            {field.suffix && <span className="text-neutral-500">{field.suffix}</span>}
-          </span>
-          <span
-            className={`flex h-5 items-center transition-colors ${
-              copied ? 'text-green-600' : 'text-neutral-400 group-hover:text-neutral-900'
-            }`}
-          >
-            <CopiedSwap copied={copied} idle={<Copy className="h-3 w-3" />} done={<Check className="h-3 w-3" />} />
-          </span>
-        </button>
-      </dd>
-    </div>
-  );
-}
-
-/** Type, label, value, copy: subgrids keep every copy icon in a list in one column. */
-function RecordList({records, domain}: {records: DnsRecord[]; domain: string}) {
-  return (
-    <div className="grid grid-cols-[3rem_4rem_minmax(0,max-content)_auto_1fr] gap-x-2 divide-y divide-neutral-200/70">
-      {records.map(record => (
-        <div key={record.key} className="col-span-full grid grid-cols-subgrid py-2">
-          <code className="py-1 text-[11px] font-semibold leading-5 text-neutral-900">{record.type}</code>
-          <dl className="col-span-3 grid grid-cols-subgrid">
-            {recordFields(record, domain).map(field => (
-              <CopyField key={field.label} field={field} />
-            ))}
-          </dl>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function OptionalRecords({title, description, children}: {title: string; description: string; children: ReactNode}) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="border-t border-neutral-200">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(value => !value)}
-        className="cursor-pointer flex w-full items-center gap-1.5 py-2.5 text-left text-xs font-medium text-neutral-700 transition-colors hover:text-neutral-900"
-      >
-        <ChevronDown
-          className={cn('h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform', !open && '-rotate-90')}
-        />
-        {title}
-        <span className="ml-auto font-normal text-neutral-500">Optional</span>
-      </button>
-      {open && (
-        <div className="pb-2">
-          <p className="max-w-prose text-xs text-neutral-600">{description}</p>
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** A secondary route to the same records, so it stays one quiet line under them. */
-function ZoneFileDownload({domain, groups}: {domain: string; groups: DnsRecordGroup[]}) {
-  const [downloaded, flagDownloaded] = useTransientFlag();
-
-  const download = () => {
-    downloadText(`${domain}.zone`, toZoneFile(domain, groups));
-    flagDownloaded();
-  };
-
-  return (
-    <p className="mt-3 border-t border-neutral-200 pt-3 text-xs text-neutral-500">
-      Or import them in one go:{' '}
-      <button
-        type="button"
-        onClick={download}
-        className="group cursor-pointer inline-flex items-center gap-1 rounded font-medium text-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:outline-none"
-      >
-        <CopiedSwap
-          copied={downloaded}
-          idle={
-            <span className="inline-flex items-center gap-1">
-              <Download className="h-3 w-3" />
-              {/* Underlines don't reach into inline-flex children, so the label carries its own. */}
-              <span className="underline decoration-neutral-400 underline-offset-2 group-hover:decoration-neutral-900">
-                Download {domain}.zone
-              </span>
-            </span>
-          }
-          done={
-            <span className="inline-flex items-center gap-1">
-              <Check className="h-3 w-3 text-green-600" />
-              Downloaded
-            </span>
-          }
-        />
-      </button>
-    </p>
-  );
-}
-
-function DnsRecordsPanel({
-  domain,
-  groups,
-  mailFromHost,
-}: {
-  domain: string;
-  groups: DnsRecordGroup[];
-  mailFromHost: string;
-}) {
-  const sending = groups.find(group => group.key === 'sending');
-  const mailFrom = groups.find(group => group.key === 'mail-from');
-  const inbound = groups.find(group => group.key === 'inbound');
-
-  return (
-    <div>
-      <p className="text-xs text-neutral-500">
-        Click a value to copy it. Names are relative to {domain}; add it back if your provider asks for the full name.
-      </p>
-      {sending && <RecordList records={sending.records} domain={domain} />}
-      {mailFrom && (
-        <OptionalRecords
-          title="Custom MAIL FROM domain"
-          description={`Routes bounces and complaints through ${mailFromHost} and improves deliverability.`}
-        >
-          <RecordList records={mailFrom.records} domain={domain} />
-        </OptionalRecords>
-      )}
-      {inbound && (
-        <OptionalRecords
-          title="Inbound email"
-          description={`Receive email sent to addresses at ${domain}. Only add this if ${domain} doesn’t already receive mail elsewhere.`}
-        >
-          <RecordList records={inbound.records} domain={domain} />
-        </OptionalRecords>
-      )}
-      <ZoneFileDownload domain={domain} groups={groups} />
-    </div>
-  );
-}
 
 function Step({number, title, last, children}: {number: number; title: string; last?: boolean; children: ReactNode}) {
   return (
@@ -401,79 +212,31 @@ function VerifiedDetails({
   );
 }
 
-interface CheckOutcome {
-  tone: 'neutral' | 'error';
-  message: string;
-}
-
 function DomainRow({
   domain,
   auth,
-  mailFromSubdomain,
-  sesRegion,
   onDelete,
   refresh,
 }: {
   domain: Domain;
   auth?: DomainAuthentication;
-  mailFromSubdomain: string;
-  sesRegion?: string;
   onDelete: () => void;
   refresh: () => Promise<unknown>;
 }) {
-  // SES's own answer from the last manual check. Its tokens can be newer than the stored ones
-  // when SES restarted a failed verification.
-  const [live, setLive] = useState<{tokens: string[]; verified: boolean} | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [outcome, setOutcome] = useState<CheckOutcome | null>(null);
-  const [cooldown, setCooldown] = useState(0);
-  // Set by a manual check that found the domain verified, so the confirmation lands on this row.
-  const [justVerified, setJustVerified] = useState(false);
-
-  const verified = domain.verified || live?.verified === true;
+  const check = useDomainCheck(domain, refresh);
+  const {verified} = check;
   const checks = verified && auth ? checksFor(auth) : null;
   const broken = checks?.some(check => check.severity === 'critical') ?? false;
   // Rows that need the customer start open; healthy ones stay out of the way.
   const [open, setOpen] = useState(!verified || broken);
-  useEffect(() => {
+  const [wasBroken, setWasBroken] = useState(broken);
+  if (broken !== wasBroken) {
+    setWasBroken(broken);
     if (broken) setOpen(true);
-  }, [broken]);
+  }
 
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timeout = setTimeout(() => setCooldown(seconds => seconds - 1), 1000);
-    return () => clearTimeout(timeout);
-  }, [cooldown]);
-
-  const tokens = live?.tokens ?? (Array.isArray(domain.dkimTokens) ? (domain.dkimTokens as string[]) : []);
-  const groups = buildDnsRecordGroups({dkimTokens: tokens, mailFromSubdomain, sesRegion});
-  const mailFromHost = `${mailFromSubdomain}.${domain.domain}`;
+  const {groups, mailFromHost} = useDnsRecords(domain, check.tokens);
   const panelId = `domain-panel-${domain.id}`;
-
-  const check = async () => {
-    if (checking || cooldown > 0) return;
-    setChecking(true);
-    setCooldown(CHECK_COOLDOWN_SECONDS);
-    try {
-      const status = await network.fetch<DomainVerificationStatus>('GET', `/domains/${domain.id}/verify`);
-      setLive({tokens: status.tokens, verified: status.verified});
-      await refresh();
-      if (status.verified) {
-        setOutcome(null);
-        setJustVerified(true);
-      } else {
-        const checkedAt = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-        setOutcome({tone: 'neutral', message: `Not verified yet, checked at ${checkedAt}.`});
-      }
-    } catch (error) {
-      setOutcome({
-        tone: 'error',
-        message: errorText(error, 'Couldn’t check verification. Try again in a moment.'),
-      });
-    } finally {
-      setChecking(false);
-    }
-  };
 
   return (
     <li className="bg-white">
@@ -493,10 +256,7 @@ function DomainRow({
         </span>
         <span className="pl-6 sm:pl-0">
           {!verified ? (
-            <span className="flex items-center gap-1 text-xs text-amber-700">
-              <Clock className="h-3.5 w-3.5" />
-              Waiting for DNS
-            </span>
+            <PendingStatus dns={check.dns} />
           ) : checks ? (
             <CheckChips checks={checks} />
           ) : (
@@ -524,13 +284,18 @@ function DomainRow({
                 auth={auth}
                 groups={groups}
                 mailFromHost={mailFromHost}
-                justVerified={justVerified}
+                justVerified={check.justVerified}
               />
             ) : (
               <ol>
                 <Step number={1} title="Add these records at your DNS provider">
-                  {tokens.length > 0 ? (
-                    <DnsRecordsPanel domain={domain.domain} groups={groups} mailFromHost={mailFromHost} />
+                  {check.tokens.length > 0 ? (
+                    <DnsRecordsPanel
+                      domain={domain.domain}
+                      groups={groups}
+                      mailFromHost={mailFromHost}
+                      dns={check.dns}
+                    />
                   ) : (
                     <p className="text-sm text-neutral-600">
                       The records are still being generated. Check back in a minute.
@@ -538,36 +303,7 @@ function DomainRow({
                   )}
                 </Step>
                 <Step number={2} title="Wait for verification" last>
-                  <p className="text-sm text-neutral-700">
-                    We check every few minutes, so you can leave this page. DNS changes can take up to 48 hours.
-                  </p>
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={check}
-                      disabled={checking || cooldown > 0}
-                      className="bg-white"
-                    >
-                      {/* Fixed-width slot so the label never shifts between icon, spinner and countdown. */}
-                      <span className="inline-flex w-4 justify-center">
-                        {checking ? (
-                          <IconSpinner size="sm" />
-                        ) : cooldown > 0 ? (
-                          <span className="text-[11px] tabular-nums">{cooldown}s</span>
-                        ) : (
-                          <RefreshCw />
-                        )}
-                      </span>
-                      Check now
-                    </Button>
-                    <p
-                      role="status"
-                      className={`text-xs ${outcome?.tone === 'error' ? 'text-red-600' : 'text-neutral-600'}`}
-                    >
-                      {outcome?.message}
-                    </p>
-                  </div>
+                  <VerificationProgress domain={domain.domain} check={check} />
                 </Step>
               </ol>
             )}
@@ -619,8 +355,8 @@ function verdict(domains: Domain[], authentication: DomainAuthenticationResponse
     return {
       tone: 'warning',
       icon: Clock,
-      title: `Waiting for DNS on ${names(pending)}`,
-      body: 'Add the records below at your DNS provider. We check every few minutes and email you once it’s verified.',
+      title: `${names(pending)} ${pending.length === 1 ? 'isn’t' : 'aren’t'} verified yet`,
+      body: 'Add the records below at your DNS provider. We’ll email you once it’s verified.',
     };
   }
   if (improvable.length > 0) {
@@ -643,20 +379,11 @@ function verdict(domains: Domain[], authentication: DomainAuthenticationResponse
 export function DomainsSettings({projectId}: {projectId: string}) {
   const {domains, mutate} = useDomains(projectId);
   const {authentication} = useDomainAuthentication(projectId, domains?.some(domain => domain.verified) ?? false);
-  const {data: config} = useConfig();
+  const {setupState} = useProjectSetupState(projectId);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Domain | null>(null);
 
-  const handleDelete = async () => {
-    if (!deleting) return;
-    try {
-      await network.fetch('DELETE', `/domains/${deleting.id}`);
-      await mutate();
-      toast.success(`${deleting.domain} deleted`);
-    } catch (error) {
-      toast.error(errorText(error, 'Couldn’t delete the domain. Try again.'));
-    }
-  };
+  const isReadyForFirst = setupState?.hasSentEmail === false && (domains?.some(domain => domain.verified) ?? false);
 
   // Domains that still need the customer's action come first.
   const sortedDomains = domains && [...domains].sort((a, b) => Number(a.verified) - Number(b.verified));
@@ -664,7 +391,12 @@ export function DomainsSettings({projectId}: {projectId: string}) {
   return (
     <SettingsPanel>
       <VerdictHeader verdict={sortedDomains && verdict(sortedDomains, authentication)}>
-        <Button onClick={() => setAdding(true)}>
+        {isReadyForFirst && (
+          <Button asChild>
+            <Link href="/onboarding/send">Send your first email</Link>
+          </Button>
+        )}
+        <Button variant={isReadyForFirst ? 'outline' : 'default'} onClick={() => setAdding(true)}>
           <Plus />
           Add domain
         </Button>
@@ -678,8 +410,6 @@ export function DomainsSettings({projectId}: {projectId: string}) {
                 key={domain.id}
                 domain={domain}
                 auth={authentication?.[domain.id]}
-                mailFromSubdomain={config?.aws?.mailFromSubdomain ?? 'plunk'}
-                sesRegion={config?.aws?.sesRegion}
                 refresh={mutate}
                 onDelete={() => setDeleting(domain)}
               />
@@ -698,67 +428,29 @@ export function DomainsSettings({projectId}: {projectId: string}) {
         />
       </FormDialog>
 
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={open => !open && setDeleting(null)}
-        onConfirm={handleDelete}
-        title={`Delete ${deleting?.domain}?`}
-        description="You'll stop being able to send from this address until you add and verify it again."
-        confirmText="Delete domain"
-        loadingText="Deleting…"
-        variant="destructive"
-      />
+      <DeleteDomainDialog domain={deleting} onClose={() => setDeleting(null)} onDeleted={mutate} />
     </SettingsPanel>
   );
 }
 
 function AddDomainForm({projectId, onAdded}: {projectId: string; onAdded: () => Promise<void>}) {
-  const request = useRequest();
-  const [domain, setDomain] = useState('');
-  const [isInvalid, setIsInvalid] = useState(false);
+  const form = useAddDomain(projectId, onAdded);
   const inputId = useId();
-  const error = isInvalid ? 'Enter a domain, like example.com.' : request.error;
-
-  const add = async () => {
-    const values = DomainSchemas.create.safeParse({projectId, domain});
-    setIsInvalid(!values.success);
-    if (!values.success) return;
-
-    await request.send(async () => {
-      await network.fetch<Domain, typeof DomainSchemas.create>('POST', '/domains', values.data);
-      await onAdded();
-      toast.success(`${values.data.domain} added. Add its DNS records to verify it.`);
-    }, 'Couldn’t add the domain. Check the spelling and try again.');
-  };
 
   return (
     <FormDialogBody
       icon={Globe}
       title="Add a domain"
       description="The domain you send from, like example.com. You’ll get the DNS records to add next."
-      onSubmit={add}
+      onSubmit={form.add}
       submitText="Add domain"
       busyText="Adding…"
-      busy={request.isBusy}
+      busy={form.isBusy}
     >
       <div className="space-y-1.5">
         <Label htmlFor={inputId}>Domain</Label>
-        <Input
-          id={inputId}
-          autoFocus
-          placeholder="example.com"
-          autoComplete="off"
-          spellCheck={false}
-          value={domain}
-          onChange={e => {
-            setDomain(e.target.value);
-            setIsInvalid(false);
-            request.clearError();
-          }}
-          aria-invalid={!!error}
-          className={invalidFieldClass}
-        />
-        <FieldMessage error={error} />
+        <DomainInput id={inputId} form={form} autoFocus />
+        <FieldMessage error={form.error} />
       </div>
     </FormDialogBody>
   );

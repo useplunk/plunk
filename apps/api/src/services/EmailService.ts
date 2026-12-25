@@ -5,13 +5,17 @@ import signale from 'signale';
 import {toPrismaJson} from '../database/json.js';
 import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
+import {redis} from '../database/redis.js';
 import {ConflictError, ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
-import {contactLocale, createTranslatorSync, renderTemplate, wrapEmailWithStyles} from '@plunk/shared';
+import {contactLocale, createTranslatorSync, firstEmail, renderTemplate, wrapEmailWithStyles} from '@plunk/shared';
 
 import type {MimeAttachment} from '../utils/mime.js';
 
 import {BillingLimitService, emailUnits} from './BillingLimitService.js';
+import {ContactService} from './ContactService.js';
+import {DomainService} from './DomainService.js';
 import {withSourceEmail} from './EmailHeaderService.js';
+import {Keys} from './keys.js';
 import {QueueService} from './QueueService.js';
 import {ThrottleService} from './ThrottleService.js';
 
@@ -61,6 +65,8 @@ export type OutboundEmail = EmailContent &
  * removed before the message is built. Never taken from a caller's own headers.
  */
 const RECIPIENT_OVERRIDE_HEADER = 'X-Plunk-Recipient-Override';
+
+const OUTBOUND_SOURCE_TYPES = [EmailSourceType.TRANSACTIONAL, EmailSourceType.CAMPAIGN, EmailSourceType.WORKFLOW];
 
 /** The address to send to, and the headers to send, for a stored email */
 export function resolveRecipient(
@@ -203,6 +209,63 @@ export class EmailService {
     await QueueService.queueEmail(created.id, sourceType, delay);
 
     return created;
+  }
+
+  /** Send a user the first email from a verified domain of the project, to their own address. */
+  public static async sendFirst(projectId: string, userId: string, domain: string): Promise<Email> {
+    const {from, subject, body} = firstEmail(domain);
+    await DomainService.verifyEmailDomain(from, projectId);
+
+    const user = await prisma.user.findUniqueOrThrow({where: {id: userId}, select: {email: true}});
+    const contact = await ContactService.upsert(projectId, user.email, undefined, undefined, false);
+
+    const email = await this.enqueue({kind: 'transactional', projectId, contactId: contact.id, from, subject, body});
+
+    // The dashboard would say for minutes longer, from the cache, that nothing was sent yet
+    await redis.del(Keys.Activity.stats(projectId, 'all', 'now'));
+
+    return email;
+  }
+
+  /** Whether an email of the project ever left for its recipient. One that failed or bounced doesn't count. */
+  public static async hasSent(projectId: string): Promise<boolean> {
+    const sent = await prisma.email.findFirst({
+      where: {
+        projectId,
+        sourceType: {in: OUTBOUND_SOURCE_TYPES},
+        status: {
+          in: [
+            EmailStatus.SENT,
+            EmailStatus.DELIVERED,
+            EmailStatus.OPENED,
+            EmailStatus.CLICKED,
+            EmailStatus.COMPLAINED,
+          ],
+        },
+      },
+      select: {id: true},
+    });
+
+    return sent !== null;
+  }
+
+  /** The status of the last email the project sent, or null when it never sent one. */
+  public static async latestStatus(projectId: string): Promise<EmailStatus | null> {
+    // One lookup per type, because the index on a project's emails has the type before the date
+    const latest = await Promise.all(
+      OUTBOUND_SOURCE_TYPES.map(sourceType =>
+        prisma.email.findFirst({
+          where: {projectId, sourceType},
+          orderBy: {createdAt: 'desc'},
+          select: {status: true, createdAt: true},
+        }),
+      ),
+    );
+
+    return (
+      latest.filter(email => email !== null).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.status ??
+      null
+    );
   }
 
   /**

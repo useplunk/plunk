@@ -13,7 +13,9 @@ import {sessionUserId} from '../middleware/authContext.js';
 import {dashboardOnly, requirePermission} from '../middleware/permissions.js';
 import type {Actor} from '../services/ApiKeyService.js';
 import {ApiKeyService} from '../services/ApiKeyService.js';
+import {ContactService} from '../services/ContactService.js';
 import {DeliverabilityService} from '../services/DeliverabilityService.js';
+import {EmailService} from '../services/EmailService.js';
 import {Keys} from '../services/keys.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {MfaService} from '../services/MfaService.js';
@@ -59,19 +61,26 @@ export class Projects {
 
     await requireProjectAccess(res, id);
 
+    const members = await MembershipService.getMembers(id);
+
     const project = await prisma.project.findUnique({
       where: {id},
       select: {
         subscription: true,
+        workflows: {take: 1, select: {id: true}},
+        campaigns: {take: 1, select: {id: true}},
         _count: {
           select: {
-            contacts: true,
+            contacts: {
+              where: {email: {notIn: members.map(({email}) => ContactService.normalizeEmail(email))}},
+            },
             domains: {
               where: {verified: true},
             },
             workflows: {
               where: {enabled: true},
             },
+            templates: true,
           },
         },
       },
@@ -103,6 +112,10 @@ export class Projects {
         contactCount: project._count.contacts,
         lastCampaignSentAt: lastCampaign?.sentAt || null,
         hasEnabledWorkflow: project._count.workflows > 0,
+        hasTemplate: project._count.templates > 0,
+        hasContent: project._count.templates > 0 || project.workflows.length > 0 || project.campaigns.length > 0,
+        hasSentEmail: await EmailService.hasSent(id),
+        latestEmailStatus: await EmailService.latestStatus(id),
       } satisfies ProjectSetupState,
     });
   }

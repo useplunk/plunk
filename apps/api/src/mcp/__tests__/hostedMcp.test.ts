@@ -354,6 +354,14 @@ describe('using a connection', () => {
     expect((await call(access_token, 'plunk_create_project', {name: 'Nope'})).isError).toBe(true);
   });
 
+  it('tells the dashboard which projects an app can work in', async () => {
+    const {user, project} = await member();
+    await connect(user.id, {...FULL_ACCESS, allProjects: false, projectIds: [project.id]});
+
+    const res = await new Browser(user.id).fetch('/users/@me/connections');
+    expect(await res.json()).toMatchObject([{allProjects: false, projectIds: [project.id], readOnly: false}]);
+  });
+
   it('never reaches a project the user is not in, even with access to all', async () => {
     const {user} = await member();
     const foreign = await factories.createProject();
