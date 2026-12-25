@@ -2,10 +2,14 @@ import type {Domain} from '@plunk/db';
 import type {DomainAuthenticationResponse, DomainDnsResponse} from '@plunk/types';
 import useSWR from 'swr';
 
-export function useDomains(projectId: string | undefined) {
+export function useDomains(projectId: string | undefined, {expectOne = false}: {expectOne?: boolean} = {}) {
   const {data, error, mutate, isLoading} = useSWR<Domain[]>(projectId ? `/domains/project/${projectId}` : null, {
     // The API re-checks pending domains every 5 minutes; polling picks that up without a reload.
-    refreshInterval: latest => (latest?.some(domain => !domain.verified) ? 30_000 : 0),
+    // `expectOne` also picks up the first one, when an AI app or a teammate adds it.
+    refreshInterval: latest => {
+      if (latest?.some(domain => !domain.verified)) return 30_000;
+      return expectOne && latest?.length === 0 ? 5_000 : 0;
+    },
   });
 
   return {

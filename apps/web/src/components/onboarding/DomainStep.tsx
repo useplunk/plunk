@@ -15,7 +15,7 @@ import {FieldMessage} from '../FieldMessage';
 /** The domain step on the page itself: add one, get its DNS records, see it verified. */
 export function DomainStep() {
   const {activeProject} = useActiveProject();
-  const {domains, error, mutate} = useDomains(activeProject?.id);
+  const {domains, error, mutate} = useDomains(activeProject?.id, {expectOne: true});
 
   if (!activeProject || (!domains && !error)) return <Skeleton className="h-16 rounded-lg" />;
 

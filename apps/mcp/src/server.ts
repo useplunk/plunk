@@ -69,8 +69,8 @@ const ACCOUNT_INSTRUCTIONS = [
   'if the user has not made clear which project they mean, ask rather than guessing.',
   '',
   'To set someone up from scratch: create or pick a project, add their domain with `plunk_add_domain`, give them',
-  'the DNS records it returns, and build templates or workflows while DNS propagates. Nothing can be sent until',
-  'the domain is verified. `plunk_get_setup_status` says what is left.',
+  'the DNS records it returns. Templates and campaigns can only be created once their sender domain is verified,',
+  'so write the emails with the user while DNS propagates. `plunk_get_setup_status` says what is left.',
 ].join('\n');
 
 export function buildServer(config: PlunkMcpConfig): McpServer {

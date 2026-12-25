@@ -1,11 +1,13 @@
 import type {ProjectSetupState} from '@plunk/types';
 import {
+  Bot,
   Code2,
   FileText,
   KeyRound,
   type LucideIcon,
   Mail,
   Megaphone,
+  Plug,
   ShieldCheck,
   Users,
   Workflow,
@@ -15,7 +17,7 @@ import {
 import type {OnboardingPath} from '../../lib/hooks/useOnboardingPath';
 
 /** What the steps are ticked off by. */
-export type SetupProgress = ProjectSetupState & {hasTrackedEvent: boolean};
+export type SetupProgress = ProjectSetupState & {hasTrackedEvent: boolean; hasConnectedApp: boolean};
 
 export interface SetupStep {
   id: string;
@@ -72,7 +74,7 @@ const SEND_FIRST_EMAIL: SetupStep = {
   },
 };
 
-/** The three ways to set up a project, for the page that offers them, their own pages and the guide. */
+/** The ways to set up a project, for the page that offers them, their own pages and the guide. */
 export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
   developer: {
     icon: Code2,
@@ -181,6 +183,45 @@ export const ONBOARDING: Record<OnboardingPath, PathDefinition> = {
           isDone: ({hasEnabledWorkflow}) => hasEnabledWorkflow,
         },
       },
+    ],
+  },
+  agent: {
+    icon: Bot,
+    title: 'Let your AI app set it up',
+    description:
+      'Connect Claude, ChatGPT, Cursor or another AI app and tell it what you need. It writes the emails and builds the workflows, and you decide what goes out.',
+    page: {
+      title: 'Set up with your AI app',
+      intro: 'Connect it once, then give it one prompt. Nothing is sent until you say so.',
+    },
+    steps: [
+      {
+        id: 'connect',
+        icon: Plug,
+        title: 'Connect your AI app',
+        description: 'Sign in to Plunk from the app you already use. You don’t need an API key.',
+        guide: {
+          title: 'Connect your AI app',
+          message: 'Connect your AI app, so it can set up Plunk for you.',
+          action: 'Connect app',
+          // Disconnecting it afterwards doesn't undo the setup
+          isDone: ({hasConnectedApp, hasContent}) => hasConnectedApp || hasContent,
+        },
+      },
+      VERIFY_DOMAIN,
+      {
+        id: 'build',
+        icon: Bot,
+        title: 'Tell it what to set up',
+        description: 'Choose what you need and paste the prompt in your app.',
+        guide: {
+          title: 'Tell your app what to set up',
+          message: 'Tell your AI app what to set up. The prompt is ready.',
+          action: 'Get the prompt',
+          isDone: ({hasContent}) => hasContent,
+        },
+      },
+      SEND_FIRST_EMAIL,
     ],
   },
 };

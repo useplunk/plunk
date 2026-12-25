@@ -67,6 +67,8 @@ export class Projects {
       where: {id},
       select: {
         subscription: true,
+        workflows: {take: 1, select: {id: true}},
+        campaigns: {take: 1, select: {id: true}},
         _count: {
           select: {
             contacts: {
@@ -111,6 +113,7 @@ export class Projects {
         lastCampaignSentAt: lastCampaign?.sentAt || null,
         hasEnabledWorkflow: project._count.workflows > 0,
         hasTemplate: project._count.templates > 0,
+        hasContent: project._count.templates > 0 || project.workflows.length > 0 || project.campaigns.length > 0,
         hasSentEmail: await EmailService.hasSent(id),
         latestEmailStatus: await EmailService.latestStatus(id),
       } satisfies ProjectSetupState,

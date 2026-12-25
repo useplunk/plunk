@@ -65,6 +65,16 @@ describe('the first email', () => {
     expect(email.sourceType).toBe('TRANSACTIONAL');
   });
 
+  it.each(['template', 'workflow', 'campaign'] as const)('counts a first %s as content, in use or not', async kind => {
+    expect((await setupState()).hasContent).toBe(false);
+
+    if (kind === 'template') await factories.createTemplate({projectId});
+    else if (kind === 'workflow') await factories.createWorkflow({projectId, enabled: false});
+    else await factories.createCampaign({projectId});
+
+    expect((await setupState()).hasContent).toBe(true);
+  });
+
   it('is refused from a pending domain or another project’s', async () => {
     const {project: other} = await factories.createUserWithProject();
     await factories.createDomain({projectId, domain: `pending-${projectId}.com`, verified: false});

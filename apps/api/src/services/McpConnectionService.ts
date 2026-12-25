@@ -141,7 +141,7 @@ export class McpConnectionService {
   public static async list(userId: string): Promise<ConnectedApp[]> {
     const connections = await prisma.mcpConnection.findMany({
       where: {userId, revokedAt: null},
-      include: {projects: {select: {project: {select: {name: true}}}}},
+      include: {projects: {select: {projectId: true, project: {select: {name: true}}}}},
       orderBy: {createdAt: 'desc'},
     });
 
@@ -149,6 +149,7 @@ export class McpConnectionService {
       id: connection.id,
       name: connection.clientName,
       allProjects: connection.allProjects,
+      projectIds: projects.map(p => p.projectId),
       projectNames: projects.map(p => p.project.name),
       readOnly: connection.readOnly,
       canCreateProjects: connection.canCreateProjects,
