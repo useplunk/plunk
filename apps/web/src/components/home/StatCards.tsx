@@ -1,4 +1,4 @@
-import type {ActivityStats, ProjectSecurityMetrics, SecurityLevel} from '@plunk/types';
+import type {ActivityEmailStats, ProjectSecurityMetrics, SecurityLevel} from '@plunk/types';
 import {Card, CardDescription, CardHeader, CardTitle, cn, Skeleton, transitionBase} from '@plunk/ui';
 import {motion} from 'framer-motion';
 import {ArrowDownRight, ArrowUpRight, type LucideIcon, Mail, Minus, TrendingUp, Users} from 'lucide-react';
@@ -23,14 +23,14 @@ export function StatCards({
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
       <StatCard index={0} name="Total contacts" corner={<CornerIcon icon={Users} />}>
-        <Figure value={stats.totalContacts} isLoading={stats.isLoading} />
+        <Figure value={stats.totalContacts} isLoading={stats.contactsLoading} />
       </StatCard>
       <StatCard index={1} name="Emails sent" corner={<CornerIcon icon={Mail} />}>
-        <Figure value={stats.totalEmailsSent} isLoading={stats.isLoading} />
+        <Figure value={stats.totalEmailsSent} isLoading={stats.emailsLoading} />
         <Trend current={stats.totalEmailsSent} previous={previous?.totalEmailsSent} />
       </StatCard>
       <StatCard index={2} name="Open rate" corner={<CornerIcon icon={TrendingUp} />}>
-        <Figure value={stats.openRate} isLoading={stats.isLoading} format={formatPercent} />
+        <Figure value={stats.openRate} isLoading={stats.emailsLoading} format={formatPercent} />
         {stats.openRate === null ? (
           <p className="mt-1 text-xs text-neutral-500">Sent without open tracking</p>
         ) : (
@@ -54,10 +54,10 @@ function usePreviousStats() {
       date.setUTCDate(date.getUTCDate() - days);
       return encodeURIComponent(date.toISOString());
     };
-    return `/activity/stats?startDate=${daysAgo(60)}&endDate=${daysAgo(30)}`;
+    return `/activity/stats?emailsOnly=true&startDate=${daysAgo(60)}&endDate=${daysAgo(30)}`;
   }, []);
 
-  return useSWR<ActivityStats>(url, {revalidateOnFocus: false, dedupingInterval: 5 * 60 * 1000}).data;
+  return useSWR<ActivityEmailStats>(url, {revalidateOnFocus: false, dedupingInterval: 5 * 60 * 1000}).data;
 }
 
 function StatCard({

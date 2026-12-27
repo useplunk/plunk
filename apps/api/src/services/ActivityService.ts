@@ -1,6 +1,6 @@
 import {EmailSourceType, EmailStatus, Prisma} from '@plunk/db';
 import {engagementRate} from '@plunk/shared';
-import type {Activity, ActivityStats, CursorPaginatedResponse} from '@plunk/types';
+import type {Activity, ActivityEmailStats, ActivityStats, CursorPaginatedResponse} from '@plunk/types';
 import {ActivityType} from '@plunk/types';
 import signale from 'signale';
 import {EMAIL_EVENTS} from '@plunk/types';
@@ -178,15 +178,42 @@ export class ActivityService {
     return email;
   }
 
-  /**
-   * Get activity statistics for a project
-   *
-   * Performance: Uses Redis cache with 5-minute TTL
-   * Falls back to database aggregation if cache miss
-   */
+  /** Get activity statistics for a project, by default over the last 30 days */
   public static async getStats(projectId: string, startDate?: Date, endDate?: Date): Promise<ActivityStats> {
     const cacheKey = Keys.Activity.stats(projectId, startDate?.getTime() || 'all', endDate?.getTime() || 'now');
 
+    return this.cachedStats(cacheKey, async () => {
+      const dateFilter = this.statsDateFilter(startDate, endDate);
+
+      const [totalEvents, emailStats, totalWorkflowsStarted] = await Promise.all([
+        prisma.event.count({where: {projectId, createdAt: dateFilter}}),
+        this.countEmails(projectId, dateFilter),
+        prisma.workflowExecution.count({where: {workflow: {projectId}, startedAt: dateFilter}}),
+      ]);
+
+      return {totalEvents, totalWorkflowsStarted, ...emailStats};
+    });
+  }
+
+  /**
+   * The email part of `getStats`. A sending project has several events per email, so counting
+   * those takes far longer than counting the emails; the dashboard home page doesn't show them.
+   */
+  public static async getEmailStats(projectId: string, startDate?: Date, endDate?: Date): Promise<ActivityEmailStats> {
+    const cacheKey = Keys.Activity.emailStats(projectId, startDate?.getTime() || 'all', endDate?.getTime() || 'now');
+
+    return this.cachedStats(cacheKey, () => this.countEmails(projectId, this.statsDateFilter(startDate, endDate)));
+  }
+
+  private static statsDateFilter(startDate?: Date, endDate?: Date): Prisma.DateTimeFilter {
+    const defaultStartDate = new Date(Date.now() - this.DEFAULT_DAYS_BACK * 24 * 60 * 60 * 1000);
+    return {
+      gte: startDate || defaultStartDate,
+      ...(endDate ? {lte: endDate} : {}),
+    };
+  }
+
+  private static async cachedStats<T>(cacheKey: string, compute: () => Promise<T>): Promise<T> {
     try {
       const cached = await redis.get(cacheKey);
       if (cached) {
@@ -196,46 +223,32 @@ export class ActivityService {
       signale.warn('[ACTIVITY] Failed to get stats from cache:', error);
     }
 
-    // Default date range to last 30 days if not specified
-    const now = new Date();
-    const defaultStartDate = new Date(now.getTime() - this.DEFAULT_DAYS_BACK * 24 * 60 * 60 * 1000);
-    const dateFilter: Prisma.DateTimeFilter = {
-      gte: startDate || defaultStartDate,
-      ...(endDate ? {lte: endDate} : {}),
-    };
+    const stats = await compute();
 
-    const [totalEvents, emailsByTracked] = await Promise.all([
-      prisma.event.count({
-        where: {
-          projectId,
-          createdAt: dateFilter,
-        },
-      }),
+    try {
+      await redis.setex(cacheKey, this.STATS_CACHE_TTL, JSON.stringify(stats));
+    } catch (error) {
+      signale.warn('[ACTIVITY] Failed to cache stats:', error);
+    }
 
-      prisma.email.groupBy({
-        by: ['tracked'],
-        where: {
-          projectId,
-          createdAt: dateFilter,
-          // Received (INBOUND) emails are not sent by the project and can never be opened or clicked
-          sourceType: {not: EmailSourceType.INBOUND},
-        },
-        // _all rather than id: COUNT(*) can be served from emails_projectId_createdAt_tracked_stats_idx
-        // alone, COUNT("id") would need every row fetched since id is not in that index
-        _count: {
-          _all: true,
-          openedAt: true,
-          clickedAt: true,
-        },
-      }),
-    ]);
+    return stats;
+  }
 
-    const totalWorkflowsStarted = await prisma.workflowExecution.count({
+  private static async countEmails(projectId: string, dateFilter: Prisma.DateTimeFilter): Promise<ActivityEmailStats> {
+    const emailsByTracked = await prisma.email.groupBy({
+      by: ['tracked'],
       where: {
-        workflow: {
-          projectId,
-        },
-        startedAt: dateFilter,
+        projectId,
+        createdAt: dateFilter,
+        // Received (INBOUND) emails are not sent by the project and can never be opened or clicked
+        sourceType: {not: EmailSourceType.INBOUND},
+      },
+      // _all rather than id: COUNT(*) can be served from emails_projectId_createdAt_tracked_stats_idx
+      // alone, COUNT("id") would need every row fetched since id is not in that index
+      _count: {
+        _all: true,
+        openedAt: true,
+        clickedAt: true,
       },
     });
 
@@ -252,24 +265,13 @@ export class ActivityService {
 
     const outOf = {sent: totalEmailsSent, untracked};
 
-    const stats: ActivityStats = {
-      totalEvents,
+    return {
       totalEmailsSent,
       totalEmailsOpened,
       totalEmailsClicked,
-      totalWorkflowsStarted,
       openRate: engagementRate(totalEmailsOpened, outOf),
       clickRate: engagementRate(totalEmailsClicked, outOf),
     };
-
-    // Cache for 5 minutes
-    try {
-      await redis.setex(cacheKey, this.STATS_CACHE_TTL, JSON.stringify(stats));
-    } catch (error) {
-      signale.warn('[ACTIVITY] Failed to cache stats:', error);
-    }
-
-    return stats;
   }
 
   /**

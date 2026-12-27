@@ -153,7 +153,7 @@ Each workflow consists of a **workflow** record, a graph of **steps**, **transit
 | Method | Path                          | Description                                                                                  |
 | ------ | ----------------------------- | -------------------------------------------------------------------------------------------- |
 | GET    | `/activity`                   | Cross-resource activity feed (sends, opens, clicks, bounces, complaints, inbound, etc.).      |
-| GET    | `/activity/stats`             | Aggregated counts for dashboard charts.                                                      |
+| GET    | `/activity/stats`             | Aggregated counts for dashboard charts. `emailsOnly=true` returns only the email counts, faster. |
 | GET    | `/activity/recent-count`      | Recent event count for the dashboard's "live" indicator.                                     |
 | GET    | `/activity/types`             | Distinct activity types in the project.                                                      |
 | GET    | `/activity/upcoming`          | Upcoming scheduled sends and active executions.                                              |

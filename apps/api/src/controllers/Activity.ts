@@ -62,6 +62,7 @@ export class Activity {
    * Query params:
    * - startDate: ISO date string (defaults to 30 days ago)
    * - endDate: ISO date string (defaults to now)
+   * - emailsOnly: "true" to leave out totalEvents and totalWorkflowsStarted, which is much faster
    */
   @Get('stats')
   @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
@@ -71,7 +72,10 @@ export class Activity {
     const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
     const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
 
-    const stats = await ActivityService.getStats(auth.projectId, startDate, endDate);
+    const stats =
+      req.query.emailsOnly === 'true'
+        ? await ActivityService.getEmailStats(auth.projectId, startDate, endDate)
+        : await ActivityService.getStats(auth.projectId, startDate, endDate);
 
     return res.status(200).json(stats);
   }

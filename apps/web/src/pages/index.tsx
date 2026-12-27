@@ -80,10 +80,10 @@ function getGreeting(): string {
 }
 
 function summary(
-  {isLoading, totalEmailsSent, totalContacts, openRate}: ReturnType<typeof useDashboardStats>,
+  {contactsLoading, emailsLoading, totalEmailsSent, totalContacts, openRate}: ReturnType<typeof useDashboardStats>,
   projectName: string | undefined,
 ): string {
-  if (isLoading) return 'Catching up on the last 30 days.';
+  if (contactsLoading || emailsLoading) return 'Catching up on the last 30 days.';
   if (totalEmailsSent === undefined || totalContacts === undefined || openRate === undefined) {
     return 'Couldn’t load the last 30 days. Refresh to try again.';
   }

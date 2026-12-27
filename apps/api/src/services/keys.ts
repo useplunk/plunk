@@ -127,6 +127,10 @@ export const Keys = {
     stats(projectId: string, startTime: number | string, endTime: number | string): string {
       return `activity:stats:${projectId}:${startTime}:${endTime}`;
     },
+    // Under the stats prefix, so ActivityService.invalidateStatsCache clears it too
+    emailStats(projectId: string, startTime: number | string, endTime: number | string): string {
+      return `activity:stats:${projectId}:emails:${startTime}:${endTime}`;
+    },
     recentCount(projectId: string, minutes: number): string {
       return `activity:recent-count:${projectId}:${minutes}`;
     },

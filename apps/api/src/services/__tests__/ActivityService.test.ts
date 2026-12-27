@@ -452,4 +452,34 @@ describe('getStats with inbound rows', () => {
       clickRate: 0,
     });
   });
+
+  it('returns the same email figures without the event and workflow counts', async () => {
+    await prisma.email.create({
+      data: {
+        projectId,
+        contactId,
+        subject: 'x',
+        body: '<p>x</p>',
+        from: 'a@plunk.test',
+        sourceType: 'TRANSACTIONAL',
+        sentAt: new Date(),
+        openedAt: new Date(),
+      },
+    });
+    await prisma.event.create({data: {projectId, contactId, name: 'signup'}});
+
+    // The last call reads from the cache, which must not hold the full stats by then
+    const emailStats = await ActivityService.getEmailStats(projectId);
+    const stats = await ActivityService.getStats(projectId);
+
+    expect(emailStats).toEqual({
+      totalEmailsSent: 1,
+      totalEmailsOpened: 1,
+      totalEmailsClicked: 0,
+      openRate: 100,
+      clickRate: 0,
+    });
+    expect(stats).toEqual({...emailStats, totalEvents: 1, totalWorkflowsStarted: 0});
+    expect(await ActivityService.getEmailStats(projectId)).toEqual(emailStats);
+  });
 });
