@@ -1,6 +1,8 @@
 import {type Processor, type Queue, Worker} from 'bullmq';
 import signale from 'signale';
 
+import {redis} from '../database/redis.js';
+
 interface WorkerSettings {
   concurrency: number;
   limiter?: {max: number; duration: number};
@@ -67,16 +69,24 @@ export async function registerSchedule<T>(job: JobDefinition<T>): Promise<void> 
 
   const queue = job.queue as Queue;
 
-  for (const {key} of await queue.getJobSchedulers()) {
+  // Read from Redis itself: BullMQ throws on a repeatable from before it hashed their keys, which
+  // is keyed `name:jobId:endDate:tz:pattern`, and has no call to remove one
+  const schedules = await redis.zrange(queue.toKey('repeat'), 0, -1, 'WITHSCORES');
+  for (let i = 0; i < schedules.length; i += 2) {
+    const key = schedules[i]!;
+    const nextRun = schedules[i + 1]!;
     if (key === queue.name) {
       continue;
     }
-    // Repeatables from BullMQ before 5.x hashing are keyed `name:jobId:endDate:tz:pattern` and
-    // need the legacy removal; later ones (a hash) and schedulers are removed as schedulers
-    if (key.includes(':')) {
-      await queue.removeRepeatableByKey(key);
-    } else {
+    if (!key.includes(':')) {
       await queue.removeJobScheduler(key);
+      continue;
+    }
+    await redis.zrem(queue.toKey('repeat'), key);
+    for (const run of await queue.getDelayed()) {
+      if (run.id?.endsWith(`:${nextRun}`) && !run.id.startsWith(`repeat:${queue.name}:`)) {
+        await run.remove();
+      }
     }
   }
 

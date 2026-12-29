@@ -14,11 +14,11 @@ import {redisOptions} from '../database/redis.js';
 type ScheduledJobData = Record<string, never>;
 
 /** BullMQ requires both settings on the connections its blocking commands run on */
-export const queueConnection: RedisOptions = {
+export const queueConnection = {
   maxRetriesPerRequest: null,
   enableReadyCheck: false,
   ...redisOptions(REDIS_URL),
-};
+} satisfies RedisOptions;
 
 interface QueuePolicy {
   attempts: number;
