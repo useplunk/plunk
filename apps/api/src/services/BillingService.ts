@@ -91,7 +91,7 @@ export class BillingService {
       subscription = await client.subscriptions.retrieve(subscriptionId);
     } catch (error) {
       // Gone from Stripe (deleted there, or from another Stripe account): nothing left to end
-      if ((error as Stripe.errors.StripeError).code === 'resource_missing') {
+      if ((error as InstanceType<typeof Stripe.errors.StripeError>).code === 'resource_missing') {
         signale.warn(`[BILLING] Subscription ${subscriptionId} no longer exists in Stripe, treating it as cancelled`);
         return;
       }

@@ -996,6 +996,8 @@ export class WorkflowExecutionService {
   }
 
   private static readonly webhookAgent = new Agent({
+    // Customers' endpoints were built against HTTP/1.1; undici 8 offers HTTP/2 unless told not to
+    allowH2: false,
     connect: {
       lookup: (...args) => WorkflowExecutionService.webhookLookup(...args),
     },

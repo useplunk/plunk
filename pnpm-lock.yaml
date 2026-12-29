@@ -436,14 +436,14 @@ importers:
         specifier: 'catalog:'
         version: 1.4.0
       stripe:
-        specifier: 20.0.0
-        version: 20.0.0(@types/node@26.6.12)
+        specifier: ^23.4.0
+        version: 23.4.0(@types/node@26.6.12)
       tldts:
         specifier: ^7.6.10
         version: 7.6.10
       undici:
-        specifier: ^6.29.2
-        version: 6.29.2
+        specifier: ^8.14.1
+        version: 8.14.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -9011,11 +9011,11 @@ packages:
     resolution: {integrity: sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig==}
     engines: {node: '>=8'}
 
-  stripe@20.0.0:
-    resolution: {integrity: sha512-EaZeWpbJOCcDytdjKSwdrL5BxzbDGNueiCfHjHXlPdBQvLqoxl6AAivC35SPzTmVXJb5duXQlXFGS45H0+e6Gg==}
-    engines: {node: '>=16'}
+  stripe@23.4.0:
+    resolution: {integrity: sha512-9TCSxe0M1pQheiq1CwF0at7AOLZn3FWQma5KOk3k239jNZRMbknTsMeNPQO2xCxXEzDAoYn9LNznScfroZq91A==}
+    engines: {node: '>=20'}
     peerDependencies:
-      '@types/node': '>=16'
+      '@types/node': '>=20'
     peerDependenciesMeta:
       '@types/node':
         optional: true
@@ -18253,9 +18253,7 @@ snapshots:
 
   strip-json-comments@3.1.1: {}
 
-  stripe@20.0.0(@types/node@26.6.12):
-    dependencies:
-      qs: 6.17.2
+  stripe@23.4.0(@types/node@26.6.12):
     optionalDependencies:
       '@types/node': 26.6.12
 
