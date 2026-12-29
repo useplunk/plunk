@@ -1,10 +1,10 @@
-import {Controller, Get, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 
 import {DASHBOARD_URI} from '../app/constants.js';
 import {HttpException} from '../exceptions/index.js';
 import {ContactService} from '../services/ContactService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Post} from '../utils/routing.js';
 
 /**
  * List management endpoint advertised in the `List-Unsubscribe` header (see

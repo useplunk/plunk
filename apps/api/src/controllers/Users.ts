@@ -1,5 +1,3 @@
-
-import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '@overnightjs/core';
 import {ApiKeySchemas, BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
 import type {StepUpResult} from '@plunk/types';
 import {generatePublicKey} from '@plunk/shared/api-keys';
@@ -41,6 +39,7 @@ import {UserService} from '../services/UserService.js';
 import {Keys} from '../services/keys.js';
 import {countAttempt} from '../utils/attempts.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '../utils/routing.js';
 
 @Controller('users')
 export class Users {

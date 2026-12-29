@@ -1,4 +1,3 @@
-import {Controller, Get, Middleware} from '@overnightjs/core';
 import type {AnalyticsLeaderboardKind, AnalyticsStream} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
 
@@ -7,6 +6,7 @@ import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {type AnalyticsQuery, AnalyticsService} from '../services/AnalyticsService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Middleware} from '../utils/routing.js';
 
 const STREAMS: AnalyticsStream[] = ['ALL', 'TRANSACTIONAL', 'CAMPAIGN', 'WORKFLOW'];
 const LEADERBOARD_KINDS: AnalyticsLeaderboardKind[] = ['campaigns', 'templates', 'workflows'];

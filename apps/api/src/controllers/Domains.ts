@@ -1,4 +1,3 @@
-import {Controller, Delete, Get, Middleware, Post} from '@overnightjs/core';
 import {buildDnsRecordGroups, DomainSchemas, UtilitySchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 
@@ -11,6 +10,7 @@ import {DomainDnsService} from '../services/DomainDnsService.js';
 import {DomainService} from '../services/DomainService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Delete, Get, Middleware, Post} from '../utils/routing.js';
 
 @Controller('domains')
 export class Domains {

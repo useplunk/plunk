@@ -1,4 +1,3 @@
-import {Controller, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import {EmailSchemas, UtilitySchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 
@@ -8,6 +7,7 @@ import {dashboardOnly, requirePermission} from '../middleware/permissions.js';
 import {sendRateLimit} from '../middleware/rateLimit.js';
 import {EmailService} from '../services/EmailService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 /**
  * The email resource: looking up one email, and changing a scheduled transactional email

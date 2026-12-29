@@ -1,4 +1,3 @@
-import {Controller, Get, Post} from '@overnightjs/core';
 import {EmailVerificationEmail, PasswordResetEmail, sendPlatformEmail} from '@plunk/email';
 import {AuthenticationSchemas} from '@plunk/shared';
 import type {LoginMfaRequired} from '@plunk/types';
@@ -31,6 +30,7 @@ import {TurnstileService} from '../services/TurnstileService.js';
 import {UserService} from '../services/UserService.js';
 import {countAttempt} from '../utils/attempts.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Post} from '../utils/routing.js';
 
 const CAPTCHA_FAILED_MESSAGE = 'Captcha verification failed. Please try again.';
 

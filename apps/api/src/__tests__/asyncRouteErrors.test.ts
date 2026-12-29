@@ -1,19 +1,15 @@
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
-import {Controller, Get, Middleware, Server} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import request from 'supertest';
 import {describe, expect, it} from 'vitest';
 
 import {HttpException} from '../exceptions/index.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Middleware, Server} from '../utils/routing.js';
 
-/**
- * Overnight builds its routers with the Express 4 it bundles, which ignores the promise a handler
- * returns: an error thrown by an async route leaves the request hanging. `CatchAsync` hands it to
- * the error handler instead, so every route needs it.
- */
+/** An error thrown by an async route must reach the error handler, or the request is left hanging. */
 class Probe {
   public async asyncThrow(_req: Request, _res: Response) {
     await Promise.resolve();

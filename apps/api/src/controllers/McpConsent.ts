@@ -1,4 +1,3 @@
-import {Controller, Get, Middleware, Post} from '@overnightjs/core';
 import {McpSchemas} from '@plunk/shared';
 import type {ConnectionRequest} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
@@ -14,6 +13,7 @@ import {McpConnectionService} from '../services/McpConnectionService.js';
 import {MfaService} from '../services/MfaService.js';
 import {UserService} from '../services/UserService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Middleware, Post} from '../utils/routing.js';
 
 const NAME_MAX_LENGTH = 60;
 

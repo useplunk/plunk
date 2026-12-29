@@ -1,4 +1,3 @@
-import {Controller, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import signale from 'signale';
 import type Stripe from 'stripe';
@@ -9,6 +8,7 @@ import {SesEventService} from '../services/SesEventService.js';
 import {SnsService} from '../services/SnsService.js';
 import {StripeEventService} from '../services/StripeEventService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Post} from '../utils/routing.js';
 
 /**
  * Webhooks Controller

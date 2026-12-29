@@ -1,4 +1,3 @@
-import {Server} from '@overnightjs/core';
 import cookies from 'cookie-parser';
 import type {NextFunction, Request, Response} from 'express';
 import request from 'supertest';
@@ -7,6 +6,7 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {factories} from '../../../../../test/helpers';
 import {SessionService} from '../../services/SessionService';
 import {Projects} from '../Projects';
+import {Server} from '../../utils/routing.js';
 
 class TestServer extends Server {
   public constructor() {

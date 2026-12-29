@@ -1,7 +1,6 @@
 import {createHash, randomBytes} from 'node:crypto';
 import type {Server as HttpServer} from 'node:http';
 
-import {Server} from '@overnightjs/core';
 import cookies from 'cookie-parser';
 import type {NextFunction, Request, Response} from 'express';
 import {json} from 'express';
@@ -38,6 +37,7 @@ import {cleanUpMcp} from '../../jobs/mcp-cleanup-processor.js';
 import {McpConnectionService} from '../../services/McpConnectionService.js';
 import {SessionService} from '../../services/SessionService.js';
 import {serveMcp} from '../index.js';
+import {Server} from '../../utils/routing.js';
 
 const prisma = getPrismaClient();
 const BASE = `http://localhost:${PORT}`;

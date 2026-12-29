@@ -63,7 +63,7 @@ to run them separately (e.g., for debugging), use `dev:server` and `dev:worker` 
 
 ### Applications (`apps/`)
 
-- **api**: Express.js API server with TypeScript (ESM), uses @overnightjs/core
+- **api**: Express.js API server with TypeScript (ESM); the controller decorators are in `apps/api/src/utils/routing.ts`
   - HTTP API endpoints for the platform
   - Background cron jobs (workflow processor, domain verification)
   - **Worker process** (separate): BullMQ worker for processing email, campaign, and workflow queues

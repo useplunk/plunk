@@ -1,10 +1,10 @@
-import {Controller, Get} from '@overnightjs/core';
 import type {Request, Response} from 'express';
 
 import {GITHUB_OAUTH_CLIENT, GITHUB_OAUTH_ENABLED, GITHUB_OAUTH_SECRET} from '../../app/constants.js';
 
 import {finishOAuth, providerJson, startOAuth, type OAuthProvider} from './flow.js';
 import {CatchAsync} from '../../utils/asyncHandler.js';
+import {Controller, Get} from '../../utils/routing.js';
 
 const github: OAuthProvider = {
   name: 'GitHub',

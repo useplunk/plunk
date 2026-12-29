@@ -1,6 +1,4 @@
-
 import type {ProjectSetupState} from '@plunk/types';
-import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import {ApiKeySchemas, isApiKeyWidening, MembershipSchemas, UtilitySchemas} from '@plunk/shared';
 import {generatePublicKey} from '@plunk/shared/api-keys';
@@ -23,6 +21,7 @@ import {SecurityNoticeService} from '../services/SecurityNoticeService.js';
 import {SecurityService} from '../services/SecurityService.js';
 import {UserService} from '../services/UserService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Delete, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 async function actor(userId: string): Promise<Actor> {
   const user = await UserService.id(userId);

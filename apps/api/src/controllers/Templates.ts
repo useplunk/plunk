@@ -1,4 +1,3 @@
-import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import {TemplateType} from '@plunk/db';
 import {TemplateSchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
@@ -11,6 +10,7 @@ import {parseListSort} from '../utils/listSort.js';
 import {assertValidTemplateSyntax} from '../utils/templateValidation.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {Controller, Delete, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 @Controller('templates')
 export class Templates {

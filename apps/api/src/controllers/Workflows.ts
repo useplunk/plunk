@@ -1,4 +1,3 @@
-import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import type {Workflow} from '@plunk/db';
 import {WorkflowExecutionStatus} from '@plunk/db';
 import {WorkflowSchemas} from '@plunk/shared';
@@ -11,6 +10,7 @@ import {WorkflowService} from '../services/WorkflowService.js';
 import {parseListSort} from '../utils/listSort.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {Controller, Delete, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 @Controller('workflows')
 export class Workflows {

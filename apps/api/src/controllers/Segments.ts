@@ -1,4 +1,3 @@
-import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import {SegmentSchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 import {HttpException} from '../exceptions/index.js';
@@ -7,6 +6,7 @@ import {requirePermission} from '../middleware/permissions.js';
 import {SegmentService} from '../services/SegmentService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {Controller, Delete, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 @Controller('segments')
 export class Segments {

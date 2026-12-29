@@ -1,4 +1,3 @@
-import {Controller, Delete, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import multer from 'multer';
 import {contactLocale, ContactSchemas, MAX_IMPORT_FILE_MB} from '@plunk/shared';
@@ -13,6 +12,7 @@ import {ContactService} from '../services/ContactService.js';
 import {QueueService} from '../services/QueueService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {Controller, Delete, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 // Configure multer for file uploads (memory storage)
 const upload = multer({

@@ -1,4 +1,3 @@
-import {Controller, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import {UserSchemas, UtilitySchemas} from '@plunk/shared';
 import type {MfaFactorAdded, MfaRecoveryCodes} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
@@ -11,6 +10,7 @@ import {MfaService} from '../services/MfaService.js';
 import {PasskeyService} from '../services/PasskeyService.js';
 import {UserService} from '../services/UserService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 /**
  * The signed-in user with their password hash. Two-factor authentication only covers password

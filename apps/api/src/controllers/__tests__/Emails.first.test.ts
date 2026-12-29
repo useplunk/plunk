@@ -1,4 +1,3 @@
-import {Server} from '@overnightjs/core';
 import cookies from 'cookie-parser';
 import express, {type NextFunction, type Request, type Response} from 'express';
 import request from 'supertest';
@@ -8,6 +7,7 @@ import {factories, getPrismaClient} from '../../../../../test/helpers';
 import {SessionService} from '../../services/SessionService';
 import {Emails} from '../Emails';
 import {Projects} from '../Projects';
+import {Server} from '../../utils/routing.js';
 
 class TestServer extends Server {
   public constructor() {

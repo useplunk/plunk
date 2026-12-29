@@ -1,4 +1,3 @@
-import {Controller, Middleware, Post} from '@overnightjs/core';
 import {ActionSchemas} from '@plunk/shared';
 import type {SendEmailResult} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
@@ -16,6 +15,7 @@ import {ThrottleService} from '../services/ThrottleService.js';
 import {templateVariables} from '../services/templateVariables.js';
 import {NotFound, ValidationError} from '../exceptions/index.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Middleware, Post} from '../utils/routing.js';
 
 /**
  * Public API Actions Controller

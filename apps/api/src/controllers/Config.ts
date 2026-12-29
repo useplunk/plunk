@@ -1,4 +1,3 @@
-import {Controller, Get} from '@overnightjs/core';
 import type {ConfigResponse} from '@plunk/types';
 import type {Request, Response} from 'express';
 
@@ -29,6 +28,7 @@ import {
   WIKI_URI,
 } from '../app/constants.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get} from '../utils/routing.js';
 
 @Controller('config')
 export class Config {

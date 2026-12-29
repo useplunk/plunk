@@ -1,4 +1,3 @@
-import {Controller, Delete, Get, Middleware, Post, Put} from '@overnightjs/core';
 import {CampaignAudienceType, CampaignStatus, TemplateType} from '@plunk/db';
 import {CampaignSchemas, UtilitySchemas} from '@plunk/shared';
 import type {CampaignRecipientType} from '@plunk/types';
@@ -13,6 +12,7 @@ import {parseListSort} from '../utils/listSort.js';
 import {assertValidTemplateSyntax} from '../utils/templateValidation.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {Controller, Delete, Get, Middleware, Post, Put} from '../utils/routing.js';
 
 @Controller('campaigns')
 export class Campaigns {

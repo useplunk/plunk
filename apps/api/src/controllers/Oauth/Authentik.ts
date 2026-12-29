@@ -1,4 +1,3 @@
-import {Controller, Get} from '@overnightjs/core';
 import type {Request, Response} from 'express';
 
 import {
@@ -10,6 +9,7 @@ import {
 
 import {finishOAuth, providerJson, startOAuth, type OAuthProvider} from './flow.js';
 import {CatchAsync} from '../../utils/asyncHandler.js';
+import {Controller, Get} from '../../utils/routing.js';
 
 // Authentik serves every OAuth application from the same paths under its own address
 const AUTHENTIK_OAUTH_BASE = `${AUTHENTIK_OAUTH_URL.replace(/\/+$/, '')}/application/o`;

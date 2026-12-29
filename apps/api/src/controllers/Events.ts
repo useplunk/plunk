@@ -1,4 +1,3 @@
-import {Controller, Delete, Get, Middleware, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import {prisma} from '../database/prisma.js';
 import {HttpException, NotFound} from '../exceptions/index.js';
@@ -8,6 +7,7 @@ import {ContactService} from '../services/ContactService.js';
 import {EventService} from '../services/EventService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {Controller, Delete, Get, Middleware, Post} from '../utils/routing.js';
 
 @Controller('events')
 export class Events {

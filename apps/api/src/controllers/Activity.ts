@@ -1,4 +1,3 @@
-import {Controller, Get, Middleware} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import {ActivityType} from '@plunk/types';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
@@ -6,6 +5,7 @@ import {requirePermission} from '../middleware/permissions.js';
 import {ActivityService} from '../services/ActivityService.js';
 import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {Controller, Get, Middleware} from '../utils/routing.js';
 
 @Controller('activity')
 export class Activity {
