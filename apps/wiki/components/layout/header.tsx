@@ -4,6 +4,7 @@ import {ThemeSwitch} from '@plunk/ui/theme-switch';
 import {usePathname} from 'fumadocs-core/framework';
 import Link from 'fumadocs-core/link';
 import {useNotebookLayout} from 'fumadocs-ui/layouts/notebook';
+import {useTreePath} from 'fumadocs-ui/contexts/tree';
 import {isLayoutTabActive} from 'fumadocs-ui/layouts/shared';
 import {Menu} from 'lucide-react';
 import type {ComponentProps} from 'react';
@@ -21,8 +22,9 @@ import {REPO_URL} from '@/lib/layout.shared';
 export function Header(props: ComponentProps<'header'>) {
   const {slots, props: layout} = useNotebookLayout();
   const pathname = usePathname();
+  const treePath = useTreePath();
   const tabs = layout.tabs;
-  const activeIndex = tabs.findLastIndex(tab => isLayoutTabActive(tab, pathname));
+  const activeIndex = tabs.findLastIndex(tab => isLayoutTabActive(tab, treePath, pathname));
 
   return (
     <header

@@ -30,13 +30,13 @@ export default async function Page(props: {params: Promise<{slug?: string[]}>}) 
     );
   }
 
-  const MDXContent = page.data.body;
+  const {body: MDXContent, toc} = await page.data.load();
   const markdownUrl = `/llms.mdx${page.url}`;
   const githubUrl = `${REPO_URL}/blob/next/apps/wiki/content/docs/${page.path}`;
 
   return (
     <DocsPage
-      toc={page.data.toc}
+      toc={toc}
       full={page.data.full}
       breadcrumb={{enabled: false}}
       tableOfContent={{style: 'clerk'}}

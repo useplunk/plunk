@@ -38,14 +38,6 @@ COPY packages/email/package.json ./packages/email/
 COPY packages/typescript-config/package.json ./packages/typescript-config/
 COPY packages/eslint-config/package.json ./packages/eslint-config/
 
-# Copy wiki source files for postinstall script (fumadocs-mdx)
-COPY apps/wiki/content ./apps/wiki/content
-COPY apps/wiki/lib ./apps/wiki/lib
-COPY apps/wiki/source.config.ts ./apps/wiki/source.config.ts
-COPY apps/wiki/mdx-components.tsx ./apps/wiki/mdx-components.tsx
-COPY apps/wiki/next.config.mjs ./apps/wiki/next.config.mjs
-COPY apps/wiki/tsconfig.json ./apps/wiki/tsconfig.json
-
 # Install dependencies (runs on build platform, fetches binaries for target platform)
 # Use a cache mount for the pnpm store to speed up dependency installation
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \

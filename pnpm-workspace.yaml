@@ -46,7 +46,6 @@ catalog:
 nodeLinker: hoisted
 
 overrides:
-  fumadocs-core: 16.19.9
   # The email preview tool pins its own Next, a second full copy next to the one the apps use
   '@react-email/ui>next': 'catalog:'
 
