@@ -2,7 +2,7 @@ import type {Segment} from '@plunk/db';
 import type {SegmentSchemas} from '@plunk/shared';
 import {Button, Card, CardContent, CardDescription, CardHeader, CardTitle} from '@plunk/ui';
 import {Plus} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import {type FormEvent, useState} from 'react';

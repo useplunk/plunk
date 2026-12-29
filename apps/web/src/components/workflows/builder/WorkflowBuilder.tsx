@@ -2,7 +2,7 @@ import '@xyflow/react/dist/style.css';
 
 import type {WorkflowStep} from '@plunk/db';
 import type {WorkflowSchemas} from '@plunk/shared';
-import {ConfirmDialog, Dialog, DialogContent, DialogTitle} from '@plunk/ui';
+import {ConfirmDialog, Dialog, DialogContent, DialogTitle, useIsDark} from '@plunk/ui';
 import {
   Background,
   type Connection,
@@ -52,6 +52,7 @@ interface WorkflowBuilderProps {
 export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: WorkflowBuilderProps) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
+  const isDark = useIsDark();
   const expandButton = useRef<HTMLButtonElement>(null);
 
   const {nodes, edges} = useMemo(
@@ -156,7 +157,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: Workf
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       fitView
-      fitViewOptions={{padding: 0.3, minZoom: 0.5, maxZoom: 1.2}}
+      fitViewOptions={{padding: '11.5%', minZoom: 0.5, maxZoom: 1.2}}
       minZoom={0.1}
       maxZoom={2}
       nodesDraggable={false}
@@ -165,6 +166,8 @@ export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: Workf
       connectionLineType={ConnectionLineType.SmoothStep}
       deleteKeyCode={null}
       proOptions={{hideAttribution: true}}
+      // The canvas would otherwise follow the device instead of the theme picked in Plunk
+      forceColorMode={isDark ? 'dark' : 'light'}
     >
       <Background color="var(--dot-grid)" gap={16} size={1} />
       <Controls showInteractive={false} className="bg-white border border-neutral-200 rounded-lg shadow-md" />

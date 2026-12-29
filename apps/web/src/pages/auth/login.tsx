@@ -2,7 +2,7 @@ import {AuthenticationSchemas} from '@plunk/shared';
 import {ErrorCode, type LoginMfaRequired, type MfaMethod} from '@plunk/types';
 import {cn, Input, Label} from '@plunk/ui';
 import {ArrowLeft, Fingerprint} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import React, {useEffect, useRef, useState} from 'react';

@@ -1,6 +1,6 @@
 import type {CampaignListItem} from '@plunk/types';
 import {Card, CardContent, LoadingState} from '@plunk/ui';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {useRouter} from 'next/router';
 import {useEffect, useState} from 'react';
 import {toast} from 'sonner';

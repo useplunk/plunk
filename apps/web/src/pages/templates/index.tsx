@@ -1,7 +1,7 @@
 import type {Template} from '@plunk/db';
 import {Button, cn, DropdownMenuSeparator, EmptyState} from '@plunk/ui';
 import {Copy, FileText, Plus, Trash2} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useState} from 'react';
 import {toast} from 'sonner';

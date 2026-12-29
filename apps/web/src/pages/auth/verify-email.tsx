@@ -1,6 +1,6 @@
 import type {AuthenticationSchemas} from '@plunk/shared';
 import {IconSpinner} from '@plunk/ui';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import React, {useEffect, useRef, useState} from 'react';

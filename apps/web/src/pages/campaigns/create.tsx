@@ -1,6 +1,6 @@
 import type {CampaignSchemas} from '@plunk/shared';
 import {Button, Card, CardContent, CardHeader, CardTitle, LoadingState} from '@plunk/ui';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import {type FormEvent, useState} from 'react';

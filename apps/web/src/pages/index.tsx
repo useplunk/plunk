@@ -1,4 +1,4 @@
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../components/NextSeo';
 import {useEffect, useState} from 'react';
 import useSWR from 'swr';
 

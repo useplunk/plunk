@@ -20,7 +20,7 @@ import {
 } from '@plunk/ui';
 import {LockKeyhole} from 'lucide-react';
 import Link from 'next/link';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {toast} from 'sonner';
 import {z} from 'zod';
 

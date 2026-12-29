@@ -3,7 +3,7 @@ import type {BulkContactActionSelector, ContactSubscriptionStatus, CursorPaginat
 import {Button, Card, Checkbox, EmptyState} from '@plunk/ui';
 import type {RowSelectionState, SortingState} from '@tanstack/react-table';
 import {Edit, MailCheck, MailX, Plus, Trash2, Upload, Users} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useState} from 'react';
 import useSWR from 'swr';
@@ -135,7 +135,7 @@ export default function ContactsPage() {
   const [ticked, setTicked] = useScopedState(allMatching ? `all:${listUrl('', filter)}` : key, NONE);
   const excludedIds = allMatching ? Object.keys(ticked) : [];
   const rowSelection = allMatching
-    ? Object.fromEntries(contacts.filter(({id}) => !ticked[id]).map(({id}) => [id, true]))
+    ? Object.fromEntries(contacts.filter(({id}) => !ticked[id]).map(({id}) => [id, true as const]))
     : ticked;
 
   const rowActions = (contact: Contact) => (
@@ -176,7 +176,7 @@ export default function ContactsPage() {
         ...Object.keys(ticked).filter(id => !onPage.has(id)),
         ...contacts.filter(({id}) => !selected[id]).map(({id}) => id),
       ];
-      setTicked(Object.fromEntries(unticked.map(id => [id, true])));
+      setTicked(Object.fromEntries(unticked.map(id => [id, true as const])));
     },
   });
 

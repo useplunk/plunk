@@ -3,7 +3,7 @@ import type {CampaignListItem, CampaignListResponse} from '@plunk/types';
 import {Button, DropdownMenuSeparator, EmptyState} from '@plunk/ui';
 import dayjs from 'dayjs';
 import {Archive, ArchiveRestore, CircleStop, Copy, Megaphone, Trash2} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {useState} from 'react';
 import {toast} from 'sonner';
 

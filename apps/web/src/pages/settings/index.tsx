@@ -1,6 +1,6 @@
 import {LoadingState, Tabs, TabsContent, TabsList, TabsTrigger} from '@plunk/ui';
 import {CreditCard, Database, Globe, Server, Settings as SettingsIcon, Shield, Users} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {useRouter} from 'next/router';
 
 import {DashboardLayout} from '../../components/DashboardLayout';

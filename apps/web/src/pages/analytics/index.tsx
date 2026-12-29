@@ -1,5 +1,5 @@
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@plunk/ui';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 
 import {AnalyticsFilters} from '../../components/analytics/AnalyticsFilters';
 import {AudienceTab} from '../../components/analytics/AudienceTab';

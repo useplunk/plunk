@@ -1,7 +1,7 @@
 import {cn, EASE_OUT} from '@plunk/ui';
 import {motion} from 'framer-motion';
 import {ArrowRight} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {useRouter} from 'next/router';
 
 import {OnboardingLayout} from '../../components/onboarding/OnboardingLayout';
