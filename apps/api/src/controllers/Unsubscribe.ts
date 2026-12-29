@@ -49,7 +49,7 @@ export class Unsubscribe {
   @Post(':id')
   @CatchAsync
   public async oneClick(req: Request, res: Response, _next: NextFunction) {
-    const contactId = req.params.id;
+    const contactId = req.params.id as string;
 
     if (!contactId) {
       return res.status(400).type('text/plain').send('Contact ID is required');
@@ -76,7 +76,7 @@ export class Unsubscribe {
   @Get(':id')
   @CatchAsync
   public redirect(req: Request, res: Response, _next: NextFunction) {
-    const contactId = req.params.id;
+    const contactId = req.params.id as string;
 
     if (!contactId) {
       return res.status(400).type('text/plain').send('Contact ID is required');

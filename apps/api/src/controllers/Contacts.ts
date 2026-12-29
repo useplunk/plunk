@@ -106,7 +106,7 @@ export class Contacts {
   @CatchAsync
   public async getFieldValues(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const field = req.params.field;
+    const field = req.params.field as string;
     const limit = parseIntParam(req.query.limit, {default: 100, max: 200});
 
     if (!field) {
@@ -132,7 +132,7 @@ export class Contacts {
   @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const contactId = req.params.id;
+    const contactId = req.params.id as string;
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');
@@ -183,7 +183,7 @@ export class Contacts {
   @CatchAsync
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const contactId = req.params.id;
+    const contactId = req.params.id as string;
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');
@@ -207,7 +207,7 @@ export class Contacts {
   @CatchAsync
   public async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const contactId = req.params.id;
+    const contactId = req.params.id as string;
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');
@@ -225,7 +225,7 @@ export class Contacts {
   @Get('public/:id')
   @CatchAsync
   public async getPublic(req: Request, res: Response, _next: NextFunction) {
-    const contactId = req.params.id;
+    const contactId = req.params.id as string;
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');
@@ -265,7 +265,7 @@ export class Contacts {
   @Post('public/:id/subscribe')
   @CatchAsync
   public async subscribePublic(req: Request, res: Response, _next: NextFunction) {
-    const contactId = req.params.id;
+    const contactId = req.params.id as string;
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');
@@ -288,7 +288,7 @@ export class Contacts {
   @Post('public/:id/unsubscribe')
   @CatchAsync
   public async unsubscribePublic(req: Request, res: Response, _next: NextFunction) {
-    const contactId = req.params.id;
+    const contactId = req.params.id as string;
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');
@@ -317,7 +317,7 @@ export class Contacts {
   @Post('public/:id/snooze')
   @CatchAsync
   public async snoozePublic(req: Request, res: Response, _next: NextFunction) {
-    const contactId = req.params.id;
+    const contactId = req.params.id as string;
 
     if (!contactId) {
       throw new HttpException(400, 'Contact ID is required');
@@ -392,7 +392,7 @@ export class Contacts {
   @CatchAsync
   public async getImportStatus(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const jobId = req.params.jobId;
+    const jobId = req.params.jobId as string;
 
     if (!jobId) {
       throw new HttpException(400, 'Job ID is required');
@@ -417,7 +417,7 @@ export class Contacts {
   @CatchAsync
   public async getFieldUsage(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const field = req.params.field;
+    const field = req.params.field as string;
 
     if (!field) {
       throw new HttpException(400, 'Field is required');
@@ -437,7 +437,7 @@ export class Contacts {
   @CatchAsync
   public async deleteField(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const field = req.params.field;
+    const field = req.params.field as string;
 
     if (!field) {
       throw new HttpException(400, 'Field is required');
@@ -489,7 +489,7 @@ export class Contacts {
   @CatchAsync
   public async getBulkActionStatus(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const jobId = req.params.jobId;
+    const jobId = req.params.jobId as string;
 
     if (!jobId) {
       throw new HttpException(400, 'Job ID is required');

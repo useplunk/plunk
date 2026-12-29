@@ -34,7 +34,7 @@ export class Segments {
   @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id;
+    const segmentId = req.params.id as string;
 
     if (!segmentId) {
       throw new HttpException(400, 'Segment ID is required');
@@ -54,7 +54,7 @@ export class Segments {
   @CatchAsync
   public async getContacts(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id;
+    const segmentId = req.params.id as string;
     const page = parseIntParam(req.query.page, {default: 1});
     const pageSize = parseIntParam(req.query.pageSize, {default: 20, max: 100});
 
@@ -90,7 +90,7 @@ export class Segments {
   @CatchAsync
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id;
+    const segmentId = req.params.id as string;
 
     if (!segmentId) {
       throw new HttpException(400, 'Segment ID is required');
@@ -114,7 +114,7 @@ export class Segments {
   @CatchAsync
   public async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id;
+    const segmentId = req.params.id as string;
 
     if (!segmentId) {
       throw new HttpException(400, 'Segment ID is required');
@@ -134,7 +134,7 @@ export class Segments {
   @CatchAsync
   public async addMembers(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id;
+    const segmentId = req.params.id as string;
     const {emails, createMissing, subscribed} = SegmentSchemas.addMembers.parse(req.body ?? {});
 
     if (!segmentId) {
@@ -155,7 +155,7 @@ export class Segments {
   @CatchAsync
   public async removeMembers(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id;
+    const segmentId = req.params.id as string;
     const {emails} = SegmentSchemas.removeMembers.parse(req.body ?? {});
 
     if (!segmentId) {
@@ -176,7 +176,7 @@ export class Segments {
   @CatchAsync
   public async compute(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id;
+    const segmentId = req.params.id as string;
 
     if (!segmentId) {
       throw new HttpException(400, 'Segment ID is required');
@@ -196,7 +196,7 @@ export class Segments {
   @CatchAsync
   public async refresh(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id;
+    const segmentId = req.params.id as string;
 
     if (!segmentId) {
       throw new HttpException(400, 'Segment ID is required');

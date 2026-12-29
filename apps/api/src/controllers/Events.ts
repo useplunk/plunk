@@ -94,7 +94,7 @@ export class Events {
   @CatchAsync
   public async getContactEvents(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const contactId = req.params.contactId;
+    const contactId = req.params.contactId as string;
     const limit = parseIntParam(req.query.limit, {default: 50});
 
     if (!contactId) {
@@ -131,7 +131,7 @@ export class Events {
   @CatchAsync
   public async getEventUsage(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const eventName = req.params.eventName;
+    const eventName = req.params.eventName as string;
 
     if (!eventName) {
       throw new HttpException(400, 'Event name is required');
@@ -151,7 +151,7 @@ export class Events {
   @CatchAsync
   public async deleteEvent(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const eventName = req.params.eventName;
+    const eventName = req.params.eventName as string;
 
     if (!eventName) {
       throw new HttpException(400, 'Event name is required');

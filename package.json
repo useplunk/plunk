@@ -24,16 +24,16 @@
     "@plunk/shared": "workspace:*",
     "@plunk/types": "workspace:*",
     "@types/supertest": "^6.0.3",
-    "@vitest/coverage-v8": "^4.0.14",
-    "@vitest/ui": "^4.0.14",
+    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/ui": "^4.1.12",
     "dotenv": "catalog:",
     "eslint": "catalog:",
-    "prettier": "^3.5.3",
-    "rimraf": "^6.1.2",
-    "supertest": "^7.1.4",
-    "turbo": "^2.6.0",
+    "prettier": "^3.10.3",
+    "rimraf": "^6.1.6",
+    "supertest": "^7.3.2",
+    "turbo": "^2.11.17",
     "typescript": "catalog:",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=26.15.1"

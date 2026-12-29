@@ -16,7 +16,7 @@
   "dependencies": {
     "@plunk/db": "workspace:*",
     "@plunk/types": "workspace:*",
-    "liquidjs": "^10.27.2",
+    "liquidjs": "^10.31.1",
     "zod": "catalog:"
   },
   "exports": {

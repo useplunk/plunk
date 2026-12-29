@@ -248,7 +248,7 @@ export class Projects {
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async updateMemberRole(req: Request, res: Response, _next: NextFunction) {
-    const {id, userId} = req.params;
+    const {id, userId} = req.params as {id: string; userId: string};
 
     if (!id) {
       throw new HttpException(400, 'Project ID is required');
@@ -299,7 +299,7 @@ export class Projects {
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
   @CatchAsync
   private async removeMember(req: Request, res: Response, _next: NextFunction) {
-    const {id, userId} = req.params;
+    const {id, userId} = req.params as {id: string; userId: string};
 
     if (!id) {
       throw new HttpException(400, 'Project ID is required');

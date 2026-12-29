@@ -50,7 +50,7 @@ export class Templates {
   @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const templateId = req.params.id;
+    const templateId = req.params.id as string;
 
     if (!templateId) {
       throw new HttpException(400, 'Template ID is required');
@@ -90,7 +90,7 @@ export class Templates {
   @CatchAsync
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const templateId = req.params.id;
+    const templateId = req.params.id as string;
     const data = TemplateSchemas.update.parse(req.body ?? {});
 
     if (!templateId) {
@@ -117,7 +117,7 @@ export class Templates {
   @CatchAsync
   public async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const templateId = req.params.id;
+    const templateId = req.params.id as string;
 
     if (!templateId) {
       throw new HttpException(400, 'Template ID is required');
@@ -166,7 +166,7 @@ export class Templates {
   @CatchAsync
   public async duplicate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const templateId = req.params.id;
+    const templateId = req.params.id as string;
 
     if (!templateId) {
       throw new HttpException(400, 'Template ID is required');
@@ -186,7 +186,7 @@ export class Templates {
   @CatchAsync
   public async getUsage(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const templateId = req.params.id;
+    const templateId = req.params.id as string;
 
     if (!templateId) {
       throw new HttpException(400, 'Template ID is required');

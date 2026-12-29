@@ -17,7 +17,7 @@
     "dotenv": "catalog:",
     "mailparser": "catalog:",
     "signale": "catalog:",
-    "smtp-server": "^3.18.3"
+    "smtp-server": "^3.23.4"
   },
   "devDependencies": {
     "@plunk/eslint-config": "workspace:*",
@@ -25,7 +25,7 @@
     "@types/mailparser": "catalog:",
     "@types/node": "catalog:",
     "@types/signale": "catalog:",
-    "@types/smtp-server": "^3.5.10",
+    "@types/smtp-server": "^3.5.13",
     "tsx": "catalog:",
     "typescript": "catalog:"
   }

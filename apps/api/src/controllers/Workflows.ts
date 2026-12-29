@@ -104,7 +104,7 @@ export class Workflows {
   @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
+    const workflowId = req.params.id as string;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
@@ -138,7 +138,7 @@ export class Workflows {
   @CatchAsync
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
+    const workflowId = req.params.id as string;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
@@ -163,7 +163,7 @@ export class Workflows {
   @CatchAsync
   public async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
+    const workflowId = req.params.id as string;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
@@ -183,7 +183,7 @@ export class Workflows {
   @CatchAsync
   public async duplicate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
+    const workflowId = req.params.id as string;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
@@ -203,7 +203,7 @@ export class Workflows {
   @CatchAsync
   public async addStep(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
+    const workflowId = req.params.id as string;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
@@ -228,8 +228,8 @@ export class Workflows {
   @CatchAsync
   public async updateStep(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
-    const stepId = req.params.stepId;
+    const workflowId = req.params.id as string;
+    const stepId = req.params.stepId as string;
 
     if (!workflowId || !stepId) {
       throw new HttpException(400, 'Workflow ID and Step ID are required');
@@ -255,8 +255,8 @@ export class Workflows {
   @CatchAsync
   public async deleteStep(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
-    const stepId = req.params.stepId;
+    const workflowId = req.params.id as string;
+    const stepId = req.params.stepId as string;
     const splice = req.query.splice === 'true';
 
     if (!workflowId || !stepId) {
@@ -281,7 +281,7 @@ export class Workflows {
   @CatchAsync
   public async createTransition(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
+    const workflowId = req.params.id as string;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
@@ -305,8 +305,8 @@ export class Workflows {
   @CatchAsync
   public async insertStepOnTransition(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
-    const transitionId = req.params.transitionId;
+    const workflowId = req.params.id as string;
+    const transitionId = req.params.transitionId as string;
 
     if (!workflowId || !transitionId) {
       throw new HttpException(400, 'Workflow ID and Transition ID are required');
@@ -332,8 +332,8 @@ export class Workflows {
   @CatchAsync
   public async deleteTransition(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
-    const transitionId = req.params.transitionId;
+    const workflowId = req.params.id as string;
+    const transitionId = req.params.transitionId as string;
 
     if (!workflowId || !transitionId) {
       throw new HttpException(400, 'Workflow ID and Transition ID are required');
@@ -353,7 +353,7 @@ export class Workflows {
   @CatchAsync
   public async startExecution(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
+    const workflowId = req.params.id as string;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
@@ -381,7 +381,7 @@ export class Workflows {
   @CatchAsync
   public async listExecutions(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
+    const workflowId = req.params.id as string;
     const page = parseIntParam(req.query.page, {default: 1});
     const pageSize = parseIntParam(req.query.pageSize, {default: 20, max: 100});
     const status = req.query.status as WorkflowExecutionStatus | undefined;
@@ -404,8 +404,8 @@ export class Workflows {
   @CatchAsync
   public async getExecution(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
-    const executionId = req.params.executionId;
+    const workflowId = req.params.id as string;
+    const executionId = req.params.executionId as string;
 
     if (!workflowId || !executionId) {
       throw new HttpException(400, 'Workflow ID and Execution ID are required');
@@ -425,8 +425,8 @@ export class Workflows {
   @CatchAsync
   public async cancelExecution(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
-    const executionId = req.params.executionId;
+    const workflowId = req.params.id as string;
+    const executionId = req.params.executionId as string;
 
     if (!workflowId || !executionId) {
       throw new HttpException(400, 'Workflow ID and Execution ID are required');
@@ -446,7 +446,7 @@ export class Workflows {
   @CatchAsync
   public async cancelAllExecutions(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const workflowId = req.params.id;
+    const workflowId = req.params.id as string;
 
     if (!workflowId) {
       throw new HttpException(400, 'Workflow ID is required');
