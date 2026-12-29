@@ -48,6 +48,10 @@ nodeLinker: hoisted
 overrides:
   # The email preview tool pins its own Next, a second full copy next to the one the apps use
   '@react-email/ui>next': 'catalog:'
+  # These parents pin an exact version with a known vulnerability. Drop each line once its parent moves on
+  '@prisma/config>effect': ^3.22.6
+  'prisma>mysql2': ^3.27.0
+  '@tailwindcss/typography>postcss-selector-parser': ^6.1.6
 
 # Download pre-built binaries for every platform we build on or for
 supportedArchitectures:

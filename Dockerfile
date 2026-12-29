@@ -97,8 +97,9 @@ ENV API_URI=https://next-api.useplunk.com \
 
 WORKDIR /app
 
-# Install OpenSSL for Prisma
-RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+# OpenSSL for Prisma. Git for the docs, which look up when each page last changed: without .git in the build they
+# leave the date out, without the binary the build fails
+RUN apt-get update && apt-get install -y git openssl && rm -rf /var/lib/apt/lists/*
 
 # Node 26 images come without corepack
 RUN npm install -g pnpm@12.31.0 --no-audit --no-fund

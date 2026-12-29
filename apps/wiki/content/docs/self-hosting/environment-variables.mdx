@@ -15,6 +15,8 @@ description: Every variable a self-hosted Plunk reads, with its default
 | `NODE_ENV`            | No       | Application environment. Set to `production` for production deployments.     | `production`                                      |
 | `PORT`                | No       | Port the API server listens on.                                              | `8080` (default)                                  |
 
+If `DATABASE_URL` points at PgBouncer in transaction mode, add `?pgbouncer=true` to it. This turns off prepared statements, which don't work across pooled connections.
+
 ## URLs & Domains
 
 Set your subdomains here. The application automatically derives all internal and client-side URLs from these at container startup — you only need to set the `*_URI` variables when an address differs from its domain.

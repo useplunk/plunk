@@ -59,9 +59,7 @@ export default async function Page(props: {params: Promise<{slug?: string[]}>}) 
         <MDXContent components={getMDXComponents({a: createRelativeLink(source, page)}, page)} />
       </DocsBody>
 
-      {/* The last-modified plugin only runs with git history (see source.config.ts), so Docker builds
-          generate types without this field. */}
-      <PageMeta lastModified={(page.data as {lastModified?: Date}).lastModified} editUrl={githubUrl} />
+      <PageMeta lastModified={page.data.lastModified} editUrl={githubUrl} />
     </DocsPage>
   );
 }
