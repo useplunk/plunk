@@ -1,4 +1,4 @@
-import {Heading, Link, Section, Text} from '@react-email/components';
+import {Heading, Link, Section, Text} from 'react-email';
 import * as React from 'react';
 import {EmailLayout} from '../common/EmailLayout';
 import {Footer} from '../common/Footer';

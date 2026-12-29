@@ -9,15 +9,14 @@
   },
   "devDependencies": {
     "@plunk/typescript-config": "workspace:*",
-    "@react-email/preview-server": "5.0.1",
+    "@react-email/ui": "^6.11.23",
     "@types/react": "catalog:",
-    "react-email": "5.0.1",
     "typescript": "catalog:"
   },
   "dependencies": {
-    "@react-email/components": "^1.0.0",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "react-email": "^6.11.23"
   },
   "exports": {
     ".": "./dist/index.js"
