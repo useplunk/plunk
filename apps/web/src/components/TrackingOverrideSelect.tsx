@@ -1,4 +1,4 @@
-import {TrackingMode} from '@plunk/db';
+import {TrackingMode} from '@plunk/db/enums';
 import {Label, Select, SelectContent, SelectItemWithDescription, SelectTrigger, SelectValue} from '@plunk/ui';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {useConfig} from '../lib/hooks/useConfig';

@@ -1,3 +1,3 @@
-import {PrismaClient} from '@plunk/db';
+import {createPrismaClient} from '@plunk/db';
 
-export const prisma = new PrismaClient();
+export const prisma = createPrismaClient(process.env.DATABASE_URL ?? '');

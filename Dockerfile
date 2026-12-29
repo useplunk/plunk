@@ -209,18 +209,15 @@ COPY --from=builder --chown=plunk:nodejs /app/apps/smtp/dist ./apps/smtp/dist
 # including each workspace's package.json and node_modules
 COPY --from=prod-deps --chown=plunk:nodejs /app ./
 
-# Copy Prisma client from builder (includes generated client with correct platform binaries)
-COPY --from=builder --chown=plunk:nodejs /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder --chown=plunk:nodejs /app/node_modules/@prisma ./node_modules/@prisma
-
 # Copy the built shared packages API/SMTP need at runtime
 COPY --from=builder --chown=plunk:nodejs /app/packages/db/dist ./packages/db/dist
 COPY --from=builder --chown=plunk:nodejs /app/packages/shared/dist ./packages/shared/dist
 COPY --from=builder --chown=plunk:nodejs /app/packages/email/dist ./packages/email/dist
 COPY --from=builder --chown=plunk:nodejs /app/packages/types/dist ./packages/types/dist
 
-# Copy Prisma schema (needed for migrations at runtime)
+# Copy Prisma schema and config (needed for migrations at runtime)
 COPY --from=builder --chown=plunk:nodejs /app/packages/db/prisma ./packages/db/prisma
+COPY --from=builder --chown=plunk:nodejs /app/packages/db/prisma.config.ts ./packages/db/prisma.config.ts
 
 # ============================================
 # Copy Next.js apps with their standalone builds
@@ -271,7 +268,7 @@ RUN chmod +x /usr/local/bin/docker-entrypoint-nginx.sh
 
 USER plunk
 
-# The builder's Prisma engines are for Debian. Fetch Alpine's migration engine now, so a container
+# The installed Prisma engine is for Debian. Fetch Alpine's migration engine now, so a container
 # can start without reaching Prisma's servers.
 RUN /app/node_modules/.bin/prisma version
 

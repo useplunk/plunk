@@ -1,8 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  // `prisma generate` writes into the root node_modules, which turbo can't restore from its cache
   "extends": ["//"],
   "tasks": {
-    "build": {"cache": false}
+    "build": {"outputs": ["dist/**", "src/generated/**"]}
   }
 }

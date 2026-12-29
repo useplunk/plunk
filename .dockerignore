@@ -17,6 +17,7 @@ node_modules
 **/.turbo
 **/build
 **/out
+packages/db/src/generated
 
 # Development: every app keeps its own .env, and Next.js copies an app's .env into its standalone output
 **/.env

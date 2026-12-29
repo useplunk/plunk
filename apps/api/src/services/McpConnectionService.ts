@@ -53,7 +53,7 @@ export class McpConnectionService {
     });
   }
 
-  public static findActiveByGrant(grantId: string) {
+  public static async findActiveByGrant(grantId: string) {
     return prisma.mcpConnection.findFirst({where: {grantId, revokedAt: null}, include: withProjects});
   }
 

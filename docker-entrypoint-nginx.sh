@@ -17,7 +17,7 @@ fi
 echo "🗄️  Running database migrations..."
 # Call Prisma binary directly for fastest startup (avoids pnpm workspace resolution and npx overhead)
 # The Prisma client and schema are already available from the build
-if ! /app/node_modules/.bin/prisma migrate deploy --schema=/app/packages/db/prisma/schema.prisma; then
+if ! /app/node_modules/.bin/prisma migrate deploy --config=/app/packages/db/prisma.config.ts; then
   echo ""
   echo "❌ ERROR: Database migration failed!"
   echo "   The container cannot start with failed migrations."

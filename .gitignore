@@ -51,3 +51,6 @@ next-env.d.ts
 
 # Internal notes, never part of the public repository
 .agents
+
+# Prisma Client
+packages/db/src/generated/
