@@ -125,7 +125,9 @@ jobs:
           fi
 
           echo "Publishing @plunk/mcp@$VERSION"
-          npm publish --access public --provenance
+          # pnpm packs it because npm would publish the "catalog:" versions in package.json as they are
+          pnpm pack --pack-destination "$RUNNER_TEMP"
+          npm publish "$RUNNER_TEMP/plunk-mcp-$VERSION.tgz" --access public --provenance
 
 # ---------------------------------------------------------------------------
 # Trusted publishing setup (already done — recorded here for the next person)

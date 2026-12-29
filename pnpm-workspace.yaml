@@ -2,6 +2,46 @@ packages:
   - apps/*
   - packages/*
 
+# The version of every dependency that more than one workspace uses. Workspaces refer to it as
+# "catalog:", so they cannot drift apart.
+catalog:
+  '@tailwindcss/forms': ^0.5.10
+  '@tailwindcss/postcss': ^4.3.5
+  '@tailwindcss/typography': ^0.5.19
+  '@tiptap/core': ^3.31.2
+  '@tiptap/extension-color': ^3.31.2
+  '@tiptap/extension-placeholder': ^3.31.2
+  '@tiptap/extension-text-align': ^3.31.2
+  '@tiptap/extension-text-style': ^3.31.2
+  '@tiptap/pm': ^3.31.2
+  '@tiptap/react': ^3.31.2
+  '@tiptap/starter-kit': ^3.31.2
+  '@types/mailparser': ^3.4.6
+  '@types/node': ^24.10.3
+  '@types/react': ^19.2.7
+  '@types/react-dom': ^19.2.3
+  '@types/signale': ^1.4.7
+  dotenv: ^17.2.3
+  eslint: ^9.39.1
+  framer-motion: ^12.23.26
+  lucide-react: ^0.553.0
+  mailparser: ^3.9.8
+  next: ^16.4.6
+  next-seo: ^6.8.0
+  next-sitemap: ^4.2.3
+  postcss: ^8.5.35
+  react: ^19.2.3
+  react-dom: ^19.2.3
+  react-hook-form: ^7.68.0
+  recharts: ^3.5.1
+  signale: ^1.4.0
+  sonner: ^2.0.7
+  tailwind-merge: ^3.4.0
+  tailwindcss: ^4.3.5
+  tsx: ^4.21.0
+  typescript: ^5.9.3
+  zod: ^4.6.7
+
 # Flat node_modules, as Yarn produced. The Dockerfile copies node_modules between
 # stages by path, and some packages still import dependencies they do not declare.
 nodeLinker: hoisted
