@@ -22,7 +22,6 @@
   "devDependencies": {
     "@plunk/eslint-config": "workspace:*",
     "@plunk/typescript-config": "workspace:*",
-    "@types/mailparser": "catalog:",
     "@types/node": "catalog:",
     "@types/signale": "catalog:",
     "@types/smtp-server": "^3.5.13",

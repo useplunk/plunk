@@ -16,12 +16,11 @@ catalog:
   '@tiptap/pm': ^3.35.3
   '@tiptap/react': ^3.35.3
   '@tiptap/starter-kit': ^3.35.3
-  '@types/mailparser': ^3.4.6
-  '@types/node': ^24.19.5
+  '@types/node': ^26.6.12
   '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
   '@types/signale': ^1.4.7
-  dotenv: ^17.4.2
+  dotenv: ^18.0.10
   eslint: ^9.39.1
   framer-motion: ^12.43.0
   lucide-react: ^0.577.0
@@ -39,7 +38,7 @@ catalog:
   tailwind-merge: ^3.7.3
   tailwindcss: ^4.3.5
   tsx: ^4.23.16
-  typescript: ^5.9.3
+  typescript: ~6.0.3
   zod: ^4.6.7
 
 # Flat node_modules, as Yarn produced. The Dockerfile copies node_modules between
