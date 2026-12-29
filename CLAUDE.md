@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 Plunk is a Turborepo monorepo containing multiple applications and shared packages for a platform service. The project
-uses pnpm workspaces and needs Node.js 24 (see `engines` in `package.json`).
+uses pnpm workspaces and needs Node.js 26 (see `engines` in `package.json`).
 
 ## Scale & Performance Requirements
 

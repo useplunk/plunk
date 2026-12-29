@@ -6,7 +6,7 @@
 # Stage 1: Dependencies (All dependencies for building)
 # ============================================
 # Use build platform (AMD64) to install dependencies, avoiding QEMU issues
-FROM --platform=$BUILDPLATFORM node:24.22.1-slim AS deps
+FROM --platform=$BUILDPLATFORM node:26.15.1-slim AS deps
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 WORKDIR /app
@@ -14,8 +14,8 @@ WORKDIR /app
 # Install curl for health checks
 RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 
-# Enable Corepack and set pnpm version
-RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
+# Node 26 images come without corepack
+RUN npm install -g pnpm@12.31.0 --no-audit --no-fund
 
 # Copy package files for dependency installation
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -56,13 +56,13 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
 # Stage 1b: Production Dependencies for API/SMTP
 # ============================================
 # Install only production dependencies needed for API and SMTP services
-FROM --platform=$BUILDPLATFORM node:24.22.1-slim AS prod-deps
+FROM --platform=$BUILDPLATFORM node:26.15.1-slim AS prod-deps
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 WORKDIR /app
 
-# Enable Corepack and set pnpm version
-RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
+# Node 26 images come without corepack
+RUN npm install -g pnpm@12.31.0 --no-audit --no-fund
 
 # Copy only the manifests API and SMTP need, see the install step below
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -89,7 +89,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
 # Stage 2: Builder
 # ============================================
 # Builder runs on target platform to generate platform-specific artifacts
-FROM node:24.22.1-slim AS builder
+FROM node:26.15.1-slim AS builder
 ARG TARGETPLATFORM
 
 # Placeholder URLs compiled into the frontends. replace-urls-optimized.sh looks for exactly these
@@ -108,8 +108,8 @@ WORKDIR /app
 # Install OpenSSL for Prisma
 RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 
-# Enable Corepack and set pnpm version
-RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
+# Node 26 images come without corepack
+RUN npm install -g pnpm@12.31.0 --no-audit --no-fund
 
 # Copy dependencies from deps stage, including the node_modules inside each workspace
 COPY --from=deps /app ./
@@ -175,7 +175,7 @@ RUN generate-url-manifest.sh landing /app/apps/landing
 # ============================================
 # Stage 3: Production Runtime
 # ============================================
-FROM node:24.22.1-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 WORKDIR /app
@@ -186,7 +186,7 @@ RUN apk add --no-cache openssl curl nginx gettext
 # Install PM2 globally for process management
 # Use cache mount and specific version to prevent hangs
 RUN --mount=type=cache,target=/root/.npm \
-    npm install -g pm2@5.4.2 --prefer-offline --no-audit
+    npm install -g pm2@7.1.4 --prefer-offline --no-audit
 
 # Create non-root user for security
 RUN addgroup --system --gid 1001 nodejs
