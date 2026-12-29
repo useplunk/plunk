@@ -22,7 +22,7 @@ if ! /app/node_modules/.bin/prisma migrate deploy --config=/app/packages/db/pris
   echo "❌ ERROR: Database migration failed!"
   echo "   The container cannot start with failed migrations."
   echo "   Please check:"
-  echo "   1. DATABASE_URL is set correctly"
+  echo "   1. DATABASE_URL and DIRECT_DATABASE_URL are set correctly"
   echo "   2. Database server is accessible from this container"
   echo "   3. Database credentials are valid"
   echo "   4. Migration logs above for specific errors"
