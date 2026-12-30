@@ -8,7 +8,7 @@ import {EmailSourceType} from '@plunk/db';
 import type {Job, Queue} from 'bullmq';
 import signale from 'signale';
 
-import type {BulkContactActionJobData, CampaignBatchJobData, CardVerificationJobData, ContactImportJobData, MeterEventJobData, ScheduledCampaignJobData, SendEmailJobData, WorkflowStepJobData} from '../jobs/jobData.js';
+import type {BulkContactActionJobData, CampaignBatchJobData, CardVerificationJobData, ContactImportJobData, InboundEmailJobData, MeterEventJobData, ScheduledCampaignJobData, SendEmailJobData, WorkflowStepJobData} from '../jobs/jobData.js';
 import {
   bulkContactQueue,
   campaignCancelCleanupQueue,
@@ -16,6 +16,7 @@ import {
   cardVerificationQueue,
   emailQueue,
   importQueue,
+  inboundEmailQueue,
   meterQueue,
   scheduledQueue,
   workflowQueue,
@@ -279,6 +280,22 @@ export class QueueService {
   /** Null when the job does not exist or belongs to another project */
   public static getImportJobStatus(jobId: string, projectId: string) {
     return ownedJobStatus<ContactImportResult>(importQueue, jobId, projectId);
+  }
+
+  /**
+   * Queue a received email. The job id is the SNS message, so a redelivered notification is not
+   * queued twice; the SES message id would not do, since every receipt rule that matches an email
+   * sends a notification of its own.
+   */
+  public static async queueInboundEmail(
+    notification: InboundEmailJobData['notification'],
+    snsMessageId?: string,
+  ): Promise<Job<InboundEmailJobData>> {
+    return inboundEmailQueue.add(
+      'record-inbound-email',
+      {notification},
+      {jobId: snsMessageId ? `inbound-${snsMessageId}` : undefined},
+    );
   }
 
   public static async queueMeterEvent(

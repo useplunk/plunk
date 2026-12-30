@@ -81,17 +81,67 @@ If you want to use Plunk's [Receiving emails](/receiving-emails) feature, config
 
 Not all AWS regions support SES inbound — confirm `inbound-smtp.<your-region>.amazonaws.com` exists for your `AWS_SES_REGION` before continuing. If your region doesn't support inbound, you can keep outbound on your current region and run a separate identity in a region that does.
 
-### Create a receipt rule set
+### Choose how SES hands over the mail
+
+A receipt rule can deliver received email in two ways. Plunk supports both and tells them apart by itself, so there is nothing to set in Plunk and you can switch at any time.
+
+|                       | SNS                              | S3                                    |
+| --------------------- | -------------------------------- | ------------------------------------- |
+| Largest email         | 150 KB, attachments included     | 40 MB, attachments included           |
+| Larger emails         | Bounced by AWS                   | Rejected by AWS                       |
+| Extra setup           | None                             | A bucket and two more IAM permissions |
+
+SNS is enough for short text replies. Choose S3 if people send you attachments or long threads.
+
+### Option A: SNS
 
 1. SES Console → **Email receiving** → **Rule sets** → Create rule set (or use an existing one)
 2. Add a rule:
-   - **Recipient conditions**: `*@yourdomain.com` (or specific addresses you want to receive)
+   - **Recipient conditions**: your domain, such as `yourdomain.com` (or specific addresses you want to receive)
    - **Actions**: Publish to Amazon SNS topic → select your `plunk-ses-events` topic (or create a separate topic that's also subscribed to `https://api.yourdomain.com/webhooks/sns`)
 3. Set the rule set as **active**
 
-### Inbound IAM permissions
+### Option B: S3
 
-Plunk doesn't call SES inbound APIs at runtime — the IAM policy from step 1 covers everything Plunk needs. Configuring receipt rules in AWS is a manual one-time action you do as an AWS admin.
+SES writes each email to a bucket and sends a small notification through SNS. Plunk reads the email from the bucket and deletes it once it is recorded.
+
+1. Create a private S3 bucket on AWS, with **Block all public access** on. This has to be Amazon S3: the Minio bucket Plunk uses for uploads won't work, and the `S3_*` variables don't apply here.
+2. Give the bucket this policy, so SES can write to it:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Principal": {"Service": "ses.amazonaws.com"},
+         "Action": "s3:PutObject",
+         "Resource": "arn:aws:s3:::your-bucket/*",
+         "Condition": {
+           "StringEquals": {"AWS:SourceAccount": "your-account-id"},
+           "StringLike": {"AWS:SourceArn": "arn:aws:ses:your-region:your-account-id:receipt-rule-set/*"}
+         }
+       }
+     ]
+   }
+   ```
+
+3. Add a lifecycle rule that expires objects after 14 days. It clears emails Plunk could not process.
+4. Add this statement to the IAM policy of your `plunk-ses` user:
+
+   ```json
+   {
+     "Effect": "Allow",
+     "Action": ["s3:GetObject", "s3:DeleteObject"],
+     "Resource": "arn:aws:s3:::your-bucket/*"
+   }
+   ```
+
+5. Create the rule as in option A, with a different action: **Deliver to S3 bucket** → select your bucket, and under **SNS topic** select your `plunk-ses-events` topic. Without the topic Plunk never hears about the email. Leave message encryption off, as Plunk cannot read messages SES encrypted.
+
+<Callout title="Switching from SNS to S3" type="warn">
+Update Plunk before you change the rule: older versions only read email from SNS and would record it without a body. Then replace the SNS action rather than adding S3 next to it, so that there is one notification per email.
+</Callout>
 
 ### Add an MX record
 
