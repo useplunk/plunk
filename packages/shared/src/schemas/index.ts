@@ -618,6 +618,8 @@ export const DeliverySchemas = {
 export const EmailSchemas = {
   /** POST /emails/first */
   first: z.object({domain: z.string().min(1).transform(normalizeDomain)}),
+  /** GET /emails/:id/attachments/:index */
+  attachment: z.object({id: uuid, index: z.coerce.number().int().min(0).max(999)}),
   /** PATCH /emails/:id: move a scheduled email; a time not in the future sends it now */
   reschedule: z.object({
     delivery: z.object({at: scheduledAt}).strict(),

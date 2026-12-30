@@ -73,12 +73,12 @@ The bundled Docker setup includes Minio with defaults that work out of the box. 
 
 ## Attachments
 
-Plunk supports attachments on transactional emails. AWS SES caps total message size at 40 MB; the defaults below leave headroom but can be tuned for your use case.
+Plunk supports attachments on transactional emails and keeps those of received emails. They are stored in the database for 90 days. AWS SES caps total message size at 40 MB; the defaults below leave headroom but can be tuned for your use case.
 
 | Variable                 | Required | Description                                                                                                              | Default |
 | ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `MAX_ATTACHMENT_SIZE_MB` | No       | Maximum total attachment size in megabytes per email. Hard upper bound enforced by AWS SES is 40 MB.                     | `10`    |
-| `MAX_ATTACHMENTS_COUNT`  | No       | Maximum number of attachments per email.                                                                                 | `10`    |
+| `MAX_ATTACHMENT_SIZE_MB` | No       | Maximum total attachment size in megabytes per email, sent or received. Files of a received email over the limit are listed but not stored. Hard upper bound enforced by AWS SES is 40 MB.                     | `10`    |
+| `MAX_ATTACHMENTS_COUNT`  | No       | Maximum number of attachments per sent email.                                                                              | `10`    |
 
 ## API Rate Limiting
 

@@ -64,9 +64,18 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     kind: 'minor',
     date: '2026-12-30',
+    title: 'Attachments on received emails',
+    description:
+      'Plunk now keeps the files people send you, up to 10 MB per email, for 90 days. The email.received event lists each one with an address to download it from. As with sent emails, a received email with attachments counts as 2.',
+    href: `${WIKI_URI}/receiving-emails#attachments`,
+    tag: 'event.attachments',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-30',
     title: 'Receive emails up to 40 MB',
     description:
-      'Emails with large attachments no longer bounce when someone writes to your domain. Plunk records the message and its text; attachments are still not stored. Self-hosted instances can receive through Amazon S3 to get the same limit, or keep using SNS.',
+      'Emails with large attachments no longer bounce when someone writes to your domain. Self-hosted instances can receive through Amazon S3 to get the same limit, or keep using SNS.',
     href: `${WIKI_URI}/receiving-emails`,
     tag: '40 MB',
   },

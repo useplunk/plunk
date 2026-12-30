@@ -46,6 +46,24 @@ export class Emails {
   }
 
   /**
+   * GET /emails/:id/attachments/:index
+   * Download one attachment of an email, for as long as its content is kept (90 days). The
+   * `email.received` event has this address for each file.
+   */
+  @Get(':id/attachments/:index')
+  @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
+  public async getAttachment(req: Request, res: Response, _next: NextFunction) {
+    const {id, index} = EmailSchemas.attachment.parse(req.params);
+
+    const {filename, content, contentType} = await EmailService.getAttachment(res.locals.auth.projectId, id, index);
+
+    // Always a download: the file may come from anyone, and must never open as a page of the API
+    res.attachment(filename);
+    res.type(/^[\w.+-]+\/[\w.+-]+$/.test(contentType) ? contentType : 'application/octet-stream');
+    return res.status(200).send(Buffer.from(content, 'base64'));
+  }
+
+  /**
    * PATCH /emails/:id
    * Move a scheduled transactional email to another time. A time that is not in the future
    * sends it now. 409 EMAIL_NOT_SCHEDULED once it is sending, sent or cancelled.
