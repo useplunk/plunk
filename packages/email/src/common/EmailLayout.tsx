@@ -1,4 +1,4 @@
-import {Body, Container, Head, Html, Tailwind} from '@react-email/components';
+import {Body, Container, Head, Html, Tailwind} from 'react-email';
 import * as React from 'react';
 
 interface EmailLayoutProps {

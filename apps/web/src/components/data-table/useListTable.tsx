@@ -1,13 +1,11 @@
 import {Checkbox} from '@plunk/ui';
 import {
-  type ColumnDef,
-  getCoreRowModel,
-  getSortedRowModel,
+  type ColumnVisibilityState,
   type OnChangeFn,
+  type RowData,
   type RowSelectionState,
   type SortingState,
-  useReactTable,
-  type VisibilityState,
+  useTable,
 } from '@tanstack/react-table';
 import {type ReactNode, useMemo} from 'react';
 
@@ -16,11 +14,10 @@ import {usePersistentState} from '../../lib/hooks/usePersistentState';
 import {useShiftClickSelection} from '../../lib/hooks/useShiftClickSelection';
 
 import {type DataTableView, isDataTableView} from './DataTableViewSwitcher';
-
-export type ListColumn<T> = ColumnDef<T, unknown>;
+import {type ListColumn, listFeatures} from './listFeatures';
 
 /** Everything a list page is made of, whichever way it loads its rows. */
-export interface ListTableOptions<T> {
+export interface ListTableOptions<T extends RowData> {
   /** Names the stored view and column choices. */
   name: string;
   /** Declared outside the component: new column objects remount every cell. */
@@ -30,13 +27,13 @@ export interface ListTableOptions<T> {
   rowActions: (row: T) => ReactNode;
   defaultView?: DataTableView;
   /** Columns that start hidden. */
-  defaultVisibility?: VisibilityState;
+  defaultVisibility?: ColumnVisibilityState;
 }
 
-const ALL_VISIBLE: VisibilityState = {};
+const ALL_VISIBLE: ColumnVisibilityState = {};
 const NO_SELECTION: RowSelectionState = {};
 
-const selectColumn: ListColumn<unknown> = {
+const selectColumn: ListColumn<RowData> = {
   id: 'select',
   enableSorting: false,
   enableHiding: false,
@@ -58,7 +55,7 @@ const selectColumn: ListColumn<unknown> = {
   ),
 };
 
-const actionsColumn: ListColumn<unknown> = {
+const actionsColumn: ListColumn<RowData> = {
   id: 'actions',
   enableSorting: false,
   enableHiding: false,
@@ -100,8 +97,8 @@ export function useListTable<T extends {id: string}>({
     [columns, selectable],
   );
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- the app doesn't use the React compiler
-  const table = useReactTable<T>({
+  const table = useTable({
+    features: listFeatures,
     data: rows,
     columns: allColumns,
     state: {sorting, columnVisibility, rowSelection: rowSelection ?? NO_SELECTION},
@@ -111,8 +108,6 @@ export function useListTable<T extends {id: string}>({
     enableRowSelection: selectable,
     enableMultiSort: false,
     manualSorting: !sortRows,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: sortRows ? getSortedRowModel() : undefined,
     getRowId: row => row.id,
     meta: {
       rowLabel: row => rowLabel(row as T),

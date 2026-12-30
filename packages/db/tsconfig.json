@@ -1,8 +1,9 @@
 {
   "extends": "@plunk/typescript-config/base.json",
   "compilerOptions": {
+    "rootDir": "src",
     "outDir": "dist"
   },
   "include": ["src"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "src/**/__tests__/**"]
 }

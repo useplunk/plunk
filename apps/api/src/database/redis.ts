@@ -9,7 +9,7 @@ import {REDIS_URL} from '../app/constants.js';
  */
 export function redisOptions(
   url: string,
-): Pick<RedisOptions, 'host' | 'port' | 'username' | 'password' | 'db' | 'tls' | 'family'> {
+): Pick<RedisOptions, 'host' | 'port' | 'username' | 'password' | 'db' | 'tls' | 'family' | 'protocol'> {
   const urlObj = new URL(url);
   return {
     host: urlObj.hostname,
@@ -18,6 +18,8 @@ export function redisOptions(
     password: urlObj.password ? decodeURIComponent(urlObj.password) : undefined,
     db: parseInt(urlObj.pathname.slice(1) || '0', 10),
     family: 0,
+    // RESP3, the default, needs Redis 6 and a HELLO that some managed hosts and proxies refuse
+    protocol: 2,
     ...(urlObj.protocol === 'rediss:' && {tls: {}}),
   };
 }

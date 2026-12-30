@@ -70,12 +70,12 @@ export function GuideLayout({
     >
       <ArticleJsonLd
         type="Article"
-        url={siteUrl(path)}
-        title={title}
-        images={[ogImageUrl(image)]}
+        mainEntityOfPage={{'@type': 'WebPage', '@id': siteUrl(path)}}
+        headline={title}
+        image={[ogImageUrl(image)]}
         datePublished={published}
         dateModified={lastUpdated}
-        authorName="Plunk"
+        author="Plunk"
         description={description}
       />
 

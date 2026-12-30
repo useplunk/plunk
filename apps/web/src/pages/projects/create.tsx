@@ -2,7 +2,7 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import type {Project} from '@plunk/db';
 import {ProjectSchemas} from '@plunk/shared';
 import {Form, FormControl, FormField, FormItem, FormLabel, Input} from '@plunk/ui';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import React, {useState} from 'react';

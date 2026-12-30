@@ -14,7 +14,7 @@ import {
   LoadingState,
 } from '@plunk/ui';
 import {AlertTriangle, Info, Power, PowerOff, Settings, Trash2} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {useRouter} from 'next/router';
 import {useCallback, useState} from 'react';
 import {toast} from 'sonner';

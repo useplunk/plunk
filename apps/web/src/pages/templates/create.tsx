@@ -1,6 +1,6 @@
 import type {TemplateSchemas} from '@plunk/shared';
 import {Button} from '@plunk/ui';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import {type FormEvent, useState} from 'react';

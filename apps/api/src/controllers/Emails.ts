@@ -1,4 +1,3 @@
-import {Controller, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import {EmailSchemas, UtilitySchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 
@@ -7,7 +6,7 @@ import {sessionUserId} from '../middleware/authContext.js';
 import {dashboardOnly, requirePermission} from '../middleware/permissions.js';
 import {sendRateLimit} from '../middleware/rateLimit.js';
 import {EmailService} from '../services/EmailService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 /**
  * The email resource: looking up one email, and changing a scheduled transactional email
@@ -24,7 +23,6 @@ export class Emails {
    */
   @Post('first')
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified, sendRateLimit])
-  @CatchAsync
   public async sendFirst(req: Request, res: Response, _next: NextFunction) {
     const {domain} = EmailSchemas.first.parse(req.body);
 
@@ -39,7 +37,6 @@ export class Emails {
    */
   @Get(':id')
   @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
-  @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -57,7 +54,6 @@ export class Emails {
    */
   @Patch(':id')
   @Middleware([requireAuth, requirePermission('emails', 'write'), requireEmailVerified])
-  @CatchAsync
   public async reschedule(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
     const {delivery} = EmailSchemas.reschedule.parse(req.body);
@@ -75,7 +71,6 @@ export class Emails {
    */
   @Post(':id/cancel')
   @Middleware([requireAuth, requirePermission('emails', 'write'), requireEmailVerified])
-  @CatchAsync
   public async cancel(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 

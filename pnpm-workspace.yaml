@@ -2,18 +2,56 @@ packages:
   - apps/*
   - packages/*
 
+# The version of every dependency that more than one workspace uses. Workspaces refer to it as
+# "catalog:", so they cannot drift apart.
+catalog:
+  '@tailwindcss/forms': ^0.5.11
+  '@tailwindcss/postcss': ^4.3.5
+  '@tailwindcss/typography': ^0.5.20
+  '@tiptap/core': ^3.35.3
+  '@tiptap/extension-color': ^3.35.3
+  '@tiptap/extension-placeholder': ^3.35.3
+  '@tiptap/extension-text-align': ^3.35.3
+  '@tiptap/extension-text-style': ^3.35.3
+  '@tiptap/pm': ^3.35.3
+  '@tiptap/react': ^3.35.3
+  '@tiptap/starter-kit': ^3.35.3
+  '@types/node': ^26.6.12
+  '@types/react': ^19.3.4
+  '@types/react-dom': ^19.3.0
+  '@types/signale': ^1.4.7
+  dotenv: ^18.0.10
+  eslint: ^9.39.1
+  framer-motion: ^15.0.3
+  lucide-react: ^1.96.0
+  mailparser: ^3.15.14
+  next: ^16.5.3
+  next-seo: ^7.3.0
+  next-sitemap: ^4.2.3
+  postcss: ^8.5.35
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  react-hook-form: ^7.94.0
+  recharts: ^3.11.3
+  signale: ^1.4.0
+  sonner: ^2.0.8
+  tailwind-merge: ^3.7.3
+  tailwindcss: ^4.3.5
+  tsx: ^4.23.16
+  typescript: ~6.0.3
+  zod: ^4.6.7
+
 # Flat node_modules, as Yarn produced. The Dockerfile copies node_modules between
 # stages by path, and some packages still import dependencies they do not declare.
 nodeLinker: hoisted
 
 overrides:
-  fumadocs-core: 16.19.9
-  # The email preview tool pins its own React. With a flat node_modules that second copy can end up
-  # under the Radix packages the apps use, and every page then fails with "Invalid hook call".
-  '@react-email/preview-server>react': ^19.2.3
-  '@react-email/preview-server>react-dom': ^19.2.3
-  '@react-email/preview-server>@types/react': ^19.2.7
-  '@react-email/preview-server>@types/react-dom': ^19.2.3
+  # The email preview tool pins its own Next, a second full copy next to the one the apps use
+  '@react-email/ui>next': 'catalog:'
+  # These parents pin an exact version with a known vulnerability. Drop each line once its parent moves on
+  '@prisma/config>effect': ^3.22.6
+  'prisma>mysql2': ^3.27.0
+  '@tailwindcss/typography>postcss-selector-parser': ^6.1.6
 
 # Download pre-built binaries for every platform we build on or for
 supportedArchitectures:
@@ -22,12 +60,16 @@ supportedArchitectures:
   libc: [glibc]
 
 # pnpm skips dependency install scripts unless they are listed here
-onlyBuiltDependencies:
-  - '@prisma/client'
-  - '@prisma/engines'
-  - bcrypt
-  - esbuild
-  - msgpackr-extract
-  - prisma
-  - sharp
-  - unrs-resolver
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  bcrypt: true
+  esbuild: true
+  msgpackr-extract: true
+  prisma: true
+  sharp: true
+  unrs-resolver: true
+
+# Some packages ship instructions for coding agents. Never link those into the repository
+skills:
+  dirs: []

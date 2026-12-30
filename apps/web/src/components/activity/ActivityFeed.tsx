@@ -101,6 +101,7 @@ export function ActivityFeed({typeFilter, contactId, showScheduled = !contactId,
   }, [pageUrl, showScheduled, contactId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the feed while the new one loads
     void load();
   }, [load]);
 

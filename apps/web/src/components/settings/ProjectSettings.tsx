@@ -1,5 +1,5 @@
 import type {Project} from '@plunk/db';
-import {TrackingMode} from '@plunk/db';
+import {TrackingMode} from '@plunk/db/enums';
 import {ProjectSchemas} from '@plunk/shared';
 import type {ProjectRecord} from '@plunk/types';
 import {

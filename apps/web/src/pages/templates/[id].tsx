@@ -2,7 +2,7 @@ import type {Template} from '@plunk/db';
 import type {TemplateSchemas} from '@plunk/shared';
 import {Button, LoadingState, StickySaveBar} from '@plunk/ui';
 import {Save, Trash2} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {useRouter} from 'next/router';
 import {useState} from 'react';
 import useSWR from 'swr';

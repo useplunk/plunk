@@ -1,4 +1,3 @@
-import {Controller, Middleware, Post} from '@overnightjs/core';
 import {ActionSchemas} from '@plunk/shared';
 import type {SendEmailResult} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
@@ -15,7 +14,7 @@ import {EventService} from '../services/EventService.js';
 import {ThrottleService} from '../services/ThrottleService.js';
 import {templateVariables} from '../services/templateVariables.js';
 import {NotFound, ValidationError} from '../exceptions/index.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Middleware, Post} from '../utils/routing.js';
 
 /**
  * Public API Actions Controller
@@ -57,7 +56,6 @@ export class Actions {
    */
   @Post('track')
   @Middleware([requirePublicKey, trackRateLimit, idempotency])
-  @CatchAsync
   public async track(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
@@ -172,7 +170,6 @@ export class Actions {
    */
   @Post('send')
   @Middleware([requireSecretKey, requirePermission('emails', 'write'), sendRateLimit, idempotency])
-  @CatchAsync
   public async send(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
@@ -451,7 +448,6 @@ export class Actions {
   @Post('verify')
   // Checks an address and touches no project data, so any secret key may call it.
   @Middleware([requireSecretKey, anySecretKey])
-  @CatchAsync
   public async verify(req: Request, res: Response, _next: NextFunction) {
     // Zod validation - errors automatically handled by global error handler
     const {email} = ActionSchemas.verify.parse(req.body);

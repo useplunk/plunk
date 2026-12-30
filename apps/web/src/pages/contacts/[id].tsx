@@ -13,7 +13,7 @@ import {
   Switch,
 } from '@plunk/ui';
 import {Check, Copy, Database, Save, Trash2, Users} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import {type FormEvent, useState} from 'react';

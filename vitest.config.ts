@@ -58,9 +58,7 @@ export default defineConfig({
           // test/performance read heapUsed, which counts garbage the collector has
           // not reached yet — without a forced collection the number is GC timing,
           // not retained memory, and cannot tell a bounded cache from an unbounded
-          // one. `pool` and `execArgv` must live on the project, not at the root:
-          // a project does not inherit them, and the assertions fail outright
-          // ("These assertions need global.gc") when they are set one level up.
+          // one.
           execArgv: ['--expose-gc'],
           include: [
             'apps/**/__tests__/**/*.{test,spec}.{ts,tsx}',

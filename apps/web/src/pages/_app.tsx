@@ -6,7 +6,8 @@ import {useRouter} from 'next/router';
 import React, {useEffect} from 'react';
 import {Toaster} from 'sonner';
 import {SWRConfig} from 'swr';
-import {DefaultSeo} from 'next-seo';
+import {generateDefaultSeo} from 'next-seo/pages';
+import Head from 'next/head';
 import {NuqsAdapter} from 'nuqs/adapters/next/pages';
 import {TooltipProvider, watchTheme} from '@plunk/ui';
 import {ActiveProjectProvider, useActiveProject} from '../lib/contexts/ActiveProjectProvider';
@@ -126,7 +127,9 @@ export default function WithProviders(props: AppProps) {
           shouldRetryOnError: false,
         }}
       >
-        <DefaultSeo titleTemplate="%s | Plunk" defaultTitle="Plunk | Email Platform Dashboard" />
+        <Head>
+          {generateDefaultSeo({titleTemplate: '%s | Plunk', defaultTitle: 'Plunk | Email Platform Dashboard'})}
+        </Head>
 
         <Script
           defer

@@ -23,20 +23,20 @@
     "@plunk/email": "workspace:*",
     "@plunk/shared": "workspace:*",
     "@plunk/types": "workspace:*",
-    "@types/supertest": "^6.0.3",
-    "@vitest/coverage-v8": "^4.0.14",
-    "@vitest/ui": "^4.0.14",
-    "dotenv": "^17.0.1",
-    "eslint": "^9.27.0",
-    "prettier": "^3.5.3",
-    "rimraf": "^6.1.2",
-    "supertest": "^7.1.4",
-    "turbo": "^2.6.0",
-    "typescript": "^5.7.2",
-    "vitest": "^4.1.11"
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/ui": "^5.1.2",
+    "dotenv": "catalog:",
+    "eslint": "catalog:",
+    "prettier": "^3.10.3",
+    "rimraf": "^6.1.6",
+    "supertest": "^7.3.2",
+    "turbo": "^2.11.17",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=26.15.1"
   },
-  "packageManager": "pnpm@10.33.3"
+  "packageManager": "pnpm@12.31.0"
 }

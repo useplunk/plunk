@@ -1,4 +1,6 @@
-import {BreadcrumbJsonLd, NextSeo} from 'next-seo';
+import {BreadcrumbJsonLd} from 'next-seo';
+import {generateNextSeo} from 'next-seo/pages';
+import Head from 'next/head';
 import React from 'react';
 
 import {SITE_URL} from '../lib/constants';
@@ -31,29 +33,31 @@ export function ogImageUrl({title, tag, description}: Omit<NonNullable<PageSeoPr
 }
 
 export function PageSeo({path, title, description, og, image, breadcrumb, article, noindex}: PageSeoProps) {
-  if (noindex) return <NextSeo title={title} noindex />;
+  if (noindex) return <Head>{generateNextSeo({title, noindex: true})}</Head>;
 
   const url = siteUrl(path);
   return (
     <>
-      <NextSeo
-        title={title}
-        description={description}
-        canonical={url}
-        openGraph={{
-          url,
-          title: og?.title ?? title,
-          description: og?.description ?? description,
-          ...(article && {type: 'article', article: {...article, authors: ['Plunk']}}),
-          ...(image && {images: [{url: ogImageUrl(image), alt: image.alt, width: 1200, height: 630}]}),
-        }}
-      />
+      <Head>
+        {generateNextSeo({
+          title,
+          description,
+          canonical: url,
+          openGraph: {
+            url,
+            title: og?.title ?? title,
+            description: og?.description ?? description,
+            ...(article && {type: 'article', article: {...article, authors: ['Plunk']}}),
+            ...(image && {images: [{url: ogImageUrl(image), alt: image.alt, width: 1200, height: 630}]}),
+          },
+        })}
+      </Head>
       {breadcrumb && (
         <BreadcrumbJsonLd
-          itemListElements={[
-            {position: 1, name: 'Home', item: SITE_URL},
-            {position: 2, name: breadcrumb.section.name, item: siteUrl(breadcrumb.section.path)},
-            {position: 3, name: breadcrumb.name, item: url},
+          items={[
+            {name: 'Home', item: SITE_URL},
+            {name: breadcrumb.section.name, item: siteUrl(breadcrumb.section.path)},
+            {name: breadcrumb.name, item: url},
           ]}
         />
       )}

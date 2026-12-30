@@ -1,4 +1,4 @@
-import {PrismaClient} from '@plunk/db';
+import {createPrismaClient, type PrismaClient} from '@plunk/db';
 import signale from 'signale';
 
 import {DIRECT_DATABASE_URL, NODE_ENV} from '../app/constants.js';
@@ -164,7 +164,7 @@ const ADVISORY_LOCK_KEY = 7_391_004_221;
 function createSingleConnectionClient(): PrismaClient {
   const url = new URL(DIRECT_DATABASE_URL);
   url.searchParams.set('connection_limit', '1');
-  return new PrismaClient({datasourceUrl: url.toString()});
+  return createPrismaClient(url.toString());
 }
 
 function secondsSince(startedAt: number): number {

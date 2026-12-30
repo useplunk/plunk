@@ -104,6 +104,7 @@ export function EmailEditor({value, onChange, segmentId}: EmailEditorProps) {
     onChange(next);
   };
 
+  // eslint-disable-next-line react-hooks/refs -- read when a menu opens, not during render
   const [extensions] = useState(() =>
     createExtensions({
       getFields: () => menuFields.current,
@@ -123,6 +124,7 @@ export function EmailEditor({value, onChange, segmentId}: EmailEditorProps) {
   useEffect(() => {
     if (!editor || value === html) return;
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the editor, which changes outside React
     setHtml(value);
     if (detectEditorCustomHtmlPatterns(value)) {
       setMode('html');

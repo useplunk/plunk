@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@plunk/ui';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import {type ReactNode, useEffect, useId, useState} from 'react';

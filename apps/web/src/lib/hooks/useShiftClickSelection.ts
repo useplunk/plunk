@@ -1,5 +1,7 @@
 import {useCallback, useRef} from 'react';
-import type {Row, RowSelectionState, Table} from '@tanstack/react-table';
+import type {Row, RowData, RowSelectionState} from '@tanstack/react-table';
+
+import type {ListFeatures, ListTable} from '../../components/data-table/listFeatures';
 
 export interface ShiftClickHandlers {
   /**
@@ -13,7 +15,11 @@ export interface ShiftClickHandlers {
    * a prior anchor row exists, every row between the anchor and this row is set
    * to the new checked state.
    */
-  onCheckedChange: <T>(table: Table<T>, row: Row<T>, value: boolean | 'indeterminate') => void;
+  onCheckedChange: <T extends RowData>(
+    table: ListTable<T>,
+    row: Row<ListFeatures, T>,
+    value: boolean | 'indeterminate',
+  ) => void;
 }
 
 /**
@@ -36,27 +42,34 @@ export function useShiftClickSelection(): ShiftClickHandlers {
     shiftHeldRef.current = event.shiftKey;
   }, []);
 
-  const onCheckedChange = useCallback(<T>(table: Table<T>, row: Row<T>, value: boolean | 'indeterminate') => {
-    const nextSelected = value === true;
-    const rows = table.getRowModel().rows;
-    const currentIndex = rows.findIndex(r => r.id === row.id);
-    const anchorIndex = anchorRowIdRef.current ? rows.findIndex(r => r.id === anchorRowIdRef.current) : -1;
+  const onCheckedChange = useCallback(
+    <T extends RowData>(table: ListTable<T>, row: Row<ListFeatures, T>, value: boolean | 'indeterminate') => {
+      const nextSelected = value === true;
+      const rows = table.getRowModel().rows;
+      const currentIndex = rows.findIndex(r => r.id === row.id);
+      const anchorIndex = anchorRowIdRef.current ? rows.findIndex(r => r.id === anchorRowIdRef.current) : -1;
 
-    if (shiftHeldRef.current && anchorIndex !== -1 && currentIndex !== -1 && anchorIndex !== currentIndex) {
-      const [start, end] = anchorIndex < currentIndex ? [anchorIndex, currentIndex] : [currentIndex, anchorIndex];
-      const updates: RowSelectionState = {};
-      for (let i = start; i <= end; i++) {
-        const r = rows[i];
-        if (r) updates[r.id] = nextSelected;
+      if (shiftHeldRef.current && anchorIndex !== -1 && currentIndex !== -1 && anchorIndex !== currentIndex) {
+        const [start, end] = anchorIndex < currentIndex ? [anchorIndex, currentIndex] : [currentIndex, anchorIndex];
+        const range = rows.slice(start, end + 1);
+        table.setRowSelection(prev => {
+          // Only selected rows have a key
+          const next: RowSelectionState = {...prev};
+          for (const {id} of range) {
+            if (nextSelected) next[id] = true;
+            else delete next[id];
+          }
+          return next;
+        });
+      } else {
+        row.toggleSelected(nextSelected);
       }
-      table.setRowSelection(prev => ({...prev, ...updates}));
-    } else {
-      row.toggleSelected(nextSelected);
-    }
 
-    anchorRowIdRef.current = row.id;
-    shiftHeldRef.current = false;
-  }, []);
+      anchorRowIdRef.current = row.id;
+      shiftHeldRef.current = false;
+    },
+    [],
+  );
 
   return {onClick, onCheckedChange};
 }

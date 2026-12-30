@@ -8,20 +8,9 @@ import {factories, getPrismaClient} from '../../../../../test/helpers';
 
 /**
  * Minimal Express response double capturing what the controller sent.
- *
- * `sent` is the completion signal, and tests must await it rather than the
- * handler call: the `CatchAsync` decorator does not return the promise it
- * creates, so awaiting a decorated method resolves immediately, before any of
- * its async work has run. Express only ever observes the response, so this is
- * what "the handler finished" actually means here.
  */
 function mockResponse() {
   const captured = {status: 200, body: '', contentType: '', redirectedTo: ''};
-
-  let markSent: () => void;
-  const sent = new Promise<void>(resolve => {
-    markSent = resolve;
-  });
 
   const res = {
     status(code: number) {
@@ -34,18 +23,16 @@ function mockResponse() {
     },
     send(body: string) {
       captured.body = body;
-      markSent();
       return this;
     },
     redirect(code: number, url: string) {
       captured.status = code;
       captured.redirectedTo = url;
-      markSent();
       return this;
     },
   } as unknown as Response;
 
-  return {res, captured, sent};
+  return {res, captured};
 }
 
 /**
@@ -71,12 +58,8 @@ describe('Unsubscribe controller', () => {
 
   /** Invoke the one-click handler and wait for the response to be sent. */
   async function postOneClick(id: string | undefined, query: Record<string, string> = {}) {
-    const {res, captured, sent} = mockResponse();
-    void controller.oneClick(mockRequest(id, query), res, next);
-    await sent;
-    // A handler that threw would reach `next` and leave the default status
-    // untouched, which would otherwise read as a success.
-    expect(next).not.toHaveBeenCalled();
+    const {res, captured} = mockResponse();
+    await controller.oneClick(mockRequest(id, query), res, next);
     return captured;
   }
 
@@ -112,9 +95,7 @@ describe('Unsubscribe controller', () => {
     });
 
     it('rejects a missing contact id', async () => {
-      const captured = await postOneClick(undefined);
-
-      expect(captured.status).toBe(400);
+      await expect(postOneClick(undefined)).rejects.toMatchObject({code: 400});
     });
 
     /**

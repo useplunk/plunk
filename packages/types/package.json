@@ -9,8 +9,8 @@
   },
   "devDependencies": {
     "@plunk/typescript-config": "workspace:*",
-    "@types/node": "^24.10.0",
-    "typescript": "^5.7.2"
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
   },
   "dependencies": {
     "@plunk/db": "workspace:*"

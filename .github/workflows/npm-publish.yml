@@ -36,7 +36,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -79,21 +79,21 @@ jobs:
 
       - name: Setup Node
         if: steps.check-release.outputs.is_release == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # Trusted publishing needs Node >= 22.14.0. This applies only to the
           # publish job; @plunk/mcp itself still supports Node >= 20.
-          node-version: 22
+          node-version: '26.15.1'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Upgrade npm for trusted publishing
         if: steps.check-release.outputs.is_release == 'true'
-        # Node 22 ships npm 10.x; OIDC publishing needs >= 11.5.1.
+        # OIDC publishing needs >= 11.5.1.
         run: npm install -g npm@latest
 
-      - name: Enable Corepack
+      - name: Setup pnpm
         if: steps.check-release.outputs.is_release == 'true'
-        run: corepack enable && corepack prepare pnpm@10.33.3 --activate
+        uses: pnpm/action-setup@v6
 
       - name: Install dependencies
         if: steps.check-release.outputs.is_release == 'true'
@@ -125,7 +125,9 @@ jobs:
           fi
 
           echo "Publishing @plunk/mcp@$VERSION"
-          npm publish --access public --provenance
+          # pnpm packs it because npm would publish the "catalog:" versions in package.json as they are
+          pnpm pack --pack-destination "$RUNNER_TEMP"
+          npm publish "$RUNNER_TEMP/plunk-mcp-$VERSION.tgz" --access public --provenance
 
 # ---------------------------------------------------------------------------
 # Trusted publishing setup (already done — recorded here for the next person)

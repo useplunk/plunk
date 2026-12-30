@@ -45,7 +45,7 @@ See `.env.self-host.example` in the repository root for full configuration optio
 
 ### Prerequisites
 
-- Node.js 24+
+- Node.js 26+
 - PostgreSQL database (running via `pnpm services:up`)
 - Redis (running via `pnpm services:up`)
 

@@ -7,7 +7,7 @@ import {useRouter} from 'next/router';
 import {toast, Toaster} from 'sonner';
 import {ogImageUrl} from '../components/Page';
 import {markdownHref} from '../content/markdown-slugs';
-import {DefaultSeo} from 'next-seo';
+import {generateDefaultSeo} from 'next-seo/pages';
 import Script from 'next/script';
 import {Funnel_Display, Funnel_Sans, JetBrains_Mono} from 'next/font/google';
 import {MotionConfig, MotionGlobalConfig} from 'framer-motion';
@@ -72,27 +72,28 @@ function App({Component, pageProps}: AppProps) {
 export default function WithProviders(props: AppProps) {
   return (
     <>
-      <DefaultSeo
-        defaultTitle={'Plunk | The Open-Source Email Platform'}
-        title={'Plunk | The Open-Source Email Platform'}
-        description={
-          'Open-source email automation platform with workflows, segments, and developer API. Scale from 0 to millions of emails at €0.001 per email. Self-hostable and privacy-first.'
-        }
-        twitter={{cardType: 'summary_large_image', handle: '@useplunk', site: '@useplunk'}}
-        openGraph={{
+      <Head>
+        {generateDefaultSeo({
+          defaultTitle: 'Plunk | The Open-Source Email Platform',
           title: 'Plunk | The Open-Source Email Platform',
           description:
             'Open-source email automation platform with workflows, segments, and developer API. Scale from 0 to millions of emails at €0.001 per email. Self-hostable and privacy-first.',
-          images: [
-            {
-              url: ogImageUrl({title: 'The Open-Source Email Platform'}),
-              width: 1200,
-              height: 630,
-              alt: 'Plunk',
-            },
-          ],
-        }}
-      />
+          twitter: {cardType: 'summary_large_image', handle: '@useplunk', site: '@useplunk'},
+          openGraph: {
+            title: 'Plunk | The Open-Source Email Platform',
+            description:
+              'Open-source email automation platform with workflows, segments, and developer API. Scale from 0 to millions of emails at €0.001 per email. Self-hostable and privacy-first.',
+            images: [
+              {
+                url: ogImageUrl({title: 'The Open-Source Email Platform'}),
+                width: 1200,
+                height: 630,
+                alt: 'Plunk',
+              },
+            ],
+          },
+        })}
+      </Head>
 
       <Script
         defer

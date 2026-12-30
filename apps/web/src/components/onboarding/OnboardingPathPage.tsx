@@ -1,7 +1,7 @@
 import {Button, EASE_OUT} from '@plunk/ui';
 import {motion} from 'framer-motion';
 import {ArrowLeft, ArrowRight} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../NextSeo';
 import Link from 'next/link';
 import {type ReactNode, useEffect} from 'react';
 

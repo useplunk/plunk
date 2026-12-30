@@ -1,6 +1,8 @@
 import {type Processor, type Queue, Worker} from 'bullmq';
 import signale from 'signale';
 
+import {removeOldSchedules} from './oldSchedules.js';
+
 interface WorkerSettings {
   concurrency: number;
   limiter?: {max: number; duration: number};
@@ -56,9 +58,7 @@ export async function startWorker<T>(job: JobDefinition<T>): Promise<Worker<T>> 
 
 /**
  * Register a recurring job's cron pattern. The scheduler id is the queue name, so changing the
- * pattern replaces the schedule instead of adding a second one. Repeatables registered before
- * job schedulers existed (`queue.add` with `repeat`) are removed first, or they would keep
- * firing alongside.
+ * pattern replaces the schedule instead of adding a second one.
  */
 export async function registerSchedule<T>(job: JobDefinition<T>): Promise<void> {
   if (!job.schedule) {
@@ -67,18 +67,6 @@ export async function registerSchedule<T>(job: JobDefinition<T>): Promise<void> 
 
   const queue = job.queue as Queue;
 
-  for (const {key} of await queue.getJobSchedulers()) {
-    if (key === queue.name) {
-      continue;
-    }
-    // Repeatables from BullMQ before 5.x hashing are keyed `name:jobId:endDate:tz:pattern` and
-    // need the legacy removal; later ones (a hash) and schedulers are removed as schedulers
-    if (key.includes(':')) {
-      await queue.removeRepeatableByKey(key);
-    } else {
-      await queue.removeJobScheduler(key);
-    }
-  }
-
+  await removeOldSchedules(queue);
   await queue.upsertJobScheduler(queue.name, {pattern: job.schedule}, {name: queue.name, data: {}});
 }

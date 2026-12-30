@@ -108,10 +108,13 @@ describe('Performance: Cursor Pagination at Scale', () => {
         trackMembership: true,
       });
 
+      // Collected before each reading: what is retained counts, not the garbage of 10,000 tracked events
+      global.gc?.();
       const initialMemory = process.memoryUsage().heapUsed;
 
       const result = await SegmentService.computeMembership(projectId, segment.id);
 
+      global.gc?.();
       const finalMemory = process.memoryUsage().heapUsed;
       const memoryIncrease = (finalMemory - initialMemory) / 1024 / 1024; // MB
 

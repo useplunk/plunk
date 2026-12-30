@@ -1,10 +1,10 @@
-import {Controller, Get, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 
 import {DASHBOARD_URI} from '../app/constants.js';
 import {HttpException} from '../exceptions/index.js';
 import {ContactService} from '../services/ContactService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {routeParam} from '../utils/routeParam.js';
+import {Controller, Get, Post} from '../utils/routing.js';
 
 /**
  * List management endpoint advertised in the `List-Unsubscribe` header (see
@@ -47,13 +47,8 @@ export class Unsubscribe {
    * so it is not parsed or required.
    */
   @Post(':id')
-  @CatchAsync
   public async oneClick(req: Request, res: Response, _next: NextFunction) {
-    const contactId = req.params.id;
-
-    if (!contactId) {
-      return res.status(400).type('text/plain').send('Contact ID is required');
-    }
+    const contactId = routeParam(req, 'id');
 
     try {
       await ContactService.unsubscribe(contactId, {emailId: readSourceEmailId(req)});
@@ -74,13 +69,8 @@ export class Unsubscribe {
    * PUBLIC: a human followed the header link — hand them to the dashboard page.
    */
   @Get(':id')
-  @CatchAsync
   public redirect(req: Request, res: Response, _next: NextFunction) {
-    const contactId = req.params.id;
-
-    if (!contactId) {
-      return res.status(400).type('text/plain').send('Contact ID is required');
-    }
+    const contactId = routeParam(req, 'id');
 
     // Carry the source email through the redirect so the dashboard page can
     // attribute the unsubscribe when the recipient confirms it there.

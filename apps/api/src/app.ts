@@ -1,4 +1,3 @@
-import {Server} from '@overnightjs/core';
 import {maxMessageBytes} from '@plunk/shared';
 import cookies from 'cookie-parser';
 import cors from 'cors';
@@ -67,6 +66,7 @@ import {serveMcp} from './mcp/index.js';
 import {requestIdMiddleware} from './middleware/requestId.js';
 import {databaseRequestLogger} from './middleware/requestLogger.js';
 import {logger, requestLogger} from './utils/logger.js';
+import {Server} from './utils/routing.js';
 
 /** Response headers a browser may read from the public endpoints. */
 const EXPOSED_HEADERS = 'X-Request-ID, Retry-After, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset';
@@ -194,7 +194,7 @@ const server = new (class extends Server {
 
     this.app.get('/', (_, res) => res.redirect(LANDING_URI));
 
-    this.app.use('*', () => {
+    this.app.use(() => {
       throw new HttpException(404, 'Unknown route');
     });
   }
@@ -284,7 +284,11 @@ process.on('uncaughtException', error => {
 });
 
 void prisma.$connect().then(async () => {
-  server.app.listen(PORT, '0.0.0.0', () => signale.success('[HTTPS] Ready on', PORT));
+  server.app.listen(PORT, '0.0.0.0', error => {
+    // Express hands a failed start, such as a port in use, to this callback instead of throwing it
+    if (error) throw error;
+    signale.success('[HTTPS] Ready on', PORT);
+  });
 
   // Feature matrix
   const features = [

@@ -3,7 +3,7 @@ import type {WorkflowSchemas} from '@plunk/shared';
 import type {WorkflowListItem} from '@plunk/types';
 import {Button, DropdownMenuSeparator, EmptyState} from '@plunk/ui';
 import {CalendarClock, Code2, Copy, Plus, Power, PowerOff, Trash2, Workflow as WorkflowIcon, Zap} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {useRouter} from 'next/router';
 import {useState} from 'react';
 import {toast} from 'sonner';

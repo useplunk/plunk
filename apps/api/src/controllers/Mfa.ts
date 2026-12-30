@@ -1,4 +1,3 @@
-import {Controller, Get, Middleware, Patch, Post} from '@overnightjs/core';
 import {UserSchemas, UtilitySchemas} from '@plunk/shared';
 import type {MfaFactorAdded, MfaRecoveryCodes} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
@@ -10,7 +9,7 @@ import {sessionUserId} from '../middleware/authContext.js';
 import {MfaService} from '../services/MfaService.js';
 import {PasskeyService} from '../services/PasskeyService.js';
 import {UserService} from '../services/UserService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 /**
  * The signed-in user with their password hash. Two-factor authentication only covers password
@@ -55,7 +54,6 @@ function factorAdded(
 export class Mfa {
   @Get('')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async status(req: Request, res: Response, _next: NextFunction) {
     return res.json(await MfaService.status(sessionUserId(res)));
   }
@@ -66,7 +64,6 @@ export class Mfa {
    */
   @Post('passkey-options')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async passkeyOptions(req: Request, res: Response, _next: NextFunction) {
     const {password} = UserSchemas.mfaPassword.parse(req.body);
     const user = await passwordUser(sessionUserId(res));
@@ -82,7 +79,6 @@ export class Mfa {
    */
   @Post('totp')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async startTotp(req: Request, res: Response, _next: NextFunction) {
     requireAvailable();
 
@@ -96,7 +92,6 @@ export class Mfa {
   /** Confirm the app with its first code. */
   @Post('totp/verify')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async verifyTotp(req: Request, res: Response, _next: NextFunction) {
     requireAvailable();
 
@@ -109,7 +104,6 @@ export class Mfa {
   /** Start adding a passkey: returns what the browser needs to make one. */
   @Post('passkeys')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async startPasskey(req: Request, res: Response, _next: NextFunction) {
     requireAvailable();
 
@@ -123,7 +117,6 @@ export class Mfa {
   /** Store the passkey the browser made. As with the app, the step before it checked the password. */
   @Post('passkeys/verify')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async verifyPasskey(req: Request, res: Response, _next: NextFunction) {
     requireAvailable();
 
@@ -135,7 +128,6 @@ export class Mfa {
 
   @Patch('passkeys/:id')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async renamePasskey(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
     const {name} = UserSchemas.mfaPasskeyRename.parse(req.body);
@@ -147,7 +139,6 @@ export class Mfa {
   /** Remove one factor. Like turning 2FA off, allowed even when TWO_FACTOR_ENABLED is off. */
   @Post('factors/:id/remove')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async removeFactor(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
     const {password, ...answer} = UserSchemas.mfaConfirm.parse(req.body);
@@ -161,7 +152,6 @@ export class Mfa {
 
   @Post('recovery-codes')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async regenerateRecoveryCodes(req: Request, res: Response, _next: NextFunction) {
     const {password, ...answer} = UserSchemas.mfaConfirm.parse(req.body);
     const user = await passwordUser(sessionUserId(res));
@@ -178,7 +168,6 @@ export class Mfa {
   /** Turn 2FA off. Allowed even when TWO_FACTOR_ENABLED is off, so nobody is stuck with it. */
   @Post('disable')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async disable(req: Request, res: Response, _next: NextFunction) {
     const {password, ...answer} = UserSchemas.mfaConfirm.parse(req.body);
     const user = await passwordUser(sessionUserId(res));

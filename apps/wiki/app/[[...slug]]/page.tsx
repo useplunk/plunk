@@ -30,13 +30,13 @@ export default async function Page(props: {params: Promise<{slug?: string[]}>}) 
     );
   }
 
-  const MDXContent = page.data.body;
+  const {body: MDXContent, toc} = await page.data.load();
   const markdownUrl = `/llms.mdx${page.url}`;
   const githubUrl = `${REPO_URL}/blob/next/apps/wiki/content/docs/${page.path}`;
 
   return (
     <DocsPage
-      toc={page.data.toc}
+      toc={toc}
       full={page.data.full}
       breadcrumb={{enabled: false}}
       tableOfContent={{style: 'clerk'}}
@@ -59,9 +59,7 @@ export default async function Page(props: {params: Promise<{slug?: string[]}>}) 
         <MDXContent components={getMDXComponents({a: createRelativeLink(source, page)}, page)} />
       </DocsBody>
 
-      {/* The last-modified plugin only runs with git history (see source.config.ts), so Docker builds
-          generate types without this field. */}
-      <PageMeta lastModified={(page.data as {lastModified?: Date}).lastModified} editUrl={githubUrl} />
+      <PageMeta lastModified={page.data.lastModified} editUrl={githubUrl} />
     </DocsPage>
   );
 }

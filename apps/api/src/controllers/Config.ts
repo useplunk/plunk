@@ -1,4 +1,3 @@
-import {Controller, Get} from '@overnightjs/core';
 import type {ConfigResponse} from '@plunk/types';
 import type {Request, Response} from 'express';
 
@@ -28,7 +27,7 @@ import {
   TWO_FACTOR_ENABLED,
   WIKI_URI,
 } from '../app/constants.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get} from '../utils/routing.js';
 
 @Controller('config')
 export class Config {
@@ -37,7 +36,6 @@ export class Config {
    * Expose a unified view of instance capabilities and feature flags for frontends.
    */
   @Get('')
-  @CatchAsync
   public getConfig(req: Request, res: Response<ConfigResponse>) {
     return res.status(200).json({
       environment: NODE_ENV,

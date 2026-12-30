@@ -1,5 +1,4 @@
 import {Card, CardContent, LoadingState} from '@plunk/ui';
-import type {Table} from '@tanstack/react-table';
 import type {LucideIcon} from 'lucide-react';
 import type {ReactNode} from 'react';
 
@@ -7,6 +6,7 @@ import {DataTable} from './DataTable';
 import type {DataTableView} from './DataTableViewSwitcher';
 import {NoResultsState} from './NoResultsState';
 import {Pagination, type PaginationProps} from './Pagination';
+import type {ListTable} from './listFeatures';
 
 /** A list's rows as cards or a table, or what to show when there are none. */
 export function ListResults<T extends {id: string}>({
@@ -17,7 +17,7 @@ export function ListResults<T extends {id: string}>({
   empty,
   renderCard,
 }: {
-  list: {table: Table<T>; view: DataTableView; isLoading: boolean; pagination?: PaginationProps};
+  list: {table: ListTable<T>; view: DataTableView; isLoading: boolean; pagination?: PaginationProps};
   icon: LucideIcon;
   /** Plural, e.g. "templates". */
   itemNoun: string;

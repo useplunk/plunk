@@ -1,6 +1,6 @@
 import {EmailStatus, EmailSourceType, TemplateType} from '@plunk/db';
 import type {SendEmailResult} from '@plunk/types';
-import type {NextFunction, Request, Response} from 'express';
+import type {Request, Response} from 'express';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -34,9 +34,8 @@ function send(body: Record<string, unknown>): Promise<{emails: SendEmailResult[]
       status: () => res,
       json: (payload: {data: {emails: SendEmailResult[]}}) => resolve(payload.data),
     } as unknown as Response;
-    const next = ((error?: unknown) => reject(error)) as NextFunction;
 
-    void new Actions().send({body} as Request, res, next);
+    new Actions().send({body} as Request, res, () => undefined).catch(reject);
   });
 }
 

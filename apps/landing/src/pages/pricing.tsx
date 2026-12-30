@@ -1,10 +1,9 @@
 import React from 'react';
-import {FAQSection, FeatureCTA, Page, SectionHeader} from '../components';
+import {FAQSection, FeatureCTA, GitHubMark, Page, SectionHeader} from '../components';
 import type {FAQ} from '../components';
 import {motion} from 'framer-motion';
 import {REPO_URL, SIGNUP_HREF, SIGNUP_LABEL} from '../lib/constants';
 import {PackageOpen, X, Check} from 'lucide-react';
-import {GithubIcon} from 'lucide-react';
 import {EASE} from '../lib/motion';
 
 /**
@@ -248,7 +247,7 @@ export default function Pricing() {
                     'flex w-full items-center justify-center gap-x-3 rounded-full bg-neutral-900 px-6 py-3 text-base font-semibold text-white transition hover:bg-neutral-800 sm:w-auto'
                   }
                 >
-                  <GithubIcon size={18} />
+                  <GitHubMark className="h-[18px] w-[18px]" />
                   View on GitHub
                 </motion.button>
               </div>

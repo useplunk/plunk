@@ -34,8 +34,6 @@ async function call(
   {userId, params = {}, body = {}, query = {}, token}: {userId: string; params?: object; body?: object; query?: object; token?: string},
 ): Promise<Call> {
   const result: Call = {status: 200, body: undefined, headers: {}};
-  let done: () => void;
-  const finished = new Promise<void>(resolve => (done = resolve));
   const res = {
     locals: {auth: {type: 'jwt', userId}},
     status(code: number) {
@@ -48,16 +46,15 @@ async function call(
     },
     json(payload: unknown) {
       result.body = payload;
-      done();
       return this;
     },
   } as unknown as Response;
   const req = {params, body, query, cookies: {next_token: token ?? SessionService.sign(userId)}, headers: {}, method: 'POST'} as unknown as Request;
-  handler(req, res, (error?: unknown) => {
+  try {
+    await handler(req, res, () => undefined);
+  } catch (error) {
     result.error = error as HttpException;
-    done();
-  });
-  await finished;
+  }
   return result;
 }
 
@@ -299,7 +296,7 @@ describe('API key management', () => {
 });
 
 describe('/v1/send and marketing consent', () => {
-  /** Runs Actions.send as a key with these permissions; resolves with the error it passed on, if any. */
+  /** Runs Actions.send as a key with these permissions; resolves with the error it threw, if any. */
   async function sendAs(permissions: Record<string, 'read' | 'write'>, body: object) {
     const {project} = await factories.createUserWithProject();
     const res = {
@@ -315,9 +312,10 @@ describe('/v1/send and marketing consent', () => {
       },
     } as unknown as Response;
     const req = {body, headers: {}, method: 'POST'} as unknown as Request;
-    return new Promise<HttpException | undefined>(resolve => {
-      void new Actions().send(req, res, error => resolve(error as HttpException | undefined));
-    });
+    return new Actions().send(req, res, () => undefined).then(
+      () => undefined,
+      (error: HttpException) => error,
+    );
   }
 
   const message = {to: 'ada@example.com', from: 'hi@example.com', subject: 'Hi', body: '<p>Hi</p>'};

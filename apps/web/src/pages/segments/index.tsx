@@ -2,7 +2,7 @@ import type {Segment} from '@plunk/db';
 import {Button, cn, EmptyState} from '@plunk/ui';
 import type {SortingState} from '@tanstack/react-table';
 import {Layers, Plus, RefreshCw, Trash2} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useMemo, useState} from 'react';
 

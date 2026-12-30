@@ -1,4 +1,4 @@
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {parseAsArrayOf, parseAsString, parseAsStringLiteral, useQueryStates} from 'nuqs';
 
 import {ActivityFeed} from '../../components/activity/ActivityFeed';

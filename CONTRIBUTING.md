@@ -37,8 +37,8 @@ For local development without Docker:
 
 ### Prerequisites
 
-- Node.js 24 (24.22.1 or newer)
-- pnpm 10 (`corepack enable` picks up the pinned version)
+- Node.js 26 (26.15.1 or newer)
+- pnpm 12 (`npm install -g pnpm@12`; pnpm 10 cannot switch to it by itself)
 - Docker & Docker Compose (for services)
 
 ### Quick Start
