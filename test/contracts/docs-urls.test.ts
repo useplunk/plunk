@@ -1,7 +1,7 @@
-import {rehypeCode, rehypeCodeDefaultOptions} from 'fumadocs-core/mdx-plugins/rehype-code';
+import {rehypeCode} from 'fumadocs-core/mdx-plugins/rehype-code';
 import {describe, expect, it} from 'vitest';
 
-import {joinSameStyleTokens} from '../../apps/wiki/lib/remark-replace-env.mjs';
+import {codeOptions} from '../../apps/wiki/lib/code-options';
 
 /** Self-hosted containers swap this URL with a text search over the built docs, see docker/replace-urls-optimized.sh. */
 const API_URL = 'https://next-api.useplunk.com';
@@ -38,15 +38,15 @@ describe('Docs code samples', () => {
         },
       ],
     };
-    const highlight = rehypeCode.call({} as never, {
-      ...rehypeCodeDefaultOptions,
-      transformers: [...(rehypeCodeDefaultOptions.transformers ?? []), joinSameStyleTokens],
-    }) as unknown as (tree: unknown, file: unknown) => Promise<unknown>;
+    const highlight = rehypeCode.call({} as never, codeOptions) as unknown as (
+      tree: unknown,
+      file: unknown,
+    ) => Promise<unknown>;
 
     const result = ((await highlight(tree, {})) ?? tree) as Parameters<typeof texts>[0];
     const parts = texts(result);
 
     expect(parts.length).toBeGreaterThan(1);
-    expect(parts.some(part => part.includes(API_URL))).toBe(true);
+    expect(parts).toContainEqual(expect.stringContaining(API_URL));
   });
 });
