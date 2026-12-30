@@ -2629,6 +2629,55 @@
         }
       }
     },
+    "/emails/{id}/attachments/{index}": {
+      "get": {
+        "tags": ["Emails"],
+        "summary": "Download attachment",
+        "operationId": "getEmailAttachment",
+        "description": "Download one attachment of an email. The `email.received` event lists the address of each file of a received email. Files are kept for 90 days.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Email ID, the `emailId` of the event."
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "The place of the file among the email's stored attachments, starting at 0."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, with its own content type",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/emails/{id}/cancel": {
       "post": {
         "tags": ["Emails"],

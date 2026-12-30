@@ -69,12 +69,12 @@ export const inboundEmail = {
     {
       question: 'Are attachments kept?',
       answer:
-        'No. Plunk keeps the sender, the recipients, the subject and the cleaned-up body. Attachments and the original raw message are not stored.',
+        'Yes, up to 10 MB per email, for 90 days. The event lists each file with an address to download it from. The original raw message is not stored.',
     },
     {
       question: 'What does it cost?',
       answer:
-        'Each received email counts like a sent one: €0.001. You can cap inbound per project so a flood of mail never runs up a bill.',
+        'Each received email counts like a sent one: €0.001, and one with attachments counts as two. You can cap inbound per project so a flood of mail never runs up a bill.',
     },
   ],
   cta: {

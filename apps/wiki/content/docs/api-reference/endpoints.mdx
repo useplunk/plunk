@@ -134,6 +134,7 @@ Each workflow consists of a **workflow** record, a graph of **steps**, **transit
 | Method | Path                 | Description                                                         |
 | ------ | -------------------- | ------------------------------------------------------------------- |
 | GET    | `/emails/:id`        | Get one email with its status and delivery times.                   |
+| GET    | `/emails/:id/attachments/:index` | Download an attachment. Received emails list the address of each file in [`email.received`](/receiving-emails#attachments). |
 | PATCH  | `/emails/:id`        | Move a scheduled email to another time.                             |
 | POST   | `/emails/:id/cancel` | Cancel an email that hasn't been sent yet.                          |
 

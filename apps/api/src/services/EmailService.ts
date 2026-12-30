@@ -294,6 +294,23 @@ export class EmailService {
   }
 
   /**
+   * One attachment of an email, by its place in the list. Read out of the JSON in the database, so
+   * the other files are not loaded along with it.
+   */
+  public static async getAttachment(projectId: string, emailId: string, index: number): Promise<MimeAttachment> {
+    const [row] = await prisma.$queryRaw<{attachment: MimeAttachment | null}[]>`
+      SELECT attachments -> ${index}::int AS attachment
+      FROM emails
+      WHERE id = ${emailId} AND "projectId" = ${projectId}`;
+
+    if (!row?.attachment) {
+      throw new NotFound('Attachment');
+    }
+
+    return row.attachment;
+  }
+
+  /**
    * Move a scheduled transactional email to a new time. Only an email still SCHEDULED can
    * move; the update decides, so it cannot race the email being sent.
    */

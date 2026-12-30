@@ -4,6 +4,8 @@ import {DeleteObjectCommand, GetObjectCommand, S3Client} from '@aws-sdk/client-s
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {factories, getPrismaClient} from '../../../../../test/helpers';
+import {BillingLimitService} from '../BillingLimitService';
+import {EmailService} from '../EmailService';
 import {EventService} from '../EventService';
 import {MeterService} from '../MeterService';
 import {type SesInbound, SesEventService} from '../SesEventService';
@@ -102,12 +104,68 @@ describe('SesEventService.receive', () => {
     expect(deletes()).toHaveLength(1);
   });
 
-  it('reads the body of an email with a large attachment', async () => {
+  it('stores an attachment, and lists it in the event with its address', async () => {
+    object = () => Readable.from([Buffer.from(rawEmail({attachmentBytes: 3000}))]);
+
+    await SesEventService.receive(viaS3());
+
+    const [email] = await received();
+    expect(email?.events[0]?.data).toMatchObject({
+      emailId: email?.id,
+      attachments: [
+        {
+          filename: 'report.pdf',
+          contentType: 'application/pdf',
+          size: 3000,
+          contentId: null,
+          url: expect.stringMatching(new RegExp(`/emails/${email?.id}/attachments/0$`)),
+        },
+      ],
+    });
+    const file = await EmailService.getAttachment(projectId, email!.id, 0);
+    expect(Buffer.from(file.content, 'base64').equals(Buffer.alloc(3000, 7))).toBe(true);
+    await expect(EmailService.getAttachment(projectId, email!.id, 1)).rejects.toThrow('not found');
+    await expect(EmailService.getAttachment('another-project', email!.id, 0)).rejects.toThrow('not found');
+  });
+
+  it.each([
+    ['one without attachments', 0, 1],
+    ['two with an attachment', 3000, 2],
+    ['one when the attachment was too large to store', 25 * 1024 * 1024, 1],
+  ])('counts a received email as %s', async (_name, attachmentBytes, units) => {
+    object = () => Readable.from([Buffer.from(rawEmail({attachmentBytes}))]);
+    const charge = vi.spyOn(MeterService, 'recordDelivered');
+
+    await SesEventService.receive(viaS3());
+
+    expect(charge).toHaveBeenCalledWith(expect.objectContaining({units}));
+    expect(await BillingLimitService.getUsage(projectId, 'INBOUND')).toBe(units);
+    expect(await BillingLimitService.getTotalUsage(projectId)).toBe(units);
+  });
+
+  it('lists an attachment over the limit without storing it, and keeps the body', async () => {
     object = () => Readable.from([Buffer.from(rawEmail({attachmentBytes: 25 * 1024 * 1024}))]);
 
     await SesEventService.receive(viaS3());
 
-    expect((await received())[0]?.body.trim()).toBe(HTML);
+    const [email] = await received();
+    expect(email?.body.trim()).toBe(HTML);
+    expect(email?.attachments).toBeNull();
+    expect(email?.events[0]?.data).toMatchObject({
+      attachments: [{filename: 'report.pdf', size: 25 * 1024 * 1024, url: null}],
+    });
+  });
+
+  it('does not store the files of an email with a virus', async () => {
+    object = () => Readable.from([Buffer.from(rawEmail({attachmentBytes: 3000}))]);
+    const inbound = viaS3();
+    inbound.receipt!.virusVerdict = {status: 'FAIL'};
+
+    await SesEventService.receive(inbound);
+
+    const [email] = await received();
+    expect(email?.attachments).toBeNull();
+    expect(email?.events[0]?.data).toMatchObject({virusVerdict: 'FAIL', attachments: [{url: null}]});
   });
 
   it('records nothing and keeps the original when S3 cannot be read, so the job retries', async () => {
