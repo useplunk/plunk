@@ -1,11 +1,10 @@
 import {SegmentSchemas} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
-import {HttpException} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {SegmentService} from '../services/SegmentService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {routeParam} from '../utils/routeParam.js';
 import {Controller, Delete, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 @Controller('segments')
@@ -16,7 +15,6 @@ export class Segments {
    */
   @Get('')
   @Middleware([requireAuth, requirePermission('segments', 'read'), requireEmailVerified])
-  @CatchAsync
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
@@ -31,14 +29,9 @@ export class Segments {
    */
   @Get(':id')
   @Middleware([requireAuth, requirePermission('segments', 'read'), requireEmailVerified])
-  @CatchAsync
   public async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id as string;
-
-    if (!segmentId) {
-      throw new HttpException(400, 'Segment ID is required');
-    }
+    const segmentId = routeParam(req, 'id');
 
     const segment = await SegmentService.get(auth.projectId, segmentId);
 
@@ -51,16 +44,11 @@ export class Segments {
    */
   @Get(':id/contacts')
   @Middleware([requireAuth, requirePermission('segments', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getContacts(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id as string;
+    const segmentId = routeParam(req, 'id');
     const page = parseIntParam(req.query.page, {default: 1});
     const pageSize = parseIntParam(req.query.pageSize, {default: 20, max: 100});
-
-    if (!segmentId) {
-      throw new HttpException(400, 'Segment ID is required');
-    }
 
     const result = await SegmentService.getContacts(auth.projectId, segmentId, page, pageSize);
 
@@ -73,7 +61,6 @@ export class Segments {
    */
   @Post('')
   @Middleware([requireAuth, requirePermission('segments', 'write'), requireEmailVerified])
-  @CatchAsync
   public async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const segment = await SegmentService.create(auth.projectId, SegmentSchemas.create.parse(req.body ?? {}));
@@ -87,14 +74,9 @@ export class Segments {
    */
   @Patch(':id')
   @Middleware([requireAuth, requirePermission('segments', 'write'), requireEmailVerified])
-  @CatchAsync
   public async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id as string;
-
-    if (!segmentId) {
-      throw new HttpException(400, 'Segment ID is required');
-    }
+    const segmentId = routeParam(req, 'id');
 
     const segment = await SegmentService.update(
       auth.projectId,
@@ -111,14 +93,9 @@ export class Segments {
    */
   @Delete(':id')
   @Middleware([requireAuth, requirePermission('segments', 'write'), requireEmailVerified])
-  @CatchAsync
   public async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id as string;
-
-    if (!segmentId) {
-      throw new HttpException(400, 'Segment ID is required');
-    }
+    const segmentId = routeParam(req, 'id');
 
     await SegmentService.delete(auth.projectId, segmentId);
 
@@ -131,15 +108,10 @@ export class Segments {
    */
   @Post(':id/members')
   @Middleware([requireAuth, requirePermission('segments', 'write'), requireEmailVerified])
-  @CatchAsync
   public async addMembers(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id as string;
+    const segmentId = routeParam(req, 'id');
     const {emails, createMissing, subscribed} = SegmentSchemas.addMembers.parse(req.body ?? {});
-
-    if (!segmentId) {
-      throw new HttpException(400, 'Segment ID is required');
-    }
 
     const result = await SegmentService.addContacts(auth.projectId, segmentId, emails, createMissing, subscribed);
 
@@ -152,15 +124,10 @@ export class Segments {
    */
   @Delete(':id/members')
   @Middleware([requireAuth, requirePermission('segments', 'write'), requireEmailVerified])
-  @CatchAsync
   public async removeMembers(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id as string;
+    const segmentId = routeParam(req, 'id');
     const {emails} = SegmentSchemas.removeMembers.parse(req.body ?? {});
-
-    if (!segmentId) {
-      throw new HttpException(400, 'Segment ID is required');
-    }
 
     const result = await SegmentService.removeContacts(auth.projectId, segmentId, emails);
 
@@ -173,14 +140,9 @@ export class Segments {
    */
   @Post(':id/compute')
   @Middleware([requireAuth, requirePermission('segments', 'write'), requireEmailVerified])
-  @CatchAsync
   public async compute(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id as string;
-
-    if (!segmentId) {
-      throw new HttpException(400, 'Segment ID is required');
-    }
+    const segmentId = routeParam(req, 'id');
 
     const result = await SegmentService.computeMembership(auth.projectId, segmentId);
 
@@ -193,14 +155,9 @@ export class Segments {
    */
   @Post(':id/refresh')
   @Middleware([requireAuth, requirePermission('segments', 'write'), requireEmailVerified])
-  @CatchAsync
   public async refresh(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const segmentId = req.params.id as string;
-
-    if (!segmentId) {
-      throw new HttpException(400, 'Segment ID is required');
-    }
+    const segmentId = routeParam(req, 'id');
 
     const memberCount = await SegmentService.refreshMemberCount(auth.projectId, segmentId);
 

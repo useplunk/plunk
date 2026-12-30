@@ -53,6 +53,7 @@ export class McpConnectionService {
     });
   }
 
+  // Async for its type: TypeScript cannot name the query object Prisma returns
   public static async findActiveByGrant(grantId: string) {
     return prisma.mcpConnection.findFirst({where: {grantId, revokedAt: null}, include: withProjects});
   }

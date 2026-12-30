@@ -1,7 +1,7 @@
 import {CampaignStatus, EmailSourceType, TemplateType, TrackingMode} from '@plunk/db';
 import {ActionSchemas, CampaignSchemas, TemplateSchemas} from '@plunk/shared';
 import type {SendEmailResult} from '@plunk/types';
-import type {NextFunction, Request, Response} from 'express';
+import type {Request, Response} from 'express';
 import {beforeEach, describe, expect, it, vi, type Mock} from 'vitest';
 
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -32,9 +32,8 @@ function send(body: Record<string, unknown>): Promise<{emails: SendEmailResult[]
       status: () => res,
       json: (payload: {data: {emails: SendEmailResult[]}}) => resolve(payload.data),
     } as unknown as Response;
-    const next = ((error?: unknown) => reject(error)) as NextFunction;
 
-    void new Actions().send({body} as Request, res, next);
+    new Actions().send({body} as Request, res, () => undefined).catch(reject);
   });
 }
 

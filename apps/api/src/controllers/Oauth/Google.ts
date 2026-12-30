@@ -3,7 +3,6 @@ import type {Request, Response} from 'express';
 import {GOOGLE_OAUTH_CLIENT, GOOGLE_OAUTH_ENABLED, GOOGLE_OAUTH_SECRET} from '../../app/constants.js';
 
 import {finishOAuth, providerJson, startOAuth, type OAuthProvider} from './flow.js';
-import {CatchAsync} from '../../utils/asyncHandler.js';
 import {Controller, Get} from '../../utils/routing.js';
 
 const google: OAuthProvider = {
@@ -33,13 +32,11 @@ const google: OAuthProvider = {
 @Controller('google')
 export class Google {
   @Get('outbound')
-  @CatchAsync
   public sendToOutbound(req: Request, res: Response) {
     return startOAuth(google, res);
   }
 
   @Get('callback')
-  @CatchAsync
   public async callback(req: Request, res: Response) {
     return finishOAuth(google, req, res);
   }

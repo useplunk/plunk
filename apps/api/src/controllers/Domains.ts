@@ -9,7 +9,6 @@ import {requirePermission} from '../middleware/permissions.js';
 import {DomainDnsService} from '../services/DomainDnsService.js';
 import {DomainService} from '../services/DomainService.js';
 import {MembershipService} from '../services/MembershipService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {Controller, Delete, Get, Middleware, Post} from '../utils/routing.js';
 
 @Controller('domains')
@@ -19,7 +18,6 @@ export class Domains {
    */
   @Get('project/:projectId')
   @Middleware([requireAuth, requirePermission('domains', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getProjectDomains(_req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
@@ -33,7 +31,6 @@ export class Domains {
    */
   @Get('project/:projectId/authentication')
   @Middleware([requireAuth, requirePermission('domains', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getProjectAuthentication(_req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
@@ -47,7 +44,6 @@ export class Domains {
    */
   @Post('')
   @Middleware([requireAuth, requirePermission('domains', 'write'), requireEmailVerified])
-  @CatchAsync
   public async addDomain(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {domain} = DomainSchemas.create.parse(req.body);
@@ -115,7 +111,6 @@ export class Domains {
    */
   @Get(':id/verify')
   @Middleware([requireAuth, requirePermission('domains', 'read'), requireEmailVerified])
-  @CatchAsync
   public async checkVerification(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -136,7 +131,6 @@ export class Domains {
    */
   @Get(':id/dns')
   @Middleware([requireAuth, requirePermission('domains', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getDns(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -155,7 +149,6 @@ export class Domains {
    */
   @Delete(':id')
   @Middleware([requireAuth, requirePermission('domains', 'write'), requireEmailVerified])
-  @CatchAsync
   public async removeDomain(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);

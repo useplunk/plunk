@@ -252,7 +252,7 @@ export class CardVerificationService {
    * Turn a Stripe error into a verdict, or rethrow it for BullMQ to retry.
    */
   private static async classifyError(error: unknown): Promise<CardVerificationOutcome> {
-    const stripeError = error as InstanceType<typeof Stripe.errors.StripeError>;
+    const stripeError = error as Stripe.errors.StripeError;
 
     if (stripeError?.type !== 'StripeCardError') {
       // Not an issuer response — a network blip, a 5xx, a rate limit. Worth another attempt.

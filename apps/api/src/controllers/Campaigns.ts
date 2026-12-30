@@ -10,7 +10,6 @@ import {CampaignService} from '../services/CampaignService.js';
 import {DomainService} from '../services/DomainService.js';
 import {parseListSort} from '../utils/listSort.js';
 import {assertValidTemplateSyntax} from '../utils/templateValidation.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseIntParam} from '../utils/intParam.js';
 import {Controller, Delete, Get, Middleware, Post, Put} from '../utils/routing.js';
 
@@ -22,7 +21,6 @@ export class Campaigns {
    */
   @Post('')
   @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
-  @CatchAsync
   private async create(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const data = CampaignSchemas.create.parse(req.body);
@@ -62,7 +60,6 @@ export class Campaigns {
    */
   @Get('')
   @Middleware([requireAuth, requirePermission('campaigns', 'read'), requireEmailVerified])
-  @CatchAsync
   private async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const status = req.query.status as CampaignStatus | undefined;
@@ -107,7 +104,6 @@ export class Campaigns {
    */
   @Post('bulk-update')
   @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
-  @CatchAsync
   private async bulkUpdate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
@@ -127,7 +123,6 @@ export class Campaigns {
    */
   @Get(':id')
   @Middleware([requireAuth, requirePermission('campaigns', 'read'), requireEmailVerified])
-  @CatchAsync
   private async get(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -146,7 +141,6 @@ export class Campaigns {
    */
   @Put(':id')
   @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
-  @CatchAsync
   private async update(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -182,7 +176,6 @@ export class Campaigns {
    */
   @Delete(':id')
   @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
-  @CatchAsync
   private async delete(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -201,7 +194,6 @@ export class Campaigns {
    */
   @Post(':id/duplicate')
   @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
-  @CatchAsync
   private async duplicate(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -225,7 +217,6 @@ export class Campaigns {
    */
   @Post(':id/archive')
   @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
-  @CatchAsync
   private async archive(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -245,7 +236,6 @@ export class Campaigns {
    */
   @Post(':id/unarchive')
   @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
-  @CatchAsync
   private async unarchive(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -265,7 +255,6 @@ export class Campaigns {
    */
   @Post(':id/send')
   @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
-  @CatchAsync
   private async send(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -304,7 +293,6 @@ export class Campaigns {
    */
   @Post(':id/cancel')
   @Middleware([requireAuth, requirePermission('campaigns', 'write'), requireEmailVerified])
-  @CatchAsync
   private async cancel(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -329,7 +317,6 @@ export class Campaigns {
    */
   @Get(':id/stats')
   @Middleware([requireAuth, requirePermission('campaigns', 'read'), requireEmailVerified])
-  @CatchAsync
   private async stats(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -353,7 +340,6 @@ export class Campaigns {
    */
   @Get(':id/recipients')
   @Middleware([requireAuth, requirePermission('campaigns', 'read'), requireEmailVerified])
-  @CatchAsync
   private async recipients(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -382,7 +368,6 @@ export class Campaigns {
     requirePermission('emails', 'write'),
     requireEmailVerified,
   ])
-  @CatchAsync
   private async sendTest(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {id} = UtilitySchemas.id.parse(req.params);

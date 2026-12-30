@@ -20,7 +20,7 @@ import {MfaService} from '../services/MfaService.js';
 import {SecurityNoticeService} from '../services/SecurityNoticeService.js';
 import {SecurityService} from '../services/SecurityService.js';
 import {UserService} from '../services/UserService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {routeParam} from '../utils/routeParam.js';
 import {Controller, Delete, Get, Middleware, Patch, Post} from '../utils/routing.js';
 
 async function actor(userId: string): Promise<Actor> {
@@ -54,7 +54,6 @@ export class Projects {
    */
   @Get(':id/setup-state')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   private async getSetupState(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -125,7 +124,6 @@ export class Projects {
    */
   @Get(':id/security')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   private async getSecurityMetrics(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -145,7 +143,6 @@ export class Projects {
    */
   @Get(':id/security/deliverability')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   private async getDeliverability(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -160,7 +157,6 @@ export class Projects {
    */
   @Post(':id/security/deliverability/unsubscribe-repeat-bounces')
   @Middleware([requireAuth, requirePermission('contacts', 'write'), requireEmailVerified])
-  @CatchAsync
   private async unsubscribeRepeatBounces(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -175,7 +171,6 @@ export class Projects {
    */
   @Get(':id/members')
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
-  @CatchAsync
   private async getMembers(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -196,7 +191,6 @@ export class Projects {
    */
   @Post(':id/members')
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
-  @CatchAsync
   private async addMember(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -245,16 +239,9 @@ export class Projects {
    */
   @Patch(':id/members/:userId')
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
-  @CatchAsync
   private async updateMemberRole(req: Request, res: Response, _next: NextFunction) {
-    const {id, userId} = req.params as {id: string; userId: string};
-
-    if (!id) {
-      throw new HttpException(400, 'Project ID is required');
-    }
-    if (!userId) {
-      throw new HttpException(400, 'User ID is required');
-    }
+    const id = routeParam(req, 'id');
+    const userId = routeParam(req, 'userId');
 
     const parseResult = MembershipSchemas.updateRole.safeParse(req.body);
     if (!parseResult.success) {
@@ -296,16 +283,9 @@ export class Projects {
    */
   @Delete(':id/members/:userId')
   @Middleware([requireAuth, dashboardOnly, requireEmailVerified])
-  @CatchAsync
   private async removeMember(req: Request, res: Response, _next: NextFunction) {
-    const {id, userId} = req.params as {id: string; userId: string};
-
-    if (!id) {
-      throw new HttpException(400, 'Project ID is required');
-    }
-    if (!userId) {
-      throw new HttpException(400, 'User ID is required');
-    }
+    const id = routeParam(req, 'id');
+    const userId = routeParam(req, 'userId');
 
     await MembershipService.requireAdminAccess(sessionUserId(res), id);
 
@@ -332,7 +312,6 @@ export class Projects {
    */
   @Get(':id/api-keys')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   private async listApiKeys(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
     const {status} = ApiKeySchemas.list.parse(req.query);
@@ -348,7 +327,6 @@ export class Projects {
    */
   @Post(':id/api-keys')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   private async createApiKey(req: Request, res: Response, _next: NextFunction) {
     const userId = sessionUserId(res);
     const {id} = UtilitySchemas.id.parse(req.params);
@@ -372,7 +350,6 @@ export class Projects {
    */
   @Patch(':id/api-keys/:keyId')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   private async updateApiKey(req: Request, res: Response, _next: NextFunction) {
     const userId = sessionUserId(res);
     const {id, keyId} = ApiKeySchemas.keyParams.parse(req.params);
@@ -395,7 +372,6 @@ export class Projects {
    */
   @Post(':id/api-keys/:keyId/roll')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   private async rollApiKey(req: Request, res: Response, _next: NextFunction) {
     const userId = sessionUserId(res);
     const {id, keyId} = ApiKeySchemas.keyParams.parse(req.params);
@@ -419,7 +395,6 @@ export class Projects {
    */
   @Post(':id/api-keys/:keyId/revoke')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   private async revokeApiKey(req: Request, res: Response, _next: NextFunction) {
     const userId = sessionUserId(res);
     const {id, keyId} = ApiKeySchemas.keyParams.parse(req.params);
@@ -443,7 +418,6 @@ export class Projects {
    */
   @Post(':id/public-key/roll')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   private async rollPublicKey(req: Request, res: Response, _next: NextFunction) {
     const userId = sessionUserId(res);
     const {id} = UtilitySchemas.id.parse(req.params);

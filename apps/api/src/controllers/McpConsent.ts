@@ -12,7 +12,6 @@ import {sessionUserId} from '../middleware/authContext.js';
 import {McpConnectionService} from '../services/McpConnectionService.js';
 import {MfaService} from '../services/MfaService.js';
 import {UserService} from '../services/UserService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {Controller, Get, Middleware, Post} from '../utils/routing.js';
 
 const NAME_MAX_LENGTH = 60;
@@ -67,14 +66,12 @@ function appName(name: string | undefined): string | undefined {
 export class McpConsent {
   /** Where the OAuth server sends the browser. */
   @Get(':uid')
-  @CatchAsync
   public async open(req: Request, res: Response, _next: NextFunction) {
     return res.redirect(`${DASHBOARD_URI}/connect/${encodeURIComponent(String(req.params.uid))}`);
   }
 
   @Get(':uid/details')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async details(req: Request, res: Response<ConnectionRequest>, _next: NextFunction) {
     const {name, verifiedHost, redirectUri} = await pendingRequest(req, res);
     const isLocal = isLocalRedirect(redirectUri);
@@ -88,7 +85,6 @@ export class McpConsent {
 
   @Post(':uid/approve')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async approve(req: Request, res: Response, _next: NextFunction) {
     const userId = sessionUserId(res);
     const access = McpSchemas.connect.parse(req.body);
@@ -127,7 +123,6 @@ export class McpConsent {
 
   @Post(':uid/deny')
   @Middleware([isAuthenticated])
-  @CatchAsync
   public async deny(req: Request, res: Response, _next: NextFunction) {
     await pendingRequest(req, res);
 
