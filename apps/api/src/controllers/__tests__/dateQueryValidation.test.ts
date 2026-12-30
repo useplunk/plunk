@@ -14,8 +14,6 @@ async function call(
   {query = {}, params = {}}: {query?: Record<string, string>; params?: Record<string, string>} = {},
 ): Promise<{status: number; body: unknown; error?: unknown}> {
   const result: {status: number; body: unknown; error?: unknown} = {status: 200, body: undefined};
-  let done: () => void;
-  const finished = new Promise<void>(resolve => (done = resolve));
   const res = {
     locals: {auth: {type: 'jwt', userId: 'user-1', projectId: 'proj-1'}},
     status(code: number) {
@@ -24,16 +22,17 @@ async function call(
     },
     json(payload: unknown) {
       result.body = payload;
-      done();
       return this;
     },
   } as unknown as Response;
   const req = {query, params, body: {}, headers: {}} as unknown as Request;
-  handler(req, res, (error?: unknown) => {
+  try {
+    await handler(req, res, (error?: unknown) => {
+      result.error = error;
+    });
+  } catch (error) {
     result.error = error;
-    done();
-  });
-  await finished;
+  }
   return result;
 }
 
