@@ -37,7 +37,13 @@ describe('registerSchedule', () => {
     await redis.zadd(queue.toKey('repeat'), nextRun, key);
     if (!key.includes(':')) await redis.hset(queue.toKey(`repeat:${key}`), {name: 'old', pattern: '0 3 * * *'});
     await redis.zadd(queue.toKey('delayed'), nextRun * 4096, runId);
-    await redis.hset(queue.toKey(runId), {name: 'old', data: '{}', opts: '{}', timestamp: Date.now(), delay: 3_600_000});
+    await redis.hset(queue.toKey(runId), {
+      name: 'old',
+      data: '{}',
+      opts: '{}',
+      timestamp: Date.now(),
+      delay: 3_600_000,
+    });
     const retry = await queue.add('retry', {}, {delay: 60_000});
 
     await register('0 3 * * *');

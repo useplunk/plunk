@@ -1,7 +1,7 @@
 import {type Processor, type Queue, Worker} from 'bullmq';
 import signale from 'signale';
 
-import {redis} from '../database/redis.js';
+import {removeOldSchedules} from './oldSchedules.js';
 
 interface WorkerSettings {
   concurrency: number;
@@ -58,9 +58,7 @@ export async function startWorker<T>(job: JobDefinition<T>): Promise<Worker<T>> 
 
 /**
  * Register a recurring job's cron pattern. The scheduler id is the queue name, so changing the
- * pattern replaces the schedule instead of adding a second one. Repeatables registered before
- * job schedulers existed (`queue.add` with `repeat`) are removed first, or they would keep
- * firing alongside.
+ * pattern replaces the schedule instead of adding a second one.
  */
 export async function registerSchedule<T>(job: JobDefinition<T>): Promise<void> {
   if (!job.schedule) {
@@ -69,26 +67,6 @@ export async function registerSchedule<T>(job: JobDefinition<T>): Promise<void> 
 
   const queue = job.queue as Queue;
 
-  // Read from Redis itself: BullMQ throws on a repeatable from before it hashed their keys, which
-  // is keyed `name:jobId:endDate:tz:pattern`, and has no call to remove one
-  const schedules = await redis.zrange(queue.toKey('repeat'), 0, -1, 'WITHSCORES');
-  for (let i = 0; i < schedules.length; i += 2) {
-    const key = schedules[i]!;
-    const nextRun = schedules[i + 1]!;
-    if (key === queue.name) {
-      continue;
-    }
-    if (!key.includes(':')) {
-      await queue.removeJobScheduler(key);
-      continue;
-    }
-    await redis.zrem(queue.toKey('repeat'), key);
-    for (const run of await queue.getDelayed()) {
-      if (run.id?.endsWith(`:${nextRun}`) && !run.id.startsWith(`repeat:${queue.name}:`)) {
-        await run.remove();
-      }
-    }
-  }
-
+  await removeOldSchedules(queue);
   await queue.upsertJobScheduler(queue.name, {pattern: job.schedule}, {name: queue.name, data: {}});
 }
