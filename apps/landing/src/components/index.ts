@@ -10,6 +10,7 @@ export * from './ComparisonPage';
 export * from './ComparisonTable';
 export * from './FAQSection';
 export * from './CodeBlock';
+export * from './GitHubMark';
 export * from './SectionHeader';
 export * from './SwitchOffer';
 export * from './snippets';
