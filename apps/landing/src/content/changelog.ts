@@ -63,6 +63,33 @@ export type ChangelogEntry =
 export const CHANGELOG: ChangelogEntry[] = [
   {
     kind: 'minor',
+    date: '2026-12-30',
+    title: 'Receive emails up to 40 MB',
+    description:
+      'Emails with large attachments no longer bounce when someone writes to your domain. Plunk records the message and its text; attachments are still not stored. Self-hosted instances can receive through Amazon S3 to get the same limit, or keep using SNS.',
+    href: `${WIKI_URI}/receiving-emails`,
+    tag: '40 MB',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-25',
+    title: 'Open and click tracking per email',
+    description:
+      "Turn tracking on or off for a single template, campaign, or API send, whatever your project's setting. Open and click rates only count emails that were tracked.",
+    href: `${WIKI_URI}/tracking#overriding-the-project-setting`,
+    tag: '"tracking": false',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-25',
+    title: 'Set up a project through your AI app',
+    description:
+      'Connect Claude, ChatGPT, Cursor, or another app during onboarding, choose what you want to send, and paste one prompt. The app adds your sending domain and creates templates, workflows, and campaign drafts for you to review.',
+    href: `${WIKI_URI}/mcp-server#sign-in-to-plunk`,
+    tag: 'Set up email for my product',
+  },
+  {
+    kind: 'minor',
     date: '2026-12-25',
     title: 'Passkeys and security keys',
     description:
