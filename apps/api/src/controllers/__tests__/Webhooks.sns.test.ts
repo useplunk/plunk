@@ -5,9 +5,11 @@ import {EmailStatus} from '@plunk/db';
 
 import {prisma as appPrisma} from '../../database/prisma';
 import {redis} from '../../database/redis';
+import {inboundEmailQueue} from '../../jobs/queues';
 import {CampaignService} from '../../services/CampaignService';
 import {ContactService} from '../../services/ContactService';
 import {EventService} from '../../services/EventService';
+import {SesEventService} from '../../services/SesEventService';
 import {Keys} from '../../services/keys';
 import {NtfyService} from '../../services/NtfyService';
 import {SecurityService} from '../../services/SecurityService';
@@ -340,6 +342,14 @@ describe('Webhooks - SES event notifications', () => {
       vi.unstubAllGlobals();
     });
 
+    // What the worker does with a queued email, run in place
+    beforeEach(() => {
+      vi.spyOn(inboundEmailQueue, 'add').mockImplementation(async (_name, data) => {
+        await SesEventService.receive(data.notification);
+        return {} as Awaited<ReturnType<typeof inboundEmailQueue.add>>;
+      });
+    });
+
     const inbound = (sender: string, recipient: string) => ({
       notificationType: 'Received',
       mail: {source: sender, messageId: 'inbound-1', commonHeaders: {subject: 'Hello'}},
@@ -372,6 +382,7 @@ describe('Webhooks - SES event notifications', () => {
 
       expect(forged.status).toBe(403);
       expect(resubscribe.status).toBe(403);
+      expect(inboundEmailQueue.add).not.toHaveBeenCalled();
       expect(await prisma.contact.findFirst({where: {projectId, email: 'injected@example.test'}})).toBeNull();
       expect((await prisma.contact.findUnique({where: {id: unsubscribed.id}}))?.subscribed).toBe(false);
       expect(await prisma.email.count({where: {projectId, sourceType: 'INBOUND'}})).toBe(0);
@@ -394,6 +405,12 @@ describe('Webhooks - SES event notifications', () => {
       expect(captured.status).toBe(200);
       expect(await prisma.contact.findFirst({where: {projectId, email: 'customer@example.test'}})).not.toBeNull();
       expect(await prisma.email.count({where: {projectId, sourceType: 'INBOUND'}})).toBe(1);
+    });
+
+    it('fails when an inbound email cannot be queued, so SNS delivers it again', async () => {
+      vi.mocked(inboundEmailQueue.add).mockRejectedValueOnce(new Error('Redis is down'));
+
+      await expect(post(inbound('customer@example.test', 'hello@acme-inbound.test'))).rejects.toThrow('Redis is down');
     });
 
     it('does not confirm a subscription to a topic in another account', async () => {

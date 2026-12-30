@@ -188,7 +188,7 @@ You can set a per-project inbound cap under **Billing → Limits**. Once the cap
 - **No attachments**: attachments are dropped during parsing. Forward to your own service if you need them.
 - **No raw MIME**: the original message is not retained.
 - **No threading**: Plunk doesn't group inbound messages into threads or correlate them with outbound replies.
-- **40 MB size cap**: messages larger than 40 MB are rejected before processing.
+- **40 MB size cap**: messages larger than 40 MB are rejected before processing. Self-hosted instances that receive through SNS are limited to 150 KB; see [AWS SES setup](/self-hosting/email-setup) for receiving through S3.
 
 ## Troubleshooting
 

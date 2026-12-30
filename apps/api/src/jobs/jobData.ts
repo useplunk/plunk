@@ -1,5 +1,7 @@
 import type {BulkContactActionResult, BulkContactActionSelector} from '@plunk/types';
 
+import type {SesInbound} from '../services/SesEventService.js';
+
 /**
  * Job data for verifying that a card accepts merchant-initiated charges
  * Used by: cardVerificationQueue worker
@@ -73,6 +75,14 @@ export interface CampaignCancelCleanupJobData {
  */
 export interface SendEmailJobData {
   emailId: string;
+}
+
+/**
+ * Job data for recording a received email
+ * Used by: inboundEmailQueue worker
+ */
+export interface InboundEmailJobData {
+  notification: SesInbound;
 }
 
 /**

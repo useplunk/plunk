@@ -4,6 +4,7 @@ import type Stripe from 'stripe';
 
 import {STRIPE_WEBHOOK_SECRET} from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
+import {QueueService} from '../services/QueueService.js';
 import {SesEventService} from '../services/SesEventService.js';
 import {SnsService} from '../services/SnsService.js';
 import {StripeEventService} from '../services/StripeEventService.js';
@@ -71,12 +72,9 @@ export class Webhooks {
     }
 
     if (message.notificationType === 'Received') {
-      try {
-        await SesEventService.receive(message);
-      } catch (error) {
-        // Acknowledged anyway: a retry would record the email again for the projects already done
-        signale.error('[WEBHOOK] Error processing inbound email:', error);
-      }
+      // Recorded by the worker, which can retry. An error here is answered with a 5xx, so SNS
+      // delivers the notification again.
+      await QueueService.queueInboundEmail(message, req.body.MessageId);
       return res.status(200).json({success: true});
     }
 
