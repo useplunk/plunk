@@ -2,7 +2,7 @@ import type {Column, RowData} from '@tanstack/react-table';
 import {ChevronDown, ChevronUp, ChevronsUpDown} from 'lucide-react';
 import type {ReactNode} from 'react';
 
-import type {ListFeatures} from './useListTable';
+import type {ListFeatures} from './listFeatures';
 
 interface DataTableColumnHeaderProps<TData extends RowData, TValue> {
   column: Column<ListFeatures, TData, TValue>;

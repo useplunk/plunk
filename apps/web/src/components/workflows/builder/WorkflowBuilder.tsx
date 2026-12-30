@@ -157,6 +157,7 @@ export function WorkflowBuilder({workflowId, steps, onUpdate, onEditStep}: Workf
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       fitView
+      // Padding on each side. A plain number would be pixels
       fitViewOptions={{padding: '11.5%', minZoom: 0.5, maxZoom: 1.2}}
       minZoom={0.1}
       maxZoom={2}

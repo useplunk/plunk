@@ -1,20 +1,10 @@
 import {Checkbox} from '@plunk/ui';
 import {
-  type ColumnDef,
-  columnVisibilityFeature,
   type ColumnVisibilityState,
-  createSortedRowModel,
   type OnChangeFn,
-  rowSelectionFeature,
   type RowData,
   type RowSelectionState,
-  rowSortingFeature,
-  sortFn_alphanumeric,
-  sortFn_datetime,
-  sortFn_text,
   type SortingState,
-  type Table,
-  tableFeatures,
   useTable,
 } from '@tanstack/react-table';
 import {type ReactNode, useMemo} from 'react';
@@ -24,19 +14,7 @@ import {usePersistentState} from '../../lib/hooks/usePersistentState';
 import {useShiftClickSelection} from '../../lib/hooks/useShiftClickSelection';
 
 import {type DataTableView, isDataTableView} from './DataTableViewSwitcher';
-
-/** The parts of the table library our lists use. A sort function is picked by the type of a column's values. */
-const listFeatures = tableFeatures({
-  columnVisibilityFeature,
-  rowSelectionFeature,
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: {alphanumeric: sortFn_alphanumeric, datetime: sortFn_datetime, text: sortFn_text},
-});
-
-export type ListFeatures = typeof listFeatures;
-export type ListTable<T extends RowData> = Table<ListFeatures, T>;
-export type ListColumn<T extends RowData> = ColumnDef<ListFeatures, T, unknown>;
+import {type ListColumn, listFeatures} from './listFeatures';
 
 /** Everything a list page is made of, whichever way it loads its rows. */
 export interface ListTableOptions<T extends RowData> {
@@ -119,7 +97,6 @@ export function useListTable<T extends {id: string}>({
     [columns, selectable],
   );
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- the app doesn't use the React compiler
   const table = useTable({
     features: listFeatures,
     data: rows,

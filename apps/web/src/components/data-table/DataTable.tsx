@@ -5,7 +5,7 @@ import type {ReactNode} from 'react';
 import type {ShiftClickHandlers} from '../../lib/hooks/useShiftClickSelection';
 
 import {DataTableColumnHeader} from './DataTableColumnHeader';
-import type {ListTable} from './useListTable';
+import type {ListTable} from './listFeatures';
 
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- has to match the library's declaration
@@ -18,6 +18,7 @@ declare module '@tanstack/react-table' {
   }
 
   // Set by useListTable, for the select and actions columns it adds to every list.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- has to match the library's declaration
   interface TableMeta<TFeatures extends TableFeatures, TData extends RowData> {
     rowLabel: (row: TData) => string;
     rowActions: (row: TData) => ReactNode;

@@ -6,7 +6,7 @@ import {DataTable} from './DataTable';
 import type {DataTableView} from './DataTableViewSwitcher';
 import {NoResultsState} from './NoResultsState';
 import {Pagination, type PaginationProps} from './Pagination';
-import type {ListTable} from './useListTable';
+import type {ListTable} from './listFeatures';
 
 /** A list's rows as cards or a table, or what to show when there are none. */
 export function ListResults<T extends {id: string}>({

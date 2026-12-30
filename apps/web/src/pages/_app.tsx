@@ -127,7 +127,9 @@ export default function WithProviders(props: AppProps) {
           shouldRetryOnError: false,
         }}
       >
-        <Head>{generateDefaultSeo({titleTemplate: '%s | Plunk', defaultTitle: 'Plunk | Email Platform Dashboard'})}</Head>
+        <Head>
+          {generateDefaultSeo({titleTemplate: '%s | Plunk', defaultTitle: 'Plunk | Email Platform Dashboard'})}
+        </Head>
 
         <Script
           defer

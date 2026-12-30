@@ -10,7 +10,7 @@ import {
 import type {RowData} from '@tanstack/react-table';
 import {ChevronDown, Columns3} from 'lucide-react';
 
-import type {ListTable} from './useListTable';
+import type {ListTable} from './listFeatures';
 
 /** The "Columns" menu. Columns with `enableHiding: false` are listed but stay on. */
 export function DataTableViewOptions<TData extends RowData>({table}: {table: ListTable<TData>}) {

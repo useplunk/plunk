@@ -4,7 +4,7 @@ import type {ReactNode} from 'react';
 import {DataTableViewOptions} from './DataTableViewOptions';
 import {type DataTableView, DataTableViewSwitcher} from './DataTableViewSwitcher';
 import {SearchInput} from './SearchInput';
-import type {ListTable} from './useListTable';
+import type {ListTable} from './listFeatures';
 
 /** The row of 32px controls above a list: search, the page's filters, then how the list is shown. */
 export function ListToolbar<T extends RowData>({
