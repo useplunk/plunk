@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Afmeld",
+      "description": "Vil du ikke længere modtage e-mails fra {projectName} på {email}?",
+      "button": "Afmeld",
+      "buttonLoading": "Afmelder...",
+      "managePreferences": "Administrer præferencer i stedet",
+      "successTitle": "Du er afmeldt",
+      "successDescription": "{email} modtager ikke flere e-mails fra {projectName}.",
+      "changedMind": "Har du fortrudt?",
+      "subscribeAgain": "Tilmeld dig igen"
+    },
+    "subscribe": {
+      "title": "Tilmeld dig opdateringer",
+      "description": "Vil du modtage e-mails fra {projectName} på {email}?",
+      "button": "Tilmeld",
+      "buttonLoading": "Tilmelder...",
+      "successTitle": "Du er tilmeldt!",
+      "successDescription": "{email} modtager nu e-mails fra {projectName}."
+    },
+    "manage": {
+      "title": "Administrer præferencer",
+      "description": "Administrer de e-mails, som {projectName} sender til {email}.",
+      "subscriptionLabel": "E-mailabonnement",
+      "subscribedStatus": "Du er i øjeblikket tilmeldt e-mails",
+      "unsubscribedStatus": "Du er i øjeblikket afmeldt e-mails",
+      "subscribedSuccess": "Du er nu tilmeldt!",
+      "unsubscribedSuccess": "Du er nu afmeldt!",
+      "unsubscribeCompletely": "Afmeld alle e-mails",
+      "subscribeToEmails": "Tilmeld dig e-mails",
+      "disclaimer": "På denne side kan du administrere dine e-mailpræferencer. Din tilmeldingsstatus opdateres i realtid."
+    },
+    "snooze": {
+      "cta": "Sæt på pause i stedet",
+      "prompt": "Hvor længe skal vi sætte dine e-mails på pause?",
+      "duration_2_weeks": "2 uger",
+      "duration_1_month": "1 måned",
+      "duration_6_months": "6 måneder",
+      "duration_1_year": "1 år",
+      "buttonLoading": "Sætter på pause...",
+      "cancel": "Annuller",
+      "successTitle": "Dine e-mails er sat på pause",
+      "successDescription": "{email} modtager ikke e-mails fra {projectName} før {date}. Derefter genoptages de automatisk.",
+      "status": "Sat på pause indtil {date}",
+      "resume": "Genoptag e-mails nu"
+    },
+    "common": {
+      "loading": "Indlæser...",
+      "error": "Fejl",
+      "loadFailed": "Vi kunne ikke indlæse dine e-mailpræferencer. Tjek linket, og prøv igen.",
+      "actionFailed": "Noget gik galt. Prøv igen.",
+      "sentWith": "Sendt med {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Du har modtaget denne e-mail, fordi du har sagt ja til at modtage e-mails fra {projectName}. Hvis du ikke længere ønsker at modtage denne type e-mails, kan du",
+      "updatePreferences": "opdatere dine præferencer"
+    }
+  }
+}

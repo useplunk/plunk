@@ -1,8 +1,10 @@
 import {createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, randomInt} from 'node:crypto';
 
-import type {MfaFactor} from '@plunk/db';
+import type {MfaFactor, Prisma} from '@plunk/db';
 import {sendPlatformEmail, TwoFactorChangedEmail} from '@plunk/email';
-import type {MfaStatus, MfaTotpSetup} from '@plunk/types';
+import type {PasskeyResponse} from '@plunk/shared';
+import type {MfaMethod, MfaStatus, MfaTotpSetup} from '@plunk/types';
+import type {PublicKeyCredentialCreationOptionsJSON} from '@simplewebauthn/server';
 import type {Request} from 'express';
 import {Secret, TOTP} from 'otpauth';
 import * as React from 'react';
@@ -11,6 +13,7 @@ import signale from 'signale';
 import {
   DASHBOARD_URI,
   LANDING_URI,
+  PASSKEYS_AVAILABLE,
   TWO_FACTOR_ATTEMPT_LIMIT,
   TWO_FACTOR_ATTEMPT_WINDOW,
   TWO_FACTOR_ENABLED,
@@ -18,10 +21,11 @@ import {
 } from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
-import {BadRequest, ErrorCode, HttpException, NotAuthenticated, RateLimitError} from '../exceptions/index.js';
+import {BadRequest, ErrorCode, HttpException, NotAuthenticated, NotFound, RateLimitError} from '../exceptions/index.js';
 import {countAttempt} from '../utils/attempts.js';
 
 import {Keys} from './keys.js';
+import {PasskeyService, type PasskeyPurpose} from './PasskeyService.js';
 import {SessionService} from './SessionService.js';
 import {UserService} from './UserService.js';
 
@@ -36,12 +40,19 @@ const RECOVERY_CODE_COUNT = 10;
 const RECOVERY_CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const RECOVERY_CODE_LENGTH = 10;
 
+/** More than anyone needs, and it keeps the list a browser is sent short. */
+const PASSKEY_LIMIT = 10;
+
 const CHALLENGE_TTL_SECONDS = 300;
 const CHALLENGE_MAX_ATTEMPTS = 5;
 
 const SECRET_FORMAT_VERSION = 'v1';
 
-export type MfaMethod = 'totp' | 'recovery';
+/** An answer to the second step: a typed code, or a passkey. */
+export interface SecondFactorAnswer {
+  code?: string;
+  passkey?: PasskeyResponse;
+}
 
 export type SecondFactorResult = {ok: true; method: MfaMethod} | {ok: false};
 
@@ -50,10 +61,21 @@ type TwoFactorEvent = React.ComponentProps<typeof TwoFactorChangedEmail>['event'
 const NOTICE_SUBJECTS: Record<TwoFactorEvent, string> = {
   'enabled': 'Two-factor authentication is on',
   'disabled': 'Two-factor authentication is off',
+  'totp-added': 'An authenticator app was added',
+  'totp-removed': 'Your authenticator app was removed',
+  'passkey-added': 'A passkey was added',
+  'passkey-removed': 'A passkey was removed',
   'recovery-codes-regenerated': 'New recovery codes were created',
   'recovery-code-used': 'A recovery code was used to sign in',
   'recovery-code-used-to-confirm': 'A recovery code was used to confirm a change',
 };
+
+/** What to say about a wrong answer in the settings. */
+function wrongAnswer(answer: SecondFactorAnswer): BadRequest {
+  return new BadRequest(
+    answer.passkey ? 'That passkey didn’t work. Try again.' : 'That code didn’t work. Try the newest one.',
+  );
+}
 
 /** How long a step-up answer counts for, in this session. */
 export const STEP_UP_WINDOW_SECONDS = 5 * 60;
@@ -150,20 +172,45 @@ export class MfaService {
   }
 
   public static async status(userId: string): Promise<MfaStatus> {
-    const [totp, recoveryCodesRemaining] = await Promise.all([
-      prisma.mfaFactor.findFirst({
-        where: {userId, type: 'TOTP', verifiedAt: {not: null}},
-        select: {verifiedAt: true},
+    const [factors, recoveryCodesRemaining] = await Promise.all([
+      prisma.mfaFactor.findMany({
+        where: {userId, verifiedAt: {not: null}},
+        select: {id: true, type: true, name: true, verifiedAt: true, createdAt: true, lastUsedAt: true},
+        orderBy: {verifiedAt: 'asc'},
       }),
       prisma.mfaRecoveryCode.count({where: {userId, usedAt: null}}),
     ]);
 
     return {
       available: TWO_FACTOR_ENABLED,
-      totpEnabled: totp !== null,
-      totpEnabledAt: totp?.verifiedAt ?? null,
+      passkeysAvailable: TWO_FACTOR_ENABLED && PASSKEYS_AVAILABLE,
+      factors: factors.map(factor => ({
+        id: factor.id,
+        type: factor.type === 'PASSKEY' ? 'passkey' : 'totp',
+        name: factor.name,
+        addedAt: factor.verifiedAt ?? factor.createdAt,
+        lastUsedAt: factor.lastUsedAt,
+      })),
+      methods: this.methodsFor(factors),
       recoveryCodesRemaining,
     };
+  }
+
+  /** What the user can answer the second step with. Empty when they don't have to: 2FA is off. */
+  public static async methods(userId: string): Promise<MfaMethod[]> {
+    return this.methodsFor(
+      await prisma.mfaFactor.findMany({where: {userId, verifiedAt: {not: null}}, select: {type: true}}),
+    );
+  }
+
+  /** A passkey first: it takes one touch, and it can't be typed into a fake login page. */
+  private static methodsFor(factors: Pick<MfaFactor, 'type'>[]): MfaMethod[] {
+    if (factors.length === 0) {
+      return [];
+    }
+
+    const has = (type: MfaFactor['type']) => factors.some(factor => factor.type === type);
+    return [...(has('PASSKEY') ? ['passkey' as const] : []), ...(has('TOTP') ? ['totp' as const] : []), 'recovery'];
   }
 
   /**
@@ -171,8 +218,8 @@ export class MfaService {
    * until the user confirms a code from it. Starting again replaces an unfinished attempt.
    */
   public static async startTotpSetup(userId: string, email: string): Promise<MfaTotpSetup> {
-    if (await this.isEnabled(userId)) {
-      throw new BadRequest('Two-factor authentication is already turned on');
+    if ((await this.methods(userId)).includes('totp')) {
+      throw new BadRequest('You already have an authenticator app. Remove it first to add another.');
     }
 
     const secret = new Secret({size: 20}).base32;
@@ -186,10 +233,10 @@ export class MfaService {
   }
 
   /**
-   * Confirm the authenticator app with its first code, which turns 2FA on, and issue recovery codes.
-   * @returns The recovery codes, in plain text for the only time
+   * Confirm the authenticator app with its first code, which turns 2FA on.
+   * @returns As `addFactor`
    */
-  public static async confirmTotpSetup(userId: string, code: string): Promise<string[]> {
+  public static async confirmTotpSetup(userId: string, code: string): Promise<string[] | null> {
     const pending = await prisma.mfaFactor.findFirst({
       where: {userId, type: 'TOTP', verifiedAt: null},
       orderBy: {createdAt: 'desc'},
@@ -207,17 +254,111 @@ export class MfaService {
 
     await this.clearAttempts(userId);
 
-    const recoveryCodes = this.generateRecoveryCodes();
+    return this.addFactor(userId, tx => tx.mfaFactor.update({where: {id: pending.id}, data: {verifiedAt: new Date()}}));
+  }
 
-    await prisma.$transaction([
-      prisma.mfaFactor.update({where: {id: pending.id}, data: {verifiedAt: new Date()}}),
-      prisma.mfaRecoveryCode.deleteMany({where: {userId}}),
-      prisma.mfaRecoveryCode.createMany({
+  /** Start adding a passkey. Like the authenticator app, it does nothing until it is confirmed. */
+  public static async startPasskeySetup(user: {
+    id: string;
+    email: string;
+  }): Promise<PublicKeyCredentialCreationOptionsJSON> {
+    const passkeys = await prisma.mfaFactor.count({where: {userId: user.id, type: 'PASSKEY'}});
+
+    if (passkeys >= PASSKEY_LIMIT) {
+      throw new BadRequest(`You can have ${PASSKEY_LIMIT} passkeys. Remove one first to add another.`);
+    }
+
+    return PasskeyService.registrationOptions(user);
+  }
+
+  /**
+   * Store the passkey the browser made, which turns 2FA on.
+   * @returns As `addFactor`
+   */
+  public static async confirmPasskeySetup(
+    userId: string,
+    response: PasskeyResponse,
+    name: string,
+  ): Promise<string[] | null> {
+    const passkey = await PasskeyService.register(userId, response);
+
+    if (!passkey) {
+      throw new BadRequest('That passkey couldn’t be added. Close this and start again.');
+    }
+
+    // The password (and any existing factor) was right: startPasskeySetup is the only way here
+    await this.clearAttempts(userId);
+
+    return this.addFactor(userId, tx =>
+      tx.mfaFactor.create({data: {...passkey, userId, type: 'PASSKEY', name, verifiedAt: new Date()}}),
+    );
+  }
+
+  /**
+   * Add a confirmed factor. The first one turns 2FA on and comes with recovery codes. Later ones
+   * leave the codes alone, because the user has already saved them. The user's row is locked, so of
+   * two factors confirmed at once only one counts as the first.
+   * @returns New recovery codes, in plain text for the only time, or null when the user has them
+   */
+  private static async addFactor(
+    userId: string,
+    add: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  ): Promise<string[] | null> {
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT 1 FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+      const isFirst = (await tx.mfaFactor.count({where: {userId, verifiedAt: {not: null}}})) === 0;
+
+      await add(tx);
+
+      if (!isFirst) {
+        return null;
+      }
+
+      const recoveryCodes = this.generateRecoveryCodes();
+      await tx.mfaRecoveryCode.deleteMany({where: {userId}});
+      await tx.mfaRecoveryCode.createMany({
         data: recoveryCodes.map(c => ({userId, codeHash: this.hashRecoveryCode(c)})),
-      }),
-    ]);
+      });
+      return recoveryCodes;
+    });
+  }
 
-    return recoveryCodes;
+  public static async renamePasskey(userId: string, factorId: string, name: string): Promise<void> {
+    const {count} = await prisma.mfaFactor.updateMany({
+      where: {id: factorId, userId, type: 'PASSKEY'},
+      data: {name},
+    });
+
+    if (count === 0) {
+      throw new NotFound('passkey');
+    }
+  }
+
+  /**
+   * Remove one factor. Removing the last one turns 2FA off. Callers confirm the user's identity first.
+   * @returns What to tell the user about
+   */
+  public static async removeFactor(
+    userId: string,
+    factorId: string,
+  ): Promise<'disabled' | 'totp-removed' | 'passkey-removed'> {
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT 1 FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+      const factor = await tx.mfaFactor.findFirst({where: {id: factorId, userId, verifiedAt: {not: null}}});
+
+      if (!factor) {
+        throw new NotFound('second factor');
+      }
+
+      await tx.mfaFactor.delete({where: {id: factor.id}});
+
+      if ((await tx.mfaFactor.count({where: {userId, verifiedAt: {not: null}}})) > 0) {
+        return factor.type === 'PASSKEY' ? 'passkey-removed' : 'totp-removed';
+      }
+
+      await tx.mfaRecoveryCode.deleteMany({where: {userId}});
+      return 'disabled';
+    });
   }
 
   /** Replace every recovery code. Callers check the password and a second factor first. */
@@ -289,33 +430,66 @@ export class MfaService {
   }
 
   /**
-   * Check a second-factor answer against the user's confirmed factors, counting towards the
-   * per-user limit. A 6-digit answer is treated as an authenticator code, anything else as a
-   * recovery code.
+   * Check an answer to the second step against the user's confirmed factors. A 6-digit code is
+   * treated as an authenticator code, any other code as a recovery code.
+   *
+   * Only codes count towards the per-user limit: a passkey can't be guessed, and it should still
+   * work while someone else's guesses have the codes locked.
    */
-  public static async verifySecondFactor(userId: string, code: string): Promise<SecondFactorResult> {
-    await this.reserveAttempt(userId);
-    return this.checkSecondFactor(userId, code);
+  public static async verifySecondFactor(
+    userId: string,
+    answer: SecondFactorAnswer,
+    purpose: Exclude<PasskeyPurpose, 'register'>,
+  ): Promise<SecondFactorResult> {
+    if (!answer.passkey) {
+      await this.reserveAttempt(userId);
+    }
+    return this.checkSecondFactor(userId, answer, purpose);
   }
 
-  /**
-   * Re-authentication for actions that weaken or reset 2FA: a stolen session alone must not be
-   * enough. One attempt covers the password and the code together, counted before either is
-   * checked, and the password is checked first, so a wrong password never uses up a recovery code.
-   */
-  public static async confirmIdentity(user: {id: string; password: string}, password: string, code: string) {
-    if (!(await this.isEnabled(user.id))) {
-      throw new BadRequest('Two-factor authentication is not turned on');
-    }
-
+  /** Check the password before a change to 2FA, counting towards the same limit as codes. */
+  public static async confirmPassword(user: {id: string; password: string}, password: string): Promise<void> {
     await this.reserveAttempt(user.id);
 
     if (!(await UserService.verifyPassword(user, password))) {
       throw new BadRequest('That password is incorrect');
     }
+  }
 
-    if (!(await this.checkSecondFactor(user.id, code)).ok) {
-      throw new BadRequest('That code didn’t work. Try the newest one.');
+  /**
+   * Re-authentication for actions that weaken or reset 2FA: a stolen session alone must not be
+   * enough. One attempt covers the password and the second factor together, counted before either is
+   * checked, and the password is checked first, so a wrong password never uses up a recovery code.
+   */
+  public static async confirmIdentity(
+    user: {id: string; password: string},
+    password: string,
+    answer: SecondFactorAnswer,
+  ): Promise<void> {
+    if (!(await this.isEnabled(user.id))) {
+      throw new BadRequest('Two-factor authentication is not turned on');
+    }
+
+    await this.confirmPassword(user, password);
+
+    if (!(await this.checkSecondFactor(user.id, answer, 'confirm')).ok) {
+      throw wrongAnswer(answer);
+    }
+  }
+
+  /**
+   * Re-authentication for adding a factor, so a stolen session can't put the attacker's device on
+   * the account. The first one needs only the password: there is nothing else to confirm with yet.
+   */
+  public static async confirmAddingFactor(
+    user: {id: string; password: string},
+    password: string,
+    answer: SecondFactorAnswer,
+  ): Promise<void> {
+    if (await this.isEnabled(user.id)) {
+      await this.confirmIdentity(user, password, answer);
+    } else {
+      await this.confirmPassword(user, password);
     }
   }
 
@@ -362,7 +536,7 @@ export class MfaService {
       return;
     }
 
-    throw new HttpException(403, 'Enter a code from your authenticator app to continue.', ErrorCode.STEP_UP_REQUIRED);
+    throw new HttpException(403, 'Confirm with your second factor to continue.', ErrorCode.STEP_UP_REQUIRED);
   }
 
   /** Open the step-up window for this session, after a correct code. */
@@ -371,15 +545,23 @@ export class MfaService {
     return new Date(Date.now() + STEP_UP_WINDOW_SECONDS * 1000);
   }
 
-  private static async checkSecondFactor(userId: string, code: string): Promise<SecondFactorResult> {
+  private static async checkSecondFactor(
+    userId: string,
+    {code, passkey}: SecondFactorAnswer,
+    purpose: Exclude<PasskeyPurpose, 'register'>,
+  ): Promise<SecondFactorResult> {
     let result: SecondFactorResult = {ok: false};
 
-    if (/^\d{6}$/.test(code.replace(/\s/g, ''))) {
+    if (passkey) {
+      if (await PasskeyService.verify(userId, passkey, purpose)) {
+        result = {ok: true, method: 'passkey'};
+      }
+    } else if (code && /^\d{6}$/.test(code.replace(/\s/g, ''))) {
       const factor = await prisma.mfaFactor.findFirst({where: {userId, type: 'TOTP', verifiedAt: {not: null}}});
       if (factor && (await this.consumeTotp(factor, code))) {
         result = {ok: true, method: 'totp'};
       }
-    } else if (await this.consumeRecoveryCode(userId, code)) {
+    } else if (code && (await this.consumeRecoveryCode(userId, code))) {
       result = {ok: true, method: 'recovery'};
     }
 
@@ -423,29 +605,40 @@ export class MfaService {
     return challenge;
   }
 
+  /** Start the passkey prompt for a login challenge. Doesn't count as an attempt: nothing is guessed. */
+  public static async challengePasskeyOptions(challenge: string) {
+    return PasskeyService.authenticationOptions(await this.challengeUser(challenge), 'login');
+  }
+
+  private static async challengeUser(challenge: string): Promise<string> {
+    const userId = await redis.hget(Keys.User.mfaChallenge(challenge), 'userId');
+
+    if (!userId) {
+      throw new BadRequest('Your sign-in expired. Log in again.');
+    }
+
+    return userId;
+  }
+
   /**
    * Answer a login challenge. The challenge is spent on success, or after too many wrong answers.
    * @returns The user ID and the method used, or null when the answer was wrong
    */
   public static async answerChallenge(
     challenge: string,
-    code: string,
+    answer: SecondFactorAnswer,
   ): Promise<{userId: string; method: MfaMethod} | null> {
     const key = Keys.User.mfaChallenge(challenge);
-    const userId = await redis.hget(key, 'userId');
-
-    if (!userId) {
-      throw new BadRequest('Your sign-in expired. Log in again.');
-    }
+    const userId = await this.challengeUser(challenge);
 
     const attempts = await redis.hincrby(key, 'attempts', 1);
 
     if (attempts > CHALLENGE_MAX_ATTEMPTS) {
       await redis.del(key);
-      throw new BadRequest('Too many incorrect codes. Log in again.');
+      throw new BadRequest('Too many incorrect attempts. Log in again.');
     }
 
-    const result = await this.verifySecondFactor(userId, code);
+    const result = await this.verifySecondFactor(userId, answer, 'login');
 
     if (!result.ok) {
       return null;

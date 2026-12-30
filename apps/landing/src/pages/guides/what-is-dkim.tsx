@@ -15,7 +15,7 @@ import {
   GuideTable,
   InfoBox,
 } from '../../components/guides';
-import {SnippetTile, StatusPill, UICard} from '../../components/snippets';
+import {StatusPill, UICard} from '../../components/snippets';
 
 const faqs: FAQ[] = [
   {
@@ -52,37 +52,33 @@ export default function WhatIsDKIM() {
     <GuideLayout
       slug={'what-is-dkim'}
       title="What is DKIM? Email Authentication Explained"
-      heading={'What is DKIM?'}
       description="Learn how DKIM (DomainKeys Identified Mail) works, what a DKIM key is, and how to set it up to protect your emails from spoofing and improve deliverability."
       lead={
         'DKIM adds a cryptographic signature to every email you send. Inboxes check it against a public key in your DNS to confirm the message came from your domain and was not changed on the way.'
       }
       lastUpdated="2025-12-20"
       readTime="7 min"
-      canonical="https://www.useplunk.com/guides/what-is-dkim"
       faqs={faqs}
       cta={'Every email signed, from the first send.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <DnsRecordFragment
-              type={'TXT'}
-              name={'s1._domainkey.acme.com'}
-              value={`${KEY}…`}
-              status={{tone: 'ok', label: 'Verified'}}
-              className={'w-full max-w-lg'}
-            />
-            <AuthResultsFragment
-              subject={'Your receipt from Acme'}
-              from={'billing@acme.com'}
-              results={[
-                {label: 'Signed by', value: 'acme.com', tone: 'neutral'},
-                {label: 'DKIM', value: 'Pass', tone: 'ok'},
-              ]}
-              className={'ml-10 w-full max-w-xs'}
-            />
-          </div>
-        </SnippetTile>
+        <>
+          <DnsRecordFragment
+            type={'TXT'}
+            name={'s1._domainkey.acme.com'}
+            value={`${KEY}…`}
+            status={{tone: 'ok', label: 'Verified'}}
+            className={'w-full max-w-lg'}
+          />
+          <AuthResultsFragment
+            subject={'Your receipt from Acme'}
+            from={'billing@acme.com'}
+            results={[
+              {label: 'Signed by', value: 'acme.com', tone: 'neutral'},
+              {label: 'DKIM', value: 'Pass', tone: 'ok'},
+            ]}
+            className={'ml-10 w-full max-w-xs'}
+          />
+        </>
       }
     >
       <GuideSection id={'how-dkim-works'} title={'How DKIM works'}>

@@ -1,9 +1,16 @@
 import {loader} from 'fumadocs-core/source';
+import {defineDocs} from 'fumadocs-mdx/macro';
 import {icons} from 'lucide-react';
 import {createElement} from 'react';
 
-import {docs} from 'collections/server';
 import {openapi} from '@/lib/openapi';
+
+const docs = defineDocs({
+  dir: 'content/docs',
+  docs: {
+    lastModified: true,
+  },
+});
 
 export const source = loader({
   baseUrl: '/',

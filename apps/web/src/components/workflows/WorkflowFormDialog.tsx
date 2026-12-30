@@ -119,7 +119,7 @@ function WorkflowForm({
         </Button>
         <Button
           type="submit"
-          disabled={isSubmitting || entryRuleError(entryRule) !== null}
+          disabled={isSubmitting || !eventName.trim() || entryRuleError(entryRule) !== null}
           className="w-full sm:w-auto"
         >
           {workflow ? (isSubmitting ? 'Saving…' : 'Save changes') : isSubmitting ? 'Creating…' : 'Create workflow'}

@@ -18,7 +18,7 @@ function Str({children}: {children: ReactNode}) {
 export function SendFragment() {
   return (
     <figure className="rounded-card bg-tile p-2.5 sm:p-3" aria-label="Sending an email with POST /v1/send">
-      <div className="overflow-hidden rounded-xl border border-hairline bg-white shadow-fragment">
+      <div className="overflow-hidden rounded-xl border border-hairline bg-white dark:bg-fragment shadow-fragment">
         <div className="flex items-center gap-2.5 border-b border-hairline px-4 py-2.5">
           <span className="rounded-md bg-ink px-1.5 py-0.5 font-mono text-[11px] leading-4 font-medium text-white">
             POST
@@ -46,7 +46,7 @@ export function SendFragment() {
         </pre>
       </div>
 
-      <div className="mt-2.5 overflow-hidden rounded-xl border border-hairline bg-white shadow-fragment sm:mt-3">
+      <div className="mt-2.5 overflow-hidden rounded-xl border border-hairline bg-white dark:bg-fragment shadow-fragment sm:mt-3">
         <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-2.5">
           <span className="inline-flex items-center gap-2 font-mono text-[12px] text-ink">
             <span className="size-1.5 rounded-full bg-ok" aria-hidden />

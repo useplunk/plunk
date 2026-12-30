@@ -30,7 +30,7 @@ describe('SESService - sendRawEmail attachment headers', () => {
   });
 
   it('sends a clean attachment', async () => {
-    await expect(send({...base, attachments: [attachment]})).resolves.toEqual({messageId: 'id'});
+    await expect(send({...base, attachments: [attachment]})).resolves.toMatchObject({messageId: 'id'});
   });
 
   it.each([

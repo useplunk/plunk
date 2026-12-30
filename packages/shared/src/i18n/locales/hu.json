@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Leiratkozás",
+      "description": "Nem szeretne több e-mailt kapni a(z) {projectName} feladótól a(z) {email} címre?",
+      "button": "Leiratkozás",
+      "buttonLoading": "Leiratkozás folyamatban...",
+      "managePreferences": "Inkább a beállításokat kezelem",
+      "successTitle": "Sikeresen leiratkozott",
+      "successDescription": "A(z) {email} címre nem érkezik több e-mail a(z) {projectName} feladótól.",
+      "changedMind": "Meggondolta magát?",
+      "subscribeAgain": "Feliratkozás újra"
+    },
+    "subscribe": {
+      "title": "Feliratkozás a hírekre",
+      "description": "Szeretne e-maileket kapni a(z) {projectName} feladótól a(z) {email} címre?",
+      "button": "Feliratkozás",
+      "buttonLoading": "Feliratkozás folyamatban...",
+      "successTitle": "Sikeresen feliratkozott!",
+      "successDescription": "A(z) {email} címre mostantól érkeznek e-mailek a(z) {projectName} feladótól."
+    },
+    "manage": {
+      "title": "Beállítások kezelése",
+      "description": "Itt kezelheti azokat az e-maileket, amelyeket a(z) {projectName} küld a(z) {email} címre.",
+      "subscriptionLabel": "E-mail-feliratkozás",
+      "subscribedStatus": "Jelenleg fel van iratkozva az e-mailekre",
+      "unsubscribedStatus": "Jelenleg nincs feliratkozva az e-mailekre",
+      "subscribedSuccess": "Sikeres feliratkozás!",
+      "unsubscribedSuccess": "Sikeres leiratkozás!",
+      "unsubscribeCompletely": "Teljes leiratkozás",
+      "subscribeToEmails": "Feliratkozás az e-mailekre",
+      "disclaimer": "Ezen az oldalon kezelheti az e-mail-beállításait. A feliratkozás állapota valós időben frissül."
+    },
+    "snooze": {
+      "cta": "Inkább szüneteltetem",
+      "prompt": "Mennyi időre szüneteltessük az e-maileket?",
+      "duration_2_weeks": "2 hét",
+      "duration_1_month": "1 hónap",
+      "duration_6_months": "6 hónap",
+      "duration_1_year": "1 év",
+      "buttonLoading": "Szüneteltetés folyamatban...",
+      "cancel": "Mégse",
+      "successTitle": "Az e-mailek szüneteltetve",
+      "successDescription": "A(z) {email} címre átmenetileg nem érkezik e-mail a(z) {projectName} feladótól. A küldés automatikusan folytatódik ekkor: {date}",
+      "status": "Szüneteltetve eddig: {date}",
+      "resume": "E-mailek folytatása most"
+    },
+    "common": {
+      "loading": "Betöltés...",
+      "error": "Hiba",
+      "loadFailed": "Nem sikerült betölteni az e-mail-beállításait. Ellenőrizze a linket, és próbálja újra.",
+      "actionFailed": "Hiba történt. Próbálja újra.",
+      "sentWith": "Küldve a következővel: {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Azért kapta ezt az e-mailt, mert hozzájárult, hogy e-maileket kapjon a(z) {projectName} feladótól. Ha a jövőben nem szeretne ilyen e-maileket kapni, kérjük,",
+      "updatePreferences": "módosítsa a beállításait"
+    }
+  }
+}

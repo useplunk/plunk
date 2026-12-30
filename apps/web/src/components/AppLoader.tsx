@@ -25,7 +25,7 @@ export function AppLoader({message}: {message: string}) {
     <div className="h-screen flex items-center justify-center bg-white">
       {/* Held back 150ms so a fast load never flashes a half-faded logo. */}
       <div className="flex flex-col items-center gap-6 animate-in fade-in duration-200 delay-150 fill-mode-[both]">
-        <Image src="/assets/logo.png" alt="Plunk" width={40} height={40} className="rounded-lg" priority />
+        <Image src="/assets/logo.png" alt="Plunk" width={40} height={40} className="rounded-lg dark:invert" priority />
 
         <IconSpinner />
 

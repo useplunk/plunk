@@ -1,4 +1,3 @@
-import {Server} from '@overnightjs/core';
 import {maxMessageBytes} from '@plunk/shared';
 import cookies from 'cookie-parser';
 import cors from 'cors';
@@ -7,15 +6,17 @@ import {json, raw} from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import signale from 'signale';
-import {ZodError} from 'zod';
 
 import {
   AUTHENTIK_OAUTH_ENABLED,
   GITHUB_OAUTH_ENABLED,
   GOOGLE_OAUTH_ENABLED,
   LANDING_URI,
+  MCP_ENABLED,
+  MCP_URI,
   NODE_ENV,
   PLUNK_ENABLED,
+  PASSKEYS_AVAILABLE,
   PORT,
   RATE_LIMIT_CONTACTS_PER_SECOND,
   RATE_LIMIT_ENABLED,
@@ -45,17 +46,27 @@ import {Templates} from './controllers/Templates.js';
 import {Unsubscribe} from './controllers/Unsubscribe.js';
 import {Uploads} from './controllers/Uploads.js';
 import {Mfa} from './controllers/Mfa.js';
+import {McpConsent} from './controllers/McpConsent.js';
 import {Users} from './controllers/Users.js';
 import {Webhooks} from './controllers/Webhooks.js';
 import {Workflows} from './controllers/Workflows.js';
 import {Config} from './controllers/Config.js';
 import {prisma} from './database/prisma.js';
-import {ErrorCode, type FieldError, HttpException, toErrorResponse, ValidationError} from './exceptions/index.js';
+import {
+  ErrorCode,
+  type FieldError,
+  HttpException,
+  isZodError,
+  toErrorResponse,
+  ValidationError,
+} from './exceptions/index.js';
 import * as S3Service from './services/S3Service.js';
 import {verifyConfigurationSets} from './services/SESService.js';
+import {serveMcp} from './mcp/index.js';
 import {requestIdMiddleware} from './middleware/requestId.js';
 import {databaseRequestLogger} from './middleware/requestLogger.js';
 import {logger, requestLogger} from './utils/logger.js';
+import {Server} from './utils/routing.js';
 
 /** Response headers a browser may read from the public endpoints. */
 const EXPOSED_HEADERS = 'X-Request-ID, Retry-After, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset';
@@ -80,6 +91,8 @@ const server = new (class extends Server {
       }
       next();
     });
+
+    this.app.use(serveMcp());
 
     this.app.use(json({limit: Math.max(MIN_BODY_LIMIT, maxMessageBytes())}));
     this.app.use(cookies());
@@ -154,6 +167,7 @@ const server = new (class extends Server {
       new Oauth(),
       new Users(),
       new Mfa(),
+      new McpConsent(),
       new Contacts(),
       new Domains(),
       new Emails(),
@@ -180,7 +194,7 @@ const server = new (class extends Server {
 
     this.app.get('/', (_, res) => res.redirect(LANDING_URI));
 
-    this.app.use('*', () => {
+    this.app.use(() => {
       throw new HttpException(404, 'Unknown route');
     });
   }
@@ -202,12 +216,11 @@ server.app.use((error: Error, req: Request, res: Response, _next: NextFunction) 
     );
   }
 
-  if (error instanceof ZodError) {
-    const fieldErrors: FieldError[] = error.errors.map(err => ({
+  if (isZodError(error)) {
+    const fieldErrors: FieldError[] = error.issues.map(err => ({
       field: err.path.join('.'),
       message: err.message,
       code: err.code,
-      received: err.code !== 'invalid_type' ? undefined : 'received' in err ? err.received : undefined,
     }));
 
     let suggestion = 'Please check the API documentation for the correct request format.';
@@ -271,7 +284,11 @@ process.on('uncaughtException', error => {
 });
 
 void prisma.$connect().then(async () => {
-  server.app.listen(PORT, '0.0.0.0', () => signale.success('[HTTPS] Ready on', PORT));
+  server.app.listen(PORT, '0.0.0.0', error => {
+    // Express hands a failed start, such as a port in use, to this callback instead of throwing it
+    if (error) throw error;
+    signale.success('[HTTPS] Ready on', PORT);
+  });
 
   // Feature matrix
   const features = [
@@ -309,7 +326,14 @@ void prisma.$connect().then(async () => {
     {
       name: 'Two-factor authentication',
       enabled: TWO_FACTOR_ENABLED,
-      details: TWO_FACTOR_ENABLED ? 'Authenticator apps for password logins' : 'TWO_FACTOR_ENABLED not set',
+      details: TWO_FACTOR_ENABLED
+        ? `Authenticator apps${PASSKEYS_AVAILABLE ? ' and passkeys' : ''} for password logins`
+        : 'TWO_FACTOR_ENABLED not set',
+    },
+    {
+      name: 'Hosted MCP server',
+      enabled: MCP_ENABLED,
+      details: MCP_ENABLED ? `AI apps connect to ${MCP_URI}/mcp` : 'MCP_URI not set',
     },
     {
       name: 'Tracking toggle',

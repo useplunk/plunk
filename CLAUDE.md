@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 Plunk is a Turborepo monorepo containing multiple applications and shared packages for a platform service. The project
-uses pnpm workspaces and needs Node.js 24 (see `engines` in `package.json`).
+uses pnpm workspaces and needs Node.js 26 (see `engines` in `package.json`).
 
 ## Scale & Performance Requirements
 
@@ -63,7 +63,7 @@ to run them separately (e.g., for debugging), use `dev:server` and `dev:worker` 
 
 ### Applications (`apps/`)
 
-- **api**: Express.js API server with TypeScript (ESM), uses @overnightjs/core
+- **api**: Express.js API server with TypeScript (ESM); the controller decorators are in `apps/api/src/utils/routing.ts`
   - HTTP API endpoints for the platform
   - Background cron jobs (workflow processor, domain verification)
   - **Worker process** (separate): BullMQ worker for processing email, campaign, and workflow queues
@@ -166,6 +166,7 @@ Required for builds and deployment (see turbo.json and `apps/api/.env.example`):
   - `PHISHING_CONFIDENCE_THRESHOLD` (default: 95) - Minimum confidence percentage (0-100) to auto-disable project for single detection
   - `PHISHING_CUMULATIVE_THRESHOLD` (default: 3) - Number of phishing detections within time window to trigger auto-disable
   - `PHISHING_CUMULATIVE_WINDOW_MS` (default: 3600000) - Time window in milliseconds for cumulative tracking (default 1 hour)
+  - `PHISHING_DISABLE_ESTABLISHED` (default: false) - Disable established projects at their usual volume on a confirmed verdict, instead of flagging them for review and recording the verdict in the backoffice shadow list
 
 **Important Notes:**
 

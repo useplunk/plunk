@@ -1,18 +1,19 @@
-import type {Table} from '@tanstack/react-table';
+import type {RowData} from '@tanstack/react-table';
 import type {ReactNode} from 'react';
 
 import {DataTableViewOptions} from './DataTableViewOptions';
 import {type DataTableView, DataTableViewSwitcher} from './DataTableViewSwitcher';
 import {SearchInput} from './SearchInput';
+import type {ListTable} from './listFeatures';
 
 /** The row of 32px controls above a list: search, the page's filters, then how the list is shown. */
-export function ListToolbar<T>({
+export function ListToolbar<T extends RowData>({
   list: {table, view, setView},
   search,
   placeholder,
   children,
 }: {
-  list: {table: Table<T>; view: DataTableView; setView: (view: DataTableView) => void};
+  list: {table: ListTable<T>; view: DataTableView; setView: (view: DataTableView) => void};
   search: {input: string; setInput: (value: string) => void; clear: () => void};
   placeholder: string;
   /** Filter pills and scope toggles. */

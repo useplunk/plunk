@@ -1,4 +1,4 @@
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../components/NextSeo';
 import {useEffect, useState} from 'react';
 import useSWR from 'swr';
 
@@ -8,12 +8,11 @@ import {HomeNotice} from '../components/home/HomeNotice';
 import {QuickStart} from '../components/home/QuickStart';
 import {RecentActivity} from '../components/home/RecentActivity';
 import {StatCards} from '../components/home/StatCards';
+import {useOnboarding} from '../components/onboarding/useOnboarding';
 import {useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {pluralize} from '../lib/format';
 import {useConfig} from '../lib/hooks/useConfig';
 import {useDashboardStats} from '../lib/hooks/useDashboardStats';
-import {useOnboardingPath} from '../lib/hooks/useOnboardingPath';
-import {useOnboardingStatus} from '../lib/hooks/useOnboardingStatus';
 import {useProjectSecurity} from '../lib/hooks/useProjectSecurity';
 import {useProjectSetupState} from '../lib/hooks/useProjectSetupState';
 import {useUser} from '../lib/hooks/useUser';
@@ -25,27 +24,19 @@ export default function Index() {
   const {securityMetrics} = useProjectSecurity(activeProject?.id);
   const {data: config} = useConfig();
   const {data: user} = useUser();
-  const onboardingStatus = useOnboardingStatus();
-  const {path: onboardingPath} = useOnboardingPath(activeProject?.id);
+  const {phase} = useOnboarding();
   const [greeting] = useState(getGreeting);
 
   useConsoleGreeting();
 
-  // The onboarding banner above the page already says what to do next
-  const showQuickStart = !(onboardingStatus === 'show' && onboardingPath);
+  // Until then the setup guide above the page says what to do next
+  const showQuickStart = phase === 'none' || phase === 'dismissed';
 
   return (
     <>
       <NextSeo title="Dashboard" />
       <DashboardLayout>
         <div className="space-y-8">
-          <HomeNotice
-            project={activeProject}
-            securityMetrics={securityMetrics}
-            emailVerificationRequired={Boolean(user?.emailVerificationRequired)}
-            billingEnabled={Boolean(config?.features.billing.enabled)}
-          />
-
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">{greeting}</h1>
@@ -53,6 +44,13 @@ export default function Index() {
             </div>
             <LivePulse />
           </div>
+
+          <HomeNotice
+            project={activeProject}
+            securityMetrics={securityMetrics}
+            emailVerificationRequired={Boolean(user?.emailVerificationRequired)}
+            billingEnabled={Boolean(config?.features.billing.enabled)}
+          />
 
           <StatCards stats={stats} securityMetrics={securityMetrics} />
 
@@ -82,10 +80,10 @@ function getGreeting(): string {
 }
 
 function summary(
-  {isLoading, totalEmailsSent, totalContacts, openRate}: ReturnType<typeof useDashboardStats>,
+  {contactsLoading, emailsLoading, totalEmailsSent, totalContacts, openRate}: ReturnType<typeof useDashboardStats>,
   projectName: string | undefined,
 ): string {
-  if (isLoading) return 'Catching up on the last 30 days.';
+  if (contactsLoading || emailsLoading) return 'Catching up on the last 30 days.';
   if (totalEmailsSent === undefined || totalContacts === undefined || openRate === undefined) {
     return 'Couldn’t load the last 30 days. Refresh to try again.';
   }
@@ -95,6 +93,7 @@ function summary(
       : `${pluralize(totalContacts, 'contact')} ready. Time to send something.`;
   }
   const sent = `${projectName ?? 'You'} sent ${pluralize(totalEmailsSent, 'email')} in the last 30 days.`;
+  if (openRate === null) return sent;
   if (openRate >= 40) return `${sent} Open rate is well above average.`;
   if (openRate >= 25) return `${sent} Open rate is healthy.`;
   return sent;

@@ -1,8 +1,9 @@
-import {motion, useReducedMotion} from 'framer-motion';
-import {Mail, Megaphone, Users, Workflow} from 'lucide-react';
+import {motion} from 'framer-motion';
+import {Layers, Mail, Megaphone, Workflow} from 'lucide-react';
 import React from 'react';
 
 import {Avatar, SnippetRow, StatusPill, UICard} from './fragments';
+import {EASE} from '../../lib/motion';
 
 /**
  * The hero line, drawn: transactional email, a campaign and a workflow, with
@@ -15,7 +16,6 @@ import {Avatar, SnippetRow, StatusPill, UICard} from './fragments';
  * both edges, with a fade so the crop looks deliberate.
  */
 export function HeroSnippets() {
-  const still = useReducedMotion();
 
   const fragments = [
     {
@@ -51,7 +51,7 @@ export function HeroSnippets() {
     },
     {
       offset: 'mt-12',
-      node: <SnippetRow icon={Users} label={'Segment'} title={'Pro customers'} />,
+      node: <SnippetRow icon={Layers} label={'Segment'} title={'Pro customers'} />,
     },
   ];
 
@@ -65,9 +65,9 @@ export function HeroSnippets() {
         {fragments.map((fragment, i) => (
           <motion.div
             key={i}
-            initial={still ? undefined : {opacity: 0, y: 10}}
-            animate={still ? undefined : {opacity: 1, y: 0}}
-            transition={{duration: 0.6, delay: still ? 0 : 0.35 + i * 0.08, ease: [0.23, 1, 0.32, 1]}}
+            initial={{opacity: 0, y: 10}}
+            animate={{opacity: 1, y: 0}}
+            transition={{duration: 0.6, delay: 0.35 + i * 0.08, ease: EASE}}
             className={`w-72 flex-shrink-0 ${fragment.offset}`}
           >
             <UICard className={'p-4'}>{fragment.node}</UICard>

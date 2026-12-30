@@ -1,15 +1,17 @@
+import {API_KEY_TEMPLATES} from '@plunk/shared';
 import type {NextFunction, Request, Response} from 'express';
 
 import {PLUNK_ENABLED} from '../app/constants.js';
 import {isAllowedOrigin} from '../app/origins.js';
 import {ErrorCode, HttpException, NotAllowed, NotAuthenticated, ProjectDisabled} from '../exceptions/index.js';
 import {ApiKeyService} from '../services/ApiKeyService.js';
+import {CONNECTION_TOKEN_PREFIX, McpConnectionService} from '../services/McpConnectionService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {ProjectService} from '../services/ProjectService.js';
 import {SessionService} from '../services/SessionService.js';
 import {UserService} from '../services/UserService.js';
 
-import type {AuthResponse} from './authContext.js';
+import type {AuthResponse, McpConnectionAccess} from './authContext.js';
 
 /**
  * Middleware requiring a dashboard session JWT; sets res.locals.auth to that user
@@ -19,6 +21,40 @@ export const isAuthenticated = (req: Request, res: Response, next: NextFunction)
 
   next();
 };
+
+/** The user and what they allowed, for a token the hosted MCP server sent on their behalf. */
+async function authenticateConnection(token: string): Promise<{userId: string; connection: McpConnectionAccess}> {
+  const access = await McpConnectionService.verifyCredential(token);
+
+  if (!access) {
+    throw new HttpException(401, 'This connection has expired or was revoked.', ErrorCode.INVALID_API_KEY);
+  }
+
+  return access;
+}
+
+/**
+ * For account routes an AI app may use too (listing and creating projects). The route itself has to
+ * apply `auth.connection`: there is no project here to check it against.
+ */
+export const isAuthenticatedOrConnected = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader?.startsWith(`Bearer ${CONNECTION_TOKEN_PREFIX}`)) {
+      return isAuthenticated(req, res, next);
+    }
+
+    const {userId, connection} = await authenticateConnection(bearerToken(authHeader));
+    res.locals.auth = {type: 'oauth', userId, connection} as AuthResponse;
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+const READ_ONLY_PERMISSIONS = API_KEY_TEMPLATES.find(template => template.id === 'read')!.permissions;
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -142,11 +178,59 @@ export const requirePublicKey = async (req: Request, res: Response, next: NextFu
   }
 };
 
+/** The project named in X-Project-Id, provided the user is a member of it. */
+async function memberProject(req: Request, userId: string): Promise<{projectId: string; disabled?: boolean}> {
+  const projectId = req.headers['x-project-id'] as string | undefined;
+
+  if (!projectId) {
+    throw new HttpException(400, 'Project ID is required in X-Project-Id header', ErrorCode.BAD_REQUEST);
+  }
+
+  const [membership, project] = await Promise.all([
+    MembershipService.getMembership(userId, projectId),
+    ProjectService.id(projectId),
+  ]);
+
+  if (!membership) {
+    throw new HttpException(403, 'You do not have access to this project', ErrorCode.PROJECT_ACCESS_DENIED);
+  }
+
+  return {projectId, disabled: project?.disabled};
+}
+
 /**
- * Authenticates a secret key and sets res.locals.auth, including what the key may do.
+ * Authenticates a bearer token and sets res.locals.auth, including what it may do: a secret key, or
+ * the credential the hosted MCP server uses for a signed-in user.
  */
-async function authenticateSecretKey(req: Request, res: Response, authHeader: string): Promise<void> {
-  const key = await ApiKeyService.authenticate(bearerToken(authHeader));
+async function authenticateBearer(req: Request, res: Response, authHeader: string): Promise<void> {
+  const token = bearerToken(authHeader);
+
+  if (token.startsWith(CONNECTION_TOKEN_PREFIX)) {
+    const {userId, connection} = await authenticateConnection(token);
+    const {projectId, disabled} = await memberProject(req, userId);
+
+    if (connection.projectIds && !connection.projectIds.includes(projectId)) {
+      throw new HttpException(
+        403,
+        'The user did not give this app access to that project. They can reconnect to change that.',
+        ErrorCode.PROJECT_ACCESS_DENIED,
+      );
+    }
+
+    res.locals.auth = {
+      type: 'oauth',
+      userId,
+      projectId,
+      connection,
+      permissions: connection.readOnly
+        ? {fullAccess: false, permissions: READ_ONLY_PERMISSIONS}
+        : {fullAccess: true, permissions: {}},
+    };
+
+    return rejectWritesToDisabledProject(req, disabled);
+  }
+
+  const key = await ApiKeyService.authenticate(token);
 
   // Set before the disabled check so the request is logged against the project and key
   res.locals.auth = {
@@ -172,7 +256,7 @@ export const requireSecretKey = async (req: Request, res: Response, next: NextFu
       throw new HttpException(401, 'Authorization header is required', ErrorCode.MISSING_AUTH);
     }
 
-    await authenticateSecretKey(req, res, authHeader);
+    await authenticateBearer(req, res, authHeader);
 
     next();
   } catch (error) {
@@ -184,36 +268,22 @@ export const requireSecretKey = async (req: Request, res: Response, next: NextFu
  * Middleware to require authentication - supports both JWT and secret API key
  * For JWT: requires X-Project-Id header and validates user has access to the project
  * For API key: only accepts secret keys (sk_*), derives project from the key
+ * For an AI app connection: as JWT, limited to what the user allowed the app
  */
 export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const authHeader = req.headers.authorization;
 
-    // If Authorization header is provided, use secret key authentication
+    // If Authorization header is provided, use it rather than the session
     if (authHeader) {
-      await authenticateSecretKey(req, res, authHeader);
+      await authenticateBearer(req, res, authHeader);
       return next();
     }
 
     // Otherwise, use JWT authentication
     const userId = parseJwt(req);
 
-    // Get project ID from header (required for JWT auth)
-    const projectId = req.headers['x-project-id'] as string | undefined;
-
-    if (!projectId) {
-      throw new HttpException(400, 'Project ID is required in X-Project-Id header', ErrorCode.BAD_REQUEST);
-    }
-
-    // Verify user has access to this project and get project status
-    const [membership, project] = await Promise.all([
-      MembershipService.getMembership(userId, projectId),
-      ProjectService.id(projectId),
-    ]);
-
-    if (!membership) {
-      throw new HttpException(403, 'You do not have access to this project', ErrorCode.PROJECT_ACCESS_DENIED);
-    }
+    const {projectId, disabled} = await memberProject(req, userId);
 
     // Set auth response with project ID (before disabled check so it's available for logging)
     res.locals.auth = {
@@ -222,7 +292,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       projectId,
     };
 
-    rejectWritesToDisabledProject(req, project?.disabled);
+    rejectWritesToDisabledProject(req, disabled);
 
     next();
   } catch (error) {

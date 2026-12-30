@@ -1,14 +1,15 @@
 import {cn, Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@plunk/ui';
-import {flexRender, type RowData, type Table as TanstackTable} from '@tanstack/react-table';
+import {flexRender, type RowData, type TableFeatures} from '@tanstack/react-table';
 import type {ReactNode} from 'react';
 
 import type {ShiftClickHandlers} from '../../lib/hooks/useShiftClickSelection';
 
 import {DataTableColumnHeader} from './DataTableColumnHeader';
+import type {ListTable} from './listFeatures';
 
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- has to match the library's declaration
-  interface ColumnMeta<TData extends RowData, TValue> {
+  interface ColumnMeta<TFeatures extends TableFeatures, TData extends RowData, TValue> {
     /** Name in the Columns menu, for a column whose header isn't plain text. */
     label?: string;
     align?: 'right';
@@ -17,7 +18,8 @@ declare module '@tanstack/react-table' {
   }
 
   // Set by useListTable, for the select and actions columns it adds to every list.
-  interface TableMeta<TData extends RowData> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- has to match the library's declaration
+  interface TableMeta<TFeatures extends TableFeatures, TData extends RowData> {
     rowLabel: (row: TData) => string;
     rowActions: (row: TData) => ReactNode;
     selectionClick: ShiftClickHandlers;
@@ -25,7 +27,7 @@ declare module '@tanstack/react-table' {
 }
 
 /** A tanstack table drawn with Plunk's table primitives. Its state belongs to the caller. */
-export function DataTable<TData>({table}: {table: TanstackTable<TData>}) {
+export function DataTable<TData extends RowData>({table}: {table: ListTable<TData>}) {
   const rows = table.getRowModel().rows;
 
   return (

@@ -2,8 +2,8 @@ import type {Contact} from '@plunk/db';
 import type {BulkContactActionSelector, ContactSubscriptionStatus, CursorPaginatedResponse} from '@plunk/types';
 import {Button, Card, Checkbox, EmptyState} from '@plunk/ui';
 import type {RowSelectionState, SortingState} from '@tanstack/react-table';
-import {Edit, Mail, MailCheck, MailX, Plus, Trash2, Upload} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {Edit, MailCheck, MailX, Plus, Trash2, Upload, Users} from 'lucide-react';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useState} from 'react';
 import useSWR from 'swr';
@@ -135,7 +135,7 @@ export default function ContactsPage() {
   const [ticked, setTicked] = useScopedState(allMatching ? `all:${listUrl('', filter)}` : key, NONE);
   const excludedIds = allMatching ? Object.keys(ticked) : [];
   const rowSelection = allMatching
-    ? Object.fromEntries(contacts.filter(({id}) => !ticked[id]).map(({id}) => [id, true]))
+    ? Object.fromEntries(contacts.filter(({id}) => !ticked[id]).map(({id}) => [id, true as const]))
     : ticked;
 
   const rowActions = (contact: Contact) => (
@@ -176,7 +176,7 @@ export default function ContactsPage() {
         ...Object.keys(ticked).filter(id => !onPage.has(id)),
         ...contacts.filter(({id}) => !selected[id]).map(({id}) => id),
       ];
-      setTicked(Object.fromEntries(unticked.map(id => [id, true])));
+      setTicked(Object.fromEntries(unticked.map(id => [id, true as const])));
     },
   });
 
@@ -299,12 +299,12 @@ export default function ContactsPage() {
                 isLoading,
               },
             }}
-            icon={Mail}
+            icon={Users}
             itemNoun="contacts"
             onClearFilters={isFiltered ? clearFilters : undefined}
             empty={
               <EmptyState
-                icon={Mail}
+                icon={Users}
                 title="No contacts yet"
                 description="Add contacts to start tracking engagement."
                 action={
@@ -319,7 +319,7 @@ export default function ContactsPage() {
               <Card
                 key={contact.id}
                 data-state={rowSelection[contact.id] ? 'selected' : undefined}
-                className="flex flex-col transition-colors hover:border-neutral-300 data-[state=selected]:border-neutral-400 data-[state=selected]:bg-neutral-50/60"
+                className="flex flex-col transition-colors hover:border-neutral-300 data-[state=selected]:border-neutral-400 data-[state=selected]:bg-hover/60"
               >
                 <div className="flex items-start gap-3 p-4">
                   <Checkbox

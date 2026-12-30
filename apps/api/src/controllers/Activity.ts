@@ -1,13 +1,13 @@
-import {Controller, Get, Middleware} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import {ActivityType} from '@plunk/types';
 import {type FieldError, ValidationError} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {ActivityService} from '../services/ActivityService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseDateParam, parseDateRangeParams} from '../utils/dateParam.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {routeParam} from '../utils/routeParam.js';
+import {Controller, Get, Middleware} from '../utils/routing.js';
 
 @Controller('activity')
 export class Activity {
@@ -26,7 +26,6 @@ export class Activity {
    */
   @Get('')
   @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getActivities(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const limit = parseIntParam(req.query.limit, {default: 50, max: 100});
@@ -81,15 +80,18 @@ export class Activity {
    * Query params:
    * - startDate: ISO date string (defaults to 30 days ago)
    * - endDate: ISO date string (defaults to now)
+   * - emailsOnly: "true" to leave out totalEvents and totalWorkflowsStarted, which is much faster
    */
   @Get('stats')
   @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getStats(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {startDate, endDate} = parseDateRangeParams(req.query);
 
-    const stats = await ActivityService.getStats(auth.projectId, startDate, endDate);
+    const stats =
+      req.query.emailsOnly === 'true'
+        ? await ActivityService.getEmailStats(auth.projectId, startDate, endDate)
+        : await ActivityService.getStats(auth.projectId, startDate, endDate);
 
     return res.status(200).json(stats);
   }
@@ -103,7 +105,6 @@ export class Activity {
    */
   @Get('recent-count')
   @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getRecentCount(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const minutes = parseIntParam(req.query.minutes, {default: 5, max: 60}); // Max 60 minutes
@@ -119,7 +120,6 @@ export class Activity {
    */
   @Get('types')
   @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getTypes(_req: Request, res: Response, _next: NextFunction) {
     const types = Object.values(ActivityType);
     return res.status(200).json({types});
@@ -131,10 +131,9 @@ export class Activity {
    */
   @Get('emails/:id')
   @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getEmailBody(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const email = await ActivityService.getEmailBody(auth.projectId, req.params.id as string);
+    const email = await ActivityService.getEmailBody(auth.projectId, routeParam(req, 'id'));
 
     return res.status(200).json(email);
   }
@@ -149,7 +148,6 @@ export class Activity {
    */
   @Get('upcoming')
   @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getUpcoming(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const limit = parseIntParam(req.query.limit, {default: 50, max: 100});

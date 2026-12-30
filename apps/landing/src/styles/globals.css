@@ -1,11 +1,10 @@
 @import 'tailwindcss';
+@import '@plunk/ui/theme.css';
 
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
 
 @source '../../../../packages/ui/src/**/*.{ts,tsx}';
-
-@custom-variant dark (&:is(.dark *));
 
 /* The two brand faces, as utilities.
    ------------------------------------------------------------------
@@ -94,7 +93,8 @@
        the fragment is a white card lifted off it by a hairline and a shadow
        short enough not to read as a floating card. */
     --color-tile: oklch(0.968 0 0);
-    --shadow-fragment: 0 1px 2px oklch(0 0 0 / 0.04), 0 2px 6px oklch(0 0 0 / 0.04);
+    --shadow-fragment: 0 1px 2px var(--fragment-shade), 0 2px 6px var(--fragment-shade);
+    --shadow-panel: 0 12px 32px -16px var(--panel-shade);
 
     /* Semantic color. Reserved for state (tool results, validation).
        Never decoration — the brand palette is black, neutral, white.
@@ -152,6 +152,52 @@
         /* Pulls single-word orphans back up off the last line. */
         text-wrap: pretty;
     }
+}
+
+/* Dark. The scale is in packages/ui/src/theme.css and assumes cards on a ground, like the dashboard. Here
+   `white` is the page itself, so the ladder starts one step lower: page, tile, then the card on the tile. */
+:root,
+.dark .always-light {
+    --fragment-shade: oklch(0 0 0 / 0.04);
+    --panel-shade: rgb(23 23 23 / 0.25);
+}
+
+.dark {
+    --color-background: oklch(0.205 0 0);
+    --color-white: oklch(0.205 0 0);
+    --color-neutral-50: oklch(0.235 0 0);
+    --color-hover: oklch(0.235 0 0);
+    --color-neutral-100: oklch(0.265 0 0);
+    --color-neutral-200: oklch(0.302 0 0);
+    --color-neutral-300: oklch(0.375 0 0);
+    --color-border: oklch(0.302 0 0);
+
+    --color-tile: oklch(0.24 0 0);
+    --fragment-shade: oklch(0 0 0 / 0.22);
+    --panel-shade: rgb(0 0 0 / 0.7);
+
+    --color-ok: oklch(0.76 0.14 155);
+    --color-ok-surface: oklch(0.29 0.05 155);
+    --color-warn: oklch(0.8 0.125 78);
+    --color-warn-surface: oklch(0.295 0.05 72);
+    --color-err: oklch(0.735 0.15 23);
+    --color-err-surface: oklch(0.29 0.065 22);
+}
+
+.dark .bg-tile:not(.always-light *) {
+    --color-neutral-50: oklch(0.305 0 0);
+    --color-white: oklch(0.28 0 0);
+    --color-hover: oklch(0.305 0 0);
+    --color-neutral-100: oklch(0.322 0 0);
+    --color-neutral-200: oklch(0.35 0 0);
+    --color-neutral-300: oklch(0.425 0 0);
+    --color-neutral-400: oklch(0.66 0 0);
+    --color-neutral-500: oklch(0.725 0 0);
+    --color-border: oklch(0.35 0 0);
+}
+
+.dark .elevated {
+    --color-tile: oklch(0.312 0 0);
 }
 
 /* Guide prose. Guides are the one place on the site with long reading, so
@@ -233,5 +279,16 @@
 @media (prefers-reduced-motion: reduce) {
     .hero-enter {
         animation: none;
+    }
+    /* The server cannot know this setting, so its HTML holds every entrance at its hidden start.
+       These match the inline styles framer-motion writes for that start, with and without hydration. */
+    [style*='opacity:0;'],
+    [style$='opacity:0'],
+    [style*='opacity: 0;'] {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+    [style*='scaleX(0)'] {
+        transform: none !important;
     }
 }

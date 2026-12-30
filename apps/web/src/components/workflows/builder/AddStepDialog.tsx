@@ -49,7 +49,7 @@ export function AddStepDialog({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => void submit(onCreate(type))}
-                className="flex flex-col items-center gap-2 p-4 rounded-lg border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-colors group disabled:opacity-50"
+                className="flex flex-col items-center gap-2 p-4 rounded-lg border border-neutral-200 hover:border-neutral-400 hover:bg-hover transition-colors group disabled:opacity-50"
               >
                 <div
                   className="w-12 h-12 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110"
@@ -75,7 +75,7 @@ export function AddStepDialog({
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => void submit(onConnect(step.id))}
-                    className="w-full flex items-center gap-2.5 p-2.5 rounded-lg border border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50 transition-colors text-left disabled:opacity-50"
+                    className="w-full flex items-center gap-2.5 p-2.5 rounded-lg border border-neutral-200 hover:border-neutral-400 hover:bg-hover transition-colors text-left disabled:opacity-50"
                   >
                     <Icon className="h-4 w-4 shrink-0" style={{color}} />
                     <span className="text-sm text-neutral-900 truncate flex-1">{step.name}</span>

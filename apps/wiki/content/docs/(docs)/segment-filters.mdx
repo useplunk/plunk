@@ -109,6 +109,8 @@ For any `data.<key>`, regardless of value type.
 
 These operators apply to both `event.<eventName>` (custom events) and `email.<activity>` (email engagement).
 
+Emails sent without [tracking](/tracking) never record `opened` or `clicked`, so `notTriggered` and `notTriggeredWithin` also match contacts who only received untracked emails.
+
 | Operator              | What it does                                                                                            |
 | --------------------- | ------------------------------------------------------------------------------------------------------- |
 | `triggered`           | The contact has had this event at least once, ever.                                                     |

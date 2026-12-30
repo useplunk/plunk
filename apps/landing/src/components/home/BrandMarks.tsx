@@ -1,26 +1,42 @@
 import React from 'react';
 
 /**
- * Competitor wordmark glyphs, for the pricing comparison.
+ * Competitor glyphs, for the pricing chart and the comparison list.
  *
- * A row reading "Mailchimp $0.004" is a claim; the same row carrying
+ * A row reading "Mailchimp $26.50" is a claim; the same row carrying
  * Mailchimp's own mark is evidence. They also give the chart's name column
  * some weight, so it reads as a set of products rather than a list of words.
  *
- * Single-path glyphs from Simple Icons, drawn in `currentColor` so each one
- * inherits the row's text colour and the palette stays black-and-neutral.
+ * Drawn in `currentColor` so each one inherits the row's text colour and the
+ * palette stays black-and-neutral. Sources: Simple Icons where it has the
+ * brand; otherwise the shapes of the brand's own mark with its colours
+ * dropped (useSend from the logo on usesend.com, Customer.io from its site
+ * icon, without the rounded tile behind it).
  */
 
-function Glyph({title, path, className = ''}: {title: string; path: string; className?: string}) {
+function Glyph({
+  title,
+  path,
+  viewBox = '0 0 24 24',
+  className = '',
+}: {
+  title: string;
+  /** One path, or several for marks drawn as separate shapes. */
+  path: string | string[];
+  viewBox?: string;
+  className?: string;
+}) {
   return (
     <svg
       role="img"
-      viewBox="0 0 24 24"
+      viewBox={viewBox}
       xmlns="http://www.w3.org/2000/svg"
       className={`h-5 w-5 flex-shrink-0 fill-current ${className}`}
     >
       <title>{title}</title>
-      <path d={path} />
+      {(Array.isArray(path) ? path : [path]).map(d => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   );
 }
@@ -31,9 +47,23 @@ const MAILCHIMP =
 const SENDGRID =
   'M12 0C5.381-.008.008 5.352 0 11.971V12c0 6.64 5.359 12 12 12 6.64 0 12-5.36 12-12 0-6.641-5.36-12-12-12zm0 20.801c-4.846.015-8.786-3.904-8.801-8.75V12c-.014-4.846 3.904-8.786 8.75-8.801H12c4.847-.014 8.786 3.904 8.801 8.75V12c.015 4.847-3.904 8.786-8.75 8.801H12zm5.44-11.76c0 1.359-1.12 2.479-2.481 2.479-1.366-.007-2.472-1.113-2.479-2.479 0-1.361 1.12-2.481 2.479-2.481 1.361 0 2.481 1.12 2.481 2.481zm0 5.919c0 1.36-1.12 2.48-2.481 2.48-1.367-.008-2.473-1.114-2.479-2.48 0-1.359 1.12-2.479 2.479-2.479 1.361-.001 2.481 1.12 2.481 2.479zm-5.919 0c0 1.36-1.12 2.48-2.479 2.48-1.368-.007-2.475-1.113-2.481-2.48 0-1.359 1.12-2.479 2.481-2.479 1.358-.001 2.479 1.12 2.479 2.479zm0-5.919c0 1.359-1.12 2.479-2.479 2.479-1.367-.007-2.475-1.112-2.481-2.479 0-1.361 1.12-2.481 2.481-2.481 1.358 0 2.479 1.12 2.479 2.481z';
 
-const MAILGUN =
-  'M11.837 0c6.602 0 11.984 5.381 11.984 11.994-.017 2.99-3.264 4.84-5.844 3.331a3.805 3.805 0 0 1-.06-.035l-.055-.033-.022.055c-2.554 4.63-9.162 4.758-11.894.232-2.732-4.527.46-10.313 5.746-10.416a6.868 6.868 0 0 1 7.002 6.866 1.265 1.265 0 0 0 2.52 0c0-5.18-4.197-9.38-9.377-9.387C4.611 2.594.081 10.41 3.683 16.673c3.238 5.632 11.08 6.351 15.289 1.402l1.997 1.686A11.95 11.95 0 0 1 11.837 24C2.6 23.72-2.87 13.543 1.992 5.684A12.006 12.006 0 0 1 11.837 0Zm0 7.745c-3.276-.163-5.5 3.281-4.003 6.2a4.26 4.26 0 0 0 4.014 2.31c3.276-.171 5.137-3.824 3.35-6.575a4.26 4.26 0 0 0-3.36-1.935Zm0 2.53c1.324 0 2.152 1.433 1.49 2.58a1.72 1.72 0 0 1-1.49.86 1.72 1.72 0 1 1 0-3.44Z';
+const RESEND =
+  'M14.679 0c4.648 0 7.413 2.765 7.413 6.434s-2.765 6.434-7.413 6.434H12.33L24 24h-8.245l-8.88-8.44c-.636-.588-.93-1.273-.93-1.86 0-.831.587-1.565 1.713-1.883l4.574-1.224c1.737-.465 2.936-1.81 2.936-3.572 0-2.153-1.761-3.4-3.939-3.4H0V0z';
+
+// useSend's pixel chevron, traced from usesend.com/logo-squircle.png (the mark
+// its site uses) without the squircle behind it. Ten 53px squares on an 80px grid.
+const USESEND = 'M198 135h53v53h-53Z M278 135h53v53h-53Z M278 216h53v53h-53Z M358 216h53v53h-53Z M358 298h53v53h-53Z M439 298h53v53h-53Z M278 379h53v53h-53Z M358 379h53v53h-53Z M198 460h53v53h-53Z M278 460h53v53h-53Z';
+
+const CUSTOMERIO = [
+  'M350.664 500L500 649.338L350.664 798.673H201.327V649.338L350.664 500Z',
+  'M350.664 500L500 350.664L350.664 201.327H201.327V350.664L350.664 500Z',
+  'M798.673 350.664L649.338 201.327H500V350.664L649.338 500L500 649.338V798.673H649.338L798.673 649.338V350.664Z',
+];
 
 export const MailchimpMark = () => <Glyph title="Mailchimp" path={MAILCHIMP} />;
 export const SendGridMark = () => <Glyph title="SendGrid" path={SENDGRID} />;
-export const MailgunMark = () => <Glyph title="Mailgun" path={MAILGUN} />;
+export const ResendMark = () => <Glyph title="Resend" path={RESEND} />;
+// The squares span x 198-492 and y 135-513; the square box is centred on them so the mark centres like the others.
+export const UseSendMark = () => <Glyph title="useSend" path={USESEND} viewBox="155.5 135 378 378" />;
+// The glyph sits in 201-799 of a 1000 canvas, inside a tile this leaves out.
+export const CustomerIoMark = () => <Glyph title="Customer.io" path={CUSTOMERIO} viewBox="201 201 598 598" />;

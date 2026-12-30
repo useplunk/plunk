@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from '@plunk/ui';
 import dayjs, {type Dayjs} from 'dayjs';
-import {Calendar, Info, Send, TestTube, Users} from 'lucide-react';
+import {CalendarClock, Info, Send, TestTube, Users} from 'lucide-react';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
@@ -261,7 +261,7 @@ function ScheduleForm({campaign, onClose, onSent}: {campaign: CampaignListItem; 
                 }}
                 className={`min-h-[40px] px-3 py-2 rounded-lg border text-sm text-left transition-colors ${
                   preset === label
-                    ? 'border-neutral-900 bg-neutral-50 text-neutral-900 font-medium'
+                    ? 'border-neutral-900 bg-hover text-neutral-900 font-medium'
                     : 'border-neutral-200 text-neutral-700 hover:border-neutral-400 hover:text-neutral-900'
                 }`}
               >
@@ -289,7 +289,7 @@ function ScheduleForm({campaign, onClose, onSent}: {campaign: CampaignListItem; 
           <div className="rounded-lg border border-neutral-200 bg-neutral-50 divide-y divide-neutral-200">
             <div className="px-4 py-3">
               <div className="flex items-center gap-2 text-neutral-500">
-                <Calendar className="h-3.5 w-3.5" />
+                <CalendarClock className="h-3.5 w-3.5" />
                 <span className="text-xs font-medium uppercase tracking-wide">Sending on</span>
               </div>
               <p className="mt-1 text-base font-semibold text-neutral-900">{formatFullDateTime(new Date(time))}</p>
@@ -322,7 +322,7 @@ function ScheduleForm({campaign, onClose, onSent}: {campaign: CampaignListItem; 
           Not yet
         </Button>
         <Button type="button" onClick={handleSchedule} disabled={!time}>
-          <Calendar />
+          <CalendarClock />
           Schedule send
         </Button>
       </DialogFooter>

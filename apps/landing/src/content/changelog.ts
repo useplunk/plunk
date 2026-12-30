@@ -1,4 +1,5 @@
 import {WIKI_URI} from '../lib/constants';
+import {formatDate} from '../lib/date';
 
 /**
  * Everything worth announcing since Plunk Next launched, newest first.
@@ -41,7 +42,10 @@ export type ChangelogArtifact =
   | 'analytics'
   | 'opens'
   | 'delivery'
-  | 'twoFactor';
+  | 'twoFactor'
+  | 'mcpSignIn'
+  | 'apiKeys'
+  | 'deliveryIssues';
 
 interface BaseEntry {
   /** ISO date, `YYYY-MM-DD`. */
@@ -57,7 +61,128 @@ export type ChangelogEntry =
   | (BaseEntry & {kind: 'minor'; tag: string});
 
 export const CHANGELOG: ChangelogEntry[] = [
-  // December 2026
+  {
+    kind: 'minor',
+    date: '2026-12-30',
+    title: 'Attachments on received emails',
+    description:
+      'Plunk now keeps the files people send you, up to 10 MB per email, for 90 days. The email.received event lists each one with an address to download it from. As with sent emails, a received email with attachments counts as 2.',
+    href: `${WIKI_URI}/receiving-emails#attachments`,
+    tag: 'event.attachments',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-30',
+    title: 'Receive emails up to 40 MB',
+    description:
+      'Emails with large attachments no longer bounce when someone writes to your domain. Self-hosted instances can receive through Amazon S3 to get the same limit, or keep using SNS.',
+    href: `${WIKI_URI}/receiving-emails`,
+    tag: '40 MB',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-25',
+    title: 'Open and click tracking per email',
+    description:
+      "Turn tracking on or off for a single template, campaign, or API send, whatever your project's setting. Open and click rates only count emails that were tracked.",
+    href: `${WIKI_URI}/tracking#overriding-the-project-setting`,
+    tag: '"tracking": false',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-25',
+    title: 'Set up a project through your AI app',
+    description:
+      'Connect Claude, ChatGPT, Cursor, or another app during onboarding, choose what you want to send, and paste one prompt. The app adds your sending domain and creates templates, workflows, and campaign drafts for you to review.',
+    href: `${WIKI_URI}/mcp-server#sign-in-to-plunk`,
+    tag: 'Set up email for my product',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-25',
+    title: 'Passkeys and security keys',
+    description:
+      'Use Touch ID, Windows Hello, your phone, or a YubiKey as the second step after your password. Add several, or keep an authenticator app next to them, and log in with any one.',
+    href: `${WIKI_URI}/two-factor-authentication#choose-a-method`,
+    tag: 'passkey',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-24',
+    title: '10 more languages',
+    description:
+      'Unsubscribe and preference pages are now available in Danish, Norwegian, Finnish, Romanian, Hungarian, Greek, Ukrainian, Korean, Indonesian, and Vietnamese. Regional locales such as fr-CA now use the closest supported language.',
+    href: `${WIKI_URI}/localization#supported-languages`,
+    tag: 'locale: fr-CA',
+  },
+  {
+    kind: 'major',
+    date: '2026-12-20',
+    title: 'Connect AI apps by signing in',
+    description:
+      'Add one address to Claude, Claude Code, or any app that supports remote MCP servers, and approve it in your browser. You choose which projects it can use and whether it can make changes. The app can create projects and add sending domains for you, and you can disconnect it from your account at any time.',
+    href: `${WIKI_URI}/mcp-server#sign-in-to-plunk`,
+    artifact: 'mcpSignIn',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-19',
+    title: 'Dark mode',
+    description:
+      'The dashboard, the docs, and this site now come in a dark theme. Pick Light, Dark, or System from the account menu or the command palette.',
+    tag: 'Theme: Dark',
+  },
+  {
+    kind: 'major',
+    date: '2026-12-11',
+    title: "See why emails didn't arrive",
+    description:
+      "The Security tab groups the last 30 days of bounces and spam reports by cause, such as blocked as spam, failed authentication, or mailbox full. Each cause says what to do, which campaigns or templates sent the emails, and what the receiving server said. Contacts that keep bouncing can be unsubscribed in one step.",
+    href: `${WIKI_URI}/list-hygiene#why-emails-didnt-arrive`,
+    artifact: 'deliveryIssues',
+  },
+  {
+    kind: 'major',
+    date: '2026-12-10',
+    title: 'Multiple API keys with permissions',
+    description:
+      'Give each app its own secret key, with access to only what it needs and only the sending domains you choose. Start from a template like Send emails or Read only, set an expiry, and roll a key without downtime. Plunk shows when each key was last used.',
+    href: `${WIKI_URI}/api-keys`,
+    artifact: 'apiKeys',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-10',
+    title: 'Arabic and Turkish translations',
+    description: 'Unsubscribe and preference pages are now available in Arabic and Turkish.',
+    href: `${WIKI_URI}/localization#supported-languages`,
+    tag: 'ar  tr',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-10',
+    title: 'Sign in with Authentik',
+    description: 'Self-hosted instances can let people sign in with their Authentik account.',
+    href: `${WIKI_URI}/self-hosting/environment-variables`,
+    tag: 'AUTHENTIK_OAUTH_URL',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-07',
+    title: 'SMTP keeps your headers',
+    description:
+      'Emails sent over SMTP keep their List-Unsubscribe, List-Id, and Sender headers, and inline images arrive in place instead of as attachments.',
+    tag: 'List-Id',
+  },
+  {
+    kind: 'minor',
+    date: '2026-12-05',
+    title: 'Add DNS records in one go',
+    description:
+      'Domain setup now walks you through adding the records and waiting for verification. Download them as a zone file and import it at providers like Cloudflare or Route 53.',
+    href: `${WIKI_URI}/verifying-domains#import-the-records-in-one-go`,
+    tag: 'example.com.zone',
+  },
   {
     kind: 'major',
     date: '2026-12-03',
@@ -68,7 +193,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     artifact: 'twoFactor',
   },
 
-  // November 2026
   {
     kind: 'minor',
     date: '2026-11-26',
@@ -96,7 +220,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'suppressedByProvider: true',
   },
 
-  // October 2026
   {
     kind: 'major',
     date: '2026-10-24',
@@ -187,7 +310,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'plunk_check_workflow',
   },
 
-  // September 2026
   {
     kind: 'minor',
     date: '2026-09-27',
@@ -262,7 +384,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'CANCELLED → DRAFT',
   },
 
-  // August 2026
   {
     kind: 'major',
     date: '2026-08-17',
@@ -317,7 +438,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'sv',
   },
 
-  // July 2026
   {
     kind: 'major',
     date: '2026-07-26',
@@ -350,7 +470,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'RETENTION_DAYS = 90',
   },
 
-  // June 2026
   {
     kind: 'major',
     date: '2026-06-11',
@@ -374,7 +493,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'Ana@X.com → ana@x.com',
   },
 
-  // May 2026
   {
     kind: 'minor',
     date: '2026-05-25',
@@ -436,7 +554,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'v=spf1 include:amazonses.com',
   },
 
-  // April 2026
   {
     kind: 'major',
     date: '2026-04-24',
@@ -483,7 +600,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'type: HEADLESS',
   },
 
-  // March 2026
   {
     kind: 'major',
     date: '2026-03-11',
@@ -508,7 +624,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'it',
   },
 
-  // February 2026
   {
     kind: 'major',
     date: '2026-02-17',
@@ -547,7 +662,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'es  pl  cs',
   },
 
-  // January 2026
   {
     kind: 'major',
     date: '2026-01-31',
@@ -585,7 +699,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     tag: 'pt  bg',
   },
 
-  // December 2025
   {
     kind: 'major',
     date: '2025-12-29',
@@ -649,12 +762,7 @@ export function groupByMonth(entries: ChangelogEntry[]) {
     const key = entry.date.slice(0, 7);
     let group = groups[groups.length - 1];
     if (!group || group.key !== key) {
-      const [year, month] = key.split('-').map(Number);
-      const label = new Date(Date.UTC(year!, month! - 1, 1)).toLocaleDateString('en-US', {
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      });
+      const label = formatDate(`${key}-01`, {month: 'long', year: 'numeric'});
       group = {key, label, entries: []};
       groups.push(group);
     }
@@ -666,10 +774,5 @@ export function groupByMonth(entries: ChangelogEntry[]) {
 
 /** `2026-09-11` → `Sep 11`. */
 export function formatDay(date: string) {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(Date.UTC(year!, month! - 1, day!)).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+  return formatDate(date, {month: 'short', day: 'numeric'});
 }

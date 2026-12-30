@@ -58,7 +58,7 @@ export function AccountRow({
     <li className="flex min-h-14 items-center gap-3 py-3">
       {leading}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-neutral-900">{title}</p>
+        <div className="truncate text-sm font-medium text-neutral-900">{title}</div>
         {detail && <div className="mt-0.5 text-[13px] text-neutral-500">{detail}</div>}
       </div>
       {action && <div className="shrink-0">{action}</div>}

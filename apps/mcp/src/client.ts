@@ -42,6 +42,7 @@ export class PlunkClient {
   constructor(
     readonly apiUrl: string,
     private readonly credentials: () => ProjectCredentials,
+    private readonly headers: Record<string, string> = {},
   ) {}
 
   get hasPublicKey(): boolean {
@@ -74,6 +75,8 @@ export class PlunkClient {
       response = await fetch(url, {
         method,
         headers: {
+          ...this.headers,
+          ...(project.projectId ? {'X-Project-Id': project.projectId} : {}),
           Authorization: `Bearer ${key}`,
           'Content-Type': 'application/json',
           'User-Agent': 'plunk-mcp',
@@ -143,6 +146,10 @@ function toApiError(response: Response, payload: unknown, raw: string, project: 
       code ?? 'RATE_LIMIT_EXCEEDED',
       seconds,
     );
+  }
+
+  if (response.status === 401 && project.isAccount) {
+    return new PlunkApiError(`${message} Ask the user to reconnect Plunk in their AI app.`, 401, code);
   }
 
   if (response.status === 401) {

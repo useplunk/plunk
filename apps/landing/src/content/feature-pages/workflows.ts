@@ -1,0 +1,85 @@
+import type {FeaturePageContent} from './types';
+
+/*
+ * Answers what visitors from the homepage's workflow tile come to check: what
+ * starts one, whether it stops once someone converts, and whether it reaches
+ * other tools. Conditions read contact fields and event data, not opens
+ * (apps/api workflowFields), so nothing here branches on an open.
+ */
+export const workflows = {
+  slug: 'workflows',
+  seo: {
+    title: 'Email Workflow Automation | Plunk',
+    description:
+      'Send emails from what people do in your product. One event starts a sequence of emails, waits and conditions, and it stops when the contact does what you wanted.',
+    image: {title: 'Email Workflow Automation', alt: 'Plunk Email Workflow Automation'},
+  },
+  hero: {
+    title: 'Sequences that start in your app.',
+    subtitle:
+      'Your app sends one event, like a signup. Plunk sends the welcome, waits a few days and checks what changed before the next email.',
+    docs: {path: '/workflows', label: 'Workflow docs'},
+  },
+  tilesLabel: 'What a workflow does',
+  tiles: [
+    {
+      key: 'event',
+      title: 'One event starts it.',
+      copy: 'Send an event from your app, like a signup, and that contact starts the workflow on their own.',
+    },
+    {
+      key: 'exit',
+      title: 'It stops when it worked.',
+      copy: 'Wait for an event like an upgrade, and end the sequence for anyone who does it.',
+    },
+    {
+      key: 'webhook',
+      title: 'It reaches your other tools.',
+      copy: 'A step can call a webhook, so a sequence can update your CRM or your own API.',
+    },
+    {
+      key: 'runs',
+      title: 'See where everyone is.',
+      copy: 'Every contact in a workflow, with the step they are on and whether they are waiting or done.',
+      span: 'half',
+    },
+    {
+      key: 'segment',
+      title: 'Starts when someone joins a segment.',
+      copy: 'When a contact starts matching a segment, like inactive for 30 days, the workflow starts for them.',
+      span: 'half',
+    },
+  ],
+  proof: {
+    title: 'Same contacts, same templates.',
+    body: 'Workflows send the templates you already write in Plunk to the contacts you already have. Plunk is open source, and 2,500+ products send with it.',
+  },
+  faqs: [
+    {
+      question: 'What can start a workflow?',
+      answer:
+        'An event from your app, a call to the API, a schedule, or a contact joining or leaving a segment. If your product can make an HTTP request when something happens, it can start a workflow.',
+    },
+    {
+      question: 'Can someone go through a workflow twice?',
+      answer:
+        'Not by default, which suits onboarding. Turn on re-entry for things like abandoned carts, and limit it to once a day or once a week if the event fires often.',
+    },
+    {
+      question: 'Can a workflow branch?',
+      answer:
+        'Yes. A condition checks a contact field or the data sent with the event, such as the plan someone is on, and sends each answer down its own path.',
+    },
+    {
+      question: 'What does it cost?',
+      answer: 'Workflows are included for everyone. You pay €0.001 per email you send, with unlimited contacts.',
+    },
+  ],
+  cta: {
+    title: 'Build your first workflow.',
+    body: 'Create a free account, send one event from your app and watch the first contact go through.',
+  },
+  markdown: {
+    title: 'Workflow Automation',
+  },
+} as const satisfies FeaturePageContent;

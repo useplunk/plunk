@@ -73,6 +73,7 @@ export interface PublicContact {
   snoozedUntil: Date | string | null;
   /** The sender's project name, printed inside the page copy ("emails from {projectName}"). */
   projectName: string;
+  /** The contact's own locale, region included (`en-GB`), or the project's language. */
   language: string;
 }
 

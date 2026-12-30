@@ -2,6 +2,8 @@ import {defineConfig} from 'vitest/config';
 import path from 'path';
 
 const alias = {
+  // From source, so the API's tests don't need the MCP server built first
+  '@plunk/mcp/http': path.resolve(__dirname, './apps/mcp/src/http.ts'),
   '@plunk/db': path.resolve(__dirname, './packages/db/src'),
   '@plunk/shared': path.resolve(__dirname, './packages/shared/src'),
   '@plunk/types': path.resolve(__dirname, './packages/types/src'),
@@ -56,9 +58,7 @@ export default defineConfig({
           // test/performance read heapUsed, which counts garbage the collector has
           // not reached yet — without a forced collection the number is GC timing,
           // not retained memory, and cannot tell a bounded cache from an unbounded
-          // one. `pool` and `execArgv` must live on the project, not at the root:
-          // a project does not inherit them, and the assertions fail outright
-          // ("These assertions need global.gc") when they are set one level up.
+          // one.
           execArgv: ['--expose-gc'],
           include: [
             'apps/**/__tests__/**/*.{test,spec}.{ts,tsx}',

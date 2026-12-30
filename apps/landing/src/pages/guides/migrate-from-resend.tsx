@@ -51,14 +51,12 @@ export default function MigrateFromResend() {
     <GuideLayout
       slug={'migrate-from-resend'}
       title="How to Migrate from Resend to Plunk"
-      heading={'Migrate from Resend'}
       description="A step-by-step guide to moving from Resend to Plunk: domains, contacts and suppressions, templates, sending code, automations and webhooks."
       lead={
         'Moving from Resend means verifying your domain in Plunk, importing contacts with their subscription status, porting templates, and changing your send calls. Resend can keep sending the whole time.'
       }
       lastUpdated="2026-10-17"
       readTime="8 min"
-      canonical="https://www.useplunk.com/guides/migrate-from-resend"
       faqs={faqs}
       cta={'Move from Resend at your own pace.'}
     >

@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
   StickySaveBar,
 } from '@plunk/ui';
-import {Archive, ArchiveRestore, Calendar, ChevronDown, Save, Send, TestTube, Trash2, Users} from 'lucide-react';
+import {Archive, ArchiveRestore, CalendarClock, ChevronDown, Save, Send, TestTube, Trash2, Users} from 'lucide-react';
 import {useRouter} from 'next/router';
 import {useState} from 'react';
 
@@ -119,7 +119,7 @@ export function CampaignDraft({
                     onSelect={() => void openSend('send')}
                   />
                   <DropdownMenuItemWithDescription
-                    icon={Calendar}
+                    icon={CalendarClock}
                     title="Schedule for later"
                     description="Choose a specific date and time"
                     onSelect={() => void openSend('schedule')}

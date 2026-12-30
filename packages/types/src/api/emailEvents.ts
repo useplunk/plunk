@@ -31,6 +31,18 @@ export interface EmailEventBase {
   sourceType: string;
 }
 
+/** A file of a received email, as listed in the `email.received` event. */
+export interface ReceivedAttachment {
+  filename: string;
+  contentType: string;
+  /** In bytes */
+  size: number;
+  /** What the HTML body refers to an inline image by (`cid:`) */
+  contentId: string | null;
+  /** Downloads the file, with a secret key. Null when the file was not stored. */
+  url: string | null;
+}
+
 /** What the receiving server said about a bounce, kept for support. */
 export interface BounceDetails {
   bounceSubType: string | null;

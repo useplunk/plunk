@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "수신 거부",
+      "description": "{projectName}에서 {email} 주소로 보내는 이메일을 더 이상 받지 않으시겠어요?",
+      "button": "수신 거부",
+      "buttonLoading": "수신 거부 처리 중...",
+      "managePreferences": "대신 수신 설정 관리하기",
+      "successTitle": "수신 거부가 완료되었습니다",
+      "successDescription": "이제 {email} 주소로 {projectName}의 이메일이 발송되지 않습니다.",
+      "changedMind": "마음이 바뀌셨나요?",
+      "subscribeAgain": "다시 구독하기"
+    },
+    "subscribe": {
+      "title": "소식 구독하기",
+      "description": "{projectName}에서 보내는 이메일을 {email} 주소로 받으시겠어요?",
+      "button": "구독하기",
+      "buttonLoading": "구독 처리 중...",
+      "successTitle": "구독이 완료되었습니다!",
+      "successDescription": "이제 {email} 주소로 {projectName}의 이메일이 발송됩니다."
+    },
+    "manage": {
+      "title": "수신 설정 관리",
+      "description": "{projectName}에서 {email} 주소로 보내는 이메일을 관리하세요.",
+      "subscriptionLabel": "이메일 구독",
+      "subscribedStatus": "현재 이메일을 구독 중입니다",
+      "unsubscribedStatus": "현재 이메일을 구독하고 있지 않습니다",
+      "subscribedSuccess": "구독이 완료되었습니다!",
+      "unsubscribedSuccess": "수신 거부가 완료되었습니다!",
+      "unsubscribeCompletely": "모든 이메일 수신 거부",
+      "subscribeToEmails": "이메일 구독하기",
+      "disclaimer": "이 페이지에서 이메일 수신 설정을 관리할 수 있습니다. 구독 상태는 실시간으로 반영됩니다."
+    },
+    "snooze": {
+      "cta": "대신 일시 중지하기",
+      "prompt": "이메일을 얼마 동안 일시 중지할까요?",
+      "duration_2_weeks": "2주",
+      "duration_1_month": "1개월",
+      "duration_6_months": "6개월",
+      "duration_1_year": "1년",
+      "buttonLoading": "일시 중지 처리 중...",
+      "cancel": "취소",
+      "successTitle": "이메일이 일시 중지되었습니다",
+      "successDescription": "{date}까지 {email} 주소로 {projectName}의 이메일이 발송되지 않습니다. 이후 자동으로 다시 발송됩니다.",
+      "status": "{date}까지 일시 중지됨",
+      "resume": "지금 다시 받기"
+    },
+    "common": {
+      "loading": "로딩 중...",
+      "error": "오류",
+      "loadFailed": "이메일 수신 설정을 불러오지 못했습니다. 링크를 확인한 후 다시 시도해 주세요.",
+      "actionFailed": "문제가 발생했습니다. 다시 시도해 주세요.",
+      "sentWith": "{provider}(으)로 발송됨"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "{projectName}의 이메일 수신에 동의하셨기 때문에 이 이메일을 받으셨습니다. 이러한 이메일을 더 이상 받고 싶지 않으시면",
+      "updatePreferences": "수신 설정을 변경해 주세요"
+    }
+  }
+}

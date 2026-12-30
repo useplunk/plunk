@@ -10,6 +10,8 @@ export interface EmailForm {
   fromName: string;
   replyTo: string;
   type: Template['type'];
+  /** Open and click tracking: null follows the project's tracking mode. */
+  tracking: boolean | null;
 }
 
 export const EMPTY_EMAIL: EmailForm = {
@@ -21,6 +23,7 @@ export const EMPTY_EMAIL: EmailForm = {
   fromName: '',
   replyTo: '',
   type: 'MARKETING',
+  tracking: null,
 };
 
 export function emailFormOf({
@@ -32,6 +35,7 @@ export function emailFormOf({
   fromName,
   replyTo,
   type,
+  tracking,
 }: Template | Campaign): EmailForm {
   return {
     name,
@@ -42,12 +46,23 @@ export function emailFormOf({
     fromName: fromName ?? '',
     replyTo: replyTo ?? '',
     type,
+    tracking,
   };
 }
 
 /** The form as the API takes it. */
-export function emailPayload({name, description, subject, body, from, fromName, replyTo, type}: EmailForm) {
-  return {name, description, subject, body, from, fromName: fromName || null, replyTo: replyTo || null, type};
+export function emailPayload({name, description, subject, body, from, fromName, replyTo, type, tracking}: EmailForm) {
+  return {
+    name,
+    description,
+    subject,
+    body,
+    from,
+    fromName: fromName || null,
+    replyTo: replyTo || null,
+    type,
+    tracking,
+  };
 }
 
 /** What still has to be filled in before the email can be created, if anything. */

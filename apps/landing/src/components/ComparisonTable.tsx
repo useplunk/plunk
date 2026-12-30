@@ -10,8 +10,6 @@ export interface ComparisonRow {
 interface ComparisonTableProps {
   competitorName: string;
   rows: ComparisonRow[];
-  /** The highlighted column's heading. Feature pages compare two Plunk options. */
-  plunkLabel?: string;
 }
 
 /**
@@ -23,7 +21,7 @@ interface ComparisonTableProps {
  * line. The Plunk column is marked by a pale band running its full height
  * rather than by a black header cell; a missing feature is a quiet dash.
  */
-export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: ComparisonTableProps) {
+export function ComparisonTable({competitorName, rows}: ComparisonTableProps) {
   const cell = (value: boolean | string, strong: boolean) => {
     if (typeof value !== 'boolean') {
       return <span className={strong ? 'font-semibold text-neutral-900' : 'text-neutral-600'}>{value}</span>;
@@ -36,10 +34,11 @@ export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: Co
   };
 
   return (
+    // table-fixed keeps it inside a phone's width: scrolled sideways, the competitor column would start off screen.
     <div className={'overflow-x-auto'}>
-      <table className={'w-full min-w-[34rem] table-fixed border-separate border-spacing-0 text-ui'}>
+      <table className={'w-full table-fixed border-separate border-spacing-0 text-ui'}>
         <colgroup>
-          <col className={'w-2/5'} />
+          <col className={'w-[30%] sm:w-2/5'} />
           <col />
           <col />
         </colgroup>
@@ -50,11 +49,11 @@ export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: Co
             </th>
             <th
               scope={'col'}
-              className={'rounded-t-card bg-tile px-4 pb-4 pt-5 text-center font-semibold text-neutral-900'}
+              className={'rounded-t-card bg-tile px-2 pb-4 pt-5 sm:px-4 text-center font-semibold text-neutral-900'}
             >
-              {plunkLabel}
+              Plunk
             </th>
-            <th scope={'col'} className={'px-4 pb-4 pt-5 text-center font-semibold text-neutral-500'}>
+            <th scope={'col'} className={'px-2 pb-4 pt-5 sm:px-4 text-center font-semibold text-neutral-500'}>
               {competitorName}
             </th>
           </tr>
@@ -67,17 +66,17 @@ export function ComparisonTable({competitorName, rows, plunkLabel = 'Plunk'}: Co
                 <th
                   scope={'row'}
                   className={
-                    'border-t border-neutral-200 py-4 pr-4 text-left align-middle font-normal text-neutral-700'
+                    'border-t border-neutral-200 py-4 pr-2 text-left align-middle font-normal text-neutral-700 sm:pr-4'
                   }
                 >
                   {row.feature}
                 </th>
                 <td
-                  className={`border-t border-neutral-200 bg-tile px-4 py-4 text-center align-middle ${last ? 'rounded-b-card' : ''}`}
+                  className={`border-t border-neutral-200 bg-tile px-2 py-4 text-center sm:px-4 align-middle ${last ? 'rounded-b-card' : ''}`}
                 >
                   {cell(row.plunk, true)}
                 </td>
-                <td className={'border-t border-neutral-200 px-4 py-4 text-center align-middle'}>
+                <td className={'border-t border-neutral-200 px-2 py-4 text-center sm:px-4 align-middle'}>
                   {cell(row.competitor, false)}
                 </td>
               </tr>

@@ -1,7 +1,7 @@
 import {MAX_IMPORT_FILE_MB} from '@plunk/shared';
 import type {ContactImportResult} from '@plunk/types';
 import {Button, DialogFooter, DialogHeader, DialogTitle, Label} from '@plunk/ui';
-import {CheckCircle, FileUp, XCircle} from 'lucide-react';
+import {CircleAlert, CircleCheck, FileUp} from 'lucide-react';
 import {type ChangeEvent, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -153,7 +153,7 @@ function ImportSteps({
         {status === 'completed' && result && (
           <div className="space-y-3">
             <div className="flex items-center gap-1.5 text-sm text-neutral-600">
-              <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0" />
+              <CircleCheck className="h-4 w-4 text-green-600 flex-shrink-0" />
               <span>
                 <span className="font-medium text-neutral-900">{result.totalRows}</span> processed —{' '}
                 <span className="text-neutral-900">{result.createdCount}</span> created,{' '}
@@ -188,7 +188,7 @@ function ImportSteps({
 
         {status === 'failed' && (
           <div className="flex items-start gap-2 text-sm">
-            <XCircle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+            <CircleAlert className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
             <p className="text-red-600">{error}</p>
           </div>
         )}

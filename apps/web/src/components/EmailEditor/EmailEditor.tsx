@@ -11,6 +11,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  cn,
 } from '@plunk/ui';
 import {Color} from '@tiptap/extension-color';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -103,6 +104,7 @@ export function EmailEditor({value, onChange, segmentId}: EmailEditorProps) {
     onChange(next);
   };
 
+  // eslint-disable-next-line react-hooks/refs -- read when a menu opens, not during render
   const [extensions] = useState(() =>
     createExtensions({
       getFields: () => menuFields.current,
@@ -122,6 +124,7 @@ export function EmailEditor({value, onChange, segmentId}: EmailEditorProps) {
   useEffect(() => {
     if (!editor || value === html) return;
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the editor, which changes outside React
     setHtml(value);
     if (detectEditorCustomHtmlPatterns(value)) {
       setMode('html');
@@ -214,7 +217,7 @@ export function EmailEditor({value, onChange, segmentId}: EmailEditorProps) {
               canUploadImages={canUploadImages}
             />
           )}
-          <div className="max-h-[600px] min-h-[400px] overflow-y-auto">
+          <div className={cn('always-light max-h-[600px] min-h-[400px] overflow-y-auto bg-white', !previewContact && 'rounded-b-lg')}>
             <EditorContent editor={editor} />
           </div>
         </>

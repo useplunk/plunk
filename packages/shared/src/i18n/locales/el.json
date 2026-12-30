@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Διαγραφή από τη λίστα",
+      "description": "Θέλετε να σταματήσετε να λαμβάνετε email από {projectName} στη διεύθυνση {email};",
+      "button": "Διαγραφή",
+      "buttonLoading": "Γίνεται διαγραφή...",
+      "managePreferences": "Διαχείριση προτιμήσεων",
+      "successTitle": "Η διαγραφή σας ολοκληρώθηκε",
+      "successDescription": "Η διεύθυνση {email} δεν θα λαμβάνει πλέον email από {projectName}.",
+      "changedMind": "Αλλάξατε γνώμη;",
+      "subscribeAgain": "Εγγραφείτε ξανά"
+    },
+    "subscribe": {
+      "title": "Εγγραφή για ενημερώσεις",
+      "description": "Θέλετε να λαμβάνετε email από {projectName} στη διεύθυνση {email};",
+      "button": "Εγγραφή",
+      "buttonLoading": "Γίνεται εγγραφή...",
+      "successTitle": "Η εγγραφή σας ολοκληρώθηκε!",
+      "successDescription": "Η διεύθυνση {email} θα λαμβάνει πλέον email από {projectName}."
+    },
+    "manage": {
+      "title": "Διαχείριση προτιμήσεων",
+      "description": "Διαχειριστείτε τα email που στέλνει {projectName} στη διεύθυνση {email}.",
+      "subscriptionLabel": "Συνδρομή email",
+      "subscribedStatus": "Είστε εγγεγραμμένοι για λήψη email",
+      "unsubscribedStatus": "Δεν είστε εγγεγραμμένοι για λήψη email",
+      "subscribedSuccess": "Η εγγραφή ολοκληρώθηκε!",
+      "unsubscribedSuccess": "Η διαγραφή ολοκληρώθηκε!",
+      "unsubscribeCompletely": "Πλήρης διαγραφή",
+      "subscribeToEmails": "Εγγραφή για λήψη email",
+      "disclaimer": "Σε αυτή τη σελίδα μπορείτε να διαχειριστείτε τις προτιμήσεις email σας. Η κατάσταση της εγγραφής σας ενημερώνεται σε πραγματικό χρόνο."
+    },
+    "snooze": {
+      "cta": "Προσωρινή παύση",
+      "prompt": "Για πόσο διάστημα να διακόψουμε τα email σας;",
+      "duration_2_weeks": "2 εβδομάδες",
+      "duration_1_month": "1 μήνας",
+      "duration_6_months": "6 μήνες",
+      "duration_1_year": "1 έτος",
+      "buttonLoading": "Γίνεται παύση...",
+      "cancel": "Ακύρωση",
+      "successTitle": "Τα email σας είναι σε παύση",
+      "successDescription": "Η διεύθυνση {email} δεν θα λαμβάνει email από {projectName} έως {date}. Μετά η αποστολή θα συνεχιστεί αυτόματα.",
+      "status": "Σε παύση έως {date}",
+      "resume": "Συνέχιση των email τώρα"
+    },
+    "common": {
+      "loading": "Φόρτωση...",
+      "error": "Σφάλμα",
+      "loadFailed": "Δεν ήταν δυνατή η φόρτωση των προτιμήσεων email σας. Ελέγξτε τον σύνδεσμο και δοκιμάστε ξανά.",
+      "actionFailed": "Κάτι πήγε στραβά. Δοκιμάστε ξανά.",
+      "sentWith": "Στάλθηκε με {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Λάβατε αυτό το email επειδή συμφωνήσατε να λαμβάνετε email από {projectName}. Αν δεν επιθυμείτε πλέον να λαμβάνετε τέτοια email, παρακαλούμε",
+      "updatePreferences": "ενημερώστε τις προτιμήσεις σας"
+    }
+  }
+}

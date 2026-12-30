@@ -61,11 +61,17 @@ Standardize the wording *around* them instead (one verb for delete, one for crea
 
 ## Aesthetic Direction
 
-Light mode only. Palette: black (`neutral-900`), neutral grays, white. No accent colors, no
+Light and dark, following the device until someone picks one. Palette: black (`neutral-900`), neutral grays, white. No accent colors, no
 color for decoration. Backgrounds are near-white with subtle texture; auth pages use a dot-grid
 (`radial-gradient(#e5e7eb 1px, transparent 1px)` at `20px 20px`). Cards are white with a neutral
 border and light shadow. Typography is precise and legible, not editorial. Spacing is
 considered, not generous.
+
+Light is the reference. Dark re-values the same colour names in `packages/ui/src/theme.css`, so a
+component written for light works in both without `dark:` classes. In the dark, depth comes from
+lighter layers and a hairline rather than shadow, and contrast stays soft: a charcoal ground
+(`#171717`) and light greys, never near-white on near-black. Emails, the QR code and the public
+subscription pages stay light in both (`always-light`); menus and dialogs are `elevated`.
 
 ## Accessibility & Inclusion
 

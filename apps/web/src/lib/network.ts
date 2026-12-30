@@ -1,5 +1,5 @@
 import {ErrorCode} from '@plunk/types';
-import type {input as ZodInput, ZodType, ZodTypeDef} from 'zod';
+import type {input as ZodInput, ZodType} from 'zod';
 
 import {getActiveProjectId} from './activeProject';
 import {API_URI} from './constants';
@@ -10,7 +10,7 @@ interface Json {
 
 type JsonArray = (string | number | boolean | Date | Json | JsonArray)[];
 
-type TypedSchema = ZodType<unknown, ZodTypeDef, unknown>;
+type TypedSchema = ZodType<unknown, unknown>;
 
 interface ApiResponse {
   message?: string;

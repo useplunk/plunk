@@ -26,15 +26,20 @@ export interface Activity {
   metadata: Record<string, unknown>;
 }
 
-/**
- * Activity statistics for dashboard
- */
-export interface ActivityStats {
-  totalEvents: number;
+/** The email part of the activity statistics, all the dashboard home page needs */
+export interface ActivityEmailStats {
   totalEmailsSent: number;
   totalEmailsOpened: number;
   totalEmailsClicked: number;
+  /** Percentages of the emails sent, leaving out untracked ones; null when all were untracked */
+  openRate: number | null;
+  clickRate: number | null;
+}
+
+/**
+ * Activity statistics for a project
+ */
+export interface ActivityStats extends ActivityEmailStats {
+  totalEvents: number;
   totalWorkflowsStarted: number;
-  openRate: number;
-  clickRate: number;
 }

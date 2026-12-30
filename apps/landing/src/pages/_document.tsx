@@ -1,3 +1,4 @@
+import {themeScript} from '@plunk/ui';
 import Document, {Head, Html, Main, NextScript} from 'next/document';
 import React from 'react';
 
@@ -15,7 +16,8 @@ export default class MyDocument extends Document {
           <link rel="shortcut icon" href="/favicon.ico" />
           <meta name="msapplication-TileColor" content="#ffffff" />
           <meta name="msapplication-config" content="/favicon/browserconfig.xml" />
-          <meta name="theme-color" content="#171717" />
+          <meta name="theme-color" content="#171717" data-light="#171717" data-dark="#171717" />
+          <script dangerouslySetInnerHTML={{__html: themeScript()}} />
         </Head>
         <body className={'cursor-default antialiased'}>
           <Main />

@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Meld deg av",
+      "description": "Vil du slutte å motta e-post fra {projectName} til {email}?",
+      "button": "Meld deg av",
+      "buttonLoading": "Melder deg av...",
+      "managePreferences": "Administrer innstillinger i stedet",
+      "successTitle": "Du er meldt av",
+      "successDescription": "{email} vil ikke lenger motta e-post fra {projectName}.",
+      "changedMind": "Har du ombestemt deg?",
+      "subscribeAgain": "Abonner på nytt"
+    },
+    "subscribe": {
+      "title": "Abonner på oppdateringer",
+      "description": "Vil du motta e-post fra {projectName} til {email}?",
+      "button": "Abonner",
+      "buttonLoading": "Registrerer abonnement...",
+      "successTitle": "Du abonnerer nå!",
+      "successDescription": "{email} vil nå motta e-post fra {projectName}."
+    },
+    "manage": {
+      "title": "Administrer innstillinger",
+      "description": "Administrer e-posten {projectName} sender til {email}.",
+      "subscriptionLabel": "E-postabonnement",
+      "subscribedStatus": "Du abonnerer for øyeblikket på e-post",
+      "unsubscribedStatus": "Du abonnerer for øyeblikket ikke på e-post",
+      "subscribedSuccess": "Du abonnerer nå!",
+      "unsubscribedSuccess": "Du er nå meldt av!",
+      "unsubscribeCompletely": "Meld deg av all e-post",
+      "subscribeToEmails": "Abonner på e-post",
+      "disclaimer": "På denne siden kan du administrere e-postinnstillingene dine. Abonnementsstatusen din oppdateres i sanntid."
+    },
+    "snooze": {
+      "cta": "Sett på pause i stedet",
+      "prompt": "Hvor lenge skal vi sette e-posten på pause?",
+      "duration_2_weeks": "2 uker",
+      "duration_1_month": "1 måned",
+      "duration_6_months": "6 måneder",
+      "duration_1_year": "1 år",
+      "buttonLoading": "Setter på pause...",
+      "cancel": "Avbryt",
+      "successTitle": "E-posten din er satt på pause",
+      "successDescription": "{email} vil ikke motta e-post fra {projectName} før {date}. Deretter gjenopptas utsendelsene automatisk.",
+      "status": "Satt på pause til {date}",
+      "resume": "Gjenoppta e-post nå"
+    },
+    "common": {
+      "loading": "Laster inn...",
+      "error": "Feil",
+      "loadFailed": "Vi kunne ikke laste inn e-postinnstillingene dine. Sjekk lenken og prøv igjen.",
+      "actionFailed": "Noe gikk galt. Prøv igjen.",
+      "sentWith": "Sendt med {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Du mottok denne e-posten fordi du har samtykket til å motta e-post fra {projectName}. Hvis du ikke lenger ønsker å motta slik e-post, kan du",
+      "updatePreferences": "oppdatere innstillingene dine"
+    }
+  }
+}

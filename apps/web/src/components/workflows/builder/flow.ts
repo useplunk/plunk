@@ -8,7 +8,7 @@ import type {WorkflowEdgeType} from './WorkflowEdge';
 
 const LINE = {
   targetHandle: TARGET_HANDLE_ID,
-  markerEnd: {type: MarkerType.ArrowClosed, color: '#94a3b8', width: 20, height: 20},
+  markerEnd: {type: MarkerType.ArrowClosed, color: 'var(--flow-line)', width: 20, height: 20},
 };
 
 /** Where a new step goes: at the end of a path, or between two connected steps. */
@@ -49,7 +49,7 @@ export function workflowFlow(steps: WorkflowStepDetails[], actions: FlowActions)
         source: step.id,
         target: transition.toStepId,
         sourceHandle: slot?.id,
-        style: {stroke: '#94a3b8', strokeWidth: 2},
+        style: {stroke: 'var(--flow-line)', strokeWidth: 2},
         data: {
           label: slot?.label,
           color: slot?.color,
@@ -74,10 +74,10 @@ export function workflowFlow(steps: WorkflowStepDetails[], actions: FlowActions)
         source: step.id,
         target: id,
         sourceHandle: slot.id,
-        style: {stroke: '#94a3b8', strokeWidth: 2, strokeDasharray: '5,5'},
+        style: {stroke: 'var(--flow-line)', strokeWidth: 2, strokeDasharray: '5,5'},
         label: slot.label || undefined,
         labelStyle: {fill: slot.color, fontWeight: 600, fontSize: 12},
-        labelBgStyle: {fill: '#fff', fillOpacity: 0.95},
+        labelBgStyle: {fill: 'var(--color-white)', fillOpacity: 0.95},
         labelBgPadding: [8, 4],
         labelBgBorderRadius: 4,
       });

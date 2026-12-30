@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Hủy đăng ký",
+      "description": "Ngừng nhận email từ {projectName} tại {email}?",
+      "button": "Hủy đăng ký",
+      "buttonLoading": "Đang hủy đăng ký...",
+      "managePreferences": "Quản lý tùy chọn thay vì hủy",
+      "successTitle": "Bạn đã hủy đăng ký",
+      "successDescription": "{email} sẽ không nhận thêm email nào từ {projectName}.",
+      "changedMind": "Bạn đổi ý?",
+      "subscribeAgain": "Đăng ký lại"
+    },
+    "subscribe": {
+      "title": "Đăng ký nhận tin",
+      "description": "Nhận email từ {projectName} tại {email}?",
+      "button": "Đăng ký",
+      "buttonLoading": "Đang đăng ký...",
+      "successTitle": "Bạn đã đăng ký!",
+      "successDescription": "Từ bây giờ, {email} sẽ nhận email từ {projectName}."
+    },
+    "manage": {
+      "title": "Quản lý tùy chọn",
+      "description": "Quản lý các email mà {projectName} gửi đến {email}.",
+      "subscriptionLabel": "Đăng ký nhận email",
+      "subscribedStatus": "Bạn hiện đang đăng ký nhận email",
+      "unsubscribedStatus": "Bạn hiện không đăng ký nhận email",
+      "subscribedSuccess": "Đăng ký thành công!",
+      "unsubscribedSuccess": "Hủy đăng ký thành công!",
+      "unsubscribeCompletely": "Hủy đăng ký hoàn toàn",
+      "subscribeToEmails": "Đăng ký nhận email",
+      "disclaimer": "Trang này cho phép bạn quản lý tùy chọn email của mình. Trạng thái đăng ký được cập nhật theo thời gian thực."
+    },
+    "snooze": {
+      "cta": "Tạm dừng thay vì hủy",
+      "prompt": "Bạn muốn tạm dừng email trong bao lâu?",
+      "duration_2_weeks": "2 tuần",
+      "duration_1_month": "1 tháng",
+      "duration_6_months": "6 tháng",
+      "duration_1_year": "1 năm",
+      "buttonLoading": "Đang tạm dừng...",
+      "cancel": "Hủy",
+      "successTitle": "Email của bạn đã được tạm dừng",
+      "successDescription": "{email} sẽ không nhận email từ {projectName} cho đến {date}. Sau đó, email sẽ tự động được gửi lại.",
+      "status": "Tạm dừng đến {date}",
+      "resume": "Tiếp tục nhận email ngay"
+    },
+    "common": {
+      "loading": "Đang tải...",
+      "error": "Lỗi",
+      "loadFailed": "Chúng tôi không thể tải tùy chọn email của bạn. Hãy kiểm tra liên kết và thử lại.",
+      "actionFailed": "Đã xảy ra lỗi. Vui lòng thử lại.",
+      "sentWith": "Được gửi bằng {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Bạn nhận được email này vì đã đồng ý nhận email từ {projectName}. Nếu không muốn nhận những email như thế này nữa, vui lòng",
+      "updatePreferences": "cập nhật tùy chọn của bạn"
+    }
+  }
+}

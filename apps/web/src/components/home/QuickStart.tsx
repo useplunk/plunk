@@ -5,13 +5,14 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  CreditCard,
   type LucideIcon,
   Mail,
+  Megaphone,
   MessageCircle,
-  Shield,
   ShieldCheck,
   Users,
-  Zap,
+  Workflow,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -48,6 +49,14 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
       href: '/settings?tab=domains',
       action: 'Add domain',
     },
+    setup.hasVerifiedDomain &&
+      !setup.hasSentEmail && {
+        icon: Mail,
+        title: 'Send your first email',
+        description: 'It’s written already. Send it to yourself.',
+        href: '/onboarding/send',
+        action: 'Send email',
+      },
     !hasContacts && {
       icon: Users,
       title: 'Add your first contacts',
@@ -57,7 +66,7 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
     },
     hasContacts &&
       quietDays === null && {
-        icon: Mail,
+        icon: Megaphone,
         title: 'Send your first campaign',
         description: 'Write it, preview it, send it.',
         href: '/campaigns',
@@ -65,7 +74,7 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
       },
     hasContacts &&
       !setup.hasEnabledWorkflow && {
-        icon: Zap,
+        icon: Workflow,
         title: 'Set up automation',
         description: 'Send email automatically when contacts trigger an event.',
         href: '/workflows',
@@ -73,7 +82,7 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
       },
     billingEnabled &&
       !setup.hasSubscription && {
-        icon: Shield,
+        icon: CreditCard,
         title: 'Upgrade your plan',
         description: 'Remove Plunk branding from your emails.',
         href: '/settings?tab=billing',
@@ -81,7 +90,7 @@ function suggestions(setup: ProjectSetupState, billingEnabled: boolean): Suggest
       },
     quietDays !== null &&
       quietDays > QUIET_DAYS && {
-        icon: Mail,
+        icon: Megaphone,
         title: 'Re-engage your contacts',
         description: `${quietDays} days since your last campaign.`,
         href: '/campaigns',
@@ -119,7 +128,7 @@ export function QuickStart({setupState}: {setupState: ProjectSetupState | undefi
             steps.map(step => (
               <div
                 key={step.title}
-                className="flex items-start gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 hover:bg-neutral-50 hover:border-neutral-300 transition-colors duration-200"
+                className="flex items-start gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 hover:bg-hover hover:border-neutral-300 transition-colors duration-200"
               >
                 <div className="h-10 w-10 rounded-lg bg-white border border-neutral-200 flex items-center justify-center flex-shrink-0">
                   <step.icon className="h-5 w-5 text-neutral-600" />
@@ -143,13 +152,15 @@ export function QuickStart({setupState}: {setupState: ProjectSetupState | undefi
 
 function AllSet() {
   return (
-    <div className="flex items-start gap-4 p-4 bg-green-50 rounded-lg border border-green-200">
-      <div className="h-10 w-10 rounded-lg bg-green-100 border border-green-200 flex items-center justify-center flex-shrink-0">
-        <CheckCircle2 className="h-5 w-5 text-green-700" />
+    <div className="flex items-start gap-4 p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+      <div className="h-10 w-10 rounded-lg bg-white border border-neutral-200 flex items-center justify-center flex-shrink-0">
+        <CheckCircle2 className="h-5 w-5 text-green-600" />
       </div>
       <div className="flex-1 pt-0.5">
-        <p className="text-sm font-semibold text-green-900 mb-1">All set!</p>
-        <p className="text-xs text-green-700 leading-relaxed">Domain verified, contacts imported, campaigns running.</p>
+        <p className="mb-1 text-sm font-semibold text-neutral-900">All set!</p>
+        <p className="text-xs text-neutral-600 leading-relaxed">
+          Domain verified, contacts imported, campaigns running.
+        </p>
       </div>
     </div>
   );

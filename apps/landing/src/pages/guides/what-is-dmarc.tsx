@@ -14,7 +14,7 @@ import {
   GuideTable,
   InfoBox,
 } from '../../components/guides';
-import {SnippetTile, StatusPill, UICard} from '../../components/snippets';
+import {StatusPill, UICard} from '../../components/snippets';
 
 const faqs: FAQ[] = [
   {
@@ -49,29 +49,25 @@ export default function WhatIsDMARC() {
     <GuideLayout
       slug={'what-is-dmarc'}
       title="What is DMARC? Policy, Setup & Reporting Explained"
-      heading={'What is DMARC?'}
       description="Learn how DMARC works with SPF and DKIM to protect your domain. Understand DMARC policies (none, quarantine, reject), how to set up a DMARC record, and read reports."
       lead={
         'DMARC is a DNS record that tells inboxes what to do with mail that fails SPF and DKIM: deliver it, send it to spam, or reject it. It also sends you reports on everyone sending email as your domain.'
       }
       lastUpdated="2025-12-20"
       readTime="7 min"
-      canonical="https://www.useplunk.com/guides/what-is-dmarc"
       faqs={faqs}
       cta={'Send email that passes DMARC.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <DnsRecordFragment
-              type={'TXT'}
-              name={'_dmarc.acme.com'}
-              value={'v=DMARC1; p=reject; rua=mailto:dmarc@acme.com'}
-              status={{tone: 'ok', label: 'Verified'}}
-              className={'w-full max-w-lg'}
-            />
-            <PolicyFragment className={'ml-10 w-full max-w-xs'} />
-          </div>
-        </SnippetTile>
+        <>
+          <DnsRecordFragment
+            type={'TXT'}
+            name={'_dmarc.acme.com'}
+            value={'v=DMARC1; p=reject; rua=mailto:dmarc@acme.com'}
+            status={{tone: 'ok', label: 'Verified'}}
+            className={'w-full max-w-lg'}
+          />
+          <PolicyFragment className={'ml-10 w-full max-w-xs'} />
+        </>
       }
     >
       <GuideSection id={'how-dmarc-works'} title={'How DMARC works'}>

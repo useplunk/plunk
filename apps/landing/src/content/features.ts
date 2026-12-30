@@ -15,7 +15,7 @@ export const FEATURES = [
   {slug: 'email-editor', title: 'Email editor', description: 'Visual and HTML in one editor'},
   {slug: 'inbound-email', title: 'Inbound email', description: 'Receive email at your domain'},
   {slug: 'smtp', title: 'SMTP', description: 'Send from any existing client'},
-  {slug: 'mcp', title: 'MCP server', description: 'Let your agent run your email'},
+  {slug: 'mcp', title: 'MCP server', description: 'Send and check email from your AI agent'},
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

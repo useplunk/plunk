@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 
+import {isPasskeyDomain, supportsPasskeys} from '../utils/passkeyDomain.js';
 import type {ReasoningEffort} from '../utils/phishingModel.js';
 
 dotenv.config({quiet: true});
@@ -35,6 +36,10 @@ export const DASHBOARD_URI = stripTrailingSlashes(validateEnv('DASHBOARD_URI'));
 export const LANDING_URI = stripTrailingSlashes(validateEnv('LANDING_URI'));
 // Optional: an install without the documentation site leaves it unset
 export const WIKI_URI = stripTrailingSlashes(validateEnv('WIKI_URI', ''));
+// Optional: the address of the hosted MCP server, such as https://mcp.example.com. Served by this
+// API, and off when unset. Connected apps are tied to it, so changing it disconnects all of them.
+export const MCP_URI = stripTrailingSlashes(validateEnv('MCP_URI', ''));
+export const MCP_ENABLED = MCP_URI !== '';
 
 // S3-compatible storage (Minio)
 export const S3_ENDPOINT = validateEnv('S3_ENDPOINT', 'http://minio:9000');
@@ -196,9 +201,9 @@ export const PASSWORD_CHANGE_RATE_LIMIT = 5; // Max 5 attempts per window
 export const PASSWORD_CHANGE_RATE_WINDOW = 900; // 15 minutes in seconds
 
 // Two-factor authentication (optional)
-// TWO_FACTOR_ENABLED lets password users set up an authenticator app. Users who already set one up
-// are always asked for it at login, even if the flag is turned off later, so turning it off never
-// silently drops anyone's second factor.
+// TWO_FACTOR_ENABLED lets password users set up an authenticator app or a passkey. Users who already
+// set one up are always asked for it at login, even if the flag is turned off later, so turning it
+// off never silently drops anyone's second factor.
 export const TWO_FACTOR_ENABLED = process.env.TWO_FACTOR_ENABLED === 'true';
 // 32 random bytes, base64-encoded (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the
 // recovery-code hashes, so changing it invalidates every user's 2FA setup.
@@ -210,6 +215,18 @@ if (
 ) {
   throw new Error(
     'TWO_FACTOR_ENCRYPTION_KEY must be 32 base64-encoded bytes when two-factor authentication is enabled. Generate one with `openssl rand -base64 32`.',
+  );
+}
+
+// The domain passkeys are bound to (the WebAuthn RP ID): the dashboard's hostname, or a parent domain
+// of it. Changing it makes every passkey on the instance stop working.
+export const PASSKEY_RP_ID = validateEnv('PASSKEY_RP_ID', new URL(DASHBOARD_URI).hostname);
+// Browsers only offer passkeys on HTTPS or localhost, and never on an IP address
+export const PASSKEYS_AVAILABLE = supportsPasskeys(DASHBOARD_URI);
+
+if (!isPasskeyDomain(PASSKEY_RP_ID, DASHBOARD_URI)) {
+  throw new Error(
+    `PASSKEY_RP_ID must be the hostname of DASHBOARD_URI (${new URL(DASHBOARD_URI).hostname}) or a parent domain of it, without a scheme or port.`,
   );
 }
 
@@ -234,3 +251,7 @@ export const PHISHING_DETECTION_ENABLED = OPENROUTER_API_KEY !== '';
 export const PHISHING_CONFIDENCE_THRESHOLD = Number(validateEnv('PHISHING_CONFIDENCE_THRESHOLD', '95')); // Confidence % required to auto-disable project from a single detection
 export const PHISHING_CUMULATIVE_THRESHOLD = Number(validateEnv('PHISHING_CUMULATIVE_THRESHOLD', '3')); // Number of phishing detections before auto-disable (default 3)
 export const PHISHING_CUMULATIVE_WINDOW_MS = Number(validateEnv('PHISHING_CUMULATIVE_WINDOW_MS', '3600000')); // Time window for cumulative tracking in ms (default 1 hour)
+// Whether a confirmed verdict disables an established project that is sending at its usual volume.
+// Off: it is flagged for review and recorded in the shadow list (Keys.Security.phishingShadow) instead.
+// New projects, and established ones in a volume spike, are disabled either way.
+export const PHISHING_DISABLE_ESTABLISHED = validateEnv<string>('PHISHING_DISABLE_ESTABLISHED', 'false') === 'true';

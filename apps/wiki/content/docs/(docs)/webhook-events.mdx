@@ -311,6 +311,7 @@ This event fires when an email is received at your verified domain. See [Receivi
 
 ```json
 {
+  "emailId": "ac32f08e-c6b9-45d3-9824-a73dff1e3bbf",
   "messageId": "ses-message-id",
   "from": "sender@example.com",
   "fromHeader": "Jane Smith <sender@example.com>",
@@ -320,6 +321,15 @@ This event fires when an email is received at your verified domain. See [Receivi
   "recipients": ["support@yourdomain.com"],
   "hasContent": true,
   "body": "<html><body>This is the email body content...</body></html>",
+  "attachments": [
+    {
+      "filename": "invoice.pdf",
+      "contentType": "application/pdf",
+      "size": 48213,
+      "contentId": null,
+      "url": "https://next-api.useplunk.com/emails/ac32f08e-c6b9-45d3-9824-a73dff1e3bbf/attachments/0"
+    }
+  ],
   "spamVerdict": "PASS",
   "virusVerdict": "PASS",
   "spfVerdict": "PASS",

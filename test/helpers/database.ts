@@ -1,9 +1,12 @@
-import {PrismaClient} from '@plunk/db';
+import {createPrismaClient, type PrismaClient} from '@plunk/db';
 import {execSync} from 'child_process';
 
 // Snake-cased table names from prisma schema (see @@map directives).
 // Order doesn't matter — TRUNCATE with CASCADE handles FK dependencies in one statement.
 const TRUNCATE_TABLES = [
+  'mcp_connection_projects',
+  'mcp_connections',
+  'oauth_records',
   'api_key_domains',
   'api_keys',
   'idempotency_keys',
@@ -35,7 +38,7 @@ async function ensureDatabaseExists(databaseUrl: string, workerDbName: string) {
   adminUrl.searchParams.delete('connection_limit');
   adminUrl.searchParams.delete('pool_timeout');
 
-  const admin = new PrismaClient({datasources: {db: {url: adminUrl.toString()}}});
+  const admin = createPrismaClient(adminUrl.toString());
   try {
     const rows = await admin.$queryRawUnsafe<{exists: boolean}[]>(
       `SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname = '${workerDbName}') AS exists`,
@@ -102,9 +105,7 @@ class TestDatabase {
       throw error;
     }
 
-    this.prisma = new PrismaClient({
-      datasources: {db: {url: url.toString()}},
-    });
+    this.prisma = createPrismaClient(url.toString());
     await this.prisma.$connect();
   }
 

@@ -1,4 +1,3 @@
-import {Controller, Get, Post} from '@overnightjs/core';
 import {EmailVerificationEmail, PasswordResetEmail, sendPlatformEmail} from '@plunk/email';
 import {AuthenticationSchemas} from '@plunk/shared';
 import type {LoginMfaRequired} from '@plunk/types';
@@ -30,7 +29,7 @@ import {SessionService} from '../services/SessionService.js';
 import {TurnstileService} from '../services/TurnstileService.js';
 import {UserService} from '../services/UserService.js';
 import {countAttempt} from '../utils/attempts.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Post} from '../utils/routing.js';
 
 const CAPTCHA_FAILED_MESSAGE = 'Captcha verification failed. Please try again.';
 
@@ -56,7 +55,6 @@ async function sendVerificationEmail(user: {id: string; email: string}) {
 @Controller('auth')
 export class Auth {
   @Post('login')
-  @CatchAsync
   public async login(req: Request, res: Response, _next: NextFunction) {
     const {email, password, captchaToken} = AuthenticationSchemas.login.parse(req.body);
 
@@ -73,10 +71,12 @@ export class Auth {
 
     // Checked on every login, not only while TWO_FACTOR_ENABLED is on, so turning the flag off
     // never silently drops a second factor someone set up.
-    if (await MfaService.isEnabled(user.id)) {
+    const methods = await MfaService.methods(user.id);
+
+    if (methods.length > 0) {
       const response: LoginMfaRequired = {
         success: 'mfa',
-        data: {challenge: await MfaService.createChallenge(user.id), methods: ['totp', 'recovery']},
+        data: {challenge: await MfaService.createChallenge(user.id), methods},
       };
       return res.json(response);
     }
@@ -84,15 +84,26 @@ export class Auth {
     return startSession(res, user);
   }
 
-  @Post('login/mfa')
-  @CatchAsync
-  public async loginMfa(req: Request, res: Response, _next: NextFunction) {
-    const {challenge, code} = AuthenticationSchemas.loginMfa.parse(req.body);
+  /** Start the passkey prompt for the second step. The challenge proves the password was right. */
+  @Post('login/mfa/passkey')
+  public async loginMfaPasskey(req: Request, res: Response, _next: NextFunction) {
+    const {challenge} = AuthenticationSchemas.loginMfaPasskey.parse(req.body);
 
-    const answer = await MfaService.answerChallenge(challenge, code);
+    return res.json(await MfaService.challengePasskeyOptions(challenge));
+  }
+
+  @Post('login/mfa')
+  public async loginMfa(req: Request, res: Response, _next: NextFunction) {
+    const {challenge, ...secondFactor} = AuthenticationSchemas.loginMfa.parse(req.body);
+
+    const answer = await MfaService.answerChallenge(challenge, secondFactor);
 
     if (!answer) {
-      throw new HttpException(401, 'That code didn’t work. Try again.', ErrorCode.INVALID_CREDENTIALS);
+      throw new HttpException(
+        401,
+        `That ${secondFactor.passkey ? 'passkey' : 'code'} didn’t work. Try again.`,
+        ErrorCode.INVALID_CREDENTIALS,
+      );
     }
 
     const user = await UserService.id(answer.userId);
@@ -109,7 +120,6 @@ export class Auth {
   }
 
   @Post('signup')
-  @CatchAsync
   public async signup(req: Request, res: Response, _next: NextFunction) {
     if (DISABLE_SIGNUPS) {
       throw new HttpException(403, 'New user signups are currently disabled');
@@ -153,7 +163,6 @@ export class Auth {
   }
 
   @Post('logout')
-  @CatchAsync
   public async logout(req: Request, res: Response, _next: NextFunction) {
     // Logout reads no session, so it bypasses parseJwt; check the origin here so other sites cannot sign users out
     assertTrustedOrigin(req);
@@ -162,7 +171,6 @@ export class Auth {
   }
 
   @Get('oauth-config')
-  @CatchAsync
   public oauthConfig(req: Request, res: Response) {
     return res.json({
       success: true,
@@ -175,7 +183,6 @@ export class Auth {
   }
 
   @Post('verify-email')
-  @CatchAsync
   public async verifyEmail(req: Request, res: Response, _next: NextFunction) {
     const {token} = AuthenticationSchemas.verifyEmail.parse(req.body);
 
@@ -192,7 +199,6 @@ export class Auth {
   }
 
   @Post('request-verification')
-  @CatchAsync
   public async requestVerification(req: Request, res: Response, _next: NextFunction) {
     const userId = parseJwt(req);
     const user = await UserService.id(userId);
@@ -221,7 +227,6 @@ export class Auth {
   }
 
   @Post('request-password-reset')
-  @CatchAsync
   public async requestPasswordReset(req: Request, res: Response, _next: NextFunction) {
     const {email} = AuthenticationSchemas.requestPasswordReset.parse(req.body);
 
@@ -253,7 +258,6 @@ export class Auth {
   }
 
   @Post('reset-password')
-  @CatchAsync
   public async resetPassword(req: Request, res: Response, _next: NextFunction) {
     const {token, newPassword} = AuthenticationSchemas.resetPassword.parse(req.body);
 

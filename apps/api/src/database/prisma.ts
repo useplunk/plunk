@@ -1,3 +1,5 @@
-import {PrismaClient} from '@plunk/db';
+import {createPrismaClient} from '@plunk/db';
 
-export const prisma = new PrismaClient();
+import {DATABASE_URL} from '../app/constants.js';
+
+export const prisma = createPrismaClient(DATABASE_URL);

@@ -1,3 +1,4 @@
+import {themeScript} from '@plunk/ui';
 import {Head, Html, Main, NextScript} from 'next/document';
 
 function Document({locale}: {locale: string}) {
@@ -37,8 +38,10 @@ function Document({locale}: {locale: string}) {
         <meta name="apple-mobile-web-app-title" content="Plunk" />
         <meta name="application-name" content="Plunk" />
         <meta name="msapplication-TileColor" content="#da532c" />
-        <meta name="theme-color" content="#ffffff" />
+        <meta name="theme-color" content="#ffffff" data-light="#ffffff" data-dark="#1e1e1e" />
         <link rel="manifest" href="/favicon/site.webmanifest" />
+        {/* The pages a project's own contacts see stay light: that visitor never chose a Plunk theme. */}
+        <script dangerouslySetInnerHTML={{__html: themeScript(['unsubscribe', 'subscribe', 'manage'])}} />
       </Head>
       <body className="antialiased cursor-default scroll-smooth text-neutral-800">
         <Main />

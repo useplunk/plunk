@@ -10,11 +10,12 @@ describe('redisOptions', () => {
       password: 'secret',
       db: 2,
       family: 0,
+      protocol: 2,
     });
   });
 
   it('falls back to the default port and db', () => {
-    expect(redisOptions('redis://localhost')).toEqual({host: 'localhost', port: 6379, db: 0, family: 0});
+    expect(redisOptions('redis://localhost')).toEqual({host: 'localhost', port: 6379, db: 0, family: 0, protocol: 2});
   });
 
   it('keeps the username for ACL users', () => {

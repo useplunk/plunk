@@ -22,7 +22,7 @@ export const {GET} = createFromSource(source, {
       url: page.url,
       title: page.data.title,
       description: page.data.description,
-      structuredData: page.data.structuredData,
+      structuredData: await page.data.structuredData(),
       tag: tag.value,
     };
   },

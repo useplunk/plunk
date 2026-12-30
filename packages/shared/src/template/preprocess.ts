@@ -29,8 +29,9 @@ const ENTITY_PATTERN = /&(?:lt|gt|quot|apos|amp|nbsp|#34|#39|#160);/g;
 /**
  * A plain variable path and nothing else — no filters, operators, quotes or brackets.
  * Used to detect the legacy `{{first name}}` form, which Liquid cannot express.
+ * Letters and digits of any script count, since names come from CSV headers.
  */
-const BARE_PATH = /^[A-Za-z_][\w .-]*$/;
+const BARE_PATH = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ .-]*$/u;
 
 /** `{% raw %}` content must survive verbatim, so preprocessing skips over it. */
 const RAW_TAG = /^\s*raw\s*$/;

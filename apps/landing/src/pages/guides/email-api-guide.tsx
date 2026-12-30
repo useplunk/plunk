@@ -12,9 +12,9 @@ import {
   GuideTable,
   InfoBox,
 } from '../../components/guides';
-import {DeliveryTimeline, EventList, RequestCard, SnippetTile, UICard} from '../../components/snippets';
+import {DeliveryTimeline, EventList, RequestCard, UICard} from '../../components/snippets';
+import {SEND_ENDPOINT} from '../../lib/constants';
 
-const ENDPOINT = 'https://next-api.useplunk.com/v1/send';
 
 /**
  * The same request in every language the page is searched for. All of them are
@@ -23,7 +23,7 @@ const ENDPOINT = 'https://next-api.useplunk.com/v1/send';
 const EXAMPLES: {language: string; code: string}[] = [
   {
     language: 'cURL',
-    code: `curl -X POST ${ENDPOINT} \\
+    code: `curl -X POST ${SEND_ENDPOINT} \\
   -H "Authorization: Bearer YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -37,7 +37,7 @@ const EXAMPLES: {language: string; code: string}[] = [
   {
     language: 'Node.js',
     code: `// Node.js 18+ has fetch built in
-const response = await fetch('${ENDPOINT}', {
+const response = await fetch('${SEND_ENDPOINT}', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
@@ -68,7 +68,7 @@ if (response.ok) {
 import requests
 
 response = requests.post(
-    '${ENDPOINT}',
+    '${SEND_ENDPOINT}',
     headers={'Authorization': f"Bearer {os.environ['PLUNK_API_KEY']}"},
     json={
         'to': 'ana@acme.com',
@@ -88,7 +88,7 @@ else:
   {
     language: 'PHP',
     code: `<?php
-$ch = curl_init('${ENDPOINT}');
+$ch = curl_init('${SEND_ENDPOINT}');
 
 curl_setopt_array($ch, [
     CURLOPT_POST => true,
@@ -117,7 +117,7 @@ echo $status === 200 ? 'Sent' : "Failed to send: $response";`,
     code: `require 'net/http'
 require 'json'
 
-uri = URI('${ENDPOINT}')
+uri = URI('${SEND_ENDPOINT}')
 
 request = Net::HTTP::Post.new(uri)
 request['Content-Type'] = 'application/json'
@@ -155,7 +155,7 @@ func main() {
         "name":    "Acme",
     })
 
-    req, _ := http.NewRequest("POST", "${ENDPOINT}", bytes.NewBuffer(payload))
+    req, _ := http.NewRequest("POST", "${SEND_ENDPOINT}", bytes.NewBuffer(payload))
     req.Header.Set("Content-Type", "application/json")
     req.Header.Set("Authorization", "Bearer "+os.Getenv("PLUNK_API_KEY"))
 
@@ -183,15 +183,12 @@ export default function EmailAPIGuide() {
       }
       lastUpdated="2025-12-20"
       readTime="8 min"
-      canonical="https://www.useplunk.com/guides/email-api-guide"
       cta={'Send your first email in minutes.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <RequestCard className={'w-full max-w-md'} />
-            <DeliveryTimeline className={'ml-10 w-full max-w-xs'} />
-          </div>
-        </SnippetTile>
+        <>
+          <RequestCard className={'w-full max-w-md'} />
+          <DeliveryTimeline className={'ml-10 w-full max-w-xs'} />
+        </>
       }
     >
       <GuideSection id={'what-is-an-email-api'} title={'What an email API is'}>

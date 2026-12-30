@@ -6,9 +6,10 @@ import {useRouter} from 'next/router';
 import React, {useEffect} from 'react';
 import {Toaster} from 'sonner';
 import {SWRConfig} from 'swr';
-import {DefaultSeo} from 'next-seo';
+import {generateDefaultSeo} from 'next-seo/pages';
+import Head from 'next/head';
 import {NuqsAdapter} from 'nuqs/adapters/next/pages';
-import {TooltipProvider} from '@plunk/ui';
+import {TooltipProvider, watchTheme} from '@plunk/ui';
 import {ActiveProjectProvider, useActiveProject} from '../lib/contexts/ActiveProjectProvider';
 import {AppLoader} from '../components/AppLoader';
 import {CommandPaletteProvider} from '../components/CommandPalette';
@@ -17,6 +18,7 @@ import {useProjects} from '../lib/hooks/useProject';
 import {useTrackRecentPages} from '../lib/hooks/useTrackRecentPages';
 import {useUser} from '../lib/hooks/useUser';
 import {network} from '../lib/network';
+import {pendingConnection, rememberConnection} from '../lib/pendingConnection';
 import Script from 'next/script';
 
 // Self-hosted at build time by next/font, so visitors' browsers never contact Google.
@@ -36,7 +38,7 @@ const PUBLIC_ROUTES = [
 
 // Routes that don't require a project. /account has to be here: deleting your account is
 // only allowed once you have left every project, so the page must stay reachable at zero.
-const NO_PROJECT_ROUTES = ['/projects/create', '/account'];
+const NO_PROJECT_ROUTES = ['/projects/create', '/account', '/connect/[uid]'];
 
 function App({Component, pageProps}: AppProps) {
   return (
@@ -60,16 +62,26 @@ function AuthGuard({children}: {children: React.ReactNode}) {
   const {data: user, isLoading} = useUser();
   const router = useRouter();
   const isPublicRoute = useIsPublicRoute();
+  const isConnectRoute = router.pathname === '/connect/[uid]';
 
   useEffect(() => {
     if (!isLoading && !user && !isPublicRoute) {
+      if (isConnectRoute && typeof router.query.uid === 'string') {
+        rememberConnection(router.query.uid);
+      }
       void router.push('/auth/login');
     }
 
     if (!isLoading && user && (router.pathname === '/auth/login' || router.pathname === '/auth/signup')) {
       void router.push('/');
     }
-  }, [user, isLoading, router, isPublicRoute]);
+
+    // Back to the app they were connecting before they had to log in
+    const connection = pendingConnection();
+    if (user && connection && !isPublicRoute && !isConnectRoute) {
+      void router.replace(`/connect/${connection}`);
+    }
+  }, [user, isLoading, router, isPublicRoute, isConnectRoute]);
 
   if (isLoading && !isPublicRoute) {
     return <AppLoader message="Authenticating…" />;
@@ -115,7 +127,9 @@ export default function WithProviders(props: AppProps) {
           shouldRetryOnError: false,
         }}
       >
-        <DefaultSeo titleTemplate="%s | Plunk" defaultTitle="Plunk | Email Platform Dashboard" />
+        <Head>
+          {generateDefaultSeo({titleTemplate: '%s | Plunk', defaultTitle: 'Plunk | Email Platform Dashboard'})}
+        </Head>
 
         <Script
           defer
@@ -144,6 +158,7 @@ function Root(props: AppProps) {
   const {activeProject} = useActiveProject();
 
   useTrackRecentPages();
+  useEffect(watchTheme, []);
 
   return (
     <>

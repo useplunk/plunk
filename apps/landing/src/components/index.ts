@@ -1,5 +1,6 @@
 export * from './Navbar';
 export * from './Footer';
+export * from './Page';
 export * from './Mono';
 export * from './sections';
 export * from './home';
@@ -9,6 +10,7 @@ export * from './ComparisonPage';
 export * from './ComparisonTable';
 export * from './FAQSection';
 export * from './CodeBlock';
+export * from './GitHubMark';
 export * from './SectionHeader';
 export * from './SwitchOffer';
 export * from './snippets';

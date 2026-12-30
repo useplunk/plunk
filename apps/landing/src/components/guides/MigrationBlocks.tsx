@@ -3,6 +3,7 @@ import React from 'react';
 
 import {GuideCode, GuideSection, GuideSteps, GuideTable} from './GuideBlocks';
 import {InfoBox} from './InfoBox';
+import {SEND_ENDPOINT, WIKI_URI} from '../../lib/constants';
 
 /**
  * The parts every migration guide shares. They describe Plunk, so they are
@@ -12,11 +13,9 @@ import {InfoBox} from './InfoBox';
  * apps/smtp, apps/api Webhooks controller).
  */
 
-export const PLUNK_ENDPOINT = 'https://next-api.useplunk.com/v1/send';
-
 /** The Plunk side of a send, shared by the "after" code samples. */
-export function plunkSend(body: string, comment = ''): string {
-  return `${comment}const response = await fetch('${PLUNK_ENDPOINT}', {
+export function plunkSend(body: string): string {
+  return `const response = await fetch('${SEND_ENDPOINT}', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
@@ -30,7 +29,6 @@ if (!response.ok) {
 }`;
 }
 
-/** Adding the domain in Plunk while the old provider keeps sending. */
 export function DomainSection({provider, theirRecords}: {provider: string; theirRecords: string}) {
   return (
     <GuideSection id={'domain'} title={'1. Verify your domain in Plunk'}>
@@ -97,18 +95,17 @@ export function WebhooksSection({
       <GuideTable
         mono
         head={[`${provider} event`, 'Plunk event']}
-        rows={mapping.map(([theirs, ours]) => [theirs, ours])}
+        rows={mapping}
       />
       <p>
         Plunk’s <code>email.open</code> and <code>email.click</code> fire on the first open and first click of each
         email, not on every one. The payloads differ, so the code that reads them needs updating. Plunk’s payload for each event is listed in the{' '}
-        <a href={'https://docs.useplunk.com/webhooks'}>webhooks guide</a>.
+        <a href={`${WIKI_URI}/webhooks`}>webhooks guide</a>.
       </p>
     </GuideSection>
   );
 }
 
-/** Running both, then switching. */
 export function CutoverSection({provider, id = 'switch', title}: {provider: string; id?: string; title: string}) {
   return (
     <GuideSection id={id} title={title}>
@@ -132,7 +129,6 @@ export function CutoverSection({provider, id = 'switch', title}: {provider: stri
   );
 }
 
-/** The SMTP alternative for apps that already send over SMTP. */
 export function SmtpSwap({provider, theirs}: {provider: string; theirs: string}) {
   return (
     <>

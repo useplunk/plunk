@@ -1,7 +1,7 @@
 import type {ContactSchemas} from '@plunk/shared';
 import type {BulkContactActionSelector, BulkContactActionResult} from '@plunk/types';
-import {Button, DialogFooter, DialogHeader, DialogTitle} from '@plunk/ui';
-import {AlertTriangle, Check, Loader2, Minus} from 'lucide-react';
+import {Button, DialogFooter, DialogHeader, DialogTitle, IconSpinner} from '@plunk/ui';
+import {AlertTriangle, Check, CircleAlert, Minus} from 'lucide-react';
 import {toast} from 'sonner';
 
 import {formatCount, pluralize} from '../../lib/format';
@@ -162,7 +162,7 @@ export function BulkActionsDialog({
               <div className="space-y-3 py-1 motion-safe:animate-in motion-safe:fade-in-50 motion-safe:duration-200">
                 <div className="flex items-baseline justify-between text-sm">
                   <span className="flex items-center gap-2 text-neutral-600">
-                    {isQueueing && <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />}
+                    {isQueueing && <IconSpinner size="sm" className="h-3.5 w-3.5 text-neutral-400" />}
                     <span>
                       {isQueueing
                         ? 'Queued — starting up…'
@@ -194,7 +194,7 @@ export function BulkActionsDialog({
 
             {status === 'failed' && (
               <div className="flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 motion-safe:animate-in motion-safe:fade-in-50 motion-safe:duration-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.25} />
+                <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 <p className="leading-relaxed">{job.error}</p>
               </div>
             )}

@@ -1,7 +1,7 @@
 import {SENDING_LIMITS} from '@plunk/shared';
 import type {CampaignListItem, CampaignRecipientType, CampaignStats} from '@plunk/types';
 import {Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton} from '@plunk/ui';
-import {AlertCircle, Archive, ArchiveRestore, Calendar, Send, Users, XCircle} from 'lucide-react';
+import {AlertCircle, Archive, ArchiveRestore, CalendarClock, CircleStop, Send} from 'lucide-react';
 import {useState} from 'react';
 import useSWR from 'swr';
 
@@ -11,14 +11,15 @@ import {CampaignRecipientsSheet} from '../CampaignRecipientsSheet';
 import {EmailFrame} from '../EmailFrame';
 import {PageHeader} from '../PageHeader';
 
-import {audienceLabel} from './CampaignAudience';
+import {AUDIENCE_ICON, audienceLabel} from './CampaignAudience';
 import {CampaignStatusBadge} from './CampaignStatusBadge';
 import {CancelCampaignDialog} from './CancelCampaignDialog';
 
 interface SupportingFigure {
   label: string;
   count: (s: CampaignStats) => number;
-  rate: (s: CampaignStats) => number;
+  /** Null when the figure couldn't be measured, because the campaign wasn't tracked */
+  rate: (s: CampaignStats) => number | null;
   /**
    * Set where the contacts behind the figure are reachable by index, which makes the
    * figure a button that opens them. Bounces, complaints and opt-outs are each stamped
@@ -40,7 +41,7 @@ interface SupportingFigure {
  * they are the headline, and "sent" because it is always 100% of itself and already
  * stated in the card description.
  *
- * Every rate is measured against sentCount, the denominator the stats endpoint documents.
+ * Rates come from the stats endpoint: of the emails sent, or of the tracked ones for clicks.
  */
 const SUPPORTING_FIGURES: SupportingFigure[] = [
   {label: 'Delivered', count: s => s.deliveredCount, rate: s => s.deliveryRate},
@@ -74,10 +75,21 @@ function figureTone(figure: SupportingFigure, s: CampaignStats): string {
 
   if (figure.adverse) {
     if (count === 0) return 'text-neutral-500';
-    if (count >= figure.adverse.minCount && figure.rate(s) >= figure.adverse.warnRate) return 'text-red-600';
+    if (count >= figure.adverse.minCount && (figure.rate(s) ?? 0) >= figure.adverse.warnRate) return 'text-red-600';
   }
 
   return 'text-neutral-900';
+}
+
+/** What the open rate is and what it is measured against. */
+function openRateNote(s: CampaignStats): string {
+  if (s.sentCount === 0) return 'Nothing has been sent yet';
+  if (s.openRate === null) return 'This campaign was sent without open and click tracking.';
+
+  const rate = `${formatPercent(s.openRate)} open rate, measured against the`;
+  return s.untrackedCount === 0
+    ? `${rate} ${pluralize(s.sentCount, 'email')} sent`
+    : `${rate} ${formatCount(s.sentCount - s.untrackedCount)} of ${pluralize(s.sentCount, 'email')} sent with tracking`;
 }
 
 /** A campaign that is scheduled, going out or done: its results, its email and where it went. */
@@ -113,6 +125,7 @@ export function CampaignReport({
   const sendProgress = s && s.totalRecipients > 0 ? Math.min((s.sentCount / s.totalRecipients) * 100, 100) : 0;
   // A scheduled campaign has stats, but they are all zero until it starts sending.
   const hasResults = c.status === 'SENDING' || c.status === 'SENT';
+  const AudienceIcon = AUDIENCE_ICON[c.audienceType];
 
   return (
     <>
@@ -137,7 +150,7 @@ export function CampaignReport({
         >
           {c.status === 'SCHEDULED' || c.status === 'SENDING' ? (
             <Button variant="destructive" onClick={() => setCancelling(true)} className="w-full sm:w-auto">
-              <XCircle />
+              <CircleStop />
               Cancel campaign
             </Button>
           ) : (
@@ -250,17 +263,19 @@ export function CampaignReport({
             </CardHeader>
             <CardContent className="space-y-6">
               <div>
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-neutral-900">
-                    <AnimatedNumber value={s.openedCount} />
-                  </span>
-                  <span className="text-lg font-medium text-neutral-500">{s.openedCount === 1 ? 'open' : 'opens'}</span>
-                </div>
-                <p className="mt-2 text-sm text-neutral-500">
-                  {s.sentCount > 0
-                    ? `${formatPercent(s.openRate)} open rate, measured against the ${pluralize(s.sentCount, 'email')} sent`
-                    : 'Nothing has been sent yet'}
-                </p>
+                {s.openRate === null ? (
+                  <p className="text-2xl font-semibold tracking-tight text-neutral-900">Opens not tracked</p>
+                ) : (
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-neutral-900">
+                      <AnimatedNumber value={s.openedCount} />
+                    </span>
+                    <span className="text-lg font-medium text-neutral-500">
+                      {s.openedCount === 1 ? 'open' : 'opens'}
+                    </span>
+                  </div>
+                )}
+                <p className="mt-2 text-sm text-neutral-500">{openRateNote(s)}</p>
               </div>
 
               {/* Supporting figures, in funnel order. Bounced and Spam reports open the
@@ -268,16 +283,20 @@ export function CampaignReport({
                   button that opens an empty list is a button that wasted a click. */}
               <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-t border-neutral-100 pt-5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-0">
                 {SUPPORTING_FIGURES.map(figure => {
-                  const value = (
-                    <>
-                      <span className={`text-xl font-semibold tabular-nums ${figureTone(figure, s)}`}>
-                        {formatCount(figure.count(s))}
-                      </span>
-                      {s.sentCount > 0 && (
-                        <span className="text-xs tabular-nums text-neutral-500">{formatPercent(figure.rate(s))}</span>
-                      )}
-                    </>
-                  );
+                  const rate = figure.rate(s);
+                  const value =
+                    rate === null ? (
+                      <span className="text-sm leading-7 text-neutral-500">Not tracked</span>
+                    ) : (
+                      <>
+                        <span className={`text-xl font-semibold tabular-nums ${figureTone(figure, s)}`}>
+                          {formatCount(figure.count(s))}
+                        </span>
+                        {s.sentCount > 0 && (
+                          <span className="text-xs tabular-nums text-neutral-500">{formatPercent(rate)}</span>
+                        )}
+                      </>
+                    );
                   const openable = figure.drillDown && figure.count(s) > 0;
 
                   return (
@@ -349,8 +368,8 @@ export function CampaignReport({
 
               <div>
                 <p className="text-sm font-medium text-neutral-700 mb-3">Message content</p>
-                <div className="border-2 border-neutral-200 rounded-lg overflow-hidden bg-white">
-                  <div className="max-h-96 overflow-y-auto">
+                <div className="border-2 border-neutral-200 rounded-lg overflow-hidden">
+                  <div className="always-light max-h-96 overflow-y-auto bg-white">
                     <EmailFrame html={c.body} />
                   </div>
                 </div>
@@ -367,7 +386,7 @@ export function CampaignReport({
               <div className="pb-3 border-b border-neutral-100">
                 <p className="text-xs font-medium text-neutral-500 uppercase tracking-wide mb-2">Audience</p>
                 <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-neutral-400" />
+                  <AudienceIcon className="h-4 w-4 text-neutral-400" />
                   <div>
                     <p className="text-sm font-medium text-neutral-900">{audienceLabel(c, c.segment)}</p>
                     {c.audienceType === 'SEGMENT' && c.segment && (
@@ -381,7 +400,7 @@ export function CampaignReport({
                 <div className="pb-3 border-b border-neutral-100">
                   <p className="text-xs font-medium text-neutral-500 uppercase tracking-wide mb-2">Scheduled for</p>
                   <div className="flex items-start gap-2">
-                    <Calendar className="h-4 w-4 text-neutral-400 mt-0.5" />
+                    <CalendarClock className="h-4 w-4 text-neutral-400 mt-0.5" />
                     <div className="space-y-2">
                       <div>
                         <p className="text-sm font-medium text-neutral-900">

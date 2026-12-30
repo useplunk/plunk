@@ -51,14 +51,12 @@ export default function MigrateFromLoops() {
     <GuideLayout
       slug={'migrate-from-loops'}
       title="How to Migrate from Loops to Plunk"
-      heading={'Migrate from Loops'}
       description="A step-by-step guide to moving from Loops to Plunk: domain, contacts and properties, transactional emails, events and workflows, and webhooks."
       lead={
         'Loops and Plunk work the same way: contacts with properties, events that start workflows, and transactional emails sent from templates. Moving means importing the contact CSV, recreating emails, and pointing your event and send calls at Plunk.'
       }
       lastUpdated="2026-10-17"
       readTime="8 min"
-      canonical="https://www.useplunk.com/guides/migrate-from-loops"
       faqs={faqs}
       cta={'Move from Loops at your own pace.'}
     >

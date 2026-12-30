@@ -25,7 +25,7 @@ function TableRow({className, ref, ...props}: React.ComponentProps<'tr'>) {
   return (
     <tr
       ref={ref}
-      className={cn('border-b transition-colors hover:bg-neutral-50 data-[state=selected]:bg-neutral-100', className)}
+      className={cn('border-b transition-colors hover:bg-hover data-[state=selected]:bg-neutral-100', className)}
       {...props}
     />
   );

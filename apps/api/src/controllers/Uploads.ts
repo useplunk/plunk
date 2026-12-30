@@ -1,11 +1,10 @@
-import {Controller, Middleware, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import multer from 'multer';
 import {BadRequest, HttpException} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requireAnyPermission} from '../middleware/permissions.js';
 import * as S3Service from '../services/S3Service.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Middleware, Post} from '../utils/routing.js';
 
 const MAGIC_BYTES: Record<string, Buffer[]> = {
   'image/jpeg': [Buffer.from([0xff, 0xd8, 0xff])],
@@ -44,7 +43,6 @@ export class Uploads {
    */
   @Post('image')
   @Middleware([requireAuth, requireAnyPermission(['templates', 'write'], ['campaigns', 'write']), requireEmailVerified, upload.single('image')])
-  @CatchAsync
   public async uploadImage(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 

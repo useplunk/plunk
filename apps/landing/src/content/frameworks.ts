@@ -7,7 +7,7 @@
  * and 465 (TLS), as enforced in apps/smtp.
  */
 
-const ENDPOINT = 'https://next-api.useplunk.com/v1/send';
+import {SEND_ENDPOINT} from '../lib/constants';
 
 export interface Example {
   /** Shown as the code block title, e.g. "app/api/welcome/route.ts". */
@@ -28,7 +28,7 @@ export interface Framework {
 }
 
 const nodeFetch = (comment: string) => `${comment}
-const response = await fetch('${ENDPOINT}', {
+const response = await fetch('${SEND_ENDPOINT}', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
@@ -64,7 +64,7 @@ const pythonRequests = `import os
 import requests
 
 response = requests.post(
-    "${ENDPOINT}",
+    "${SEND_ENDPOINT}",
     headers={"Authorization": f"Bearer {os.environ['PLUNK_SECRET_KEY']}"},
     json={
         "to": "ana@acme.com",
@@ -105,7 +105,7 @@ export const FRAMEWORKS: Framework[] = [
       code: `export async function POST(request: Request) {
   const {email} = await request.json();
 
-  const response = await fetch('${ENDPOINT}', {
+  const response = await fetch('${SEND_ENDPOINT}', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -261,7 +261,7 @@ MAIL_FROM_NAME="Acme"`,
       code: `use Illuminate\\Support\\Facades\\Http;
 
 Http::withToken(config('services.plunk.secret'))
-    ->post('${ENDPOINT}', [
+    ->post('${SEND_ENDPOINT}', [
         'to' => 'ana@acme.com',
         'subject' => 'Welcome to Acme',
         'body' => '<p>Thanks for signing up.</p>',
@@ -300,7 +300,7 @@ config.action_mailer.smtp_settings = {
       code: `require "net/http"
 require "json"
 
-uri = URI("${ENDPOINT}")
+uri = URI("${SEND_ENDPOINT}")
 request = Net::HTTP::Post.new(
   uri,
   "Content-Type" => "application/json",
@@ -340,7 +340,7 @@ if err != nil {
 	return err
 }
 
-req, err := http.NewRequest("POST", "${ENDPOINT}", bytes.NewReader(payload))
+req, err := http.NewRequest("POST", "${SEND_ENDPOINT}", bytes.NewReader(payload))
 if err != nil {
 	return err
 }
@@ -393,7 +393,7 @@ Sender name:   Acme`,
       code: `Deno.serve(async request => {
   const {email} = await request.json();
 
-  const response = await fetch('${ENDPOINT}', {
+  const response = await fetch('${SEND_ENDPOINT}', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

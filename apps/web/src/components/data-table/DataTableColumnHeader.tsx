@@ -1,9 +1,11 @@
-import type {Column} from '@tanstack/react-table';
+import type {Column, RowData} from '@tanstack/react-table';
 import {ChevronDown, ChevronUp, ChevronsUpDown} from 'lucide-react';
 import type {ReactNode} from 'react';
 
-interface DataTableColumnHeaderProps<TData, TValue> {
-  column: Column<TData, TValue>;
+import type {ListFeatures} from './listFeatures';
+
+interface DataTableColumnHeaderProps<TData extends RowData, TValue> {
+  column: Column<ListFeatures, TData, TValue>;
   children: ReactNode;
   align?: 'right';
 }
@@ -15,7 +17,7 @@ interface DataTableColumnHeaderProps<TData, TValue> {
  * `<th>` is responsible for the `aria-sort` attribute (see `DataTable`).
  * Filtering lives in the toolbar (`FilterPill`), not in headers.
  */
-export function DataTableColumnHeader<TData, TValue>({
+export function DataTableColumnHeader<TData extends RowData, TValue>({
   column,
   children,
   align,

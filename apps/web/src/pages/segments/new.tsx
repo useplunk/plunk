@@ -1,8 +1,8 @@
 import type {Segment} from '@plunk/db';
 import type {SegmentSchemas} from '@plunk/shared';
 import {Button, Card, CardContent, CardDescription, CardHeader, CardTitle} from '@plunk/ui';
-import {Save} from 'lucide-react';
-import {NextSeo} from 'next-seo';
+import {Plus} from 'lucide-react';
+import {NextSeo} from '../../components/NextSeo';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
 import {type FormEvent, useState} from 'react';
@@ -110,7 +110,7 @@ export default function NewSegmentPage() {
                 <Link href="/segments">Cancel</Link>
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                <Save />
+                <Plus />
                 {isSubmitting ? 'Creating…' : 'Create segment'}
               </Button>
             </div>

@@ -84,13 +84,22 @@ export class UserService {
     return wrapRedis(Keys.User.id(id), () => prisma.user.findUnique({where: {id}, omit: {password: true}}));
   }
 
+  /**
+   * Matches one address without case. Not `equals`: Prisma runs an insensitive `equals` as ILIKE
+   * without escaping, so a `_` in the address would match any character and find another account.
+   * An insensitive `in` compares LOWER("email") instead.
+   */
+  private static emailIs(email: string) {
+    return {in: [email], mode: 'insensitive' as const};
+  }
+
   public static async email(email: string): Promise<AccountUser | null> {
     if (!email) {
       return null;
     }
 
     return wrapRedis(Keys.User.email(this.normalizeEmail(email)), () =>
-      prisma.user.findFirst({where: {email: {equals: email, mode: 'insensitive'}}, omit: {password: true}}),
+      prisma.user.findFirst({where: {email: this.emailIs(email)}, omit: {password: true}}),
     );
   }
 
@@ -105,7 +114,7 @@ export class UserService {
    */
   public static async withPassword(where: {id: string} | {email: string}) {
     const user = await prisma.user.findFirst({
-      where: 'id' in where ? {id: where.id} : {email: {equals: where.email, mode: 'insensitive'}},
+      where: 'id' in where ? {id: where.id} : {email: this.emailIs(where.email)},
     });
 
     if (!user) {

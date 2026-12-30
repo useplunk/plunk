@@ -1,13 +1,11 @@
-import {CalendarClock, CalendarX, Timer} from 'lucide-react';
+import {ArrowRight, Building2, CalendarClock, Siren, Timer} from 'lucide-react';
 import React from 'react';
 
-import {SnippetRow, StatusPill, TimeAgo, UICard} from './fragments';
-import {SnippetTile} from './SnippetTile';
+import {ChoiceList, SnippetRow, StatusPill, UICard} from './fragments';
 
 /**
- * Throttled and scheduled transactional email (`delivery` on POST /v1/send), as the
- * request log, the API response and the dashboard's Activity feed show it. Shared by the
- * scheduling and throttling page, the transactional email page and the changelog.
+ * Throttled and scheduled transactional email (`delivery` on POST /v1/send).
+ * ThrottleFragment is the changelog's; the rest are the scheduling page's.
  */
 
 /** One recipient's sends of one throttled notification, as the request log lists them. */
@@ -36,102 +34,107 @@ export function ThrottleFragment({className = 'w-full max-w-xs'}: {className?: s
   );
 }
 
-/** A scheduled email as the Activity feed's Scheduled section shows it, cancel included. */
-export function ScheduleFragment({className = 'w-full max-w-sm'}: {className?: string}) {
+const call = [
+  {key: 'to', value: '"ana@acme.com"'},
+  {key: 'template', value: '"9c4d5e1f-…"'},
+];
+
+const answers: {time: string; status: string; tone: 'ok' | 'neutral'; note?: string}[] = [
+  {time: '09:12', status: 'Sent', tone: 'ok'},
+  {time: '14:30', status: 'Throttled', tone: 'neutral', note: 'Next at 09:12 tomorrow'},
+  {time: '18:05', status: 'Throttled', tone: 'neutral'},
+];
+
+/**
+ * The hero: the send call with a 24h throttle, and what three of a day's calls
+ * returned. "Throttled" with its next time is the API's own answer
+ * (`status`, `nextAllowedAt`); nothing here is an error.
+ */
+export function SchedulingHeroPicture() {
   return (
-    <UICard className={className}>
-      <div className={'p-4'}>
-        <SnippetRow
-          icon={CalendarClock}
-          label={'Sends Mon 1 Nov at 09:00'}
-          title={'Your trial ends in 3 days'}
-          trailing={<StatusPill>Scheduled</StatusPill>}
-        />
-      </div>
-      <div className={'flex items-center justify-between gap-4 border-t border-neutral-100 px-4 py-3'}>
-        <span className={'truncate text-ui text-neutral-600'}>ana@acme.com</span>
-        <span
-          className={
-            'inline-flex flex-shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 px-2 py-1 text-label font-medium text-neutral-800'
-          }
-        >
-          <CalendarX aria-hidden className={'h-3 w-3'} />
-          Cancel send
-        </span>
-      </div>
-    </UICard>
-  );
-}
-
-/** What the send call returns for a throttled recipient: a normal 200 that says so. */
-export function ThrottledResponseFragment({className = 'w-full max-w-xs'}: {className?: string}) {
-  const lines: {key: string; value: string; muted?: boolean}[] = [
-    {key: 'status', value: '"throttled"'},
-    {key: 'email', value: 'null', muted: true},
-    {key: 'nextAllowedAt', value: '"Tue 09:12"'},
-  ];
-
-  return (
-    <UICard className={`p-4 ${className}`}>
-      <div className={'flex items-center justify-between gap-3'}>
-        <span className={'truncate font-code text-ui text-neutral-900'}>/v1/send</span>
-        <StatusPill tone={'ok'}>200 OK</StatusPill>
-      </div>
-      <dl className={'mt-4 flex flex-col gap-2 border-t border-neutral-100 pt-4 font-code text-ui'}>
-        {lines.map(l => (
-          <div key={l.key} className={'flex items-baseline justify-between gap-4'}>
-            <dt className={'text-neutral-500'}>{l.key}</dt>
-            <dd className={l.muted ? 'text-neutral-400' : 'text-neutral-900'}>{l.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </UICard>
-  );
-}
-
-/** A scheduled email moved to another time before it went out. */
-export function RescheduleFragment({className = 'w-full max-w-xs'}: {className?: string}) {
-  return (
-    <UICard className={className}>
-      <div className={'p-4'}>
-        <SnippetRow icon={CalendarClock} label={'Scheduled email'} title={'Your order ships tomorrow'} />
-      </div>
-      <ul className={'divide-y divide-neutral-100 border-t border-neutral-100'}>
-        <li className={'flex items-center justify-between gap-4 px-4 py-2.5'}>
-          <span className={'text-ui text-neutral-400 line-through'}>Mon 09:00</span>
-          <TimeAgo>Moved</TimeAgo>
-        </li>
-        <li className={'flex items-center justify-between gap-4 px-4 py-2.5'}>
-          <span className={'text-ui font-medium text-neutral-900'}>Tue 09:00</span>
-          <StatusPill>Scheduled</StatusPill>
-        </li>
-      </ul>
-    </UICard>
-  );
-}
-
-/** The send request with its `delivery` options, as a request log shows it. */
-function DeliveryRequestCard({className = ''}: {className?: string}) {
-  const fields = [
-    {label: 'To', value: 'ana@acme.com'},
-    {label: 'Template', value: 'Usage warning'},
-    {label: 'Throttle', value: '24h, per organisation'},
-  ];
-
-  return (
-    <UICard className={`p-4 ${className}`}>
-      <div className={'flex items-center justify-between gap-3'}>
-        <div className={'flex min-w-0 items-center gap-2'}>
-          <span className={'rounded-md bg-neutral-100 px-1.5 py-0.5 text-label font-semibold text-neutral-700'}>POST</span>
-          <span className={'truncate font-code text-ui text-neutral-900'}>/v1/send</span>
+    <div className={'flex flex-col items-center gap-6 px-5 py-12 sm:px-12 sm:py-20 lg:flex-row lg:justify-center lg:gap-0'}>
+      <UICard className={'w-full max-w-md overflow-hidden lg:flex-shrink-0'}>
+        <div className={'flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-2.5'}>
+          <span className={'font-code text-label font-semibold text-neutral-900'}>POST</span>
+          <span className={'font-code text-label text-neutral-500'}>/v1/send</span>
         </div>
-        <StatusPill tone={'ok'}>200 OK</StatusPill>
-      </div>
-      <dl className={'mt-4 flex flex-col gap-2.5 border-t border-neutral-100 pt-4'}>
-        {fields.map(f => (
-          <div key={f.label} className={'flex items-center justify-between gap-4'}>
-            <dt className={'text-ui text-neutral-500'}>{f.label}</dt>
-            <dd className={'truncate text-ui font-medium text-neutral-900'}>{f.value}</dd>
+        <pre className={'overflow-hidden px-4 py-5 font-code text-label leading-relaxed text-neutral-900 sm:px-5 sm:text-ui'}>
+          {'{\n'}
+          {call.map(line => (
+            <span key={line.key}>
+              {'  '}
+              <span className={'text-neutral-500'}>&quot;{line.key}&quot;:</span> {line.value},{'\n'}
+            </span>
+          ))}
+          {'  '}
+          <span className={'text-neutral-500'}>&quot;delivery&quot;:</span> {'{'}
+          <span className={'text-neutral-500'}>&quot;throttle&quot;:</span> &quot;24h&quot;{'}\n}'}
+        </pre>
+      </UICard>
+
+      <span aria-hidden className={'h-6 w-px bg-neutral-300 lg:h-px lg:w-16 lg:flex-shrink-0'} />
+
+      <UICard className={'w-full max-w-sm lg:flex-shrink-0'}>
+        <p className={'px-5 pb-1 pt-4 text-label text-neutral-500'}>Today</p>
+        <ul className={'divide-y divide-neutral-100'}>
+          {answers.map(answer => (
+            <li key={answer.time} className={'flex items-center gap-4 px-5 py-3.5'}>
+              <span className={'min-w-0 flex-1'}>
+                <span className={'block text-ui tabular-nums text-neutral-700'}>{answer.time}</span>
+                {answer.note && <span className={'block text-label text-neutral-500'}>{answer.note}</span>}
+              </span>
+              <StatusPill tone={answer.tone}>{answer.status}</StatusPill>
+            </li>
+          ))}
+        </ul>
+      </UICard>
+    </div>
+  );
+}
+
+/** One email held for a set time. Fri 15 Jan 2027 is a Friday. */
+export function ScheduleHoldPicture() {
+  return (
+    <UICard className={'px-4 py-3'}>
+      <SnippetRow
+        icon={CalendarClock}
+        label={'Fri 15 Jan, 09:00'}
+        title={'Your trial ends Friday'}
+        trailing={<StatusPill>Scheduled</StatusPill>}
+      />
+    </UICard>
+  );
+}
+
+/** A scheduled email moved a day later. Tue 12 and Wed 13 Jan 2027. */
+export function ScheduleMovePicture() {
+  return (
+    <UICard className={'flex items-center justify-between gap-3 px-4 py-4'}>
+      <span className={'text-ui tabular-nums text-neutral-400 line-through'}>Tue 12 Jan, 09:00</span>
+      <ArrowRight className={'h-4 w-4 flex-shrink-0 text-neutral-400'} strokeWidth={1.75} aria-hidden />
+      <span className={'text-ui font-semibold tabular-nums text-neutral-900'}>Wed 13 Jan, 09:00</span>
+    </UICard>
+  );
+}
+
+/**
+ * A day of calls from your app's side and what it cost. Plunk stores nothing
+ * for a throttled call, so the call count is your app's, not a Plunk screen.
+ */
+export function ScheduleSkippedPicture() {
+  const lines = [
+    {label: 'Calls from your app', value: '148'},
+    {label: 'Emails sent', value: '1'},
+    {label: 'Billed', value: '€0.001'},
+  ];
+
+  return (
+    <UICard>
+      <dl className={'divide-y divide-neutral-100'}>
+        {lines.map(line => (
+          <div key={line.label} className={'flex items-baseline justify-between gap-4 px-4 py-3'}>
+            <dt className={'text-ui text-neutral-600'}>{line.label}</dt>
+            <dd className={'text-ui font-semibold tabular-nums text-neutral-900'}>{line.value}</dd>
           </div>
         ))}
       </dl>
@@ -139,40 +142,29 @@ function DeliveryRequestCard({className = ''}: {className?: string}) {
   );
 }
 
-/** A day of calls for one notification, and the single email they produced. */
-function DayOfCalls({className = ''}: {className?: string}) {
+/** The two ways to widen a throttle: a key, and the whole project. */
+export function ScheduleScopePicture() {
   return (
-    <UICard className={className}>
-      <div className={'flex items-baseline justify-between gap-4 p-4'}>
-        <p className={'text-ui font-semibold text-neutral-900'}>Today</p>
-        <p className={'text-label text-neutral-500'}>148 calls, 1 email</p>
+    <UICard className={'divide-y divide-neutral-100'}>
+      <div className={'px-4 py-3'}>
+        <SnippetRow icon={Building2} label={'Once a day, per organisation'} title={'Usage warning'} />
       </div>
-      <ol className={'divide-y divide-neutral-100 border-t border-neutral-100'}>
-        <li className={'flex items-center justify-between gap-4 px-4 py-2.5'}>
-          <span className={'text-ui text-neutral-700'}>09:12</span>
-          <StatusPill tone={'ok'}>Sent</StatusPill>
-        </li>
-        <li className={'flex items-center justify-between gap-4 px-4 py-2.5'}>
-          <span className={'text-ui text-neutral-700'}>09:13 to 23:58</span>
-          <StatusPill>147 throttled</StatusPill>
-        </li>
-        <li className={'flex items-center justify-between gap-4 px-4 py-2.5'}>
-          <span className={'text-ui text-neutral-500'}>Tomorrow 09:12</span>
-          <TimeAgo>Next allowed</TimeAgo>
-        </li>
-      </ol>
+      <div className={'px-4 py-3'}>
+        <SnippetRow icon={Siren} label={'Once an hour, for the whole project'} title={'Outage alert to on-call'} />
+      </div>
     </UICard>
   );
 }
 
-/** The scheduling and throttling page's hero: the same call all day, one email. */
-export function DeliverySnippet() {
+/** A workflow's "Who can enter" setting with the period rule picked. */
+export function ScheduleWorkflowPicture() {
   return (
-    <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-      <div className={'flex flex-col gap-3'}>
-        <DeliveryRequestCard className={'w-full max-w-md'} />
-        <DayOfCalls className={'ml-10 w-full max-w-xs'} />
-      </div>
-    </SnippetTile>
+    <ChoiceList
+      options={[
+        {title: 'Once per contact'},
+        {title: 'Every time the event fires'},
+        {title: 'At most once per period', detail: 'Every 24 hours', selected: true},
+      ]}
+    />
   );
 }

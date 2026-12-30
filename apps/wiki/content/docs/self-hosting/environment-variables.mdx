@@ -15,6 +15,8 @@ description: Every variable a self-hosted Plunk reads, with its default
 | `NODE_ENV`            | No       | Application environment. Set to `production` for production deployments.     | `production`                                      |
 | `PORT`                | No       | Port the API server listens on.                                              | `8080` (default)                                  |
 
+If `DATABASE_URL` points at PgBouncer in transaction mode, add `?pgbouncer=true` to it. This turns off prepared statements, which don't work across pooled connections.
+
 ## URLs & Domains
 
 Set your subdomains here. The application automatically derives all internal and client-side URLs from these at container startup — you only need to set the `*_URI` variables when an address differs from its domain.
@@ -30,6 +32,7 @@ Set your subdomains here. The application automatically derives all internal and
 | `DASHBOARD_URI`    | No       | Full address of the dashboard. Defaults to `DASHBOARD_DOMAIN`.                                                        | `https://app.yourdomain.com` |
 | `LANDING_URI`      | No       | Full address of the landing page. Defaults to `LANDING_DOMAIN`.                                                       | `https://www.yourdomain.com` |
 | `WIKI_URI`         | No       | Full address of the documentation site. Defaults to `WIKI_DOMAIN`.                                                    | `https://docs.yourdomain.com` |
+| `MCP_URI`          | No       | Address where AI apps connect to Plunk by signing in, at `/mcp`. Use the API address, or a subdomain of the same domain that also points to this container. Off when unset. Changing it disconnects every app. | `https://api.yourdomain.com` |
 
 ## AWS SES
 
@@ -70,12 +73,12 @@ The bundled Docker setup includes Minio with defaults that work out of the box. 
 
 ## Attachments
 
-Plunk supports attachments on transactional emails. AWS SES caps total message size at 40 MB; the defaults below leave headroom but can be tuned for your use case.
+Plunk supports attachments on transactional emails and keeps those of received emails. They are stored in the database for 90 days. AWS SES caps total message size at 40 MB; the defaults below leave headroom but can be tuned for your use case.
 
 | Variable                 | Required | Description                                                                                                              | Default |
 | ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `MAX_ATTACHMENT_SIZE_MB` | No       | Maximum total attachment size in megabytes per email. Hard upper bound enforced by AWS SES is 40 MB.                     | `10`    |
-| `MAX_ATTACHMENTS_COUNT`  | No       | Maximum number of attachments per email.                                                                                 | `10`    |
+| `MAX_ATTACHMENT_SIZE_MB` | No       | Maximum total attachment size in megabytes per email, sent or received. Files of a received email over the limit are listed but not stored. Hard upper bound enforced by AWS SES is 40 MB.                     | `10`    |
+| `MAX_ATTACHMENTS_COUNT`  | No       | Maximum number of attachments per sent email.                                                                              | `10`    |
 
 ## API Rate Limiting
 
@@ -150,19 +153,22 @@ Adds a [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) chec
 
 ## Two-Factor Authentication
 
-Lets users who sign in with email and password protect their account with an authenticator app (TOTP) and single-use recovery codes. They turn it on from their account page; see [Two-factor authentication](/two-factor-authentication) for how it works for them. Google and GitHub logins are not affected: those accounts rely on the provider's own two-factor settings.
+Lets users who sign in with email and password protect their account with passkeys, security keys or an authenticator app (TOTP), and single-use recovery codes. They turn it on from their account page; see [Two-factor authentication](/two-factor-authentication) for how it works for them. Google and GitHub logins are not affected: those accounts rely on the provider's own two-factor settings.
 
 | Variable                    | Required | Description                                                                                                                         | Default |
 | --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `TWO_FACTOR_ENABLED`        | No       | When `true`, users can set up two-factor authentication. The API refuses to start if it is `true` without a valid encryption key.   | `false` |
 | `TWO_FACTOR_ENCRYPTION_KEY` | No       | 32 random bytes, base64-encoded. Encrypts the stored authenticator secrets and recovery codes. Generate with `openssl rand -base64 32`. | —       |
+| `PASSKEY_RP_ID`             | No       | The domain passkeys are tied to: the hostname of `DASHBOARD_URI`, or a parent domain of it such as `example.com`.                    | The hostname of `DASHBOARD_URI` |
+
+Passkeys are only offered when `DASHBOARD_URI` uses HTTPS and a domain name, or `localhost`: browsers don't support them elsewhere.
 
 <Callout type="warn">
-  Never change `TWO_FACTOR_ENCRYPTION_KEY` once users have set up two-factor authentication: the stored secrets can no longer be read, and those users cannot log in. Turning `TWO_FACTOR_ENABLED` off does not remove anyone's second factor either; users who set one up are still asked for it at login.
+  Never change `TWO_FACTOR_ENCRYPTION_KEY` once users have set up two-factor authentication: the stored secrets can no longer be read, and those users cannot log in. Changing `PASSKEY_RP_ID`, or the dashboard's hostname while it is unset, makes every passkey stop working. Turning `TWO_FACTOR_ENABLED` off does not remove anyone's second factor either; users who set one up are still asked for it at login.
 </Callout>
 
 <Callout type="info">
-  A user who loses both their authenticator and their recovery codes cannot sign in. To let them back in, delete their rows from the `mfa_factors` and `mfa_recovery_codes` tables; they can then log in with their password and set up two-factor authentication again.
+  A user who loses all their methods and their recovery codes cannot sign in. To let them back in, delete their rows from the `mfa_factors` and `mfa_recovery_codes` tables; they can then log in with their password and set up two-factor authentication again.
 </Callout>
 
 ## Stripe
@@ -251,6 +257,7 @@ Plunk can use AI to detect and block phishing and cold outreach before it's sent
 | `PHISHING_CONFIDENCE_THRESHOLD`  | No       | Minimum confidence percentage (0-100) required to auto-disable a project from a single detection. | `95`                       |
 | `PHISHING_CUMULATIVE_THRESHOLD`  | No       | Number of phishing detections within the time window required to auto-disable a project.          | `3`                        |
 | `PHISHING_CUMULATIVE_WINDOW_MS`  | No       | Time window in milliseconds for cumulative phishing tracking.                                     | `3600000` (1 hour)         |
+| `PHISHING_DISABLE_ESTABLISHED`   | No       | Also disable established projects sending at their usual volume on a confirmed verdict.           | `false`                    |
 
 **How it works:**
 
@@ -260,5 +267,6 @@ Plunk can use AI to detect and block phishing and cold outreach before it's sent
 - Projects are automatically disabled if **either**:
   1. A single email is detected with confidence ≥ `PHISHING_CONFIDENCE_THRESHOLD`, **or**
   2. `PHISHING_CUMULATIVE_THRESHOLD` or more different kinds of email are flagged within the `PHISHING_CUMULATIVE_WINDOW_MS` time window. The same kind flagged again (a campaign, a recurring alert) counts once.
-- Projects older than 30 days are never disabled by the content check alone. They are flagged for review instead, with an ntfy notification (set `NTFY_URL`) that includes the model's reasoning.
+- A project older than 30 days counts as new again while it sends more than 10 times its busiest day of the last 60 (and over 1,000 emails in 24 hours), so it gets the new-project checks and can be disabled.
+- Otherwise a project older than 30 days is not disabled by the content check alone unless `PHISHING_DISABLE_ESTABLISHED` is `true`. It is flagged for review instead, with an ntfy notification (set `NTFY_URL`) that includes the model's reasoning.
 - Detection history is stored in Redis and shared across all worker instances.

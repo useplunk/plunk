@@ -1,6 +1,7 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {CampaignAudienceType} from '@plunk/db';
 import type {FilterCondition} from '@plunk/shared';
+import {prisma as servicePrisma} from '../../database/prisma';
 import {CampaignService} from '../CampaignService';
 import {SegmentService} from '../SegmentService';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -129,5 +130,62 @@ describe('SegmentService - segment membership filters', () => {
     });
 
     expect(campaign.totalRecipients).toBe(1);
+  });
+
+  describe('nesting untracked dynamic segments', () => {
+    /**
+     * A chain of `length` segments after a plain base segment, each referencing the previous one
+     * `fanOut` times. Created directly, as a chain could predate the limits. Returns the last id.
+     */
+    async function chain(length: number, fanOut: number) {
+      let previous = (
+        await factories.createSegment(projectId, {filters: [{field: 'email', operator: 'contains', value: '@'}]})
+      ).id;
+      for (let i = 0; i < length; i++) {
+        const filters = Array.from({length: fanOut}, () => ({
+          field: `segment.${previous}`,
+          operator: 'memberOfSegment',
+        }));
+        previous = (await factories.createSegment(projectId, {filters})).id;
+      }
+      return previous;
+    }
+
+    it('allows five levels', async () => {
+      const contact = await factories.createContact({projectId});
+      const top = await chain(4, 1);
+
+      expect(await matches(top, 'memberOfSegment')).toEqual([contact.id]);
+    });
+
+    it('rejects a sixth level', async () => {
+      const top = await chain(5, 1);
+
+      await expect(
+        SegmentService.create(projectId, {name: 'Too deep', condition: membershipCondition(top, 'memberOfSegment')}),
+      ).rejects.toThrow('at most 5 levels deep');
+    });
+
+    it('loads each referenced segment once, however often it is referenced', async () => {
+      const top = await chain(3, 2);
+      const findFirst = vi.spyOn(servicePrisma.segment, 'findFirst');
+
+      try {
+        await SegmentService.buildConditionClause(projectId, membershipCondition(top, 'memberOfSegment'));
+        // The top segment and the three below it, out of 15 references
+        expect(findFirst).toHaveBeenCalledTimes(4);
+      } finally {
+        findFirst.mockRestore();
+      }
+    });
+
+    it('rejects a condition that expands too many segments within the depth limit', async () => {
+      // 1 + 3 + 9 + 27 + 81 expansions of five segments
+      const top = await chain(4, 3);
+
+      await expect(
+        SegmentService.create(projectId, {name: 'Too wide', condition: membershipCondition(top, 'memberOfSegment')}),
+      ).rejects.toThrow('at most 50 referenced segments');
+    });
   });
 });

@@ -202,10 +202,12 @@ export function registerCampaignTools(ctx: ToolContext, client: PlunkClient): vo
         const when = scheduledFor ? `scheduled for ${scheduledFor}` : 'sent immediately';
 
         const pending = requireConfirmation(
-          context as {mcpReq?: {inputResponses?: unknown}},
+          ctx,
+          context,
           'confirm_campaign_send',
           `Send campaign "${campaign.name ?? id}" (subject: "${campaign.subject ?? '—'}") to ${audience}? ` +
             `It will be ${when}. This cannot be undone.`,
+          `/campaigns/${encodeURIComponent(id)}`,
         );
 
         if (pending) {
@@ -349,12 +351,14 @@ export function registerCampaignTools(ctx: ToolContext, client: PlunkClient): vo
         '',
         '**NOT for:** Project-wide reporting across campaigns — this covers one campaign only.',
         '',
-        '**Returns:** `totalRecipients`, `sentCount`, `deliveredCount`, `openedCount`, `clickedCount`,',
+        '**Returns:** `totalRecipients`, `sentCount`, `untrackedCount`, `deliveredCount`, `openedCount`, `clickedCount`,',
         '`bouncedCount`, `complainedCount`, `unsubscribedCount`, plus `openRate`, `clickRate`,',
         '`bounceRate`, `deliveryRate`, `complaintRate` and `unsubscribeRate` as percentages.',
         '',
         '**Interpreting it:** rates are percentages of `sentCount`, not of `totalRecipients`, so a',
-        'campaign still sending will show rates against the portion sent so far. A campaign that has',
+        'campaign still sending will show rates against the portion sent so far. `openRate` and',
+        '`clickRate` leave out the `untrackedCount` emails sent without open and click tracking, and',
+        'are null when that is all of them: not measured, not that nobody opened it. A campaign that has',
         'not been sent returns zeroes rather than an error. `unsubscribedCount` counts deliberate',
         'opt-outs traced to this campaign, excluding the suppression that bounces and complaints',
         'cause; those are reported by `bouncedCount` and `complainedCount`.',

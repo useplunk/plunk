@@ -18,8 +18,8 @@ Every failed request returns the same JSON shape, from every endpoint: a machine
     "errors": [
       {
         "field": "email",
-        "message": "Invalid email",
-        "code": "invalid_string"
+        "message": "Invalid email address",
+        "code": "invalid_format"
       }
     ],
     "suggestion": "One or more fields have incorrect types. Check that strings are quoted, numbers are unquoted, and booleans are true/false."
@@ -64,7 +64,7 @@ Handle errors by `code` rather than by status: several codes share a status. An 
 | Code | Status | Description |
 |------|--------|-------------|
 | `UNAUTHORIZED` | 401 | General authentication failure |
-| `INVALID_CREDENTIALS` | 401 | Dashboard sign-in only: the email and password, or the two-factor code, are incorrect |
+| `INVALID_CREDENTIALS` | 401 | Dashboard sign-in only: the email and password, or the two-factor code or passkey, are incorrect |
 | `MISSING_AUTH` | 401 | Authorization header is missing or malformed |
 | `INVALID_API_KEY` | 401 | API key is invalid or not found |
 | `API_KEY_REVOKED` | 401 | The secret key was revoked |
@@ -76,7 +76,7 @@ Handle errors by `code` rather than by status: several codes share a status. An 
 | `API_KEY_PERMISSION_DENIED` | 403 | The key lacks the permission this endpoint needs. The message names it, e.g. "This API key needs campaigns: write." |
 | `API_KEY_DOMAIN_NOT_ALLOWED` | 403 | The key is limited to other sending domains. The message lists the allowed ones |
 | `DASHBOARD_ONLY` | 403 | The endpoint only works from the dashboard (team members, API keys) |
-| `STEP_UP_REQUIRED` | 403 | Dashboard only: enter a two-factor code to continue |
+| `STEP_UP_REQUIRED` | 403 | Dashboard only: confirm with two-factor authentication to continue |
 
 ### Validation
 
@@ -113,7 +113,7 @@ Handle errors by `code` rather than by status: several codes share a status. An 
 
 ## Examples
 
-<Accordions type="single">
+<Accordions>
 
 <Accordion title="Invalid API key">
 
@@ -170,8 +170,8 @@ Provide a valid email address. The `errors` array shows which fields failed vali
     "errors": [
       {
         "field": "email",
-        "message": "Invalid email",
-        "code": "invalid_string"
+        "message": "Invalid email address",
+        "code": "invalid_format"
       }
     ],
     "suggestion": "One or more fields have incorrect types. Check that strings are quoted, numbers are unquoted, and booleans are true/false."
@@ -197,12 +197,12 @@ Include all required fields in your request body.
     "errors": [
       {
         "field": "event",
-        "message": "Required",
+        "message": "Invalid input: expected string, received undefined",
         "code": "invalid_type"
       },
       {
         "field": "email",
-        "message": "Required",
+        "message": "Invalid input: expected string, received undefined",
         "code": "invalid_type"
       }
     ],
@@ -392,7 +392,7 @@ When you contact support, include the request ID, what you were trying to do and
 
 ## Common issues
 
-<Accordions type="single">
+<Accordions>
 
 <Accordion title="401: INVALID_API_KEY or MISSING_AUTH">
 

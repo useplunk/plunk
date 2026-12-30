@@ -1,22 +1,22 @@
 import {
   FAQSection,
   FeatureCTA,
-  Footer,
   MoreTools,
-  Navbar,
+  Page,
   ToolExplainer,
-  ToolFinding,
+  ToolFindings,
   ToolHero,
   ToolPanel,
   ToolPill,
   ToolRecord,
   ToolResult,
+  ToolResults,
   ToolVerdict,
+  useLookup,
+  worstTone,
 } from '../../components';
-import type {FAQ, ToolTone} from '../../components';
-import {motion} from 'framer-motion';
+import type {FAQ, ToolIssue, ToolTone} from '../../components';
 import React, {useState} from 'react';
-import {NextSeo} from 'next-seo';
 import {Button, Input} from '@plunk/ui';
 import {cleanDomain, queryDns} from '../../lib/dns';
 
@@ -26,31 +26,35 @@ interface SpfMechanism {
   value: string;
 }
 
-interface SpfIssue {
-  type: 'error' | 'warning' | 'pass';
-  label: string;
-  detail: string;
-}
-
 interface ParsedSpf {
   mechanisms: SpfMechanism[];
   allMechanism: string | null;
-  issues: SpfIssue[];
-  lookupCount: number;
-  grade: 'pass' | 'warning' | 'fail';
+  /** The domain whose SPF record applies when no "all" matches (the redirect= modifier). */
+  redirect: string | null;
+  issues: ToolIssue[];
+  grade: ToolTone;
 }
 
-const DNS_LOOKUP_MECHS = new Set(['include', 'a', 'mx', 'ptr', 'exists', 'redirect']);
+// RFC 7208 §4.6.4: these mechanisms and the redirect modifier each cost a DNS lookup; more than 10 is a PermError.
+const DNS_LOOKUP_MECHS = new Set(['include', 'a', 'mx', 'ptr', 'exists']);
+const LOOKUP_LIMIT = 10;
 
 function parseSpfRecord(record: string): ParsedSpf {
   const parts = record.split(/\s+/);
   const mechanisms: SpfMechanism[] = [];
   let allMechanism: string | null = null;
-  const issues: SpfIssue[] = [];
+  let redirect: string | null = null;
+  const issues: ToolIssue[] = [];
   let lookupCount = 0;
 
   for (const part of parts.slice(1)) {
     const lower = part.toLowerCase();
+    // Modifiers are name=value (RFC 7208 §6). Only redirect affects the result; exp= only words the rejection.
+    const modifier = /^([a-z][a-z0-9_.-]*)=(.*)$/i.exec(part);
+    if (modifier) {
+      if (modifier[1]!.toLowerCase() === 'redirect') redirect = modifier[2]!;
+      continue;
+    }
     if (lower === '+all' || lower === '-all' || lower === '~all' || lower === '?all' || lower === 'all') {
       allMechanism = lower === 'all' ? '+all' : lower;
       continue;
@@ -75,55 +79,63 @@ function parseSpfRecord(record: string): ParsedSpf {
     mechanisms.push({qualifier, type, value});
   }
 
-  if (!allMechanism) {
+  // redirect is ignored when the record has an "all" (RFC 7208 §6.1).
+  if (redirect && !allMechanism) {
+    lookupCount++;
     issues.push({
-      type: 'warning',
+      tone: 'ok',
+      label: `Policy comes from ${redirect}`,
+      detail: `redirect=${redirect} hands every sender not listed here to that domain’s SPF record, including its "all".`,
+    });
+  } else if (!allMechanism) {
+    issues.push({
+      tone: 'warn',
       label: 'No "all" mechanism',
       detail: 'SPF records should end with -all, ~all, or ?all to define default behaviour for unlisted senders.',
     });
   } else if (allMechanism === '+all') {
     issues.push({
-      type: 'error',
+      tone: 'err',
       label: '+all allows any server to send',
       detail:
         '+all means any mail server in the world can send email claiming to be from your domain, completely defeating SPF protection.',
     });
   } else if (allMechanism === '?all') {
     issues.push({
-      type: 'warning',
+      tone: 'warn',
       label: '?all is too permissive',
       detail: '?all (neutral) gives no protection. Consider upgrading to ~all (softfail) or -all (hard fail).',
     });
   } else if (allMechanism === '~all') {
     issues.push({
-      type: 'warning',
+      tone: 'warn',
       label: '~all softfail is acceptable but not optimal',
       detail:
         'Softfail marks unauthorised senders as suspicious but still delivers them. Prefer -all for maximum protection once your legitimate senders are configured.',
     });
   } else if (allMechanism === '-all') {
     issues.push({
-      type: 'pass',
+      tone: 'ok',
       label: '-all hard fail is the strongest policy',
       detail: 'Mail servers are instructed to reject email from any server not listed in your SPF record.',
     });
   }
 
-  if (lookupCount > 8) {
+  if (lookupCount > LOOKUP_LIMIT) {
     issues.push({
-      type: 'error',
+      tone: 'err',
       label: `DNS lookup limit exceeded (${lookupCount}/10)`,
       detail: `SPF is limited to 10 DNS lookups. Exceeding this causes a PermError, making SPF fail permanently. Consolidate includes or use IP ranges.`,
     });
-  } else if (lookupCount > 6) {
+  } else if (lookupCount >= LOOKUP_LIMIT - 3) {
     issues.push({
-      type: 'warning',
+      tone: 'warn',
       label: `Approaching DNS lookup limit (${lookupCount}/10)`,
       detail: 'Adding more senders could push you over the 10 lookup limit. Monitor and consolidate where possible.',
     });
   } else {
     issues.push({
-      type: 'pass',
+      tone: 'ok',
       label: `DNS lookups within limit (${lookupCount}/10)`,
       detail: 'Your SPF record uses an acceptable number of DNS lookups.',
     });
@@ -132,20 +144,16 @@ function parseSpfRecord(record: string): ParsedSpf {
   const ptrMechs = mechanisms.filter(m => m.type === 'ptr');
   if (ptrMechs.length > 0) {
     issues.push({
-      type: 'warning',
+      tone: 'warn',
       label: 'ptr mechanism is deprecated',
       detail:
         'The ptr mechanism is slow and unreliable. RFC 7208 recommends avoiding it. Use ip4/ip6 or include instead.',
     });
   }
 
-  const grade = issues.some(i => i.type === 'error')
-    ? 'fail'
-    : issues.some(i => i.type === 'warning')
-      ? 'warning'
-      : 'pass';
+  const grade = worstTone(issues);
 
-  return {mechanisms, allMechanism, issues, lookupCount, grade};
+  return {mechanisms, allMechanism, redirect, issues, grade};
 }
 
 function qualifierLabel(q: string): {label: string; tone: ToolTone | 'neutral'} {
@@ -155,13 +163,11 @@ function qualifierLabel(q: string): {label: string; tone: ToolTone | 'neutral'} 
   return {label: 'Neutral', tone: 'neutral'};
 }
 
-const GRADES = {
-  pass: {tone: 'ok', title: 'SPF is set up correctly'},
-  warning: {tone: 'warn', title: 'SPF needs attention'},
-  fail: {tone: 'err', title: 'SPF has critical errors'},
-} as const;
-
-const ISSUE_TONE = {pass: 'ok', warning: 'warn', error: 'err'} as const;
+const VERDICTS: Record<ToolTone, string> = {
+  ok: 'SPF is set up correctly',
+  warn: 'SPF needs attention',
+  err: 'SPF has critical errors',
+};
 
 const explainer = [
   {
@@ -238,194 +244,152 @@ async function lookupSpf(input: string): Promise<SpfLookupResult> {
 
 export default function SpfCheckerPage() {
   const [domain, setDomain] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<SpfLookupResult | null>(null);
-  const [parsed, setParsed] = useState<ParsedSpf | null>(null);
-
-  const handleCheck = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setResult(null);
-    setParsed(null);
-
-    try {
-      const data = await lookupSpf(domain);
-      setResult(data);
-      if (data.found && data.records[0]) {
-        setParsed(parseSpfRecord(data.records[0]));
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
+  const {loading, result, submit} = useLookup(() => lookupSpf(domain));
+  const parsed = result?.found && result.records[0] ? parseSpfRecord(result.records[0]) : null;
 
   return (
-    <>
-      <NextSeo
-        title="SPF Record Checker | Free SPF Lookup & Validator | Plunk"
-        description="Free SPF record checker. Look up and validate your domain's SPF record, check for misconfigurations, and get actionable advice to improve email deliverability."
-        canonical="https://www.useplunk.com/tools/spf-checker"
-        openGraph={{
-          title: 'SPF Record Checker | Free SPF Lookup & Validator | Plunk',
-          description:
-            'Free SPF record checker. Look up and validate your domain SPF record and get actionable deliverability advice.',
-          url: 'https://www.useplunk.com/tools/spf-checker',
-          images: [
-            {
-              url: 'https://www.useplunk.com/api/og?title=Free+SPF+Record+Checker&tag=Tool',
-              alt: 'Plunk SPF Checker',
-              width: 1200,
-              height: 630,
-            },
-          ],
-        }}
-      />
+    <Page
+      path={'/tools/spf-checker'}
+      title={'SPF Record Checker | Free SPF Lookup & Validator | Plunk'}
+      description={
+        'Free SPF record checker. Look up and validate your domain\'s SPF record, check for misconfigurations, and get actionable advice to improve email deliverability.'
+      }
+      og={{
+        description:
+          'Free SPF record checker. Look up and validate your domain SPF record and get actionable deliverability advice.',
+      }}
+      image={{title: 'Free SPF Record Checker', tag: 'Tool', alt: 'Plunk SPF Checker'}}
+    >
+      <ToolHero
+        title={'SPF record checker'}
+        subtitle={
+          'Look up any domain’s SPF record, see who is allowed to send for it, and catch the mistakes that hurt deliverability.'
+        }
+      >
+        <ToolPanel>
+          <form onSubmit={submit} className={'flex flex-col gap-3 sm:flex-row'}>
+            <label htmlFor="domain" className={'sr-only'}>
+              Domain name
+            </label>
+            <Input
+              id="domain"
+              type="text"
+              value={domain}
+              onChange={e => setDomain(e.target.value)}
+              placeholder="example.com"
+              required
+              className={'h-11 flex-1'}
+            />
+            <Button type="submit" className={'h-11 px-6'} disabled={loading}>
+              {loading ? 'Checking…' : 'Check SPF'}
+            </Button>
+          </form>
+        </ToolPanel>
 
-      <Navbar />
-
-      <div>
-        <main className={'text-neutral-800'}>
-          <ToolHero
-            title={'SPF record checker'}
-            subtitle={
-              'Look up any domain’s SPF record, see who is allowed to send for it, and catch the mistakes that hurt deliverability.'
-            }
-          >
-            <ToolPanel>
-              <form onSubmit={handleCheck} className={'flex flex-col gap-3 sm:flex-row'}>
-                <label htmlFor="domain" className={'sr-only'}>
-                  Domain name
-                </label>
-                <Input
-                  id="domain"
-                  type="text"
-                  value={domain}
-                  onChange={e => setDomain(e.target.value)}
-                  placeholder="example.com"
-                  required
-                  className={'h-11 flex-1'}
+        {result && (
+          <ToolResults>
+            {!result.found ? (
+              <>
+                <ToolVerdict
+                  tone={'err'}
+                  title={result.error ? 'The lookup failed' : 'No SPF record found'}
+                  detail={
+                    result.error
+                      ? 'Check the domain and try again.'
+                      : `Without SPF, anyone can send email that claims to be from ${result.domain}, and your real email is more likely to land in spam.`
+                  }
                 />
-                <Button type="submit" className={'h-11 px-6'} disabled={loading}>
-                  {loading ? 'Checking…' : 'Check SPF'}
-                </Button>
-              </form>
-            </ToolPanel>
+                {!result.error && (
+                  <ToolResult title={`Add a TXT record to ${result.domain}`}>
+                    <ToolRecord>v=spf1 include:your-email-provider.com -all</ToolRecord>
+                  </ToolResult>
+                )}
+              </>
+            ) : (
+              <>
+                {parsed && (
+                  <ToolVerdict
+                    tone={parsed.grade}
+                    title={VERDICTS[parsed.grade]}
+                    detail={result.domain}
+                  />
+                )}
 
-            {result && (
-              <motion.div
-                initial={{opacity: 0, y: 12}}
-                animate={{opacity: 1, y: 0}}
-                transition={{duration: 0.4, ease: [0.22, 1, 0.36, 1]}}
-                className={'mt-6 flex flex-col gap-4'}
-              >
-                {!result.found ? (
+                {result.multiple && (
+                  <ToolVerdict
+                    tone={'err'}
+                    title={'More than one SPF record'}
+                    detail={
+                      'Two SPF records cause a PermError and break SPF entirely. Merge them into a single v=spf1 record.'
+                    }
+                  />
+                )}
+
+                <ToolResult title={'Record'}>
+                  <ToolRecord>{result.records[0]}</ToolRecord>
+                </ToolResult>
+
+                {parsed && (
                   <>
-                    <ToolVerdict
-                      tone={'err'}
-                      title={result.error ? 'The lookup failed' : 'No SPF record found'}
-                      detail={
-                        result.error
-                          ? 'Check the domain and try again.'
-                          : `Without SPF, anyone can send email that claims to be from ${result.domain}, and your real email is more likely to land in spam.`
-                      }
-                    />
-                    {!result.error && (
-                      <ToolResult title={`Add a TXT record to ${result.domain}`}>
-                        <ToolRecord>v=spf1 include:your-email-provider.com -all</ToolRecord>
-                      </ToolResult>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {parsed && (
-                      <ToolVerdict
-                        tone={GRADES[parsed.grade].tone}
-                        title={GRADES[parsed.grade].title}
-                        detail={result.domain}
-                      />
-                    )}
-
-                    {result.multiple && (
-                      <ToolVerdict
-                        tone={'err'}
-                        title={'More than one SPF record'}
-                        detail={
-                          'Two SPF records cause a PermError and break SPF entirely. Merge them into a single v=spf1 record.'
-                        }
-                      />
-                    )}
-
-                    <ToolResult title={'Record'}>
-                      <ToolRecord>{result.records[0]}</ToolRecord>
+                    <ToolResult title={'Who can send'}>
+                      <ul className={'divide-y divide-neutral-100'}>
+                        {parsed.mechanisms.map((m, i) => {
+                          const {label, tone} = qualifierLabel(m.qualifier);
+                          return (
+                            <li key={i} className={'flex items-center gap-3 py-3 first:pt-0'}>
+                              <ToolPill tone={tone}>{label}</ToolPill>
+                              <span className={'font-code text-ui font-medium text-neutral-900'}>{m.type}</span>
+                              {m.value && (
+                                <span className={'truncate font-code text-ui text-neutral-500'}>{m.value}</span>
+                              )}
+                            </li>
+                          );
+                        })}
+                        {parsed.allMechanism && (
+                          <li className={'flex items-center gap-3 py-3 last:pb-0'}>
+                            <ToolPill tone={qualifierLabel(parsed.allMechanism[0] ?? '+').tone}>
+                              {qualifierLabel(parsed.allMechanism[0] ?? '+').label}
+                            </ToolPill>
+                            <span className={'font-code text-ui font-medium text-neutral-900'}>all</span>
+                            <span className={'text-ui text-neutral-500'}>Everyone else</span>
+                          </li>
+                        )}
+                        {parsed.redirect && !parsed.allMechanism && (
+                          <li className={'flex items-center gap-3 py-3 last:pb-0'}>
+                            <ToolPill tone={'neutral'}>Redirect</ToolPill>
+                            <span className={'truncate font-code text-ui font-medium text-neutral-900'}>
+                              {parsed.redirect}
+                            </span>
+                            <span className={'text-ui text-neutral-500'}>Everyone else</span>
+                          </li>
+                        )}
+                      </ul>
                     </ToolResult>
 
-                    {parsed && (
-                      <>
-                        <ToolResult title={'Who can send'}>
-                          <ul className={'divide-y divide-neutral-100'}>
-                            {parsed.mechanisms.map((m, i) => {
-                              const {label, tone} = qualifierLabel(m.qualifier);
-                              return (
-                                <li key={i} className={'flex items-center gap-3 py-3 first:pt-0'}>
-                                  <ToolPill tone={tone}>{label}</ToolPill>
-                                  <span className={'font-code text-ui font-medium text-neutral-900'}>{m.type}</span>
-                                  {m.value && (
-                                    <span className={'truncate font-code text-ui text-neutral-500'}>{m.value}</span>
-                                  )}
-                                </li>
-                              );
-                            })}
-                            {parsed.allMechanism && (
-                              <li className={'flex items-center gap-3 py-3 last:pb-0'}>
-                                <ToolPill tone={qualifierLabel(parsed.allMechanism[0] ?? '+').tone}>
-                                  {qualifierLabel(parsed.allMechanism[0] ?? '+').label}
-                                </ToolPill>
-                                <span className={'font-code text-ui font-medium text-neutral-900'}>all</span>
-                                <span className={'text-ui text-neutral-500'}>Everyone else</span>
-                              </li>
-                            )}
-                          </ul>
-                        </ToolResult>
-
-                        <ToolResult title={'What we found'}>
-                          <ul className={'flex flex-col gap-4'}>
-                            {parsed.issues.map((issue, i) => (
-                              <ToolFinding
-                                key={i}
-                                tone={ISSUE_TONE[issue.type]}
-                                label={issue.label}
-                                detail={issue.detail}
-                              />
-                            ))}
-                          </ul>
-                        </ToolResult>
-                      </>
-                    )}
+                    <ToolFindings issues={parsed.issues} />
                   </>
                 )}
-              </motion.div>
+              </>
             )}
-          </ToolHero>
+          </ToolResults>
+        )}
+      </ToolHero>
 
-          <ToolExplainer
-            title={'How SPF protects your domain'}
-            subtitle={'SPF is the first line of defence against email spoofing and phishing.'}
-            items={explainer}
-          />
+      <ToolExplainer
+        title={'How SPF protects your domain'}
+        subtitle={'SPF is the first line of defence against email spoofing and phishing.'}
+        items={explainer}
+      />
 
-          <MoreTools current={'spf-checker'} />
+      <MoreTools current={'spf-checker'} />
 
-          <FAQSection faqs={faqs} schemaId="faq-spf-checker" />
+      <FAQSection faqs={faqs} schemaId="faq-spf-checker" />
 
-          <FeatureCTA
-            title={'SPF, DKIM and DMARC, handled.'}
-            body={'Plunk walks you through domain authentication and keeps an eye on your sending reputation.'}
-            secondary={{href: '/guides/what-is-spf', label: 'What is SPF?'}}
-          />
-        </main>
-      </div>
-
-      <Footer />
-    </>
+      <FeatureCTA
+        title={'SPF, DKIM and DMARC, handled.'}
+        body={'Plunk walks you through domain authentication and keeps an eye on your sending reputation.'}
+        secondary={{href: '/guides/what-is-spf', label: 'What is SPF?'}}
+      />
+    </Page>
   );
 }

@@ -1,16 +1,98 @@
+import {ThemeSwitch} from '@plunk/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import {useRouter} from 'next/router';
+import {Fragment} from 'react';
+
+import {getComparison} from '../../content/comparisons';
 import {FEATURES, featureHref} from '../../content/features';
-import {hasMarkdownVariant} from '../../content/markdown-slugs';
+import {markdownHref} from '../../content/markdown-slugs';
+import {getTool} from '../../content/tools';
 import {WIKI_URI} from '../../lib/constants';
 import logo from '../../../public/assets/logo.svg';
 
+interface FooterLink {
+  href: string;
+  label: string;
+  external?: boolean;
+}
+
+/** Each column is one or more titled lists, stacked. */
+const COLUMNS: {title: string; links: FooterLink[]}[][] = [
+  [
+    {
+      title: 'Product',
+      links: [
+        {href: '/pricing', label: 'Pricing'},
+        {href: '/aws-ses', label: 'Amazon SES dashboard'},
+        {href: '/eu', label: 'EU hosting & GDPR'},
+        {href: '/open-source-email-platform', label: 'Open source'},
+        {href: '/changelog', label: 'Changelog'},
+        {href: WIKI_URI, label: 'Documentation', external: true},
+        {href: '/guides', label: 'Guides'},
+        {href: '/send-email', label: 'Code examples'},
+        {href: '/tools', label: 'Tools'},
+        {href: '/made-by-humans', label: 'Made by humans'},
+      ],
+    },
+    {
+      title: 'Checkers',
+      links: (['spf-checker', 'dmarc-checker', 'dkim-checker'] as const).map(slug => ({
+        href: `/tools/${slug}`,
+        label: getTool(slug).name,
+      })),
+    },
+  ],
+  [{title: 'Features', links: FEATURES.map(feature => ({href: featureHref(feature), label: feature.title}))}],
+  [
+    {
+      title: 'Compare',
+      links: [
+        {href: '/vs', label: 'All comparisons'},
+        ...['resend', 'sendgrid', 'mailgun', 'customerio', 'mailchimp', 'brevo'].map(slug => ({
+          href: `/vs/${slug}`,
+          label: `vs ${getComparison(slug)!.name}`,
+        })),
+      ],
+    },
+  ],
+  [
+    {
+      title: 'Community',
+      links: [
+        {href: '/discord', label: 'Discord'},
+        {href: 'https://github.com/useplunk', label: 'GitHub', external: true},
+        {href: 'https://status.useplunk.com', label: 'Status', external: true},
+      ],
+    },
+    {
+      title: 'Legal',
+      links: [
+        {href: '/privacy', label: 'Privacy'},
+        {href: '/terms', label: 'Terms'},
+        {href: '/dpa', label: 'DPA'},
+      ],
+    },
+  ],
+  [
+    {
+      title: 'Guides',
+      links: [
+        {href: '/guides/email-deliverability', label: 'Email deliverability'},
+        {href: '/guides/transactional-vs-marketing-email', label: 'Transactional vs marketing'},
+        {href: '/guides/what-is-dkim', label: 'What is DKIM?'},
+        {href: '/guides/what-is-spf', label: 'What is SPF?'},
+        {href: '/guides/what-is-dmarc', label: 'What is DMARC?'},
+        {href: '/guides/email-open-rate', label: 'Email open rates'},
+        {href: '/guides/email-bounce-rate', label: 'Email bounce rates'},
+      ],
+    },
+  ],
+];
+
 export default function Footer() {
   const router = useRouter();
-  const path = (router.asPath || '/').split(/[?#]/)[0] ?? '/';
-  const trimmed = path === '/' ? '/' : path.replace(/\/$/, '');
-  const mdHref = hasMarkdownVariant(trimmed) ? `${trimmed === '/' ? '/index' : trimmed}.md` : null;
+  const mdHref = markdownHref(router.asPath);
   return (
     <>
       <footer className={'border-t border-neutral-200 bg-white'}>
@@ -18,20 +100,21 @@ export default function Footer() {
           <div className="grid gap-12 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-3">
               <div className={'relative h-8 w-8'}>
-                <Image src={logo} alt={'Plunk logo'} fill className={'object-contain'} />
+                <Image src={logo} alt={'Plunk logo'} fill className={'object-contain dark:invert'} />
               </div>
               <p className="text-ui leading-relaxed text-neutral-600">
                 Open-source email platform for transactional, marketing, and automation. EU-hosted, GDPR compliant.
               </p>
               <div className="flex items-center gap-4">
                 <Link
-                  href="https://twitter.com/useplunk"
+                  href="https://x.com/useplunk"
                   target={'_blank'}
                   className="text-neutral-500 transition hover:text-neutral-900"
                 >
-                  <span className="sr-only">Twitter</span>
-                  <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M8.29 20.251c7.547 0 11.675-6.253 11.675-11.675 0-.178 0-.355-.012-.53A8.348 8.348 0 0022 5.92a8.19 8.19 0 01-2.357.646 4.118 4.118 0 001.804-2.27 8.224 8.224 0 01-2.605.996 4.107 4.107 0 00-6.993 3.743 11.65 11.65 0 01-8.457-4.287 4.106 4.106 0 001.27 5.477A4.072 4.072 0 012.8 9.713v.052a4.105 4.105 0 003.292 4.022 4.095 4.095 0 01-1.853.07 4.108 4.108 0 003.834 2.85A8.233 8.233 0 012 18.407a11.616 11.616 0 006.29 1.84" />
+                  <span className="sr-only">X</span>
+                  {/* The X mark fills its box edge to edge; 18px matches the 20px GitHub and Discord marks optically. */}
+                  <svg className="h-[18px] w-[18px]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
                   </svg>
                 </Link>
 
@@ -60,215 +143,41 @@ export default function Footer() {
             </div>
 
             <div className="grid grid-cols-2 gap-8 lg:col-span-9 lg:grid-cols-5">
-              <div>
-                <h3 style={{fontFamily: 'var(--font-mono)'}} className="text-label font-semibold text-neutral-500">Product</h3>
-                <ul role="list" className="mt-6 space-y-4">
-                  <li>
-                    <Link href={'/pricing'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Pricing
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/aws-ses'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Amazon SES dashboard
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/eu'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      EU hosting & GDPR
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/open-source-email-platform'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Open source
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/changelog'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Changelog
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={WIKI_URI} target={'_blank'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Documentation
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/guides'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Guides
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/tools'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Tools
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/made-by-humans'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Made by humans
-                    </Link>
-                  </li>
-                </ul>
-
-                <h3 style={{fontFamily: 'var(--font-mono)'}} className="mt-8 text-label font-semibold text-neutral-500">Checkers</h3>
-                <ul role="list" className="mt-6 space-y-4">
-                  <li>
-                    <Link href={'/tools/spf-checker'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      SPF checker
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/tools/dmarc-checker'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      DMARC checker
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/tools/dkim-checker'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      DKIM checker
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 style={{fontFamily: 'var(--font-mono)'}} className="text-label font-semibold text-neutral-500">Features</h3>
-                <ul role="list" className="mt-6 space-y-4">
-                  {FEATURES.map(feature => (
-                    <li key={feature.slug}>
-                      <Link href={featureHref(feature)} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                        {feature.title}
-                      </Link>
-                    </li>
+              {COLUMNS.map((column, i) => (
+                <div key={i}>
+                  {column.map((section, j) => (
+                    <Fragment key={section.title}>
+                      <h3
+                        style={{fontFamily: 'var(--font-mono)'}}
+                        className={`${j > 0 ? 'mt-8 ' : ''}text-label font-semibold text-neutral-500`}
+                      >
+                        {section.title}
+                      </h3>
+                      <ul role="list" className="mt-6 space-y-4">
+                        {section.links.map(link => (
+                          <li key={link.href}>
+                            <Link
+                              href={link.href}
+                              target={link.external ? '_blank' : undefined}
+                              className="text-ui text-neutral-600 transition hover:text-neutral-900"
+                            >
+                              {link.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </Fragment>
                   ))}
-                </ul>
-              </div>
-
-              <div>
-                <h3 style={{fontFamily: 'var(--font-mono)'}} className="text-label font-semibold text-neutral-500">Compare</h3>
-                <ul role="list" className="mt-6 space-y-4">
-                  <li>
-                    <Link href={'/vs'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      All comparisons
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/vs/mailchimp'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      vs Mailchimp
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/vs/sendgrid'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      vs SendGrid
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/vs/resend'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      vs Resend
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/vs/brevo'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      vs Brevo
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/vs/mailgun'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      vs Mailgun
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/vs/convertkit'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      vs Kit
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 style={{fontFamily: 'var(--font-mono)'}} className="text-label font-semibold text-neutral-500">Community</h3>
-                <ul role="list" className="mt-6 space-y-4">
-                  <li>
-                    <Link href={'/discord'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Discord
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'https://github.com/useplunk'} target={'_blank'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      GitHub
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'https://status.useplunk.com'} target={'_blank'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Status
-                    </Link>
-                  </li>
-                </ul>
-
-                <h3 style={{fontFamily: 'var(--font-mono)'}} className="mt-8 text-label font-semibold text-neutral-500">Legal</h3>
-                <ul role="list" className="mt-6 space-y-4">
-                  <li>
-                    <Link href={'/privacy'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Privacy
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/terms'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Terms
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/dpa'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      DPA
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 style={{fontFamily: 'var(--font-mono)'}} className="text-label font-semibold text-neutral-500">Guides</h3>
-                <ul role="list" className="mt-6 space-y-4">
-                  <li>
-                    <Link href={'/guides/email-deliverability'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Email deliverability
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/guides/transactional-vs-marketing-email'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Transactional vs marketing
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/guides/what-is-dkim'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      What is DKIM?
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/guides/what-is-spf'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      What is SPF?
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/guides/what-is-dmarc'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      What is DMARC?
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/guides/email-open-rate'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Email open rates
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href={'/guides/email-bounce-rate'} className="text-ui text-neutral-600 transition hover:text-neutral-900">
-                      Email bounce rates
-                    </Link>
-                  </li>
-                </ul>
-              </div>
+                </div>
+              ))}
             </div>
           </div>
 
           <div className="mt-16 flex flex-col gap-2 border-t border-neutral-200 pt-8 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-ui text-neutral-500">&copy; {new Date().getFullYear()} Plunk. All rights reserved.</p>
+            <div className="-my-[4.5px] flex items-center gap-4">
+              <p className="text-ui text-neutral-500">&copy; {new Date().getFullYear()} Plunk. All rights reserved.</p>
+              <ThemeSwitch />
+            </div>
             {mdHref && (
               <p style={{fontFamily: 'var(--font-mono)'}} className="text-[11px] text-neutral-500">
                 Reading this with electronic eyes? This page has a{' '}

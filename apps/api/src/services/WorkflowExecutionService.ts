@@ -832,7 +832,7 @@ export class WorkflowExecutionService {
   /**
    * True if a dotted-quad IPv4 address is in a private/reserved range.
    */
-  private static isPrivateIpv4(addr: string): boolean {
+  public static isPrivateIpv4(addr: string): boolean {
     const parts = addr.split('.').map(Number);
     const a = parts[0] ?? -1;
     const b = parts[1] ?? -1;
@@ -996,6 +996,8 @@ export class WorkflowExecutionService {
   }
 
   private static readonly webhookAgent = new Agent({
+    // Customers' endpoints were built against HTTP/1.1; undici 8 offers HTTP/2 unless told not to
+    allowH2: false,
     connect: {
       lookup: (...args) => WorkflowExecutionService.webhookLookup(...args),
     },

@@ -1,4 +1,4 @@
-import {Img, Section} from '@react-email/components';
+import {Img, Section} from 'react-email';
 import * as React from 'react';
 
 export function Header() {

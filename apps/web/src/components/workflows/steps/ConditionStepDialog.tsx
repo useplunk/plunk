@@ -153,7 +153,7 @@ export function ConditionStepDialog(props: StepDialogProps) {
                 className={`flex-1 px-3 py-2 rounded-lg border-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                   mode === option.value
                     ? 'border-neutral-900 bg-neutral-900 text-white'
-                    : 'border-neutral-200 text-neutral-700 enabled:hover:border-neutral-400 enabled:hover:bg-neutral-50'
+                    : 'border-neutral-200 text-neutral-700 enabled:hover:border-neutral-400 enabled:hover:bg-hover'
                 }`}
               >
                 {option.label}

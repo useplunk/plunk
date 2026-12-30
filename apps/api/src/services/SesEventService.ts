@@ -1,17 +1,24 @@
+import {createHash} from 'node:crypto';
+import {Readable} from 'node:stream';
+
 import type {Contact, Email, Prisma, Project} from '@plunk/db';
 import {EmailSourceType, EmailStatus} from '@plunk/db';
-import {isMailboxSimulatorAddress, normalizeDomain} from '@plunk/shared';
-import {EMAIL_EVENTS, SES_ACCOUNT_SUPPRESSION, type BounceDetails, type EmailEventBase} from '@plunk/types';
-import {simpleParser} from 'mailparser';
+import {isMailboxSimulatorAddress, maxAttachmentSizeMb, normalizeDomain} from '@plunk/shared';
+import {EMAIL_EVENTS, SES_ACCOUNT_SUPPRESSION, type BounceDetails, type EmailEventBase, type ReceivedAttachment} from '@plunk/types';
+import {MailParser} from 'mailparser';
 import sanitizeHtml from 'sanitize-html';
 import signale from 'signale';
 
+import {API_URI} from '../app/constants.js';
+import {toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
+import type {MimeAttachment} from '../utils/mime.js';
 
-import {BillingLimitService} from './BillingLimitService.js';
+import {BillingLimitService, emailUnits} from './BillingLimitService.js';
 import {CampaignService} from './CampaignService.js';
 import {ContactService} from './ContactService.js';
 import {EventService} from './EventService.js';
+import {InboundMailStore, type StoredMail} from './InboundMailStore.js';
 import {MeterService} from './MeterService.js';
 import {NtfyService} from './NtfyService.js';
 import {SecurityService} from './SecurityService.js';
@@ -93,8 +100,12 @@ interface SesEvent {
   click?: {link?: unknown};
 }
 
-/** An SES inbound (receiving) notification. */
-interface SesInbound {
+/**
+ * An SES inbound (receiving) notification. What the receipt rule does with the email decides where
+ * its content is: "Publish to SNS" puts it in `content` (AWS bounces anything over 150 KB),
+ * "Deliver to S3" names the object in `receipt.action` (up to 40 MB). Both are supported.
+ */
+export interface SesInbound {
   content?: unknown;
   mail?: {
     source?: string;
@@ -104,7 +115,7 @@ interface SesInbound {
   };
   receipt?: {
     recipients?: unknown[];
-    action?: {encoding?: string};
+    action?: {type?: string; encoding?: string; bucketName?: string; objectKey?: string};
     processingTimeMillis?: number;
     spamVerdict?: {status?: string};
     virusVerdict?: {status?: string};
@@ -179,6 +190,84 @@ function reputationMetric(outcome: SesOutcome): 'bounce' | 'complaint' | null {
   if (outcome.kind === 'bounce' && outcome.permanence === 'permanent') return 'bounce';
   if (outcome.kind === 'complaint') return 'complaint';
   return null;
+}
+
+/**
+ * The longest body kept, in characters. Attachments are not part of it, so real emails stay far
+ * below; without a cap one 40 MB text part would be sanitized and stored twice (email and event).
+ */
+const MAX_BODY_LENGTH = 2_000_000;
+
+/** The most files kept of one email. More than any real email has; it bounds the event that lists them. */
+const MAX_ATTACHMENTS = 100;
+
+/** A file of a received email. Without `content` when it was over the limit and only counted. */
+interface ParsedAttachment {
+  filename: string;
+  contentType: string;
+  contentId: string | null;
+  size: number;
+  content?: Buffer;
+}
+
+interface ParsedEmail {
+  body?: string;
+  attachments: ParsedAttachment[];
+}
+
+/** The files to store with a received email, in the shape sent emails keep theirs. */
+function storedAttachments(attachments: ParsedAttachment[]): MimeAttachment[] {
+  return attachments.flatMap(({filename, contentType, contentId, content}) =>
+    content
+      ? [
+          {
+            filename,
+            contentType,
+            content: content.toString('base64'),
+            ...(contentId ? {contentId, disposition: 'inline' as const} : {disposition: 'attachment' as const}),
+          },
+        ]
+      : [],
+  );
+}
+
+/** The files as the event lists them. Each address is the file's place among the stored ones. */
+function listAttachments(emailId: string, attachments: ParsedAttachment[]): ReceivedAttachment[] {
+  let index = 0;
+
+  return attachments.map(({filename, contentType, contentId, size, content}) => ({
+    filename,
+    contentType,
+    size,
+    contentId,
+    url: content ? `${API_URI}/emails/${emailId}/attachments/${index++}` : null,
+  }));
+}
+
+/** Text from an email header, without the control characters Postgres and HTTP headers refuse. */
+function headerText(value: string | undefined, fallback: string): string {
+  // Matching control characters is the point of this pattern.
+  // eslint-disable-next-line no-control-regex
+  return value?.replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, 255) || fallback;
+}
+
+/** The S3 object holding a received email, when the receipt rule delivers to S3. */
+function storedMail(inbound: SesInbound): StoredMail | undefined {
+  const action = inbound.receipt?.action;
+
+  return action?.type === 'S3' && action.bucketName && action.objectKey
+    ? {bucketName: action.bucketName, objectKey: action.objectKey}
+    : undefined;
+}
+
+/**
+ * The id of the row a received email gets in a project, the same every time (a version 8 UUID), so
+ * a retry finds what an earlier attempt already recorded.
+ */
+function inboundEmailId(sesMessageId: string, projectId: string, recipient: string): string {
+  const hex = createHash('sha256').update(`${sesMessageId}:${projectId}:${recipient}`).digest('hex');
+
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
 type EmailWithContext = Email & {contact: Contact; project: Project};
@@ -473,6 +562,9 @@ export class SesEventService {
    * Record an email received through SES receiving, for every project that verified the
    * recipient's domain: a contact for the sender, a RECEIVED email row, usage, and the
    * `email.received` event that workflows can start from.
+   *
+   * Safe to repeat for the same email: what an earlier attempt recorded is left as it is. Throws
+   * when the content cannot be fetched, so the caller can try again.
    */
   public static async receive(inbound: SesInbound): Promise<void> {
     const recipients = (inbound.receipt?.recipients ?? []).filter((r): r is string => typeof r === 'string');
@@ -490,7 +582,9 @@ export class SesEventService {
     }
 
     // Parsed once: the content is the same for every recipient and project
-    const htmlBody = await this.parseBody(inbound);
+    const stored = storedMail(inbound);
+    const {body: htmlBody, attachments} = await this.readContent(inbound, stored);
+    const sesMessageId = inbound.mail?.messageId;
     const subject = inbound.mail?.commonHeaders?.subject;
 
     for (const recipientEmail of recipients) {
@@ -513,40 +607,33 @@ export class SesEventService {
       }
 
       for (const {project} of domainRecords) {
-        const limitCheck = await BillingLimitService.checkLimit(project.id, EmailSourceType.INBOUND);
+        const id = sesMessageId ? inboundEmailId(sesMessageId, project.id, recipientEmail) : undefined;
+        const recorded = id
+          ? await prisma.email.findUnique({
+              where: {id},
+              select: {id: true, contactId: true, events: {where: {name: EMAIL_EVENTS.received}, take: 1}},
+            })
+          : null;
 
-        if (!limitCheck.allowed) {
-          signale.warn(`[WEBHOOK] Inbound email blocked for project ${project.name}: ${limitCheck.message}`);
+        if (recorded?.events.length) {
           continue;
         }
 
-        // Subscribed by default: the sender wrote to this project first
-        const contact = await ContactService.upsert(project.id, senderEmail, undefined, true);
+        const inboundEmail =
+          recorded ?? (await this.recordInbound(project, inbound, {
+            id,
+            senderEmail,
+            recipientEmail,
+            htmlBody,
+            attachments,
+          }));
 
-        const inboundEmail = await prisma.email.create({
-          data: {
-            projectId: project.id,
-            contactId: contact.id,
-            subject: subject || '(No subject)',
-            body: htmlBody || '',
-            from: recipientEmail,
-            sourceType: EmailSourceType.INBOUND,
-            status: EmailStatus.RECEIVED,
-            deliveredAt: new Date(inbound.mail?.timestamp || new Date()),
-          },
-        });
+        if (!inboundEmail) {
+          continue;
+        }
 
-        await BillingLimitService.incrementUsage(project.id, EmailSourceType.INBOUND, 1);
-        await MeterService.recordDelivered({
-          projectId: project.id,
-          customer: project.customer,
-          sourceType: EmailSourceType.INBOUND,
-          units: 1,
-          idempotencyKey: `email_${inboundEmail.id}`,
-          countsForReputation: false,
-        });
-
-        await EventService.trackEvent(project.id, EMAIL_EVENTS.received, contact.id, inboundEmail.id, {
+        await EventService.trackEvent(project.id, EMAIL_EVENTS.received, inboundEmail.contactId, inboundEmail.id, {
+          emailId: inboundEmail.id,
           messageId: inbound.mail?.messageId,
           from: senderEmail,
           fromHeader: inbound.mail?.commonHeaders?.from?.[0] || senderEmail,
@@ -554,8 +641,9 @@ export class SesEventService {
           subject,
           timestamp: inbound.mail?.timestamp,
           recipients: inbound.receipt?.recipients,
-          hasContent: !!inbound.content,
+          hasContent: !!stored || !!inbound.content,
           body: htmlBody,
+          attachments: listAttachments(inboundEmail.id, attachments),
           spamVerdict: inbound.receipt?.spamVerdict?.status,
           virusVerdict: inbound.receipt?.virusVerdict?.status,
           spfVerdict: inbound.receipt?.spfVerdict?.status,
@@ -569,33 +657,158 @@ export class SesEventService {
         );
       }
     }
+
+    if (stored) {
+      await InboundMailStore.remove(stored);
+    }
   }
 
-  /** The message body as sanitized HTML, when SES included the content. */
-  private static async parseBody(inbound: SesInbound): Promise<string | undefined> {
-    if (!inbound.content || typeof inbound.content !== 'string') {
-      return undefined;
+  /** The sender's contact, the email row and its usage. Null when the project is over its limit. */
+  private static async recordInbound(
+    project: Project,
+    inbound: SesInbound,
+    email: {
+      id?: string;
+      senderEmail: string;
+      recipientEmail: string;
+      htmlBody?: string;
+      attachments: ParsedAttachment[];
+    },
+  ): Promise<Email | null> {
+    const limitCheck = await BillingLimitService.checkLimit(project.id, EmailSourceType.INBOUND);
+
+    if (!limitCheck.allowed) {
+      signale.warn(`[WEBHOOK] Inbound email blocked for project ${project.name}: ${limitCheck.message}`);
+      return null;
     }
 
-    try {
+    const files = storedAttachments(email.attachments);
+
+    // Subscribed by default: the sender wrote to this project first
+    const contact = await ContactService.upsert(project.id, email.senderEmail, undefined, true);
+
+    const inboundEmail = await prisma.email.create({
+      data: {
+        id: email.id,
+        projectId: project.id,
+        contactId: contact.id,
+        subject: inbound.mail?.commonHeaders?.subject || '(No subject)',
+        body: email.htmlBody || '',
+        attachments: files.length > 0 ? toPrismaJson(files) : undefined,
+        from: email.recipientEmail,
+        sourceType: EmailSourceType.INBOUND,
+        status: EmailStatus.RECEIVED,
+        deliveredAt: new Date(inbound.mail?.timestamp || new Date()),
+      },
+    });
+
+    // Two with attachments, as for sent email. Files that were not stored are not charged for.
+    const units = emailUnits(files);
+    await BillingLimitService.incrementUsage(project.id, EmailSourceType.INBOUND, units);
+    await MeterService.recordDelivered({
+      projectId: project.id,
+      customer: project.customer,
+      sourceType: EmailSourceType.INBOUND,
+      units,
+      idempotencyKey: `email_${inboundEmail.id}`,
+      countsForReputation: false,
+    });
+
+    return inboundEmail;
+  }
+
+  /** The message's sanitized HTML body and its files, from S3 or from the notification itself. */
+  private static async readContent(inbound: SesInbound, stored?: StoredMail): Promise<ParsedEmail> {
+    let source: Readable;
+
+    if (stored) {
+      source = await InboundMailStore.open(stored);
+    } else if (inbound.content && typeof inbound.content === 'string') {
       const isBase64 = inbound.receipt?.action?.encoding === 'BASE64';
-      const parsed = await simpleParser(Buffer.from(inbound.content, isBase64 ? 'base64' : 'utf8'));
-      const raw = (parsed.html ? String(parsed.html) : undefined) ?? parsed.textAsHtml ?? parsed.text ?? undefined;
-
-      return raw
-        ? sanitizeHtml(raw, {
-            allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img']),
-            allowedAttributes: {
-              ...sanitizeHtml.defaults.allowedAttributes,
-              'img': ['src', 'alt', 'width', 'height'],
-              '*': ['style'],
-            },
-            allowedSchemes: ['http', 'https', 'mailto'],
-          })
-        : undefined;
-    } catch (parseError) {
-      signale.error('[WEBHOOK] Failed to parse email content:', parseError);
-      return undefined;
+      source = Readable.from([Buffer.from(inbound.content, isBase64 ? 'base64' : 'utf8')]);
+    } else {
+      return {attachments: []};
     }
+
+    // Files SES found a virus in are listed, never stored
+    const infected = inbound.receipt?.virusVerdict?.status === 'FAIL';
+    const {body: raw, attachments} = await this.parse(source, infected ? 0 : maxAttachmentSizeMb() * 1024 * 1024);
+
+    if (!raw) {
+      return {attachments};
+    }
+
+    if (raw.length > MAX_BODY_LENGTH) {
+      signale.warn(`[WEBHOOK] Body of inbound email ${inbound.mail?.messageId} cut to ${MAX_BODY_LENGTH} characters`);
+    }
+
+    // Postgres cannot store NUL in text
+    const body = sanitizeHtml(raw.slice(0, MAX_BODY_LENGTH).replaceAll('\0', ''), {
+      allowedTags: sanitizeHtml.defaults.allowedTags.concat(['img']),
+      allowedAttributes: {
+        ...sanitizeHtml.defaults.allowedAttributes,
+        'img': ['src', 'alt', 'width', 'height'],
+        '*': ['style'],
+      },
+      allowedSchemes: ['http', 'https', 'mailto'],
+    });
+
+    return {body, attachments};
+  }
+
+  /**
+   * The body of a raw message, as HTML, and its files. Files are kept while they fit in `maxBytes`
+   * together; one that does not is counted as it streams past, never held in memory. Rejects when
+   * the source fails; a message that cannot be parsed has what was read so far, however often it is
+   * tried.
+   */
+  private static parse(source: Readable, maxBytes: number): Promise<ParsedEmail> {
+    return new Promise((resolve, reject) => {
+      const parser = new MailParser();
+      const email: ParsedEmail = {attachments: []};
+      let room = maxBytes;
+
+      parser.on('data', part => {
+        if (part.type !== 'attachment') {
+          email.body = (part.html || undefined) ?? part.textAsHtml ?? part.text;
+          return;
+        }
+
+        let chunks: Buffer[] | null = [];
+        let size = 0;
+
+        part.content.on('data', (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > room) {
+            chunks = null;
+          }
+          chunks?.push(chunk);
+        });
+        part.content.on('end', () => {
+          if (email.attachments.length < MAX_ATTACHMENTS) {
+            if (chunks) {
+              room -= size;
+            }
+            email.attachments.push({
+              filename: headerText(part.filename || undefined, 'attachment'),
+              contentType: headerText(part.contentType, 'application/octet-stream'),
+              contentId: part.related && part.cid ? headerText(part.cid, '') || null : null,
+              size,
+              content: chunks ? Buffer.concat(chunks) : undefined,
+            });
+          }
+          part.release?.();
+        });
+      });
+      parser.on('end', () => resolve(email));
+      parser.on('error', error => {
+        signale.error('[WEBHOOK] Failed to parse email content:', error);
+        source.destroy();
+        resolve(email);
+      });
+
+      source.on('error', reject);
+      source.pipe(parser);
+    });
   }
 }

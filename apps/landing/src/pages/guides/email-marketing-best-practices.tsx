@@ -1,4 +1,4 @@
-import {Filter, MailCheck} from 'lucide-react';
+import {Layers, MailCheck} from 'lucide-react';
 import Link from 'next/link';
 import React from 'react';
 
@@ -12,45 +12,34 @@ import {
   InboxFragment,
   InfoBox,
 } from '../../components/guides';
-import {
-  Avatar,
-  SegmentCampaignFragment,
-  SnippetRow,
-  SnippetTile,
-  StatusPill,
-  TimeAgo,
-  UICard,
-} from '../../components/snippets';
+import {Avatar, SegmentCampaignFragment, SnippetRow, StatusPill, TimeAgo, UICard} from '../../components/snippets';
 
 export default function EmailMarketingBestPractices() {
   return (
     <GuideLayout
       slug={'email-marketing-best-practices'}
       title="Email Marketing Best Practices: The Complete Guide"
-      heading={'Email marketing best practices'}
       description="Master email marketing with proven best practices for content, design, timing, deliverability, and compliance."
       lead={
         'Mail people who asked for it, send each segment something worth opening, test one change at a time and follow the law. Done well, email returns an average of $36 to $42 for every $1 spent.'
       }
-      lastUpdated="2025-12-20"
+      lastUpdated="2026-12-21"
+      published="2025-12-20"
       readTime="10 min"
-      canonical="https://www.useplunk.com/guides/email-marketing-best-practices"
       cta={'Campaigns your subscribers asked for.'}
       figure={
-        <SnippetTile align={'bleed-right'} className={'min-h-[26rem] py-10'}>
-          <div className={'flex flex-col gap-3'}>
-            <ConfirmationEmail className={'w-full max-w-sm'} />
-            <UICard className={'ml-10 w-full max-w-xs p-4'}>
-              <SnippetRow
-                leading={<Avatar name={'Ana Ruiz'} />}
-                title={'Ana Ruiz'}
-                label={'Confirmed her email'}
-                labelPosition={'below'}
-                trailing={<StatusPill tone={'ok'}>Subscribed</StatusPill>}
-              />
-            </UICard>
-          </div>
-        </SnippetTile>
+        <>
+          <ConfirmationEmail className={'w-full max-w-sm'} />
+          <UICard className={'ml-10 w-full max-w-xs p-4'}>
+            <SnippetRow
+              leading={<Avatar name={'Ana Ruiz'} />}
+              title={'Ana Ruiz'}
+              label={'Confirmed her email'}
+              labelPosition={'below'}
+              trailing={<StatusPill tone={'ok'}>Subscribed</StatusPill>}
+            />
+          </UICard>
+        </>
       }
     >
       <GuideSection id={'list-building'} title={'Build your list with consent'}>
@@ -166,7 +155,7 @@ export default function EmailMarketingBestPractices() {
           items={[
             {
               title: 'Mobile first',
-              body: 'Over 60% of emails are opened on a phone. Use responsive templates and tap targets of at least 44×44px.',
+              body: 'Much of your list reads on a phone. Use responsive templates and tap targets of at least 44×44px.',
             },
             {
               title: 'Light images with alt text',
@@ -215,15 +204,15 @@ export default function EmailMarketingBestPractices() {
 
       <GuideSection id={'segmentation'} title={'Segment your list'}>
         <p>
-          Segmented campaigns get 30% more opens and 50% more clicks than sending the same email to everyone. Group
-          contacts by what you know about them, then write for each group.
+          The same email sent to everyone is relevant to few of them. Group contacts by what you know about them, then
+          write for each group.
         </p>
         <GuideFigure
           caption={'A segment is a rule, and the campaign goes to the people who match it, not the whole list.'}
         >
           <div className={'flex w-full max-w-xl flex-col items-center gap-3 sm:flex-row sm:items-start'}>
             <UICard className={'w-full max-w-xs p-4'}>
-              <SnippetRow icon={Filter} label={'Segment'} title={'Pro customers'} />
+              <SnippetRow icon={Layers} label={'Segment'} title={'Pro customers'} />
               <ul className={'mt-3 flex flex-col gap-1.5 border-t border-neutral-100 pt-3 text-ui text-neutral-700'}>
                 <li>Plan is Pro</li>
                 <li>Opened an email in the last 90 days</li>
@@ -328,8 +317,8 @@ export default function EmailMarketingBestPractices() {
         <GuideTable
           head={['Metric', 'Benchmark']}
           rows={[
-            ['Open rate', '15 to 25% (industry average)'],
-            ['Click-through rate', '2 to 5% (industry average)'],
+            ['Open rate', 'About 36% (Mailchimp average)'],
+            ['Click-through rate', 'About 2.6% (Mailchimp average)'],
             [
               <Link key={'bounce'} href={'/guides/email-bounce-rate'}>
                 Bounce rate

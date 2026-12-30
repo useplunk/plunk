@@ -1,12 +1,13 @@
 /**
  * Sender-domain tools.
  *
- * Read-only on purpose. `POST /domains` and `DELETE /domains/:id` deliberately
+ * Read-only with a project key, on purpose. `POST /domains` and `DELETE /domains/:id` deliberately
  * skip the admin-role check when the caller authenticates with an API key
  * ("project-scoped by design"), so wrapping them would hand an agent authority
  * that a non-admin human member of the same project does not have. Listing and
  * verification status carry none of that, and they are the half that actually
- * prevents failed sends.
+ * prevents failed sends. A signed-in user is held to their own role by the API,
+ * so they do get `plunk_add_domain`.
  */
 
 import * as z from 'zod';
@@ -73,10 +74,17 @@ export function registerDomainTools(ctx: ToolContext, client: PlunkClient): void
         '**Purpose:** Re-check the DNS verification status of one domain against the provider, and',
         'return what is still outstanding.',
         '',
-        '**NOT for:** Adding or removing a domain — those are dashboard operations and are not exposed',
-        'here. Point the user at Plunk → Settings → Domains for those.',
+        ...(ctx.projects.account
+          ? ['**NOT for:** Adding a domain, which is `plunk_add_domain`. Removing one is done in the dashboard.']
+          : [
+              '**NOT for:** Adding or removing a domain — those are dashboard operations and are not exposed',
+              'here. Point the user at Plunk → Settings → Domains for those.',
+            ]),
         '',
-        '**Returns:** The current verification status for the domain.',
+        '**Returns:** The current verification status, and under `dns` where the DNS is managed and the state of each',
+        'record: `found`, `missing`, `different` (another value, in `found`), `misplaced` (under the wrong name, in',
+        '`found`), `proxied` (turn the Cloudflare proxy off) or `unknown`. The `dkim-*` records verify the domain; the',
+        '`mail-from-*` ones are recommended. `isReady` means the user is done and only Amazon still has to confirm.',
         '',
         '**Note:** This performs a live DNS check rather than reading a cached flag, so call it when',
         'the user has just added DNS records and wants to know whether they have propagated — not in a',
@@ -91,8 +99,49 @@ export function registerDomainTools(ctx: ToolContext, client: PlunkClient): void
     },
     async ({id}) =>
       runTool(async () => {
-        const status = await client.request({path: `/domains/${encodeURIComponent(id)}/verify`});
-        return jsonResult('Domain verification status:', status);
+        const path = `/domains/${encodeURIComponent(id)}`;
+        const [status, dns] = await Promise.all([
+          client.request<Record<string, unknown>>({path: `${path}/verify`}),
+          // Self-hosted servers from before this route have only the status
+          client.request({path: `${path}/dns`}).catch(() => undefined),
+        ]);
+        return jsonResult('Domain verification status:', {...status, dns});
+      }),
+  );
+
+  if (!ctx.projects.account) {
+    return;
+  }
+
+  register(
+    ctx,
+    'plunk_add_domain',
+    {
+      title: 'Add a sender domain',
+      description: [
+        '**Purpose:** Add a domain the project can send from, and get the DNS records that verify it.',
+        '',
+        '**Returns:** The domain and its `dnsRecords`. Show the user every record exactly as returned. `name` is',
+        'relative to the domain. If you have access to their DNS provider, ask before adding them yourself.',
+        '',
+        '**After it:** Verification runs on its own once the records are live, from minutes to hours later. Check',
+        'with `plunk_check_domain` when the user says they added them, not in a loop.',
+        '',
+        '**Fails when** the domain belongs to another project, or the user is not an admin of this one.',
+        '',
+        '**Key trigger phrases:** "link my domain", "set up example.com", "send from my domain"',
+      ].join('\n'),
+      inputSchema: z.object({
+        domain: z.string().describe('The domain to send from, such as example.com. No https:// and no path.'),
+      }),
+      annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true},
+    },
+    async ({domain}) =>
+      runTool(async () => {
+        // The API checks it against the project of the request, which the client sends in a header
+        const projectId = ctx.projects.current().projectId;
+        const added = await client.request<Domain>({method: 'POST', path: '/domains', body: {projectId, domain}});
+        return jsonResult(`Added ${added.domain}. It can send once these DNS records are live:`, added);
       }),
   );
 }

@@ -1,6 +1,8 @@
 import {VALUELESS_OPERATORS} from '@plunk/shared';
 import type {WorkflowWithDetails} from '@plunk/types';
 
+import {ink} from './tone';
+
 export type WorkflowStepDetails = WorkflowWithDetails['steps'][number];
 
 type Config = Record<string, unknown>;
@@ -23,9 +25,9 @@ export interface StepSlot {
   isConnected: boolean;
 }
 
-const NEUTRAL_COLOR = '#94a3b8';
-const DEFAULT_BRANCH_COLOR = '#64748b';
-const BRANCH_COLORS = ['#16a34a', '#dc2626', '#2563eb', '#d97706', '#7c3aed', '#0891b2', '#be185d', '#059669'];
+const NEUTRAL_COLOR = ink('#94a3b8');
+const DEFAULT_BRANCH_COLOR = ink('#64748b');
+const BRANCH_COLORS = ['#16a34a', '#dc2626', '#2563eb', '#d97706', '#7c3aed', '#0891b2', '#be185d', '#059669'].map(ink);
 
 const isRecord = (value: unknown): value is Config =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

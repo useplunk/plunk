@@ -1,4 +1,4 @@
-import {type ContactSchemas, createTranslator, isValidLanguageCode, type Translator} from '@plunk/shared';
+import {type ContactSchemas, createTranslator, matchLanguage, type Translator} from '@plunk/shared';
 import type {PublicContact, SnoozeDuration} from '@plunk/types';
 import {Button, Card, IconSpinner, Skeleton} from '@plunk/ui';
 import {AlertCircle, Clock} from 'lucide-react';
@@ -46,8 +46,7 @@ interface Recipient {
 
 /**
  * Best guess at a recipient's language when the contact -- which normally carries it -- could
- * not be loaded. Tries the browser's preferred languages, exact tag first (`zh-HK`), then the
- * base language (`nl-BE` -> `nl`), and settles on English.
+ * not be loaded: the first of the browser's preferred languages that we support, else English.
  */
 function browserLanguage(): string {
   if (typeof navigator === 'undefined') {
@@ -58,9 +57,8 @@ function browserLanguage(): string {
 
   for (const tag of preferred) {
     if (!tag) continue;
-    if (isValidLanguageCode(tag)) return tag;
-    const base = tag.split('-')[0];
-    if (base && isValidLanguageCode(base)) return base;
+    const language = matchLanguage(tag);
+    if (language) return language;
   }
 
   return 'en';
@@ -204,6 +202,7 @@ function RecipientShell({
 }) {
   return (
     <div
+      dir={translator?.dir}
       className="fixed inset-0 overflow-y-auto bg-neutral-50"
       style={{
         backgroundImage: 'radial-gradient(#e5e7eb 1px, transparent 1px)',
@@ -268,7 +267,7 @@ export function CardIntro({title, children}: {title: string; children: React.Rea
 /**
  * Render a translated sentence with its placeholders emphasised.
  *
- * The sentences come from 16 locales with the placeholder in a different position in each, so
+ * The sentences come from every locale with the placeholder in a different position in each, so
  * the template is split on `{name}` rather than assuming word order. The email address is the
  * part a recipient checks ("is this my work address or my personal one?"), so it is an
  * inline-block: it moves to the next line whole, and only breaks inside itself when it is
@@ -285,7 +284,12 @@ export function RichText({template, values}: {template: string; values: Record<s
 
         if (key && key in values) {
           return (
-            <span key={index} className="inline-block max-w-full font-medium [overflow-wrap:anywhere] text-neutral-900">
+            // "auto", because a Latin name or address in an Arabic sentence still reads left to right
+            <span
+              key={index}
+              dir="auto"
+              className="inline-block max-w-full font-medium [overflow-wrap:anywhere] text-neutral-900"
+            >
               {values[key]}
             </span>
           );
@@ -444,7 +448,7 @@ export function SnoozePicker({
         ref={triggerRef}
         type="button"
         variant="ghost"
-        className={align === 'stretch' ? 'w-full text-neutral-700' : '-ml-3 text-neutral-700'}
+        className={align === 'stretch' ? 'w-full text-neutral-700' : '-ms-3 text-neutral-700'}
         disabled={disabled}
         aria-expanded={false}
         onClick={() => setOpen(true)}

@@ -8,8 +8,8 @@ import {computeDelta, formatBucket, formatBucketLong} from './metrics';
 import {ChartSkeleton, DeltaLabel, FigureBand, Panel, PanelEmpty, PanelError, RowsSkeleton} from './primitives';
 
 const config = {
-  newContacts: {label: 'New contacts', color: '#171717'},
-  unsubscribed: {label: 'Unsubscribed', color: '#a3a3a3'},
+  newContacts: {label: 'New contacts', color: 'var(--color-neutral-900)'},
+  unsubscribed: {label: 'Unsubscribed', color: 'var(--color-neutral-400)'},
   suppressed: {label: 'Bounced or reported spam', color: '#f87171'},
 } satisfies ChartConfig;
 
@@ -112,25 +112,25 @@ function GrowthChart({data}: {data: AnalyticsAudience}) {
     <div className="px-2 pb-3 sm:px-3">
       <ChartContainer config={config} className="aspect-auto h-[260px] w-full">
         <BarChart data={rows} stackOffset="sign" margin={{top: 8, right: 8, left: 0, bottom: 0}} barCategoryGap="20%">
-          <CartesianGrid vertical={false} stroke="#f5f5f5" />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tick={{fill: '#a3a3a3', fontSize: 11}} />
+          <CartesianGrid vertical={false} stroke="var(--color-neutral-100)" />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tick={{fill: 'var(--color-neutral-400)', fontSize: 11}} />
           <YAxis
             tickLine={false}
             axisLine={false}
             width={48}
             tickFormatter={(v: number) => formatCompact(Math.abs(v))}
-            tick={{fill: '#a3a3a3', fontSize: 11}}
+            tick={{fill: 'var(--color-neutral-400)', fontSize: 11}}
             allowDecimals={false}
           />
-          <ReferenceLine y={0} stroke="#d4d4d4" />
+          <ReferenceLine y={0} stroke="var(--color-neutral-300)" />
           <ChartTooltip
-            cursor={{fill: '#fafafa'}}
+            cursor={{fill: 'var(--color-hover)'}}
             content={({active, payload}) => {
               const row = payload?.[0]?.payload as (typeof rows)[number] | undefined;
               if (!active || !row) return null;
               const net = row.newContacts + row.unsubscribed + row.suppressed;
               return (
-                <div className="min-w-48 rounded-md border border-neutral-200 bg-white px-3 py-2 text-xs shadow-sm">
+                <div className="min-w-48 elevated rounded-md border border-neutral-200 bg-white px-3 py-2 text-xs shadow-sm">
                   <div className="text-neutral-500">{row.longLabel}</div>
                   <dl className="mt-1.5 space-y-1">
                     {(['newContacts', 'unsubscribed', 'suppressed'] as const).map(key => (

@@ -1,4 +1,3 @@
-import {Controller, Get, Middleware} from '@overnightjs/core';
 import type {AnalyticsLeaderboardKind, AnalyticsStream} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
 
@@ -6,7 +5,7 @@ import {type FieldError, ValidationError} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {type AnalyticsQuery, AnalyticsService} from '../services/AnalyticsService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Get, Middleware} from '../utils/routing.js';
 
 const STREAMS: AnalyticsStream[] = ['ALL', 'TRANSACTIONAL', 'CAMPAIGN', 'WORKFLOW'];
 const LEADERBOARD_KINDS: AnalyticsLeaderboardKind[] = ['campaigns', 'templates', 'workflows'];
@@ -82,7 +81,6 @@ export class Analytics {
    */
   @Get('overview')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getOverview(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getOverview(parseQuery(req, res)));
   }
@@ -93,7 +91,6 @@ export class Analytics {
    */
   @Get('timeseries')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getTimeseries(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getTimeseries(parseQuery(req, res)));
   }
@@ -104,7 +101,6 @@ export class Analytics {
    */
   @Get('deliverability')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getDeliverability(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getDeliverability(parseQuery(req, res)));
   }
@@ -115,7 +111,6 @@ export class Analytics {
    */
   @Get('leaderboard')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getLeaderboard(req: Request, res: Response, _next: NextFunction) {
     const query = parseQuery(req, res);
     const kind = String(req.query.kind ?? 'campaigns') as AnalyticsLeaderboardKind;
@@ -135,7 +130,6 @@ export class Analytics {
    */
   @Get('links')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getLinks(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getLinks(parseQuery(req, res)));
   }
@@ -146,7 +140,6 @@ export class Analytics {
    */
   @Get('heatmap')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getHeatmap(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getHeatmap(parseQuery(req, res)));
   }
@@ -157,7 +150,6 @@ export class Analytics {
    */
   @Get('audience')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getAudience(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getAudience(parseQuery(req, res)));
   }
@@ -168,7 +160,6 @@ export class Analytics {
    */
   @Get('events')
   @Middleware([requireAuth, requirePermission('analytics', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getTopEvents(req: Request, res: Response, _next: NextFunction) {
     return res.status(200).json(await AnalyticsService.getTopEvents(parseQuery(req, res)));
   }

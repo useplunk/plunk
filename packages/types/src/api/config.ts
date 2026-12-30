@@ -15,6 +15,8 @@ export interface ConfigResponse {
     captcha: {turnstileSiteKey: string | null};
     twoFactor: {enabled: boolean};
     email: {trackingToggleEnabled: boolean};
+    /** The address AI apps connect to; null when the hosted MCP server is off. */
+    mcp: {url: string | null};
     sponsor: {enabled: boolean};
     smtp: {
       enabled: boolean;

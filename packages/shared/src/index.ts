@@ -11,6 +11,8 @@ export * from './email-html.js';
 export * from './domain.js';
 export * from './api-key-permissions.js';
 export * from './campaign.js';
+export * from './engagement.js';
 export * from './sending-limits.js';
 export * from './events.js';
 export * from './attachments.js';
+export * from './dns-records.js';

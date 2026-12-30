@@ -28,7 +28,7 @@ import {Readable} from 'node:stream';
 
 import {createMcpHandler} from '@modelcontextprotocol/server';
 
-import {ConfigError, isReadOnly, resolveApiUrl} from './config.js';
+import {ConfigError, isReadOnly, type PlunkMcpConfig, resolveApiUrl} from './config.js';
 import {buildServer, SERVER_VERSION} from './server.js';
 
 export const DEFAULT_HTTP_PORT = 3000;
@@ -42,11 +42,22 @@ export interface HttpServerOptions {
   /** When true only read-only tools are registered. */
   readOnly: boolean;
   /**
-   * Browser origins allowed to call the endpoint. A request carrying an `Origin`
-   * header that is not listed is refused (the spec's DNS-rebinding guard);
-   * requests without one, which is every non-browser client, are unaffected.
+   * Browser origins allowed to call the endpoint, which get the CORS headers a web page needs. A
+   * request carrying an `Origin` header that is not listed is refused (the spec's DNS-rebinding
+   * guard); requests without one, which is every non-browser client, are unaffected.
    */
-  allowedOrigins?: string[];
+  allowedOrigins?: string[] | '*';
+  /**
+   * Accepts bearer tokens that are not secret keys, for a server users sign in to. Returns what the
+   * token gives access to, null when it is invalid, or a response to refuse it for another reason.
+   */
+  authenticate?: (token: string) => Promise<Pick<PlunkMcpConfig, 'account' | 'readOnly'> | Response | null>;
+  /** The RFC 9728 document that tells clients where to sign in. Goes with `authenticate`. */
+  resourceMetadataUrl?: string;
+  /** See `PlunkMcpConfig.dashboardUrl`. */
+  dashboardUrl?: string;
+  /** Pass the caller's `X-Forwarded-For` on to the API. Only behind a proxy that sets it. */
+  forwardClientIp?: boolean;
   onerror?: (error: Error) => void;
 }
 
@@ -100,11 +111,28 @@ function jsonResponse(status: number, body: unknown, headers: Record<string, str
   });
 }
 
-function unauthorized(message: string): Response {
+// What a browser client sends and needs to read: the session and protocol headers of Streamable HTTP,
+// and the challenge that tells it where to sign in
+const CORS_PREFLIGHT_HEADERS = {
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID',
+  'Access-Control-Max-Age': '86400',
+};
+const CORS_EXPOSED_HEADERS = 'WWW-Authenticate, Mcp-Session-Id, Mcp-Protocol-Version';
+
+function withCors(response: Response, origin: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin', origin);
+  headers.set('Access-Control-Expose-Headers', CORS_EXPOSED_HEADERS);
+  headers.append('Vary', 'Origin');
+  return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
+}
+
+function unauthorized(message: string, challenge = 'Bearer realm="plunk-mcp"'): Response {
   return jsonResponse(
     401,
     {jsonrpc: '2.0', error: {code: -32001, message}, id: null},
-    {'WWW-Authenticate': 'Bearer realm="plunk-mcp"'},
+    {'WWW-Authenticate': challenge},
   );
 }
 
@@ -143,16 +171,74 @@ export function createPlunkHttpHandler(options: HttpServerOptions): PlunkHttpHan
 
   const mcp = createMcpHandler(
     (ctx) => {
-      const apiKey = ctx.authInfo?.token;
+      const access = ctx.authInfo?.extra?.access as Pick<PlunkMcpConfig, 'apiKey' | 'account' | 'readOnly'> | undefined;
 
-      if (!apiKey) {
-        throw new Error('Request reached the MCP handler without a key.');
+      if (!access) {
+        throw new Error('Request reached the MCP handler without credentials.');
       }
 
-      return buildServer({apiKey, apiUrl: options.apiUrl, readOnly: options.readOnly});
+      const forwardedFor = options.forwardClientIp ? ctx.requestInfo?.headers.get('x-forwarded-for') : null;
+
+      return buildServer({
+        ...access,
+        apiUrl: options.apiUrl,
+        dashboardUrl: options.dashboardUrl,
+        headers: forwardedFor ? {'X-Forwarded-For': forwardedFor} : undefined,
+      });
     },
     {onerror: options.onerror},
   );
+
+  /** The response to a request whose origin, if it has one, is allowed. */
+  async function handle(request: Request): Promise<Response> {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {status: 204, headers: CORS_PREFLIGHT_HEADERS});
+    }
+
+    const header = request.headers.get('authorization');
+    const credentials = readBearerKey(header);
+
+    if (!('error' in credentials)) {
+      return mcp.fetch(request, {
+        authInfo: {
+          token: credentials.key,
+          clientId: 'plunk-api-key',
+          scopes: [],
+          extra: {access: {apiKey: credentials.key, readOnly: options.readOnly}},
+        },
+      });
+    }
+
+    if (!options.authenticate) {
+      return unauthorized(credentials.error);
+    }
+
+    const metadata = `resource_metadata="${options.resourceMetadataUrl}"`;
+    const token = /^Bearer\s+(\S+)$/i.exec(header?.trim() ?? '')?.[1];
+
+    if (!token) {
+      return unauthorized('Sign in to Plunk to use this server.', `Bearer ${metadata}`);
+    }
+
+    const access = await options.authenticate(token);
+
+    if (access instanceof Response) {
+      return access;
+    }
+
+    if (!access) {
+      return unauthorized('This sign-in has expired or was revoked.', `Bearer error="invalid_token", ${metadata}`);
+    }
+
+    return mcp.fetch(request, {
+      authInfo: {
+        token,
+        clientId: 'plunk-account',
+        scopes: [],
+        extra: {access: {...access, readOnly: access.readOnly || options.readOnly}},
+      },
+    });
+  }
 
   return {
     async fetch(request) {
@@ -170,17 +256,15 @@ export function createPlunkHttpHandler(options: HttpServerOptions): PlunkHttpHan
       // which compares hostnames only and so lets http:// and any port through.
       const origin = request.headers.get('origin');
 
-      if (origin && !allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+      if (!origin) {
+        return handle(request);
+      }
+
+      if (allowedOrigins !== '*' && !allowedOrigins.includes(origin.replace(/\/$/, ''))) {
         return jsonResponse(403, {error: 'Origin not allowed.'});
       }
 
-      const credentials = readBearerKey(request.headers.get('authorization'));
-
-      if ('error' in credentials) {
-        return unauthorized(credentials.error);
-      }
-
-      return mcp.fetch(request, {authInfo: {token: credentials.key, clientId: 'plunk-api-key', scopes: []}});
+      return withCors(await handle(request), origin);
     },
     close: () => mcp.close(),
   };
@@ -254,10 +338,9 @@ async function sendWebResponse(response: Response, res: ServerResponse): Promise
   }
 }
 
-/** A Node `http.Server` serving the endpoint. Call `listen` yourself, or use `serveHttp`. */
-export function createHttpServer(options: HttpServerOptions): Server {
-  const handler = createPlunkHttpHandler(options);
-  const server = createServer((req, res) => {
+/** Adapts the handler to Node requests, for `http.createServer` or an Express app that has not read the body. */
+export function toNodeListener(handler: PlunkHttpHandler, onerror?: (error: Error) => void) {
+  return (req: IncomingMessage, res: ServerResponse): void => {
     const abort = new AbortController();
     res.on('close', () => abort.abort());
 
@@ -265,7 +348,7 @@ export function createHttpServer(options: HttpServerOptions): Server {
       .fetch(toWebRequest(req, abort.signal))
       .then((response) => sendWebResponse(response, res))
       .catch((error: Error) => {
-        options.onerror?.(error);
+        onerror?.(error);
 
         if (!res.headersSent) {
           res.writeHead(500, {'Content-Type': 'application/json'});
@@ -273,7 +356,13 @@ export function createHttpServer(options: HttpServerOptions): Server {
 
         res.end(JSON.stringify({error: 'Internal server error.'}));
       });
-  });
+  };
+}
+
+/** A Node `http.Server` serving the endpoint. Call `listen` yourself, or use `serveHttp`. */
+export function createHttpServer(options: HttpServerOptions): Server {
+  const handler = createPlunkHttpHandler(options);
+  const server = createServer(toNodeListener(handler, options.onerror));
 
   server.on('close', () => void handler.close());
 

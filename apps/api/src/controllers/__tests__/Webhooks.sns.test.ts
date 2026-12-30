@@ -1,13 +1,15 @@
-import type {NextFunction, Request, Response} from 'express';
+import type {Request, Response} from 'express';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {EmailStatus} from '@plunk/db';
 
 import {prisma as appPrisma} from '../../database/prisma';
 import {redis} from '../../database/redis';
+import {inboundEmailQueue} from '../../jobs/queues';
 import {CampaignService} from '../../services/CampaignService';
 import {ContactService} from '../../services/ContactService';
 import {EventService} from '../../services/EventService';
+import {SesEventService} from '../../services/SesEventService';
 import {Keys} from '../../services/keys';
 import {NtfyService} from '../../services/NtfyService';
 import {SecurityService} from '../../services/SecurityService';
@@ -50,20 +52,9 @@ describe('Webhooks - SES event notifications', () => {
     await redis.del(Keys.Campaign.statsDirty());
   });
 
-  /**
-   * Minimal Express response double.
-   *
-   * `sent` is the completion signal and tests must await it rather than the handler call: the
-   * `CatchAsync` decorator does not return the promise it creates, so awaiting a decorated
-   * method resolves before any of its async work has run.
-   */
+  /** Minimal Express response double. */
   function mockResponse() {
     const captured = {status: 200, body: undefined as unknown};
-
-    let markSent: () => void;
-    const sent = new Promise<void>(resolve => {
-      markSent = resolve;
-    });
 
     const res = {
       status(code: number) {
@@ -72,24 +63,19 @@ describe('Webhooks - SES event notifications', () => {
       },
       json(body: unknown) {
         captured.body = body;
-        markSent();
         return this;
       },
     } as unknown as Response;
 
-    return {res, captured, sent};
+    return {res, captured};
   }
 
   /** Deliver one SNS message as posted to the webhook. */
   async function postSns(body: Record<string, unknown>) {
-    const {res, captured, sent} = mockResponse();
+    const {res, captured} = mockResponse();
     const req = {body, get: () => undefined, headers: {}} as unknown as Request;
 
-    // An error handed to `next` fails the test instead of leaving it waiting for a response
-    await new Promise<void>((resolve, reject) => {
-      void new Webhooks().receiveSNSWebhook(req, res, reject as NextFunction);
-      void sent.then(resolve);
-    });
+    await new Webhooks().receiveSNSWebhook(req, res, vi.fn());
 
     return captured;
   }
@@ -123,16 +109,12 @@ describe('Webhooks - SES event notifications', () => {
   }
 
   describe('email row transitions', () => {
-    /** Runs the SNS route; resolves with the error it handed to the error handler (a 5xx), if any. */
-    function deliverExpectingError(event: object) {
-      return new Promise<unknown>(resolve => {
-        const req = {
-          body: {Type: 'Notification', TopicArn: OWN_TOPIC, Message: JSON.stringify(event)},
-          get: () => undefined,
-          headers: {},
-        } as unknown as Request;
-        void new Webhooks().receiveSNSWebhook(req, mockResponse().res, resolve as NextFunction);
-      });
+    /** Runs the SNS route; resolves with the error it threw (a 5xx), if any. */
+    async function deliverExpectingError(event: Record<string, unknown>) {
+      return post(event).then(
+        () => undefined,
+        (error: unknown) => error,
+      );
     }
 
     it('fails the request when the email row cannot be written, so SNS delivers it again', async () => {
@@ -360,6 +342,14 @@ describe('Webhooks - SES event notifications', () => {
       vi.unstubAllGlobals();
     });
 
+    // What the worker does with a queued email, run in place
+    beforeEach(() => {
+      vi.spyOn(inboundEmailQueue, 'add').mockImplementation(async (_name, data) => {
+        await SesEventService.receive(data.notification);
+        return {} as Awaited<ReturnType<typeof inboundEmailQueue.add>>;
+      });
+    });
+
     const inbound = (sender: string, recipient: string) => ({
       notificationType: 'Received',
       mail: {source: sender, messageId: 'inbound-1', commonHeaders: {subject: 'Hello'}},
@@ -392,6 +382,7 @@ describe('Webhooks - SES event notifications', () => {
 
       expect(forged.status).toBe(403);
       expect(resubscribe.status).toBe(403);
+      expect(inboundEmailQueue.add).not.toHaveBeenCalled();
       expect(await prisma.contact.findFirst({where: {projectId, email: 'injected@example.test'}})).toBeNull();
       expect((await prisma.contact.findUnique({where: {id: unsubscribed.id}}))?.subscribed).toBe(false);
       expect(await prisma.email.count({where: {projectId, sourceType: 'INBOUND'}})).toBe(0);
@@ -414,6 +405,12 @@ describe('Webhooks - SES event notifications', () => {
       expect(captured.status).toBe(200);
       expect(await prisma.contact.findFirst({where: {projectId, email: 'customer@example.test'}})).not.toBeNull();
       expect(await prisma.email.count({where: {projectId, sourceType: 'INBOUND'}})).toBe(1);
+    });
+
+    it('fails when an inbound email cannot be queued, so SNS delivers it again', async () => {
+      vi.mocked(inboundEmailQueue.add).mockRejectedValueOnce(new Error('Redis is down'));
+
+      await expect(post(inbound('customer@example.test', 'hello@acme-inbound.test'))).rejects.toThrow('Redis is down');
     });
 
     it('does not confirm a subscription to a topic in another account', async () => {

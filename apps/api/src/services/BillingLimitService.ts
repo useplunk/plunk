@@ -53,7 +53,7 @@ export interface LimitCheckResult {
  * - Graceful degradation: cache misses fall back to DB without blocking
  * - Non-blocking: errors are logged but don't prevent email sending
  */
-/** What one email costs: two with attachments, one without */
+/** What one email costs, sent or received: two with attachments, one without */
 export function emailUnits(attachments: readonly unknown[] | null | undefined): number {
   return attachments && attachments.length > 0 ? 2 : 1;
 }

@@ -131,6 +131,7 @@ services:
       # Optional: two-factor authentication
       TWO_FACTOR_ENABLED: ${TWO_FACTOR_ENABLED:-}
       TWO_FACTOR_ENCRYPTION_KEY: ${TWO_FACTOR_ENCRYPTION_KEY:-}
+      PASSKEY_RP_ID: ${PASSKEY_RP_ID:-}
 
       # Nginx configuration
       NGINX_PORT: ${NGINX_PORT:-80}
@@ -151,6 +152,9 @@ services:
       DASHBOARD_URI: ${DASHBOARD_URI:-}
       LANDING_URI: ${LANDING_URI:-}
       WIKI_URI: ${WIKI_URI:-}
+
+      # Optional: lets AI apps connect to Plunk by signing in
+      MCP_URI: ${MCP_URI:-}
 
       # AWS SES (for sending emails)
       AWS_SES_REGION: ${AWS_SES_REGION}
@@ -248,6 +252,7 @@ services:
       PHISHING_CONFIDENCE_THRESHOLD: ${PHISHING_CONFIDENCE_THRESHOLD:-}
       PHISHING_CUMULATIVE_THRESHOLD: ${PHISHING_CUMULATIVE_THRESHOLD:-}
       PHISHING_CUMULATIVE_WINDOW_MS: ${PHISHING_CUMULATIVE_WINDOW_MS:-}
+      PHISHING_DISABLE_ESTABLISHED: ${PHISHING_DISABLE_ESTABLISHED:-}
 
     volumes:
       # Persistent storage for application data

@@ -1,8 +1,8 @@
 import {motion, AnimatePresence} from 'framer-motion';
 import * as React from 'react';
-import {Loader2, Save, X} from 'lucide-react';
+import {Save, X} from 'lucide-react';
 
-import {Button} from '../atoms/Button';
+import {Button, IconSpinner} from '../atoms';
 import {EASE_OUT} from '../../lib';
 
 interface StickySaveBarProps {
@@ -29,7 +29,7 @@ export function StickySaveBar({status, onSave}: StickySaveBarProps) {
             transition: {duration: 0.15, ease: EASE_OUT},
           }}
           transition={{duration: 0.25, ease: EASE_OUT}}
-          className="fixed bottom-6 right-6 z-50 w-72 rounded-md border border-neutral-200 bg-white shadow-lg"
+          className="elevated fixed bottom-6 right-6 z-50 w-72 rounded-md border border-neutral-200 bg-white shadow-lg"
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <div className="flex items-center gap-2">
@@ -49,7 +49,7 @@ export function StickySaveBar({status, onSave}: StickySaveBarProps) {
             <Button type="button" onClick={onSave} disabled={isSaving} size="sm" className="w-full">
               {isSaving ? (
                 <>
-                  <Loader2 className="h-3 w-3 animate-spin" />
+                  <IconSpinner size="sm" className="h-3 w-3" />
                   Saving...
                 </>
               ) : (

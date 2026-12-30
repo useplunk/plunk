@@ -5,13 +5,13 @@ import {
   DropdownMenuItemWithDescription,
   DropdownMenuTrigger,
 } from '@plunk/ui';
-import {ChevronDown, FileText, type LucideIcon, Mail, Plus, RefreshCw} from 'lucide-react';
+import {ChevronDown, FileText, type LucideIcon, Megaphone, Plus, RefreshCw} from 'lucide-react';
 import {useRouter} from 'next/router';
 
 import type {CampaignSourceKind} from '../../lib/campaignSource';
 
 const CHOICES: {source: CampaignSourceKind | null; icon: LucideIcon; title: string; description: string}[] = [
-  {source: null, icon: Mail, title: 'Empty campaign', description: 'Start from scratch with a blank canvas'},
+  {source: null, icon: Megaphone, title: 'Empty campaign', description: 'Start from scratch with a blank canvas'},
   {
     source: 'template',
     icon: FileText,

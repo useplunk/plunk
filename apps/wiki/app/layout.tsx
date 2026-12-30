@@ -1,4 +1,5 @@
 import './global.css';
+import {themeScript} from '@plunk/ui/theme-script';
 import {DocsLayout} from 'fumadocs-ui/layouts/notebook';
 import {RootProvider} from 'fumadocs-ui/provider/next';
 import type {Metadata} from 'next';
@@ -8,6 +9,7 @@ import type {ReactNode} from 'react';
 
 import {Header} from '@/components/layout/header';
 import {SidebarFooter} from '@/components/layout/sidebar-footer';
+import {ThemeWatcher} from '@/components/layout/theme-watcher';
 import {baseOptions} from '@/lib/layout.shared';
 import {SEARCH_TAGS} from '@/lib/search-tags';
 import {source} from '@/lib/source';
@@ -46,8 +48,9 @@ export default function Layout({children}: {children: ReactNode}) {
         <link rel="mask-icon" href="/favicon/safari-pinned-tab.svg" color="#171717" />
         <meta name="apple-mobile-web-app-title" content="Plunk" />
         <meta name="application-name" content="Plunk" />
-        <meta name="theme-color" content="#ffffff" />
+        <meta name="theme-color" content="#ffffff" data-light="#ffffff" data-dark="#171717" suppressHydrationWarning />
         <link rel="manifest" href="/favicon/site.webmanifest" />
+        <script dangerouslySetInnerHTML={{__html: themeScript()}} />
       </head>
       <Script
         defer
@@ -56,6 +59,8 @@ export default function Layout({children}: {children: ReactNode}) {
         data-domains="docs.useplunk.com"
       />
       <body className="flex min-h-screen flex-col antialiased" suppressHydrationWarning>
+        <ThemeWatcher />
+        {/* Fumadocs' own theming remembers the choice per site; ours is shared with the site and the dashboard. */}
         <RootProvider theme={{enabled: false}} search={{options: {tags: SEARCH_TAGS, allowClear: true}}}>
           <DocsLayout
             {...baseOptions()}

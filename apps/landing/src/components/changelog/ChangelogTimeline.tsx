@@ -7,11 +7,11 @@ import type {ChangelogEntry} from '../../content/changelog';
 import {formatDay, groupByMonth} from '../../content/changelog';
 import {Label} from '../Mono';
 import {ChangelogArtifactView} from './artifacts';
+import {EASE} from '../../lib/motion';
 
 type MajorEntry = Extract<ChangelogEntry, {kind: 'major'}>;
 type MinorEntry = Extract<ChangelogEntry, {kind: 'minor'}>;
 
-const EASE = [0.23, 1, 0.32, 1] as const;
 
 const reveal = {
   initial: {opacity: 0, y: 12},

@@ -497,7 +497,7 @@ function ApiKeyForm({projectId, onClose, existing, onSaved, onCreated}: ApiKeyFo
                     >
                       {verifiedDomains.map(domain => (
                         <li key={domain.id}>
-                          <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-neutral-900 hover:bg-neutral-50">
+                          <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-neutral-900 hover:bg-hover">
                             <Checkbox
                               checked={domainIds.includes(domain.id)}
                               onCheckedChange={checked =>

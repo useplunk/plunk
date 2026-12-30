@@ -1,4 +1,4 @@
-import {CampaignAudienceType, TemplateType, TrackingMode, WorkflowStepType, WorkflowTriggerType} from '@plunk/db';
+import {CampaignAudienceType, TemplateType, TrackingMode, WorkflowStepType, WorkflowTriggerType} from '@plunk/db/enums';
 import type {WorkflowThrottleOptions} from '@plunk/types';
 import {CONTACT_SUBSCRIPTION_STATUSES, SNOOZE_DURATIONS} from '@plunk/types';
 import {z} from 'zod';
@@ -19,9 +19,10 @@ import {DURATION_UNITS, durationToMs, WORKFLOW_CONDITION_OPERATORS} from '../ope
 const literalSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 type Literal = z.infer<typeof literalSchema>;
 export type Json = Literal | {[key: string]: Json} | Json[];
-const jsonSchema: z.ZodType<Json> = z.lazy(() => z.union([literalSchema, z.array(jsonSchema), z.record(jsonSchema)]));
+const jsonSchema: z.ZodType<Json> = z.lazy(() => z.union([literalSchema, z.array(jsonSchema), z.record(z.string(), jsonSchema)]));
 
-const uuid = z.string().uuid();
+// Any 8-4-4-4-12 hex id, as zod 3 accepted; zod 4's uuid() also checks the version and variant bits
+const uuid = z.guid({error: issue => (issue.code === 'invalid_format' ? 'Invalid UUID' : undefined)});
 const email = z.string().email();
 const required = z.string().min(1);
 
@@ -32,9 +33,8 @@ const optionalFlag = z
   .transform(value => value ?? undefined);
 
 /** A switch that takes any value callers send for "yes", such as the string "true". */
-const lenientFlag = z.preprocess(value => (value == null ? undefined : Boolean(value)), z.boolean().optional()) as z.ZodType<
+const lenientFlag = z.preprocess(value => (value == null ? undefined : Boolean(value)), z.boolean().optional()) as unknown as z.ZodType<
   boolean | undefined,
-  z.ZodTypeDef,
   boolean | null | undefined
 >;
 
@@ -55,6 +55,30 @@ export const UtilitySchemas = {
  * tells them apart by shape, so one field accepts both.
  */
 const mfaCode = z.string().trim().min(6, 'Enter the code from your authenticator app').max(32, 'That code is too long');
+
+/**
+ * What the browser returns for a passkey. Only the envelope is checked here: the WebAuthn library
+ * parses and verifies the signed parts.
+ */
+const passkeyResponse = z.looseObject({
+  id: z.string().min(1).max(2048),
+  rawId: z.string().min(1).max(2048),
+  type: z.literal('public-key'),
+  response: z.looseObject({}),
+  clientExtensionResults: z.looseObject({}),
+});
+
+/** A passkey's answer as sent to the API, before the WebAuthn library has checked it. */
+export type PasskeyResponse = z.infer<typeof passkeyResponse>;
+
+/** One answer to the second step: a typed code, or a passkey. */
+const secondFactor = {code: mfaCode.optional(), passkey: passkeyResponse.optional()};
+
+const hasOneFactor = (value: {code?: unknown; passkey?: unknown}) =>
+  (value.code === undefined) !== (value.passkey === undefined);
+const ONE_FACTOR_MESSAGE = 'Enter a code or use a passkey';
+
+const passkeyName = z.string().trim().min(1, 'Enter a name').max(64, 'Use at most 64 characters');
 
 export const PASSWORD_MIN_LENGTH = 6;
 
@@ -82,9 +106,11 @@ export const AuthenticationSchemas = {
     token: z.string().length(64, 'Invalid reset token'),
     newPassword: password,
   }),
-  loginMfa: z.object({
+  loginMfa: z
+    .object({challenge: z.string().length(64, 'Your sign-in expired. Log in again.'), ...secondFactor})
+    .refine(hasOneFactor, ONE_FACTOR_MESSAGE),
+  loginMfaPasskey: z.object({
     challenge: z.string().length(64, 'Your sign-in expired. Log in again.'),
-    code: mfaCode,
   }),
 } as const;
 
@@ -93,8 +119,14 @@ export const UserSchemas = {
     currentPassword: z.string().min(1, 'Enter your current password'),
     newPassword: password,
   }),
-  mfaTotpStart: z.object({
+  /** Starts a passkey prompt for a change to 2FA. The password is checked before the browser asks. */
+  mfaPassword: z.object({
     password: z.string().min(1, 'Enter your password'),
+  }),
+  /** Adds a factor. The first one needs only the password, a later one also an existing factor. */
+  mfaAddFactor: z.object({
+    password: z.string().min(1, 'Enter your password'),
+    ...secondFactor,
   }),
   /** Confirms a new authenticator app with its first code. */
   mfaTotpVerify: z.object({
@@ -103,11 +135,18 @@ export const UserSchemas = {
       .transform(value => value.replace(/\s/g, ''))
       .pipe(z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your app')),
   }),
-  /** Re-authentication for turning 2FA off or replacing recovery codes. */
-  mfaConfirm: z.object({
-    password: z.string().min(1, 'Enter your password'),
-    code: mfaCode,
+  /** Confirms a new passkey with the credential the browser made. */
+  mfaPasskeyVerify: z.object({
+    passkey: passkeyResponse,
+    name: passkeyName,
   }),
+  mfaPasskeyRename: z.object({
+    name: passkeyName,
+  }),
+  /** Re-authentication for turning 2FA off, removing a factor or replacing recovery codes. */
+  mfaConfirm: z
+    .object({password: z.string().min(1, 'Enter your password'), ...secondFactor})
+    .refine(hasOneFactor, ONE_FACTOR_MESSAGE),
 } as const;
 
 // Zero-width / bidi / formatting characters that render invisibly and aren't normalized away by NFKC.
@@ -218,6 +257,7 @@ export const TemplateSchemas = {
     fromName: z.string().nullish(),
     replyTo: z.string().nullish(),
     type: z.nativeEnum(TemplateType).nullish(),
+    tracking: z.boolean().nullish(),
   }),
   update: z.object({
     name: z.string().optional(),
@@ -228,6 +268,7 @@ export const TemplateSchemas = {
     fromName: z.string().nullish(),
     replyTo: z.string().nullish(),
     type: z.nativeEnum(TemplateType).optional(),
+    tracking: z.boolean().nullish(),
   }),
   // Bulk operation payload for POST /templates/bulk-update. The only supported
   // operation is `delete: true`; the object shape lets further operations stack onto
@@ -284,7 +325,7 @@ const workflowThrottle = z
       })
       .transform(({window, key}) => ({windowSeconds: window ?? null, key: key ?? null}))
       .nullable(),
-  ) as z.ZodType<WorkflowThrottleOptions | null, z.ZodTypeDef, string | {window?: string; key?: string} | null>;
+  ) as z.ZodType<WorkflowThrottleOptions | null, string | {window?: string; key?: string} | null>;
 
 /** A step's position or config: any JSON value but an empty one. */
 const stepJson = jsonSchema.refine(Boolean, 'Required');
@@ -424,12 +465,12 @@ export const WorkflowStepConfigSchemas = {
   webhook: z.object({
     url: z.string().url(),
     method: z.enum(WEBHOOK_METHODS).default('POST'),
-    headers: z.record(z.string()).optional(),
+    headers: z.record(z.string(), z.string()).optional(),
     body: jsonSchema.optional(),
   }),
   updateContact: z
     .object({
-      updates: z.record(z.any()).optional(),
+      updates: z.record(z.string(), z.any()).optional(),
       subscriptionAction: z.enum(['none', 'subscribe', 'unsubscribe']).optional(),
     })
     .refine(
@@ -469,6 +510,7 @@ export const CampaignSchemas = {
     fromName: z.string().max(100).nullish(),
     replyTo: email.nullish(),
     type: z.nativeEnum(TemplateType).default(TemplateType.MARKETING),
+    tracking: z.boolean().nullish(),
     audienceType: z.nativeEnum(CampaignAudienceType),
     audienceCondition: filterCondition.optional(),
     segmentId: uuid.optional(),
@@ -486,6 +528,7 @@ export const CampaignSchemas = {
     fromName: z.string().nullish(),
     replyTo: z.string().nullish(),
     type: z.nativeEnum(TemplateType).optional(),
+    tracking: z.boolean().nullish(),
     audienceType: z.nativeEnum(CampaignAudienceType).optional(),
     audienceCondition: filterCondition.nullish(),
     segmentId: z.string().nullish(),
@@ -511,12 +554,21 @@ export const CampaignSchemas = {
 } as const;
 
 /**
+ * The dates the API has always accepted (zod 3's datetime check, with leap years): seconds are
+ * optional and the offset may leave out its colon. zod 4's own check refuses both.
+ */
+const ISO_DATETIME = new RegExp(
+  '^((\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|(02)-(0[1-9]|1\\d|2[0-8])))' +
+    'T([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})$',
+);
+
+/**
  * `delivery.at`: an ISO 8601 date with a timezone, at most MAX_SCHEDULE_DAYS ahead. Parses to
  * a Date, or to undefined when it is not in the future, so the email goes out now.
  */
 const scheduledAt = z
   .string()
-  .datetime({offset: true, message: 'Use an ISO 8601 date with a timezone, e.g. 2026-11-01T09:00:00Z'})
+  .regex(ISO_DATETIME, 'Use an ISO 8601 date with a timezone, e.g. 2026-11-01T09:00:00Z')
   .transform((value, ctx) => {
     const at = new Date(value);
     // A minute of leeway so a client clock slightly ahead of ours is not refused at the limit
@@ -564,6 +616,10 @@ export const DeliverySchemas = {
 } as const;
 
 export const EmailSchemas = {
+  /** POST /emails/first */
+  first: z.object({domain: z.string().min(1).transform(normalizeDomain)}),
+  /** GET /emails/:id/attachments/:index */
+  attachment: z.object({id: uuid, index: z.coerce.number().int().min(0).max(999)}),
   /** PATCH /emails/:id: move a scheduled email; a time not in the future sends it now */
   reschedule: z.object({
     delivery: z.object({at: scheduledAt}).strict(),
@@ -618,19 +674,15 @@ export const ActionSchemas = {
             }),
           ],
           {
-            errorMap: (issue, ctx) => {
-              if (issue.code === z.ZodIssueCode.invalid_union) {
-                return {
-                  message:
-                    'Invalid "from" field. Expected a valid email string (e.g., "hello@example.com") or an object with an email field and optional name (e.g., {email: "hello@example.com", name: "My App"})',
-                };
-              }
-              return {message: ctx.defaultError};
-            },
+            error: issue =>
+              issue.code === 'invalid_union'
+                ? 'Invalid "from" field. Expected a valid email string (e.g., "hello@example.com") or an object with an email field and optional name (e.g., {email: "hello@example.com", name: "My App"})'
+                : undefined,
           },
         )
         .optional(),
       reply: email.optional(),
+      tracking: z.boolean().optional(),
       headers: z
         .record(
           // The field-name rule of RFC 5322 §3.6.8 (printable ASCII but the colon), which the send also enforces
@@ -698,8 +750,8 @@ export const ActionSchemas = {
         const maxCount = maxAttachmentCount();
         if (data.attachments.length > maxCount) {
           ctx.addIssue({
-            code: z.ZodIssueCode.too_big,
-            type: 'array',
+            code: 'too_big',
+            origin: 'array',
             maximum: maxCount,
             inclusive: true,
             message: `Array must contain at most ${maxCount} element(s)`,
@@ -730,6 +782,23 @@ export const BillingLimitSchemas = {
     inbound: z.coerce.number().int().positive().nullable(),
   }),
 } as const;
+
+export const McpSchemas = {
+  /** What a user allows an AI app when they connect it. */
+  connect: z
+    .object({
+      allProjects: z.boolean(),
+      projectIds: z.array(uuid).max(1000).default([]),
+      readOnly: z.boolean(),
+      canCreateProjects: z.boolean(),
+    })
+    .refine(access => access.allProjects || access.projectIds.length > 0 || access.canCreateProjects, {
+      message: 'Choose at least one project',
+      path: ['projectIds'],
+    }),
+} as const;
+
+export type McpConnectionInput = z.infer<typeof McpSchemas.connect>;
 
 export const MembershipSchemas = {
   addMember: z.object({
@@ -813,7 +882,5 @@ export const ApiKeySchemas = {
   revoke: z.object({
     reason: z.string().trim().max(200, 'Use at most 200 characters').optional(),
   }),
-  stepUp: z.object({
-    code: mfaCode,
-  }),
+  stepUp: z.object(secondFactor).refine(hasOneFactor, ONE_FACTOR_MESSAGE),
 } as const;

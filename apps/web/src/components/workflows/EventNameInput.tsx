@@ -1,9 +1,9 @@
-import {Command, CommandGroup, CommandItem, CommandList, Input} from '@plunk/ui';
+import {Combobox, ComboboxContent, ComboboxItem, ComboboxTrigger} from '@plunk/ui';
 import {useState} from 'react';
 
 import {useEventNames} from '../../lib/hooks/useEventNames';
 
-/** A free-text event name, with the events the project has tracked offered as suggestions. */
+/** An event name: one the project has tracked, or a new one typed into the search. */
 export function EventNameInput({
   id,
   value,
@@ -16,10 +16,11 @@ export function EventNameInput({
   placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const {eventNames} = useEventNames();
 
-  const typed = value.trim();
-  const suggestions = eventNames.filter(name => name.toLowerCase().includes(value.toLowerCase()));
+  const typed = query.trim();
+  const suggestions = eventNames.filter(name => name.toLowerCase().includes(typed.toLowerCase()));
   const isNew = typed !== '' && !eventNames.includes(typed);
 
   const choose = (name: string) => {
@@ -28,42 +29,37 @@ export function EventNameInput({
   };
 
   return (
-    <div className="relative">
-      <Input
-        id={id}
-        type="text"
-        value={value}
-        onChange={e => {
-          onChange(e.target.value);
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        // Delay closing so CommandItem's onSelect has time to fire
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        placeholder={placeholder}
-        required
-        autoComplete="off"
-      />
-      {open && (suggestions.length > 0 || isNew) && (
-        <div className="absolute z-50 w-full mt-1 rounded-md border border-neutral-200 bg-white shadow-md">
-          <Command>
-            <CommandList>
-              <CommandGroup>
-                {suggestions.map(name => (
-                  <CommandItem key={name} value={name} onSelect={() => choose(name)}>
-                    {name}
-                  </CommandItem>
-                ))}
-                {isNew && (
-                  <CommandItem key="__custom__" value={typed} onSelect={() => choose(typed)}>
-                    Use &ldquo;{typed}&rdquo;
-                  </CommandItem>
-                )}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </div>
-      )}
-    </div>
+    <Combobox
+      open={open}
+      onOpenChange={next => {
+        setOpen(next);
+        if (next) setQuery('');
+      }}
+    >
+      <ComboboxTrigger id={id}>
+        {value ? <span className="truncate">{value}</span> : <span className="text-neutral-500">{placeholder}</span>}
+      </ComboboxTrigger>
+      <ComboboxContent
+        label="Events"
+        searchPlaceholder="Search or type a new event name…"
+        search={query}
+        onSearchChange={setQuery}
+        empty="No events tracked yet. Type a name to use it."
+        shouldFilter={false}
+        defaultValue={value}
+      >
+        {/* First, so that Enter takes the name as typed rather than a longer one that contains it */}
+        {isNew && (
+          <ComboboxItem key="__custom__" value={`new:${typed}`} onSelect={() => choose(typed)}>
+            <span className="truncate">Use &ldquo;{typed}&rdquo;</span>
+          </ComboboxItem>
+        )}
+        {suggestions.map(name => (
+          <ComboboxItem key={name} value={name} checked={name === value} onSelect={() => choose(name)}>
+            <span className="truncate">{name}</span>
+          </ComboboxItem>
+        ))}
+      </ComboboxContent>
+    </Combobox>
   );
 }

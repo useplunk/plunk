@@ -151,7 +151,7 @@ export function WorkflowEntryRules({value, onChange, eventName}: WorkflowEntryRu
           <div key={option.value} className="rounded-md border border-neutral-200">
             <label
               htmlFor={`entryMode-${option.value}`}
-              className="flex items-start gap-3 p-3 cursor-pointer hover:bg-neutral-50 rounded-md"
+              className="flex items-start gap-3 p-3 cursor-pointer hover:bg-hover rounded-md"
             >
               <RadioGroupItem id={`entryMode-${option.value}`} value={option.value} className="mt-0.5" />
               <div className="space-y-0.5">

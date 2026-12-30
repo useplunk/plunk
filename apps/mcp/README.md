@@ -6,6 +6,10 @@ segments, draft and send campaigns, and build automation workflows in your Plunk
 
 Works with the hosted product and with self-hosted instances.
 
+> **No install needed:** Plunk also hosts this server at `https://mcp.useplunk.com/mcp`. Add that address to your
+> app and sign in to Plunk, without a secret key. See the [docs](https://docs.useplunk.com/mcp-server). The rest of
+> this page is about running the package yourself.
+
 ## Setup
 
 You need a **secret key** (`sk_plunk_…`). Create one in your project's **Settings → General → API keys** in the

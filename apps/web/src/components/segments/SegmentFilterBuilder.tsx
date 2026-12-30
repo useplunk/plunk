@@ -1,11 +1,13 @@
 import {type DurationUnit, isEmailActivity} from '@plunk/shared';
 import {
   Button,
+  Combobox,
+  ComboboxContent,
+  ComboboxGroup,
+  ComboboxItem,
+  ComboboxTrigger,
   Input,
   Label,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Select,
   SelectContent,
   SelectItem,
@@ -14,7 +16,7 @@ import {
   SelectValue,
 } from '@plunk/ui';
 import type {FilterCondition, FilterGroup, SegmentFilter, ConditionOperator} from '@plunk/shared';
-import {Check, ChevronsUpDown, GripVertical, Plus, Search, Trash2} from 'lucide-react';
+import {GripVertical, Plus, Trash2} from 'lucide-react';
 import {useCallback, useMemo, useState} from 'react';
 
 import {
@@ -149,7 +151,6 @@ function FilterRow({filter, onChange, onRemove, availableFields}: FilterRowProps
   const handleFieldChange = (field: FieldOption) => {
     onChange(withField(filter, fieldType, field));
     setOpen(false);
-    setSearch('');
   };
 
   // Group fields by category for display (memoized to avoid expensive reduce on every render)
@@ -186,65 +187,52 @@ function FilterRow({filter, onChange, onRemove, availableFields}: FilterRowProps
       <div className="flex-1 grid grid-cols-3 gap-3">
         <div className="space-y-1.5">
           <Label className="text-xs text-neutral-600">Field</Label>
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                aria-expanded={open}
-                className="w-full justify-between text-sm font-normal"
-              >
-                <span className="truncate">{selectedField?.label ?? filter.field}</span>
-                <ChevronsUpDown className="opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[350px] p-0" align="start">
-              <div className="flex items-center border-b px-3 py-2">
-                <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-                <Input
-                  placeholder="Search fields, events, or email activity…"
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  className="border-0 p-0 focus-visible:ring-0 focus-visible:ring-offset-0"
-                />
-              </div>
-              <div className="max-h-[300px] overflow-y-auto p-1">
-                {Object.keys(filteredGroups).length === 0 ? (
-                  <div className="py-6 text-center text-sm text-neutral-500">No fields or events found.</div>
-                ) : (
-                  Object.entries(filteredGroups).map(([category, fields]) => (
-                    <div key={category} className="py-1">
-                      <div className="px-2 py-1.5 text-xs font-semibold text-neutral-500">{category}</div>
-                      {fields.map(field => (
-                        <button
-                          key={field.value}
-                          onClick={() => handleFieldChange(field)}
-                          className="w-full flex items-center rounded-sm px-2 py-1.5 text-sm hover:bg-neutral-100 cursor-pointer text-left"
-                        >
-                          <Check
-                            className={`mr-2 h-4 w-4 ${filter.field === field.value ? 'opacity-100' : 'opacity-0'}`}
-                          />
-                          <div className="flex flex-col flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-neutral-900">{field.label}</span>
-                              <span className="text-xs px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-600 font-mono">
-                                {field.type}
-                              </span>
-                            </div>
-                            {field.description ? (
-                              <span className="text-xs text-neutral-500">{field.description}</span>
-                            ) : field.value !== field.label ? (
-                              <span className="text-xs text-neutral-500">{field.value}</span>
-                            ) : null}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  ))
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
+          <Combobox
+            open={open}
+            onOpenChange={next => {
+              setOpen(next);
+              if (next) setSearch('');
+            }}
+          >
+            <ComboboxTrigger>
+              <span className="truncate">{selectedField?.label ?? filter.field}</span>
+            </ComboboxTrigger>
+            <ComboboxContent
+              label="Fields"
+              searchPlaceholder="Search fields, events, or email activity…"
+              search={search}
+              onSearchChange={setSearch}
+              empty="No fields or events found."
+              shouldFilter={false}
+              defaultValue={filter.field}
+              className="w-[max(var(--radix-popover-trigger-width),22rem)]"
+            >
+              {Object.entries(filteredGroups).map(([category, fields]) => (
+                <ComboboxGroup key={category} heading={category}>
+                  {fields.map(field => (
+                    <ComboboxItem
+                      key={field.value}
+                      value={field.value}
+                      checked={filter.field === field.value}
+                      onSelect={() => handleFieldChange(field)}
+                    >
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate">{field.label}</span>
+                          <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs text-neutral-600">
+                            {field.type}
+                          </span>
+                        </div>
+                        {(field.description || field.value !== field.label) && (
+                          <span className="truncate text-xs text-neutral-500">{field.description ?? field.value}</span>
+                        )}
+                      </div>
+                    </ComboboxItem>
+                  ))}
+                </ComboboxGroup>
+              ))}
+            </ComboboxContent>
+          </Combobox>
         </div>
 
         <div className="space-y-1.5">

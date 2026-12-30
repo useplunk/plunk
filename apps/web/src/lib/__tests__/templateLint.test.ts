@@ -116,6 +116,19 @@ describe('lintTemplateFields', () => {
       expect(lintTemplateFields(source, FIELDS)).toEqual([]);
     });
 
+    it('accepts assigned string literals containing equals signs', () => {
+      const source = '{% assign ctaUrl = "https://example.com?utm_source=email&ref=welcome" %}{{ctaUrl}}';
+
+      expect(lintTemplateFields(source, FIELDS)).toEqual([]);
+    });
+
+    it('checks field references after an equals operator in assign expressions', () => {
+      const warnings = lintTemplateFields('{% assign isPro = plan == firstNam %}{{isPro}}', FIELDS);
+
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toMatchObject({kind: 'unknown', field: 'firstNam'});
+    });
+
     it('does not read filters or their arguments as fields', () => {
       expect(lintTemplateFields('{{ plan | upcase | default: "none" }}', FIELDS)).toEqual([]);
     });

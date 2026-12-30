@@ -1,5 +1,3 @@
-
-import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '@overnightjs/core';
 import {ApiKeySchemas, BillingLimitSchemas, ProjectSchemas, UserSchemas, UtilitySchemas} from '@plunk/shared';
 import type {StepUpResult} from '@plunk/types';
 import {generatePublicKey} from '@plunk/shared/api-keys';
@@ -24,27 +22,28 @@ import {
   ProjectDisabled,
   RateLimitError,
 } from '../exceptions/index.js';
-import {isAuthenticated, requireEmailVerified} from '../middleware/auth.js';
+import {isAuthenticated, isAuthenticatedOrConnected, requireEmailVerified} from '../middleware/auth.js';
 import {sessionUserId} from '../middleware/authContext.js';
 import {BillingLimitService} from '../services/BillingLimitService.js';
 import {BillingService, CHECKOUT} from '../services/BillingService.js';
 import {MfaService} from '../services/MfaService.js';
 import {VERIFICATION_AMOUNT} from '../services/CardVerificationService.js';
+import {McpConnectionService} from '../services/McpConnectionService.js';
 import {MembershipService} from '../services/MembershipService.js';
 import {NtfyService} from '../services/NtfyService.js';
 import {OutstandingInvoiceService} from '../services/OutstandingInvoiceService.js';
+import {PasskeyService} from '../services/PasskeyService.js';
 import {SecurityService} from '../services/SecurityService.js';
 import {SessionService} from '../services/SessionService.js';
 import {UserService} from '../services/UserService.js';
 import {Keys} from '../services/keys.js';
 import {countAttempt} from '../utils/attempts.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Delete, Get, Middleware, Patch, Post, Put} from '../utils/routing.js';
 
 @Controller('users')
 export class Users {
   @Get('@me')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async me(req: Request, res: Response, _next: NextFunction) {
     const me = await UserService.id(sessionUserId(res));
 
@@ -68,7 +67,6 @@ export class Users {
 
   @Post('@me/password')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async changePassword(req: Request, res: Response, _next: NextFunction) {
     const {currentPassword, newPassword} = UserSchemas.changePassword.parse(req.body);
 
@@ -109,7 +107,6 @@ export class Users {
    */
   @Delete('@me')
   @Middleware([isAuthenticated])
-  @CatchAsync
   public async deleteAccount(req: Request, res: Response, _next: NextFunction) {
     const user = await prisma.user.findUnique({
       where: {id: sessionUserId(res)},
@@ -148,6 +145,13 @@ export class Users {
     return SessionService.end(res.status(200)).json({success: true, message: 'Account deleted successfully'});
   }
 
+  /** Start the passkey prompt for a step-up. */
+  @Post('@me/step-up/passkey')
+  @Middleware([isAuthenticated, requireEmailVerified])
+  public async stepUpPasskey(req: Request, res: Response, _next: NextFunction) {
+    return res.json(await PasskeyService.authenticationOptions(sessionUserId(res), 'step-up'));
+  }
+
   /**
    * Answer a second-factor prompt before a sensitive action (API keys, adding or promoting
    * members). Opens a five-minute window for this session only. Wrong codes count against the
@@ -155,18 +159,17 @@ export class Users {
    */
   @Post('@me/step-up')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async stepUp(req: Request, res: Response, _next: NextFunction) {
     const userId = sessionUserId(res);
-    const {code} = ApiKeySchemas.stepUp.parse(req.body);
+    const answer = ApiKeySchemas.stepUp.parse(req.body);
 
     if (!(await MfaService.isEnabled(userId))) {
       throw new BadRequest('Two-factor authentication is not turned on for your account.');
     }
 
-    const result = await MfaService.verifySecondFactor(userId, code);
+    const result = await MfaService.verifySecondFactor(userId, answer, 'step-up');
     if (!result.ok) {
-      throw new BadRequest('That code didn’t work. Try again.');
+      throw new BadRequest(`That ${answer.passkey ? 'passkey' : 'code'} didn’t work. Try again.`);
     }
 
     // Same warning as a recovery-code sign-in: a burnt code the owner didn't use means a takeover.
@@ -182,19 +185,39 @@ export class Users {
     return res.json(response);
   }
 
+  /** GET /users/@me/connections: the AI apps this user connected. */
+  @Get('@me/connections')
+  @Middleware([isAuthenticated])
+  public async connections(_req: Request, res: Response, _next: NextFunction) {
+    return res.status(200).json(await McpConnectionService.list(sessionUserId(res)));
+  }
+
+  @Delete('@me/connections/:id')
+  @Middleware([isAuthenticated])
+  public async disconnect(req: Request, res: Response, _next: NextFunction) {
+    const {id} = UtilitySchemas.id.parse(req.params);
+    await McpConnectionService.revoke(sessionUserId(res), id);
+
+    return res.status(204).send();
+  }
+
   @Get('@me/projects')
-  @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
+  @Middleware([isAuthenticatedOrConnected, requireEmailVerified])
   public async meProjects(req: Request, res: Response, _next: NextFunction) {
     const projects = await UserService.projects(sessionUserId(res));
+    const allowed = res.locals.auth.connection?.projectIds;
 
-    return res.status(200).json(projects);
+    return res.status(200).json(allowed ? projects.filter(project => allowed.includes(project.id)) : projects);
   }
 
   @Post('@me/projects')
-  @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
+  @Middleware([isAuthenticatedOrConnected, requireEmailVerified])
   public async createProject(req: Request, res: Response, _next: NextFunction) {
+    const {connection} = res.locals.auth;
+    if (connection) {
+      await McpConnectionService.assertCanCreateProject(sessionUserId(res), connection);
+    }
+
     const {hasDisabledProject} = await MembershipService.userHasDisabledProject(sessionUserId(res));
     if (hasDisabledProject) {
       throw new HttpException(
@@ -222,6 +245,10 @@ export class Users {
       },
     });
 
+    if (connection?.projectIds) {
+      await McpConnectionService.allowProject(connection.id, project.id);
+    }
+
     await NtfyService.notifyProjectCreated(project.name, project.id, sessionUserId(res));
 
     return res.status(201).json(project);
@@ -229,7 +256,6 @@ export class Users {
 
   @Patch('@me/projects/:id')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async updateProject(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
     const data = ProjectSchemas.update.parse(req.body);
@@ -246,7 +272,6 @@ export class Users {
 
   @Post('@me/projects/:id/checkout')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async createCheckoutSession(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -349,7 +374,6 @@ export class Users {
 
   @Post('@me/projects/:id/billing-portal')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async createBillingPortalSession(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -377,7 +401,6 @@ export class Users {
 
   @Get('@me/projects/:id/billing-update')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async getBillingUpdate(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -399,7 +422,6 @@ export class Users {
 
   @Get('@me/projects/:id/billing-limits')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async getBillingLimits(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -412,7 +434,6 @@ export class Users {
 
   @Put('@me/projects/:id/billing-limits')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async updateBillingLimits(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -470,7 +491,6 @@ export class Users {
 
   @Get('@me/projects/:id/billing-consumption')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async getBillingConsumption(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -501,7 +521,6 @@ export class Users {
 
   @Get('@me/projects/:id/billing-invoices')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async getBillingInvoices(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -531,7 +550,6 @@ export class Users {
 
   @Get('@me/projects/:id/security')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async getSecurityHealth(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -544,7 +562,6 @@ export class Users {
 
   @Post('@me/projects/:id/reset')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async resetProject(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 
@@ -594,7 +611,6 @@ export class Users {
 
   @Delete('@me/projects/:id')
   @Middleware([isAuthenticated, requireEmailVerified])
-  @CatchAsync
   public async deleteProject(req: Request, res: Response, _next: NextFunction) {
     const {id} = UtilitySchemas.id.parse(req.params);
 

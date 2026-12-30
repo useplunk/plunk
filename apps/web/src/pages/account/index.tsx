@@ -20,12 +20,13 @@ import {
 } from '@plunk/ui';
 import {LockKeyhole} from 'lucide-react';
 import Link from 'next/link';
-import {NextSeo} from 'next-seo';
+import {NextSeo} from '../../components/NextSeo';
 import {toast} from 'sonner';
 import {z} from 'zod';
 
 import {AccountRow, AccountRows, AccountSection} from '../../components/account/AccountSection';
-import {TwoFactorRows} from '../../components/account/TwoFactorRows';
+import {ConnectedApps} from '../../components/account/ConnectedApps';
+import {TwoFactorSection} from '../../components/account/TwoFactorSection';
 import {PASSWORD_HINT} from '../../components/auth/AuthLayout';
 import {Avatar} from '../../components/Avatar';
 import {DashboardLayout} from '../../components/DashboardLayout';
@@ -254,10 +255,13 @@ export default function Account() {
                       </Button>
                     }
                   />
-                  <TwoFactorRows email={user.email} />
                 </AccountRows>
               </AccountSection>
             )}
+
+            {user.type === 'PASSWORD' && <TwoFactorSection email={user.email} />}
+
+            <ConnectedApps />
 
             <AccountSection title="Danger zone" description="Actions here can’t be undone.">
               <AccountRows>

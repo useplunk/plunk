@@ -20,16 +20,23 @@ describe('domain verification sweep', () => {
     for (let i = 0; i < 205; i++) {
       await factories.createDomain({projectId: project.id, domain: `sweep-${i}.test`, verified: false});
     }
-    const lookup = vi
-      .spyOn(SESService, 'getIdentities')
-      .mockImplementation(async domains => domains.map(domain => ({domain, status: 'Success'})));
+    const lookedUpAt: number[] = [];
+    const batches: string[][] = [];
+    // At the SES client, so getIdentities really waits for its turn
+    vi.spyOn(SESService.ses, 'getIdentityVerificationAttributes').mockImplementation(async ({Identities = []}) => {
+      lookedUpAt.push(Date.now());
+      batches.push(Identities);
+      return {VerificationAttributes: Object.fromEntries(Identities.map(d => [d, {VerificationStatus: 'Success'}]))};
+    });
 
     await domainVerificationJob.process({} as Job);
 
-    const seen = lookup.mock.calls.flatMap(([domains]) => domains);
+    const seen = batches.flat();
     expect(seen).toHaveLength(205);
     expect(new Set(seen).size).toBe(205);
-    expect(lookup.mock.calls.every(([domains]) => domains.length <= 100)).toBe(true);
+    expect(batches.every(domains => domains.length <= 100)).toBe(true);
+    // SES allows one lookup per second
+    expect(lookedUpAt.slice(1).every((at, i) => at - lookedUpAt[i]! >= 1000)).toBe(true);
     expect(await prisma.domain.count({where: {projectId: project.id, verified: true}})).toBe(205);
   });
 

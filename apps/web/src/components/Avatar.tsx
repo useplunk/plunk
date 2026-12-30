@@ -1,3 +1,4 @@
+import {ink, tint} from '../lib/tone';
 
 // Ink and its pale tint. A short, hand-picked list rather than any hue on the wheel, so no account
 // ends up neon or muddy.
@@ -74,7 +75,7 @@ function field(h: number) {
  */
 export function Avatar({seed, size, className}: {seed: string; size: number; className?: string}) {
   const h = hash(seed);
-  const [ink, tint] = TONES[h % TONES.length] ?? TONES[0];
+  const [tone, paleTone] = TONES[h % TONES.length] ?? TONES[0];
   const sample = field(h >>> 3);
 
   // Fewer, larger dots when small, so the sidebar avatar stays a texture rather than a smudge.
@@ -108,13 +109,13 @@ export function Avatar({seed, size, className}: {seed: string; size: number; cla
     const t = level / (SHADES.length - 1);
     // As in print halftone, darker dots are also larger.
     return (
-      <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={pitch * (0.2 + 0.16 * t)} fill={ink} fillOpacity={SHADES[level]} />
+      <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={pitch * (0.2 + 0.16 * t)} fill={ink(tone)} fillOpacity={SHADES[level]} />
     );
   });
 
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={className} style={{flexShrink: 0}}>
-      <circle cx="50" cy="50" r="50" fill={tint} />
+      <circle cx="50" cy="50" r="50" fill={tint(tone, paleTone)} />
       {dots}
     </svg>
   );

@@ -1,4 +1,4 @@
-import type {ActivityStats, ProjectSecurityMetrics, SecurityLevel} from '@plunk/types';
+import type {ActivityEmailStats, ProjectSecurityMetrics, SecurityLevel} from '@plunk/types';
 import {Card, CardDescription, CardHeader, CardTitle, cn, Skeleton, transitionBase} from '@plunk/ui';
 import {motion} from 'framer-motion';
 import {ArrowDownRight, ArrowUpRight, type LucideIcon, Mail, Minus, TrendingUp, Users} from 'lucide-react';
@@ -23,15 +23,19 @@ export function StatCards({
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
       <StatCard index={0} name="Total contacts" corner={<CornerIcon icon={Users} />}>
-        <Figure value={stats.totalContacts} isLoading={stats.isLoading} />
+        <Figure value={stats.totalContacts} isLoading={stats.contactsLoading} />
       </StatCard>
       <StatCard index={1} name="Emails sent" corner={<CornerIcon icon={Mail} />}>
-        <Figure value={stats.totalEmailsSent} isLoading={stats.isLoading} />
+        <Figure value={stats.totalEmailsSent} isLoading={stats.emailsLoading} />
         <Trend current={stats.totalEmailsSent} previous={previous?.totalEmailsSent} />
       </StatCard>
       <StatCard index={2} name="Open rate" corner={<CornerIcon icon={TrendingUp} />}>
-        <Figure value={stats.openRate} isLoading={stats.isLoading} format={formatPercent} />
-        <Trend current={stats.openRate} previous={previous?.openRate} />
+        <Figure value={stats.openRate} isLoading={stats.emailsLoading} format={formatPercent} />
+        {stats.openRate === null ? (
+          <p className="mt-1 text-xs text-neutral-500">Sent without open tracking</p>
+        ) : (
+          <Trend current={stats.openRate} previous={previous?.openRate} />
+        )}
       </StatCard>
       <DeliverabilityCard index={3} metrics={securityMetrics} />
     </div>
@@ -50,10 +54,10 @@ function usePreviousStats() {
       date.setUTCDate(date.getUTCDate() - days);
       return encodeURIComponent(date.toISOString());
     };
-    return `/activity/stats?startDate=${daysAgo(60)}&endDate=${daysAgo(30)}`;
+    return `/activity/stats?emailsOnly=true&startDate=${daysAgo(60)}&endDate=${daysAgo(30)}`;
   }, []);
 
-  return useSWR<ActivityStats>(url, {revalidateOnFocus: false, dedupingInterval: 5 * 60 * 1000}).data;
+  return useSWR<ActivityEmailStats>(url, {revalidateOnFocus: false, dedupingInterval: 5 * 60 * 1000}).data;
 }
 
 function StatCard({
@@ -95,13 +99,13 @@ function CornerIcon({icon: Icon}: {icon: LucideIcon}) {
   );
 }
 
-/** A figure that is undefined until it loads, and when it couldn't. */
+/** A figure that is undefined until it loads, and when it couldn't. Null when there is nothing to measure. */
 function Figure({
   value,
   isLoading,
   format,
 }: {
-  value: number | undefined;
+  value: number | null | undefined;
   isLoading: boolean;
   format?: (value: number) => string;
 }) {
@@ -109,7 +113,7 @@ function Figure({
     <CardTitle className="text-2xl tabular-nums">
       {isLoading ? (
         <Skeleton className="h-7 w-16" />
-      ) : value === undefined ? (
+      ) : value === undefined || value === null ? (
         <span className="text-neutral-400">—</span>
       ) : (
         <AnimatedNumber value={value} format={format} />
@@ -132,8 +136,8 @@ function trend(current: number, previous: number): {direction: keyof typeof TREN
   return {direction: change > 0 ? 'up' : 'down', text: formatPercent(size, size >= 100 ? 0 : 1)};
 }
 
-function Trend({current, previous}: {current: number | undefined; previous: number | undefined}) {
-  if (current === undefined || previous === undefined) return null;
+function Trend({current, previous}: {current: number | undefined; previous: number | null | undefined}) {
+  if (current === undefined || previous === undefined || previous === null) return null;
   if (current === 0 && previous === 0) return <p className="mt-1 text-xs text-neutral-400">No data yet</p>;
 
   const {direction, text} = trend(current, previous);

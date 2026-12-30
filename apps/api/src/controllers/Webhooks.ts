@@ -1,14 +1,14 @@
-import {Controller, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import signale from 'signale';
 import type Stripe from 'stripe';
 
 import {STRIPE_WEBHOOK_SECRET} from '../app/constants.js';
 import {stripe} from '../app/stripe.js';
+import {QueueService} from '../services/QueueService.js';
 import {SesEventService} from '../services/SesEventService.js';
 import {SnsService} from '../services/SnsService.js';
 import {StripeEventService} from '../services/StripeEventService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Post} from '../utils/routing.js';
 
 /**
  * Webhooks Controller
@@ -22,7 +22,6 @@ export class Webhooks {
    * Handles inbound email notifications: received emails via SES receiving
    */
   @Post('sns')
-  @CatchAsync
   public async receiveSNSWebhook(req: Request, res: Response, _next: NextFunction) {
     if (!(await SnsService.verifySignature(req.body as Record<string, string>))) {
       // Error level, not warn: this is indistinguishable from a working install right up
@@ -73,12 +72,9 @@ export class Webhooks {
     }
 
     if (message.notificationType === 'Received') {
-      try {
-        await SesEventService.receive(message);
-      } catch (error) {
-        // Acknowledged anyway: a retry would record the email again for the projects already done
-        signale.error('[WEBHOOK] Error processing inbound email:', error);
-      }
+      // Recorded by the worker, which can retry. An error here is answered with a 5xx, so SNS
+      // delivers the notification again.
+      await QueueService.queueInboundEmail(message, req.body.MessageId);
       return res.status(200).json({success: true});
     }
 
@@ -100,7 +96,6 @@ export class Webhooks {
    * Handles subscription and payment events: checkout.session.completed, invoice.paid, etc.
    */
   @Post('incoming/stripe')
-  @CatchAsync
   public async receiveStripeWebhook(req: Request, res: Response, _next: NextFunction) {
     if (!stripe) {
       signale.warn('[WEBHOOK] Stripe webhook received but billing is disabled');

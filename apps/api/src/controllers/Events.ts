@@ -1,4 +1,3 @@
-import {Controller, Delete, Get, Middleware, Post} from '@overnightjs/core';
 import type {NextFunction, Request, Response} from 'express';
 import {prisma} from '../database/prisma.js';
 import {HttpException, NotFound} from '../exceptions/index.js';
@@ -6,9 +5,10 @@ import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {ContactService} from '../services/ContactService.js';
 import {EventService} from '../services/EventService.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
 import {parseDateRangeParams} from '../utils/dateParam.js';
 import {parseIntParam} from '../utils/intParam.js';
+import {routeParam} from '../utils/routeParam.js';
+import {Controller, Delete, Get, Middleware, Post} from '../utils/routing.js';
 
 @Controller('events')
 export class Events {
@@ -18,7 +18,6 @@ export class Events {
    */
   @Post('track')
   @Middleware([requireAuth, requirePermission('events', 'write'), requireEmailVerified])
-  @CatchAsync
   public async track(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {name, contactId, emailId, data} = req.body;
@@ -58,7 +57,6 @@ export class Events {
    */
   @Get('')
   @Middleware([requireAuth, requirePermission('events', 'read'), requireEmailVerified])
-  @CatchAsync
   public async list(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const eventName = req.query.eventName as string | undefined;
@@ -75,7 +73,6 @@ export class Events {
    */
   @Get('stats')
   @Middleware([requireAuth, requirePermission('events', 'read'), requireEmailVerified])
-  @CatchAsync
   public async stats(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
     const {startDate, endDate} = parseDateRangeParams(req.query);
@@ -91,15 +88,10 @@ export class Events {
    */
   @Get('contact/:contactId')
   @Middleware([requireAuth, requirePermission('events', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getContactEvents(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const contactId = req.params.contactId;
+    const contactId = routeParam(req, 'contactId');
     const limit = parseIntParam(req.query.limit, {default: 50});
-
-    if (!contactId) {
-      throw new HttpException(400, 'Contact ID is required');
-    }
 
     const events = await EventService.getContactEvents(auth.projectId, contactId, limit);
 
@@ -112,7 +104,6 @@ export class Events {
    */
   @Get('names')
   @Middleware([requireAuth, requirePermission('events', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getEventNames(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
@@ -128,14 +119,9 @@ export class Events {
    */
   @Get(':eventName/usage')
   @Middleware([requireAuth, requirePermission('events', 'read'), requireEmailVerified])
-  @CatchAsync
   public async getEventUsage(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const eventName = req.params.eventName;
-
-    if (!eventName) {
-      throw new HttpException(400, 'Event name is required');
-    }
+    const eventName = routeParam(req, 'eventName');
 
     const usage = await EventService.getEventUsage(auth.projectId, eventName);
     return res.status(200).json(usage);
@@ -148,14 +134,9 @@ export class Events {
    */
   @Delete(':eventName')
   @Middleware([requireAuth, requirePermission('events', 'write'), requireEmailVerified])
-  @CatchAsync
   public async deleteEvent(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const eventName = req.params.eventName;
-
-    if (!eventName) {
-      throw new HttpException(400, 'Event name is required');
-    }
+    const eventName = routeParam(req, 'eventName');
 
     const result = await EventService.deleteEvent(auth.projectId, eventName);
     return res.status(200).json(result);

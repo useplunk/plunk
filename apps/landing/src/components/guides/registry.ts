@@ -1,3 +1,5 @@
+import type {ToolSlug} from '../../content/tools';
+
 /**
  * Every guide, in the order the index lists them. The index, the related
  * guides at the end of each page and the breadcrumb all read from here, so a
@@ -13,7 +15,7 @@ export interface GuideInfo {
   description: string;
   category: GuideCategory;
   /** The free tool that does what the guide explains, if there is one. */
-  tool?: {slug: string; name: string; pitch: string};
+  tool?: {slug: ToolSlug; pitch: string};
 }
 
 export const GUIDE_CATEGORIES: {name: GuideCategory; description: string}[] = [
@@ -30,42 +32,42 @@ export const GUIDES: GuideInfo[] = [
     name: 'What is SPF?',
     description: 'How SPF lists the servers allowed to send for your domain.',
     category: 'Authentication',
-    tool: {slug: 'spf-checker', name: 'SPF checker', pitch: 'Look up a domain’s SPF record and count its DNS lookups.'},
+    tool: {slug: 'spf-checker', pitch: 'Look up a domain’s SPF record and count its DNS lookups.'},
   },
   {
     slug: 'what-is-dkim',
     name: 'What is DKIM?',
     description: 'How a DKIM signature proves a message was not changed.',
     category: 'Authentication',
-    tool: {slug: 'dkim-checker', name: 'DKIM checker', pitch: 'Find a DKIM key by selector and check it is valid.'},
+    tool: {slug: 'dkim-checker', pitch: 'Find a DKIM key by selector and check it is valid.'},
   },
   {
     slug: 'what-is-dmarc',
     name: 'What is DMARC?',
     description: 'How DMARC tells inboxes what to do when SPF and DKIM fail.',
     category: 'Authentication',
-    tool: {slug: 'dmarc-checker', name: 'DMARC checker', pitch: 'Check a DMARC policy and how close it is to enforcement.'},
+    tool: {slug: 'dmarc-checker', pitch: 'Check a DMARC policy and how close it is to enforcement.'},
   },
   {
     slug: 'email-deliverability',
     name: 'Email deliverability',
     description: 'The factors that decide inbox or spam, and how to fix each one.',
     category: 'Deliverability',
-    tool: {slug: 'spam-checker', name: 'Spam checker', pitch: 'Test a subject and body for spam triggers before you send.'},
+    tool: {slug: 'spam-checker', pitch: 'Test a subject and body for spam triggers before you send.'},
   },
   {
     slug: 'email-bounce-rate',
     name: 'Email bounce rate',
     description: 'Hard and soft bounces, what causes them and how to keep the rate low.',
     category: 'Deliverability',
-    tool: {slug: 'verify-email', name: 'Email verification', pitch: 'Catch typos and dead domains before they bounce.'},
+    tool: {slug: 'verify-email', pitch: 'Catch typos and dead domains before they bounce.'},
   },
   {
     slug: 'email-sender-reputation',
     name: 'Sender reputation',
     description: 'How inboxes score your domain, and how to build and repair that score.',
     category: 'Deliverability',
-    tool: {slug: 'dmarc-checker', name: 'DMARC checker', pitch: 'Check the record inboxes use to trust your domain.'},
+    tool: {slug: 'dmarc-checker', pitch: 'Check the record inboxes use to trust your domain.'},
   },
   {
     slug: 'email-open-rate',
@@ -84,7 +86,7 @@ export const GUIDES: GuideInfo[] = [
     name: 'Email marketing best practices',
     description: 'List building, content, timing, testing and the law, in one place.',
     category: 'Engagement',
-    tool: {slug: 'spam-checker', name: 'Spam checker', pitch: 'Test a subject and body for spam triggers before you send.'},
+    tool: {slug: 'spam-checker', pitch: 'Test a subject and body for spam triggers before you send.'},
   },
   {
     slug: 'transactional-vs-marketing-email',
@@ -97,34 +99,35 @@ export const GUIDES: GuideInfo[] = [
     name: 'Email API guide',
     description: 'How email APIs work, with examples, features and what to look for.',
     category: 'Fundamentals',
-    tool: {slug: 'email-headers', name: 'Email headers analyzer', pitch: 'Trace a message’s route and authentication results.'},
-  },  {
+    tool: {slug: 'email-headers', pitch: 'Trace a message’s route and authentication results.'},
+  },
+  {
     slug: 'migrate-from-resend',
     name: 'Migrate from Resend',
     description: 'Move domains, contacts, templates and sending code from Resend.',
     category: 'Migration',
-    tool: {slug: 'dkim-checker', name: 'DKIM checker', pitch: 'Confirm your new DKIM records are live before you switch.'},
+    tool: {slug: 'dkim-checker', pitch: 'Confirm your new DKIM records are live before you switch.'},
   },
   {
     slug: 'migrate-from-sendgrid',
     name: 'Migrate from SendGrid',
     description: 'Move domains, contacts, suppressions and sending code from SendGrid.',
     category: 'Migration',
-    tool: {slug: 'dkim-checker', name: 'DKIM checker', pitch: 'Confirm your new DKIM records are live before you switch.'},
+    tool: {slug: 'dkim-checker', pitch: 'Confirm your new DKIM records are live before you switch.'},
   },
   {
     slug: 'migrate-from-mailchimp',
     name: 'Migrate from Mailchimp',
     description: 'Move your audience, unsubscribes and templates from Mailchimp.',
     category: 'Migration',
-    tool: {slug: 'dkim-checker', name: 'DKIM checker', pitch: 'Confirm your new DKIM records are live before you switch.'},
+    tool: {slug: 'dkim-checker', pitch: 'Confirm your new DKIM records are live before you switch.'},
   },
   {
     slug: 'migrate-from-loops',
     name: 'Migrate from Loops',
     description: 'Move contacts, events, loops and transactional emails from Loops.',
     category: 'Migration',
-    tool: {slug: 'dkim-checker', name: 'DKIM checker', pitch: 'Confirm your new DKIM records are live before you switch.'},
+    tool: {slug: 'dkim-checker', pitch: 'Confirm your new DKIM records are live before you switch.'},
   },
 ];
 
@@ -134,7 +137,6 @@ export function getGuide(slug: string): GuideInfo {
   return guide;
 }
 
-/** Same category first, then the rest, three in all. */
 export function relatedGuides(slug: string): GuideInfo[] {
   const current = getGuide(slug);
   const others = GUIDES.filter(g => g.slug !== slug);

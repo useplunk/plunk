@@ -90,7 +90,7 @@ function RemoveOption({
   description: string;
   destructive?: boolean;
 }) {
-  const selectedStyles = destructive ? 'border-red-300 bg-red-50/60' : 'border-neutral-900 bg-neutral-50';
+  const selectedStyles = destructive ? 'border-red-300 bg-red-50/60' : 'border-neutral-900 bg-hover';
   const dotStyles = destructive ? 'border-red-600 bg-red-600' : 'border-neutral-900 bg-neutral-900';
 
   return (

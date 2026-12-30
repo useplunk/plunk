@@ -158,7 +158,7 @@ export const ActivityItem = memo(function ActivityItem({activity, status = 'comp
   const detailsId = `activity-${activity.id}`;
 
   return (
-    <li className={cn(open && 'bg-neutral-50/60')}>
+    <li className={cn(open && 'bg-hover/60')}>
       <div
         // The whole row toggles, but links and buttons inside it keep their own behaviour
         onClick={e => {
@@ -166,7 +166,7 @@ export const ActivityItem = memo(function ActivityItem({activity, status = 'comp
           setOpen(o => !o);
         }}
         className={cn(
-          'grid cursor-pointer grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-x-4 px-4 py-4 transition-colors hover:bg-neutral-50 sm:px-6',
+          'grid cursor-pointer grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-x-4 px-4 py-4 transition-colors hover:bg-hover sm:px-6',
           isUpcoming && 'opacity-80',
         )}
       >

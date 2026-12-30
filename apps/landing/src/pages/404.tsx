@@ -1,8 +1,7 @@
-import {NextSeo} from 'next-seo';
 import Link from 'next/link';
 import React from 'react';
 
-import {Footer, Navbar} from '../components';
+import {Page} from '../components';
 
 const destinations = [
   {href: '/', label: 'Home', copy: 'Transactional email, campaigns, and workflows on one contact list.'},
@@ -19,37 +18,29 @@ const destinations = [
  */
 export default function NotFound() {
   return (
-    <>
-      <NextSeo title={'Page not found | Plunk'} noindex />
+    <Page path={'/404'} title={'Page not found | Plunk'} description={''} noindex>
+      <section className={'mx-auto max-w-[88rem] px-6 pb-24 pt-20 sm:px-10 sm:pb-32 sm:pt-28'}>
+        <div className={'max-w-4xl'}>
+          <p className={'text-label font-semibold text-neutral-500'}>404</p>
+          <h1 className={'mt-4 font-display text-display font-extrabold tracking-[-0.035em] text-neutral-900'}>
+            This page went undelivered.
+          </h1>
+          <p className={'mt-6 max-w-[55ch] text-lead text-neutral-600'}>
+            The link may be old or mistyped. One of these is probably what you were after.
+          </p>
+        </div>
 
-      <Navbar />
-
-      <main className={'text-neutral-800'}>
-        <section className={'mx-auto max-w-[88rem] px-6 pb-24 pt-20 sm:px-10 sm:pb-32 sm:pt-28'}>
-          <div className={'max-w-4xl'}>
-            <p className={'text-label font-semibold text-neutral-500'}>404</p>
-            <h1 className={'mt-4 font-display text-display font-extrabold tracking-[-0.035em] text-neutral-900'}>
-              This page went undelivered.
-            </h1>
-            <p className={'mt-6 max-w-[55ch] text-lead text-neutral-600'}>
-              The link may be old or mistyped. One of these is probably what you were after.
-            </p>
-          </div>
-
-          <ul className={'mt-14 grid gap-px overflow-hidden rounded-card bg-neutral-200 sm:grid-cols-2 lg:grid-cols-3'}>
-            {destinations.map(d => (
-              <li key={d.href} className={'bg-white'}>
-                <Link href={d.href} className={'block h-full p-6 transition hover:bg-neutral-50'}>
-                  <span className={'font-display text-xl font-semibold text-neutral-900'}>{d.label}</span>
-                  <span className={'mt-2 block text-ui leading-relaxed text-neutral-600'}>{d.copy}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </main>
-
-      <Footer />
-    </>
+        <ul className={'mt-14 grid gap-px overflow-hidden rounded-card bg-neutral-200 sm:grid-cols-2 lg:grid-cols-3'}>
+          {destinations.map(d => (
+            <li key={d.href} className={'bg-white'}>
+              <Link href={d.href} className={'block h-full p-6 transition hover:bg-neutral-50'}>
+                <span className={'font-display text-xl font-semibold text-neutral-900'}>{d.label}</span>
+                <span className={'mt-2 block text-ui leading-relaxed text-neutral-600'}>{d.copy}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </Page>
   );
 }

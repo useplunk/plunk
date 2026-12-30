@@ -1,16 +1,25 @@
 ---
 title: Two-factor authentication
-description: Ask for a code from your phone at login, so a leaked password alone can't open your account
+description: Ask for a passkey or a code at login, so a leaked password alone can't open your account
 icon: ShieldCheck
 ---
 
-With two-factor authentication on, logging in to Plunk takes your password and a 6-digit code from an authenticator app on your phone. Someone who learns your password still can't get into your account, your projects or your API keys without that code.
+With two-factor authentication on, logging in to Plunk takes your password and a second step: a passkey, or a 6-digit code from an authenticator app. Someone who learns your password still can't get into your account, your projects or your API keys.
 
 Two-factor authentication is for accounts that log in with an email address and password. If you log in with GitHub or Google, your account is protected by that provider's login: turn on two-factor authentication there.
 
-## Turn it on
+## Choose a method
 
-You need an authenticator app, such as 1Password, Google Authenticator or Authy.
+| Method                      | How it works                                                                                    |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Passkey or security key** | Confirm with Touch ID, Windows Hello, your phone, a password manager or a key such as a YubiKey |
+| **Authenticator app**       | Type a 6-digit code from an app such as 1Password, Google Authenticator or Authy                |
+
+A passkey only works on Plunk's own login page, so it also protects you from fake ones. In Plunk it is a second step: you still enter your password first.
+
+You can have one authenticator app and up to 10 passkeys, and log in with any of them. Set up at least two methods, so losing one device doesn't lock you out.
+
+## Turn it on
 
 <Steps>
 
@@ -18,23 +27,25 @@ You need an authenticator app, such as 1Password, Google Authenticator or Authy.
 
 ### Open your account settings
 
-Open the account menu in the dashboard and choose **Account settings**. Under **Security**, find **Two-factor authentication** and click **Set up**.
+Open the account menu in the dashboard and choose **Account settings**. Under **Two-factor authentication**, click **Set up**.
 
 </Step>
 
 <Step>
 
-### Confirm your password
+### Pick a method and confirm your password
 
-Plunk asks for your password before it changes how you log in.
+Choose a passkey or an authenticator app. Plunk asks for your password before it changes how you log in.
 
 </Step>
 
 <Step>
 
-### Connect your authenticator app
+### Set it up
 
-Scan the QR code with your app. If you can't scan it, enter the key shown below the code instead. Then type the 6-digit code the app shows, to confirm it is connected.
+For a **passkey**, give it a name and click **Create passkey**. Your browser asks where to keep it: on this device, on your phone, in a password manager or on a security key.
+
+For an **authenticator app**, scan the QR code with your app. If you can't scan it, enter the key shown below the code instead. Then type the 6-digit code the app shows, to confirm it is connected.
 
 </Step>
 
@@ -42,55 +53,65 @@ Scan the QR code with your app. If you can't scan it, enter the key shown below 
 
 ### Save your recovery codes
 
-Plunk gives you 10 recovery codes. Each one logs you in once if you don't have your phone. They are only shown this once, so copy them or download them as a text file, and keep them somewhere safe, away from your phone, such as your password manager.
+Plunk gives you 10 recovery codes. Each one logs you in once if you lose your other methods. They are only shown this once, so copy them or download them as a text file, and keep them somewhere safe, such as your password manager.
 
 </Step>
 
 </Steps>
 
-Two-factor authentication is on from this point. The **Security** section shows it as **On**, with the date you added it.
+Two-factor authentication is on from this point. Your account settings show it as **On** and list your methods, with when you last used each one.
+
+## Add, rename or remove a method
+
+Click **Add method** and confirm with your password and a method you already have. Your recovery codes stay the same.
+
+Open the menu next to a method to rename a passkey or remove a method. Removing one takes your password and a second step, and removing your last one turns two-factor authentication off.
 
 ## Logging in
 
-After your email and password, Plunk asks for the 6-digit code from your authenticator app. If you don't have your phone, choose **Use a recovery code** and enter one of your saved codes instead.
+After your email and password, Plunk asks for your passkey if you have one, or for the code from your authenticator app. If a passkey is your only method, your browser asks for it right away. You can switch to another method, or choose **Use a recovery code** and enter one of your saved codes.
 
-You have 5 minutes and 5 tries to enter the code. After that, start again from your password. Too many wrong codes pause further attempts for up to 15 minutes, which stops anyone from guessing their way in.
+You have 5 minutes and 5 tries. After that, start again from your password. Too many wrong codes pause further codes for up to 15 minutes, which stops anyone from guessing their way in. Passkeys keep working during that pause.
 
-## Codes for sensitive changes
+## Confirming sensitive changes
 
-With two-factor authentication on, Plunk also asks for a code before you create, roll or revoke an [API key](/api-keys), give a key more access, add a team member or make someone an admin. A recovery code works too. After a correct code, you aren't asked again for 5 minutes in that browser session. This stops someone who got hold of a logged-in session from handing out access.
+With two-factor authentication on, Plunk also asks for your second step before you create, roll or revoke an [API key](/api-keys), give a key more access, add a team member or make someone an admin. A recovery code works too. After that, you aren't asked again for 5 minutes in that browser session. This stops someone who got hold of a logged-in session from handing out access.
 
 ## Recovery codes
 
-Each recovery code works once. The **Security** section shows how many you have left, and reminds you when you're down to the last two.
+Each recovery code works once. Your account settings show how many you have left, and reminds you when you're down to the last two.
 
-To replace them, click **Create new codes**, then confirm with your password and a code from your app. You get 10 new codes, and the old ones stop working.
+To replace them, click **Create new codes**, then confirm with your password and a second step. You get 10 new codes, and the old ones stop working.
 
-### If you lose your phone
+### If you lose a device
 
-1. Log in with your password and a recovery code.
-2. In **Account settings**, turn two-factor authentication off.
-3. Set it up again with your new phone. This also gives you a fresh set of recovery codes.
+1. Log in with your password and another method, or a recovery code.
+2. In **Account settings**, remove the method that was on that device.
+3. Add your new device.
 
-Resetting your password doesn't turn two-factor authentication off: you still need a code to log in afterwards.
+If it was your only method, use **Turn off** instead and set two-factor authentication up again. This also gives you a fresh set of recovery codes.
+
+Resetting your password doesn't turn two-factor authentication off: you still need the second step to log in afterwards.
 
 <Callout type="warn" title="Keep your recovery codes">
-  If you lose both your phone and your recovery codes, you can't log in on your own. Contact support from the email address on your account.
+  If you lose all your methods and your recovery codes, you can't log in on your own. Contact support from the email
+  address on your account.
 </Callout>
 
 ## Turn it off
 
-In **Account settings**, click **Turn off** next to two-factor authentication and confirm with your password and a code from your app or a recovery code. Logging in then only needs your password, and your authenticator app and recovery codes stop working.
+In **Account settings**, click **Turn off** under **Two-factor authentication** and confirm with your password and a second step. Logging in then only needs your password, and your passkeys, authenticator app and recovery codes stop working.
 
 ## Security emails
 
 Plunk emails you whenever something about your second factor changes, so you notice a change you didn't make.
 
-| What happened                        | Email                                                                      |
-| ------------------------------------ | -------------------------------------------------------------------------- |
-| Two-factor authentication turned on  | Logging in now also asks for a code                                        |
-| Two-factor authentication turned off | Logging in now only needs your password                                    |
-| New recovery codes created           | Your previous codes no longer work                                         |
+| What happened                        | Email                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------- |
+| Two-factor authentication turned on  | Logging in now also asks for a second step                                            |
+| Two-factor authentication turned off | Logging in now only needs your password                                               |
+| A method added or removed            | Which kind of method, and that your others still work                                 |
+| New recovery codes created           | Your previous codes no longer work                                                    |
 | A recovery code was used to log in   | Someone logged in with your password and a recovery code, and how many codes are left |
 
 If you get one of these emails and didn't make the change, someone has your password: reset it from the login page right away, then check your two-factor settings.
@@ -99,13 +120,15 @@ If you get one of these emails and didn't make the change, someone has your pass
 
 Two-factor authentication is off by default on a self-hosted instance. Turn it on with two [environment variables](/self-hosting/environment-variables):
 
-| Variable                    | Value                                                         |
-| --------------------------- | ------------------------------------------------------------- |
-| `TWO_FACTOR_ENABLED`        | `true`                                                        |
-| `TWO_FACTOR_ENCRYPTION_KEY` | 32 random bytes, base64-encoded: `openssl rand -base64 32`    |
+| Variable                    | Value                                                      |
+| --------------------------- | ---------------------------------------------------------- |
+| `TWO_FACTOR_ENABLED`        | `true`                                                     |
+| `TWO_FACTOR_ENCRYPTION_KEY` | 32 random bytes, base64-encoded: `openssl rand -base64 32` |
 
 The key encrypts each user's authenticator secret and recovery codes. The API refuses to start if `TWO_FACTOR_ENABLED` is `true` without a valid key. Keep it with your other secrets and never change it once people have set up two-factor authentication: Plunk can no longer read their secrets, and they can't log in.
 
 Setting `TWO_FACTOR_ENABLED` back to `false` stops new set-ups, but anyone who already turned it on is still asked for a code, and can still turn it off from their account settings.
+
+Passkeys need the dashboard on HTTPS and a domain name (or `localhost`), because browsers don't offer them on plain HTTP or an IP address. They are tied to the dashboard's hostname. To keep them working if you move the dashboard to another subdomain later, set [`PASSKEY_RP_ID`](/self-hosting/environment-variables) to the parent domain before anyone adds one.
 
 The security emails go out through Plunk's platform email, which needs `PLUNK_API_KEY` and `PLUNK_FROM_ADDRESS`. Without them, the changes still happen, but nobody is emailed.

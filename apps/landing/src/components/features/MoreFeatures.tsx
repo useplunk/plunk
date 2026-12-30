@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import React from 'react';
-import {FEATURES, featureHref} from '../../content/features';
+
+import {FEATURES, featureHref, type Feature} from '../../content/features';
 
 /**
  * The other features, closing every feature page. Without it a feature page
  * only linked out through the navbar menu (mounted on open, so invisible to
  * crawlers) and the footer.
  */
-export function MoreFeatures({current}: {current: string}) {
-  const others = FEATURES.filter(feature => featureHref(feature) !== current);
+export function MoreFeatures({current}: {current?: Feature['slug']}) {
+  const others = FEATURES.filter(feature => feature.slug !== current);
 
   return (
     <nav aria-label={'Other features'} className={'mx-auto max-w-[88rem] px-6 pb-20 sm:px-10'}>

@@ -1,4 +1,3 @@
-import {Controller, Middleware, Post} from '@overnightjs/core';
 import {ActionSchemas} from '@plunk/shared';
 import type {SendEmailResult} from '@plunk/types';
 import type {NextFunction, Request, Response} from 'express';
@@ -15,7 +14,7 @@ import {EventService} from '../services/EventService.js';
 import {ThrottleService} from '../services/ThrottleService.js';
 import {templateVariables} from '../services/templateVariables.js';
 import {NotFound, ValidationError} from '../exceptions/index.js';
-import {CatchAsync} from '../utils/asyncHandler.js';
+import {Controller, Middleware, Post} from '../utils/routing.js';
 
 /**
  * Public API Actions Controller
@@ -57,7 +56,6 @@ export class Actions {
    */
   @Post('track')
   @Middleware([requirePublicKey, trackRateLimit, idempotency])
-  @CatchAsync
   public async track(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
@@ -116,6 +114,7 @@ export class Actions {
    * - name: string (optional) - Sender name (alternative to from.name)
    * - from: string | object (optional) - Sender email or {name, email} object (must be from verified domain)
    * - reply: string (optional) - Reply-to email
+   * - tracking: boolean (optional) - Open/click tracking for this email, overriding the template's and the project's setting
    * - headers: object (optional) - Additional email headers
    * - data: object (optional) - Contact data and template variables
    *   - Simple values are saved to contact (persistent)
@@ -171,12 +170,11 @@ export class Actions {
    */
   @Post('send')
   @Middleware([requireSecretKey, requirePermission('emails', 'write'), sendRateLimit, idempotency])
-  @CatchAsync
   public async send(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
 
     // Zod validation - errors automatically handled by global error handler
-    const {to, subject, body, subscribed, name, from, reply, headers, data, template, attachments, delivery} =
+    const {to, subject, body, subscribed, name, from, reply, tracking, headers, data, template, attachments, delivery} =
       ActionSchemas.send.parse(req.body);
 
     // `subscribed` changes marketing consent, which is a contact change rather than a send.
@@ -371,6 +369,7 @@ export class Actions {
           headers: headers || undefined,
           attachments: attachments || undefined,
           templateId: templateId,
+          tracking,
           scheduledFor,
           apiKeyId: auth.apiKeyId,
         });
@@ -449,7 +448,6 @@ export class Actions {
   @Post('verify')
   // Checks an address and touches no project data, so any secret key may call it.
   @Middleware([requireSecretKey, anySecretKey])
-  @CatchAsync
   public async verify(req: Request, res: Response, _next: NextFunction) {
     // Zod validation - errors automatically handled by global error handler
     const {email} = ActionSchemas.verify.parse(req.body);

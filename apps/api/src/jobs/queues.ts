@@ -6,7 +6,7 @@
 import {Queue} from 'bullmq';
 import type {RedisOptions} from 'ioredis';
 
-import type {BulkContactActionJobData, CampaignBatchJobData, CampaignCancelCleanupJobData, CardVerificationJobData, ContactFieldsJobData, ContactImportJobData, MeterEventJobData, ScheduledCampaignJobData, SendEmailJobData, WorkflowStepJobData} from './jobData.js';
+import type {BulkContactActionJobData, CampaignBatchJobData, CampaignCancelCleanupJobData, CardVerificationJobData, ContactFieldsJobData, ContactImportJobData, InboundEmailJobData, MeterEventJobData, ScheduledCampaignJobData, SendEmailJobData, WorkflowStepJobData} from './jobData.js';
 import {REDIS_URL} from '../app/constants.js';
 import {redisOptions} from '../database/redis.js';
 
@@ -14,11 +14,11 @@ import {redisOptions} from '../database/redis.js';
 type ScheduledJobData = Record<string, never>;
 
 /** BullMQ requires both settings on the connections its blocking commands run on */
-export const queueConnection: RedisOptions = {
+export const queueConnection = {
   maxRetriesPerRequest: null,
   enableReadyCheck: false,
   ...redisOptions(REDIS_URL),
-};
+} satisfies RedisOptions;
 
 interface QueuePolicy {
   attempts: number;
@@ -50,6 +50,15 @@ export const emailQueue = defineQueue<SendEmailJobData>('email', {
   backoffMs: 2000,
   keepCompleted: 1000,
   keepFailed: 5000,
+});
+
+// The only copy of a received email, so it is retried for most of an hour. A finished job is
+// dropped at once: its data holds the whole message when SES sends the content through SNS.
+export const inboundEmailQueue = defineQueue<InboundEmailJobData>('inbound-email', {
+  attempts: 10,
+  backoffMs: 5000,
+  keepCompleted: true,
+  keepFailed: 500,
 });
 
 export const campaignQueue = defineQueue<CampaignBatchJobData>('campaign', {
@@ -100,6 +109,7 @@ export const idempotencyKeyCleanupQueue = defineQueue<ScheduledJobData>(
   'idempotency-key-cleanup',
   CLEANUP,
 );
+export const mcpCleanupQueue = defineQueue<ScheduledJobData>('mcp-cleanup', CLEANUP);
 export const emailBodyCleanupQueue = defineQueue<ScheduledJobData>('email-body-cleanup', CLEANUP);
 
 export const campaignCancelCleanupQueue = defineQueue<CampaignCancelCleanupJobData>('campaign-cancel-cleanup', {

@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-import type {NextFunction, Request, Response} from 'express';
+import type {Request, Response} from 'express';
 import {beforeEach, describe, expect, it} from 'vitest';
 import {ActionSchemas} from '@plunk/shared';
 import {factories, getPrismaClient} from '../../../../../test/helpers';
@@ -19,23 +19,21 @@ describe('Actions API Integration Tests', () => {
     projectId = project.id;
   });
 
-  /** Runs a track route for the project; resolves with the error it passed on, if any. */
+  /** Runs a track route for the project; resolves with the error it threw, if any. */
   function track(body: Record<string, unknown>, controller: Actions | Events = new Actions()) {
-    let done: (error: unknown) => void = () => {};
     const res = {
       locals: {auth: {type: 'apiKey', projectId}},
       status() {
         return this;
       },
       json() {
-        done(undefined);
         return this;
       },
     } as unknown as Response;
-    return new Promise<ValidationError | undefined>(resolve => {
-      done = error => resolve(error as ValidationError | undefined);
-      void controller.track({body} as Request, res, done as NextFunction);
-    });
+    return Promise.resolve(controller.track({body} as Request, res, () => undefined)).then(
+      () => undefined,
+      (error: ValidationError) => error,
+    );
   }
 
   describe('Validation Error Handling', () => {
@@ -54,7 +52,7 @@ describe('Actions API Integration Tests', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.errors.some(e => e.path.includes('to'))).toBe(true);
+        expect(result.error.issues.some(e => e.path.includes('to'))).toBe(true);
       }
     });
 
@@ -67,7 +65,7 @@ describe('Actions API Integration Tests', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.errors.some(e => e.message.includes('template'))).toBe(true);
+        expect(result.error.issues.some(e => e.message.includes('template'))).toBe(true);
       }
     });
 
@@ -79,7 +77,7 @@ describe('Actions API Integration Tests', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.errors.some(e => e.path.includes('event'))).toBe(true);
+        expect(result.error.issues.some(e => e.path.includes('event'))).toBe(true);
       }
     });
 

@@ -1,8 +1,10 @@
 /**
- * Every rate is a percentage (0-100) measured against emails sent in the period, except
- * click-to-open, which is measured against emails opened. Periods are cohorts: an email
- * belongs to the period it was created in, and its opens, clicks, bounces and complaints
- * count toward that period whenever they arrive.
+ * Every rate is a percentage (0-100) measured against emails sent in the period, with two
+ * exceptions: open and click rates leave out the untracked emails, and click-to-open is
+ * measured against emails opened. Those three are null when every email was untracked.
+ *
+ * Periods are cohorts: an email belongs to the period it was created in, and its opens,
+ * clicks, bounces and complaints count toward that period whenever they arrive.
  */
 
 /** Which emails a query covers. ALL is every outbound stream; inbound mail is never counted. */
@@ -12,6 +14,8 @@ export type AnalyticsGranularity = 'hour' | 'day';
 
 export interface EmailMetricCounts {
   sent: number;
+  /** Sent emails that went out without open and click tracking */
+  untracked: number;
   delivered: number;
   opened: number;
   clicked: number;
@@ -22,9 +26,9 @@ export interface EmailMetricCounts {
 
 export interface EmailMetricRates {
   deliveryRate: number;
-  openRate: number;
-  clickRate: number;
-  clickToOpenRate: number;
+  openRate: number | null;
+  clickRate: number | null;
+  clickToOpenRate: number | null;
   bounceRate: number;
   complaintRate: number;
   unsubscribeRate: number;
@@ -48,6 +52,7 @@ export interface AnalyticsTimeseriesPoint {
   /** Bucket start in the requested timezone, as a local time without offset: 2026-10-09T14:00 */
   bucket: string;
   sent: number;
+  untracked: number;
   delivered: number;
   opened: number;
   clicked: number;
@@ -69,7 +74,7 @@ export interface AnalyticsMailboxProviderRow {
   domain: string;
   sent: number;
   deliveryRate: number;
-  openRate: number;
+  openRate: number | null;
   bounceRate: number;
   complaintRate: number;
 }

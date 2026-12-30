@@ -1,13 +1,14 @@
-import {motion, useReducedMotion} from 'framer-motion';
+import {motion} from 'framer-motion';
 import {Check, Copy, Minus, X} from 'lucide-react';
-import React, {ReactNode, useState} from 'react';
+import React, {ReactNode} from 'react';
 
 import {StepMarker} from '../sections';
 import {SnippetTile} from '../snippets';
+import {useCopy} from '../../lib/useCopy';
+import {EASE} from '../../lib/motion';
 
 /**
- * What guide bodies are built from. These are the only blocks a guide needs.
- * Prose goes straight inside a GuideSection as plain <p>, <ul> and <h3>;
+ * What guide bodies are built from. Prose goes straight inside a GuideSection as plain <p>, <ul> and <h3>;
  * `.guide-prose` styles it.
  */
 
@@ -33,28 +34,16 @@ export function GuideSection({id, title, children}: {id: string; title: string; 
  * caption says what to notice, so a scanner gets the point without the
  * paragraph around it.
  */
-export function GuideFigure({
-  caption,
-  align = 'center',
-  className = 'min-h-72',
-  children,
-}: {
-  caption?: ReactNode;
-  align?: 'center' | 'bleed-right' | 'bleed-bottom';
-  className?: string;
-  children: ReactNode;
-}) {
-  const still = useReducedMotion();
-
+export function GuideFigure({caption, children}: {caption?: ReactNode; children: ReactNode}) {
   return (
     <motion.figure
-      initial={still ? undefined : {opacity: 0, y: 10}}
-      whileInView={still ? undefined : {opacity: 1, y: 0}}
+      initial={{opacity: 0, y: 10}}
+      whileInView={{opacity: 1, y: 0}}
       viewport={{once: true, margin: '-10%'}}
-      transition={{duration: 0.5, ease: [0.23, 1, 0.32, 1]}}
+      transition={{duration: 0.5, ease: EASE}}
       className={'!my-10'}
     >
-      <SnippetTile align={align} className={className}>
+      <SnippetTile className={'min-h-72'}>
         {children}
       </SnippetTile>
       {caption && <figcaption className={'mt-3 text-ui text-neutral-500'}>{caption}</figcaption>}
@@ -162,19 +151,21 @@ export function GuideCompare({
  * A reference table: hairline rows, no zebra, no boxed header. `mono` sets the
  * first column in code type, for record tags and mechanisms. `stack` turns each
  * row into a labelled block below `sm`, for tables whose cells are sentences and
- * would otherwise scroll sideways on a phone.
+ * would otherwise scroll sideways on a phone. It defaults on from three columns:
+ * at 390px the third column starts off screen.
  */
 export function GuideTable({
   head,
   rows,
   mono = false,
-  stack = false,
+  stack,
 }: {
   head: string[];
   rows: ReactNode[][];
   mono?: boolean;
   stack?: boolean;
 }) {
+  stack ??= head.length > 2;
   return (
     <div className={'!my-10'}>
       {stack && (
@@ -232,13 +223,8 @@ export function GuideTable({
  * as the graphics. A dark terminal block would read as a different site.
  */
 export function GuideCode({code, title, copy = true}: {code: string; title?: string; copy?: boolean}) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const {copied, copy: copyCode} = useCopy();
+  const handleCopy = () => copyCode(code);
 
   return (
     <div className={'!my-8 rounded-[1.25rem] bg-tile p-2'}>

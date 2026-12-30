@@ -6,3 +6,12 @@
  * acting on another project's SES identity.
  */
 export const normalizeDomain = (domain: string): string => domain.trim().toLowerCase();
+
+/** The email a new project sends to the person setting it up, from the domain they just verified. */
+export function firstEmail(domain: string) {
+  return {
+    from: `hello@${domain}`,
+    subject: `Hello from ${domain}`,
+    body: `<p>It works. This is the first email from ${domain}, sent with Plunk.</p><p>You’ll find every email your project sends under Activity, with whether it was delivered and opened.</p>`,
+  };
+}

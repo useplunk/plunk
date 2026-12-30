@@ -1,6 +1,9 @@
 import CodeMirror from '@uiw/react-codemirror';
 import {html} from '@codemirror/lang-html';
+import {defaultHighlightStyle, HighlightStyle, syntaxHighlighting} from '@codemirror/language';
 import {EditorView} from '@codemirror/view';
+
+import {codeInk} from '../../lib/tone';
 
 interface HtmlEditorProps {
   value: string;
@@ -54,7 +57,14 @@ const THEME = EditorView.theme({
   },
 });
 
-const EXTENSIONS = [html(), THEME, EditorView.lineWrapping];
+// CodeMirror's own light colours, lifted on a dark page. The rest of the editor's dark look is in globals.css.
+const HIGHLIGHT = HighlightStyle.define(
+  defaultHighlightStyle.specs.map(spec =>
+    typeof spec.color === 'string' ? {...spec, color: codeInk(spec.color)} : spec,
+  ),
+);
+
+const EXTENSIONS = [html(), THEME, syntaxHighlighting(HIGHLIGHT), EditorView.lineWrapping];
 
 export function HtmlEditor({value, onChange, placeholder}: HtmlEditorProps) {
   return (
@@ -62,6 +72,7 @@ export function HtmlEditor({value, onChange, placeholder}: HtmlEditorProps) {
       <CodeMirror
         value={value}
         height="100%"
+        theme="none"
         extensions={EXTENSIONS}
         onChange={onChange}
         placeholder={placeholder}

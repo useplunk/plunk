@@ -1,0 +1,62 @@
+{
+  "pages": {
+    "unsubscribe": {
+      "title": "Dezabonare",
+      "description": "Nu mai doriți să primiți e-mailuri de la {projectName} la adresa {email}?",
+      "button": "Dezabonare",
+      "buttonLoading": "Se procesează dezabonarea...",
+      "managePreferences": "Gestionați preferințele în schimb",
+      "successTitle": "V-ați dezabonat",
+      "successDescription": "{email} nu va mai primi e-mailuri de la {projectName}.",
+      "changedMind": "V-ați răzgândit?",
+      "subscribeAgain": "Abonați-vă din nou"
+    },
+    "subscribe": {
+      "title": "Abonați-vă la noutăți",
+      "description": "Doriți să primiți e-mailuri de la {projectName} la adresa {email}?",
+      "button": "Abonare",
+      "buttonLoading": "Se procesează abonarea...",
+      "successTitle": "V-ați abonat!",
+      "successDescription": "{email} va primi de acum e-mailuri de la {projectName}."
+    },
+    "manage": {
+      "title": "Gestionați preferințele",
+      "description": "Gestionați e-mailurile pe care {projectName} le trimite la {email}.",
+      "subscriptionLabel": "Abonament prin e-mail",
+      "subscribedStatus": "În prezent sunteți abonat(ă) la e-mailuri",
+      "unsubscribedStatus": "În prezent nu sunteți abonat(ă) la e-mailuri",
+      "subscribedSuccess": "V-ați abonat cu succes!",
+      "unsubscribedSuccess": "V-ați dezabonat cu succes!",
+      "unsubscribeCompletely": "Dezabonare completă",
+      "subscribeToEmails": "Abonare la e-mailuri",
+      "disclaimer": "Pe această pagină vă puteți gestiona preferințele de e-mail. Starea abonamentului se actualizează în timp real."
+    },
+    "snooze": {
+      "cta": "Întrerupeți temporar în schimb",
+      "prompt": "Pentru cât timp să întrerupem e-mailurile?",
+      "duration_2_weeks": "2 săptămâni",
+      "duration_1_month": "1 lună",
+      "duration_6_months": "6 luni",
+      "duration_1_year": "1 an",
+      "buttonLoading": "Se întrerup...",
+      "cancel": "Anulare",
+      "successTitle": "E-mailurile sunt întrerupte temporar",
+      "successDescription": "{email} nu va primi e-mailuri de la {projectName} până la {date}. Apoi trimiterea se reia automat.",
+      "status": "Întrerupte până la {date}",
+      "resume": "Reluați e-mailurile acum"
+    },
+    "common": {
+      "loading": "Se încarcă...",
+      "error": "Eroare",
+      "loadFailed": "Nu am putut încărca preferințele de e-mail. Verificați linkul și încercați din nou.",
+      "actionFailed": "Ceva nu a funcționat. Încercați din nou.",
+      "sentWith": "Trimis cu {provider}"
+    }
+  },
+  "email": {
+    "footer": {
+      "unsubscribeText": "Ați primit acest e-mail deoarece ați acceptat să primiți e-mailuri de la {projectName}. Dacă nu mai doriți să primiți astfel de e-mailuri, vă rugăm să",
+      "updatePreferences": "vă actualizați preferințele"
+    }
+  }
+}

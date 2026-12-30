@@ -45,7 +45,14 @@ export function SendEmailStepDialog(props: StepDialogProps) {
               </a>
             )}
           </div>
-          <TemplateSearchPicker value={templateId} initialName={props.step.template?.name} onChange={setTemplateId} />
+          <div className="mt-1.5">
+            <TemplateSearchPicker
+              id="editTemplate"
+              value={templateId}
+              initialName={props.step.template?.name}
+              onChange={setTemplateId}
+            />
+          </div>
         </div>
 
         <div>

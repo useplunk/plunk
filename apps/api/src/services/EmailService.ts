@@ -5,13 +5,17 @@ import signale from 'signale';
 import {toPrismaJson} from '../database/json.js';
 import {DASHBOARD_URI, LANDING_URI, STRIPE_ENABLED} from '../app/constants.js';
 import {prisma} from '../database/prisma.js';
+import {redis} from '../database/redis.js';
 import {ConflictError, ErrorCode, HttpException, NotFound} from '../exceptions/index.js';
-import {createTranslatorSync, renderTemplate, wrapEmailWithStyles} from '@plunk/shared';
+import {contactLocale, createTranslatorSync, firstEmail, renderTemplate, wrapEmailWithStyles} from '@plunk/shared';
 
 import type {MimeAttachment} from '../utils/mime.js';
 
 import {BillingLimitService, emailUnits} from './BillingLimitService.js';
+import {ContactService} from './ContactService.js';
+import {DomainService} from './DomainService.js';
 import {withSourceEmail} from './EmailHeaderService.js';
+import {Keys} from './keys.js';
 import {QueueService} from './QueueService.js';
 import {ThrottleService} from './ThrottleService.js';
 
@@ -34,6 +38,8 @@ export type OutboundEmail = EmailContent &
         toName?: string;
         headers?: Record<string, string>;
         attachments?: MimeAttachment[];
+        /** Track opens and clicks, whatever the template and the project say */
+        tracking?: boolean;
         /** Hold the email until then (`delivery.at`) */
         scheduledFor?: Date;
         /** The secret key that sent it (/v1/send, SMTP) */
@@ -59,6 +65,8 @@ export type OutboundEmail = EmailContent &
  * removed before the message is built. Never taken from a caller's own headers.
  */
 const RECIPIENT_OVERRIDE_HEADER = 'X-Plunk-Recipient-Override';
+
+const OUTBOUND_SOURCE_TYPES = [EmailSourceType.TRANSACTIONAL, EmailSourceType.CAMPAIGN, EmailSourceType.WORKFLOW];
 
 /** The address to send to, and the headers to send, for a stored email */
 export function resolveRecipient(
@@ -120,7 +128,11 @@ export class EmailService {
       replyTo: email.replyTo,
       templateId: email.templateId,
       sourceType,
-      ...(email.kind === 'transactional' && {toName: email.toName, apiKeyId: email.apiKeyId}),
+      ...(email.kind === 'transactional' && {
+        toName: email.toName,
+        apiKeyId: email.apiKeyId,
+        trackingOverride: email.tracking,
+      }),
       ...(email.kind === 'campaign' && {campaignId: email.campaignId}),
       ...(email.kind === 'workflow' && {
         workflowExecutionId: email.workflowExecutionId,
@@ -199,6 +211,63 @@ export class EmailService {
     return created;
   }
 
+  /** Send a user the first email from a verified domain of the project, to their own address. */
+  public static async sendFirst(projectId: string, userId: string, domain: string): Promise<Email> {
+    const {from, subject, body} = firstEmail(domain);
+    await DomainService.verifyEmailDomain(from, projectId);
+
+    const user = await prisma.user.findUniqueOrThrow({where: {id: userId}, select: {email: true}});
+    const contact = await ContactService.upsert(projectId, user.email, undefined, undefined, false);
+
+    const email = await this.enqueue({kind: 'transactional', projectId, contactId: contact.id, from, subject, body});
+
+    // The dashboard would say for minutes longer, from the cache, that nothing was sent yet
+    await redis.del(Keys.Activity.stats(projectId, 'all', 'now'));
+
+    return email;
+  }
+
+  /** Whether an email of the project ever left for its recipient. One that failed or bounced doesn't count. */
+  public static async hasSent(projectId: string): Promise<boolean> {
+    const sent = await prisma.email.findFirst({
+      where: {
+        projectId,
+        sourceType: {in: OUTBOUND_SOURCE_TYPES},
+        status: {
+          in: [
+            EmailStatus.SENT,
+            EmailStatus.DELIVERED,
+            EmailStatus.OPENED,
+            EmailStatus.CLICKED,
+            EmailStatus.COMPLAINED,
+          ],
+        },
+      },
+      select: {id: true},
+    });
+
+    return sent !== null;
+  }
+
+  /** The status of the last email the project sent, or null when it never sent one. */
+  public static async latestStatus(projectId: string): Promise<EmailStatus | null> {
+    // One lookup per type, because the index on a project's emails has the type before the date
+    const latest = await Promise.all(
+      OUTBOUND_SOURCE_TYPES.map(sourceType =>
+        prisma.email.findFirst({
+          where: {projectId, sourceType},
+          orderBy: {createdAt: 'desc'},
+          select: {status: true, createdAt: true},
+        }),
+      ),
+    );
+
+    return (
+      latest.filter(email => email !== null).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.status ??
+      null
+    );
+  }
+
   /**
    * One email of the project, as the email resource endpoints return it
    */
@@ -222,6 +291,23 @@ export class EmailService {
     }
 
     return email;
+  }
+
+  /**
+   * One attachment of an email, by its place in the list. Read out of the JSON in the database, so
+   * the other files are not loaded along with it.
+   */
+  public static async getAttachment(projectId: string, emailId: string, index: number): Promise<MimeAttachment> {
+    const [row] = await prisma.$queryRaw<{attachment: MimeAttachment | null}[]>`
+      SELECT attachments -> ${index}::int AS attachment
+      FROM emails
+      WHERE id = ${emailId} AND "projectId" = ${projectId}`;
+
+    if (!row?.attachment) {
+      throw new NotFound('Attachment');
+    }
+
+    return row.attachment;
   }
 
   /**
@@ -293,15 +379,36 @@ export class EmailService {
     };
   }
 
-  public static shouldTrackEmail(trackingMode: TrackingMode, sourceType: EmailSourceType): boolean {
+  /**
+   * Decide whether one email is tracked. The most specific setting wins: the `tracking`
+   * field of the `POST /v1/send` call that created it, then its campaign's or template's
+   * own setting, then the project's tracking mode. Null at any level means "no opinion", so
+   * the decision falls through to the next.
+   *
+   * `source` is the campaign or template the email was written in, null for a send with
+   * inline content.
+   */
+  public static resolveTracking(params: {
+    trackingMode: TrackingMode;
+    emailOverride?: boolean | null;
+    source?: {type: TemplateType; tracking: boolean | null} | null;
+  }): boolean {
+    return (
+      params.emailOverride ?? params.source?.tracking ?? this.shouldTrackEmail(params.trackingMode, params.source?.type)
+    );
+  }
+
+  /** What the project's mode says for an email of this template or campaign type */
+  private static shouldTrackEmail(trackingMode: TrackingMode, type?: TemplateType): boolean {
     switch (trackingMode) {
       case TrackingMode.ENABLED:
         return true;
       case TrackingMode.DISABLED:
         return false;
       case TrackingMode.MARKETING_ONLY:
-        // Track only campaigns and workflows (marketing), not transactional emails
-        return sourceType !== EmailSourceType.TRANSACTIONAL;
+        // The template's or campaign's own type, not how the email was triggered: a marketing
+        // template counts through /v1/send too, and inline content is never marked as marketing
+        return type === TemplateType.MARKETING;
       default:
         return true;
     }
@@ -331,17 +438,7 @@ export class EmailService {
 
     const unsubscribeHtml = includeUnsubscribe
       ? (() => {
-          // A contact's own locale overrides the project language
-          const contactLocale =
-            contact.data &&
-            typeof contact.data === 'object' &&
-            !Array.isArray(contact.data) &&
-            'locale' in contact.data &&
-            typeof contact.data.locale === 'string'
-              ? contact.data.locale
-              : null;
-
-          const translator = createTranslatorSync(contactLocale || project.language || 'en');
+          const translator = createTranslatorSync(contactLocale(contact.data, project.language));
           const unsubscribeText = translator.t('email.footer.unsubscribeText', {
             projectName: project.name,
           });
@@ -352,7 +449,7 @@ export class EmailService {
             <tr>
               <td>
                 <hr style="border: none; border-top: 1px solid #eaeaea; width: 100%; margin-top: 12px; margin-bottom: 12px;">
-                <p style="font-size: 12px; line-height: 24px; margin: 16px 0; text-align: center; color: rgb(64, 64, 64);">
+                <p dir="${translator.dir}" style="font-size: 12px; line-height: 24px; margin: 16px 0; text-align: center; color: rgb(64, 64, 64);">
                   ${unsubscribeText}
                   <a href="${withSourceEmail(`${DASHBOARD_URI}/unsubscribe/${contact.id}`, sourceEmailId)}">${updatePreferencesText}</a>.
                 </p>
@@ -380,7 +477,7 @@ export class EmailService {
                               <tr>
                                 <td style="width:180px;">
                                   <a href="${LANDING_URI}?ref=badge" target="_blank">
-                                    <img alt="Powered by Plunk" height="auto" src="https://cdn.useplunk.com/badge.png" style="border:0;display:block;outline:none;text-decoration:none;height:auto;width:100%;font-size:13px;" width="180" />
+                                    <img alt="Powered by Plunk" height="auto" src="https://www.useplunk.com/assets/badge.png" style="border:0;display:block;outline:none;text-decoration:none;height:auto;width:100%;font-size:13px;" width="180" />
                                   </a>
                                 </td>
                               </tr>

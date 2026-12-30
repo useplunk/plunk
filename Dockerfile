@@ -6,7 +6,7 @@
 # Stage 1: Dependencies (All dependencies for building)
 # ============================================
 # Use build platform (AMD64) to install dependencies, avoiding QEMU issues
-FROM --platform=$BUILDPLATFORM node:24.22.1-slim AS deps
+FROM --platform=$BUILDPLATFORM node:26.15.1-slim AS deps
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 WORKDIR /app
@@ -14,8 +14,8 @@ WORKDIR /app
 # Install curl for health checks
 RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 
-# Enable Corepack and set pnpm version
-RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
+# Node 26 images come without corepack
+RUN npm install -g pnpm@12.31.0 --no-audit --no-fund
 
 # Copy package files for dependency installation
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -38,14 +38,6 @@ COPY packages/email/package.json ./packages/email/
 COPY packages/typescript-config/package.json ./packages/typescript-config/
 COPY packages/eslint-config/package.json ./packages/eslint-config/
 
-# Copy wiki source files for postinstall script (fumadocs-mdx)
-COPY apps/wiki/content ./apps/wiki/content
-COPY apps/wiki/lib ./apps/wiki/lib
-COPY apps/wiki/source.config.ts ./apps/wiki/source.config.ts
-COPY apps/wiki/mdx-components.tsx ./apps/wiki/mdx-components.tsx
-COPY apps/wiki/next.config.mjs ./apps/wiki/next.config.mjs
-COPY apps/wiki/tsconfig.json ./apps/wiki/tsconfig.json
-
 # Install dependencies (runs on build platform, fetches binaries for target platform)
 # Use a cache mount for the pnpm store to speed up dependency installation
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
@@ -56,17 +48,18 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
 # Stage 1b: Production Dependencies for API/SMTP
 # ============================================
 # Install only production dependencies needed for API and SMTP services
-FROM --platform=$BUILDPLATFORM node:24.22.1-slim AS prod-deps
+FROM --platform=$BUILDPLATFORM node:26.15.1-slim AS prod-deps
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 WORKDIR /app
 
-# Enable Corepack and set pnpm version
-RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
+# Node 26 images come without corepack
+RUN npm install -g pnpm@12.31.0 --no-audit --no-fund
 
 # Copy only the manifests API and SMTP need, see the install step below
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/
+COPY apps/mcp/package.json ./apps/mcp/
 COPY apps/smtp/package.json ./apps/smtp/
 COPY packages/db/package.json ./packages/db/
 COPY packages/shared/package.json ./packages/shared/
@@ -88,7 +81,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
 # Stage 2: Builder
 # ============================================
 # Builder runs on target platform to generate platform-specific artifacts
-FROM node:24.22.1-slim AS builder
+FROM node:26.15.1-slim AS builder
 ARG TARGETPLATFORM
 
 # Placeholder URLs compiled into the frontends. replace-urls-optimized.sh looks for exactly these
@@ -104,11 +97,12 @@ ENV API_URI=https://next-api.useplunk.com \
 
 WORKDIR /app
 
-# Install OpenSSL for Prisma
-RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+# OpenSSL for Prisma. Git for the docs, which look up when each page last changed: without .git in the build they
+# leave the date out, without the binary the build fails
+RUN apt-get update && apt-get install -y git openssl && rm -rf /var/lib/apt/lists/*
 
-# Enable Corepack and set pnpm version
-RUN corepack enable && corepack prepare pnpm@10.33.3 --activate
+# Node 26 images come without corepack
+RUN npm install -g pnpm@12.31.0 --no-audit --no-fund
 
 # Copy dependencies from deps stage, including the node_modules inside each workspace
 COPY --from=deps /app ./
@@ -128,16 +122,17 @@ RUN chmod +x /usr/local/bin/generate-url-manifest.sh
 # Step 1: Copy and build shared packages (these change less frequently)
 # Shared packages are dependencies for apps, so build them first.
 #
-# Note on @plunk/mcp: despite the name it lives in apps/, and no stage copies
-# apps/mcp source into the builder, but its package.json is there, so filter by
-# path below: "@plunk/*" would match it and fail. The MCP server is an stdio binary users run via
-# `npx @plunk/mcp`; it is published to npm by npm-publish.yml, not shipped here.
+# Note on @plunk/mcp: despite the name it lives in apps/, and its source is only copied in
+# step 2, but its package.json is already there, so filter by path below: "@plunk/*" would
+# match it and fail.
 COPY packages ./packages
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     pnpm turbo build --filter="./packages/*"
 
 # Step 2: Copy and build API (backend services)
 COPY apps/api ./apps/api
+# The API serves it when MCP_URI is set; npm-publish.yml publishes the version users run themselves
+COPY apps/mcp ./apps/mcp
 COPY apps/smtp ./apps/smtp
 RUN --mount=type=cache,target=/app/.turbo,sharing=locked \
     pnpm turbo build --filter=api --filter=smtp
@@ -173,7 +168,7 @@ RUN generate-url-manifest.sh landing /app/apps/landing
 # ============================================
 # Stage 3: Production Runtime
 # ============================================
-FROM node:24.22.1-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 WORKDIR /app
@@ -184,7 +179,7 @@ RUN apk add --no-cache openssl curl nginx gettext
 # Install PM2 globally for process management
 # Use cache mount and specific version to prevent hangs
 RUN --mount=type=cache,target=/root/.npm \
-    npm install -g pm2@5.4.2 --prefer-offline --no-audit
+    npm install -g pm2@7.1.4 --prefer-offline --no-audit
 
 # Create non-root user for security
 RUN addgroup --system --gid 1001 nodejs
@@ -200,15 +195,12 @@ RUN mkdir -p /var/log/nginx /var/lib/nginx /run/nginx && \
 
 # Copy built API and SMTP services
 COPY --from=builder --chown=plunk:nodejs /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=plunk:nodejs /app/apps/mcp/dist ./apps/mcp/dist
 COPY --from=builder --chown=plunk:nodejs /app/apps/smtp/dist ./apps/smtp/dist
 
 # Copy ONLY production dependencies for API/SMTP (excludes dev deps and frontend packages),
 # including each workspace's package.json and node_modules
 COPY --from=prod-deps --chown=plunk:nodejs /app ./
-
-# Copy Prisma client from builder (includes generated client with correct platform binaries)
-COPY --from=builder --chown=plunk:nodejs /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder --chown=plunk:nodejs /app/node_modules/@prisma ./node_modules/@prisma
 
 # Copy the built shared packages API/SMTP need at runtime
 COPY --from=builder --chown=plunk:nodejs /app/packages/db/dist ./packages/db/dist
@@ -216,8 +208,9 @@ COPY --from=builder --chown=plunk:nodejs /app/packages/shared/dist ./packages/sh
 COPY --from=builder --chown=plunk:nodejs /app/packages/email/dist ./packages/email/dist
 COPY --from=builder --chown=plunk:nodejs /app/packages/types/dist ./packages/types/dist
 
-# Copy Prisma schema (needed for migrations at runtime)
+# Copy Prisma schema and config (needed for migrations at runtime)
 COPY --from=builder --chown=plunk:nodejs /app/packages/db/prisma ./packages/db/prisma
+COPY --from=builder --chown=plunk:nodejs /app/packages/db/prisma.config.ts ./packages/db/prisma.config.ts
 
 # ============================================
 # Copy Next.js apps with their standalone builds
@@ -268,7 +261,7 @@ RUN chmod +x /usr/local/bin/docker-entrypoint-nginx.sh
 
 USER plunk
 
-# The builder's Prisma engines are for Debian. Fetch Alpine's migration engine now, so a container
+# The installed Prisma engine is for Debian. Fetch Alpine's migration engine now, so a container
 # can start without reaching Prisma's servers.
 RUN /app/node_modules/.bin/prisma version
 

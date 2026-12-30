@@ -1,7 +1,4 @@
-/**
- * Color palette for the email editor toolbar
- * Organized by hue using Tailwind color values
- */
+/** Tailwind colour values, grouped by hue. */
 export const EDITOR_COLOR_GROUPS = [
   {
     name: 'Neutrals',

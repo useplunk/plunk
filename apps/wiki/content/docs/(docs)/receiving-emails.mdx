@@ -76,7 +76,37 @@ Every accepted inbound email shows up in your project's Activity feed alongside 
 
 Plunk stores: the parsed and sanitized HTML body (or plain text if no HTML is available), the headers surfaced in the event payload below, the authentication and spam verdicts, and the message ID.
 
-**Plunk does not store**: the original raw message, attachments, threading headers (`In-Reply-To`, `References`), or headers beyond what's exposed on the event. If you need any of those, forward the email to your own service via a `WEBHOOK` step in the workflow that fires.
+**Plunk does not store**: the original raw message, threading headers (`In-Reply-To`, `References`), or headers beyond what's exposed on the event.
+
+## Attachments
+
+The `email.received` event lists every file of the email. Download one by requesting its `url` with a secret key that can read emails:
+
+```bash
+curl -OJ "https://next-api.useplunk.com/emails/ac32f08e-c6b9-45d3-9824-a73dff1e3bbf/attachments/0" \
+  -H "Authorization: Bearer sk_your_secret_key"
+```
+
+```json
+{
+  "attachments": [
+    {
+      "filename": "invoice.pdf",
+      "contentType": "application/pdf",
+      "size": 48213,
+      "contentId": null,
+      "url": "https://next-api.useplunk.com/emails/ac32f08e-c6b9-45d3-9824-a73dff1e3bbf/attachments/0"
+    }
+  ]
+}
+```
+
+- Plunk keeps up to **10 MB of files per email**. A file that no longer fits is still listed, with `url` set to `null`. Self-hosted instances can change the limit with [`MAX_ATTACHMENT_SIZE_MB`](/self-hosting/environment-variables#attachments).
+- Files are kept for **90 days**, like the [email's body](/data-retention). After that the `url` answers `404`.
+- When `virusVerdict` is `FAIL`, no file of the email is stored.
+- An image shown inside the email has a `contentId`. Other files have `null`.
+
+The files come from whoever wrote to you, so check them before you open them or pass them on.
 
 ## The `email.received` event
 
@@ -86,6 +116,7 @@ import {TypeTable} from 'fumadocs-ui/components/type-table';
 
 <TypeTable
   type={{
+    emailId: { type: 'string', description: 'The ID of the email in Plunk.' },
     messageId: { type: 'string', description: 'Unique message identifier for the received email.' },
     from: { type: 'string', description: 'Sender email address (envelope / `From` header).' },
     fromHeader: { type: 'string', description: 'Full "From" header including display name, e.g. `"Ada <ada@example.com>"`.' },
@@ -95,6 +126,7 @@ import {TypeTable} from 'fumadocs-ui/components/type-table';
     timestamp: { type: 'string', description: 'ISO 8601 receive timestamp.' },
     hasContent: { type: 'boolean', description: '`true` when a body was successfully parsed.' },
     body: { type: 'string', description: 'Sanitized HTML body, or plain text if no HTML part. See sanitization rules above.' },
+    attachments: { type: 'array of objects', description: 'The files of the email, each with `filename`, `contentType`, `size` in bytes, `contentId`, and the `url` to download it from. See Attachments above.' },
     spamVerdict: { type: 'string', description: 'Spam check result. One of `PASS`, `FAIL`, `GRAY`, or `PROCESSING_FAILED`.' },
     virusVerdict: { type: 'string', description: 'Virus scan result. One of `PASS`, `FAIL`, `GRAY`, or `PROCESSING_FAILED`.' },
     spfVerdict: { type: 'string', description: 'SPF authentication result.' },
@@ -135,7 +167,7 @@ Route different addresses to different downstream actions in a single workflow:
 
 ### Forward to your API
 
-For richer processing (NLP classification, ticket creation, attachments not captured by Plunk), forward the email to your own backend:
+For richer processing (NLP classification, ticket creation, saving attachments), forward the email to your own backend:
 
 1. **Trigger**: `email.received`.
 2. **Webhook**:
@@ -171,7 +203,7 @@ If you don't want this, only verify the domain in one project at a time.
 
 ## Billing
 
-Inbound emails count toward your project's email usage at **1 credit per received email**, just like outbound. The free tier and paid tiers consume the same pool.
+Inbound emails count toward your project's email usage at **1 credit per received email**, or **2 credits** when it has attachments Plunk stored, just like outbound. Images inside the email, such as a logo in a signature, are attachments too. The free tier and paid tiers consume the same pool.
 
 You can set a per-project inbound cap under **Billing → Limits**. Once the cap is reached, **inbound emails are silently dropped for that project** until the cap resets — they aren't queued or replayed. Other projects sharing the same domain are unaffected by another project's cap.
 
@@ -185,16 +217,15 @@ You can set a per-project inbound cap under **Billing → Limits**. Once the cap
 ## Limitations
 
 - **Catch-all only**: Plunk routes anything sent to any address at your domain to the same handler. You filter on `event.to` inside the workflow.
-- **No attachments**: attachments are dropped during parsing. Forward to your own service if you need them.
 - **No raw MIME**: the original message is not retained.
 - **No threading**: Plunk doesn't group inbound messages into threads or correlate them with outbound replies.
-- **40 MB size cap**: messages larger than 40 MB are rejected before processing.
+- **40 MB size cap**: messages larger than 40 MB are rejected before processing. Self-hosted instances that receive through SNS are limited to 150 KB; see [AWS SES setup](/self-hosting/email-setup) for receiving through S3.
 
 ## Troubleshooting
 
 import {Accordion, Accordions} from 'fumadocs-ui/components/accordion';
 
-<Accordions type="single">
+<Accordions>
 
 <Accordion title="Emails are not being received">
 

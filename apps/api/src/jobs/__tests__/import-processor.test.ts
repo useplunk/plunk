@@ -102,16 +102,30 @@ describe('coerceCustomValue', () => {
       ['-0.25', -0.25],
       ['0', 0],
       ['1', 1],
+      ['9007199254740991', Number.MAX_SAFE_INTEGER],
+      ['-9007199254740991', Number.MIN_SAFE_INTEGER],
     ])('coerces %j to %j', (value, expected) => {
       expect(coerceCustomValue(value)).toBe(expected);
     });
 
-    it.each(['01234', '+42', '.5', '42.', '1e10', 'NaN', 'Infinity', '1.2.3', '4-2'])(
-      'leaves %j as a string (preserves IDs / rejects loose formats)',
-      value => {
-        expect(coerceCustomValue(value)).toBe(value);
-      },
-    );
+    it.each([
+      '01234',
+      '+42',
+      '.5',
+      '42.',
+      '1e10',
+      'NaN',
+      'Infinity',
+      '1.2.3',
+      '4-2',
+      '9007199254740992',
+      '9007199254740993',
+      '-9007199254740992',
+      '76561198012345678',
+      ' 9007199254740993 ',
+    ])('leaves %j as a string (preserves IDs / rejects loose formats)', value => {
+      expect(coerceCustomValue(value)).toBe(value);
+    });
 
     it('"1.0" is a number (does not match the boolean truthy set)', () => {
       expect(coerceCustomValue('1.0')).toBe(1);

@@ -24,9 +24,11 @@ export function formatPercent(n: number, digits = 1): string {
 
 /**
  * Percentages keep enough precision to be told apart: complaint rates live in the
- * hundredths of a percent, open rates do not need them.
+ * hundredths of a percent, open rates do not need them. Null is a rate with nothing to
+ * measure, such as opens on untracked emails.
  */
-export function formatRate(n: number): string {
+export function formatRate(n: number | null): string {
+  if (n === null) return '—';
   const abs = Math.abs(n);
   return formatPercent(n, abs === 0 ? 0 : abs < 0.1 ? 3 : abs < 1 ? 2 : 1);
 }

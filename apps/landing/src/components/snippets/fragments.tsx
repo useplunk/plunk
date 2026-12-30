@@ -1,3 +1,4 @@
+import {Check} from 'lucide-react';
 import React from 'react';
 
 /**
@@ -7,7 +8,6 @@ import React from 'react';
  * sense, it is the wrong fragment.
  */
 
-/** A white piece of interface, lifted off its tile. */
 export function UICard({className = '', children}: {className?: string; children: React.ReactNode}) {
   return (
     <div className={`rounded-xl border border-neutral-200/80 bg-white shadow-fragment ${className}`}>{children}</div>
@@ -78,7 +78,6 @@ export function SnippetRow({
   );
 }
 
-/** The quiet timestamp at the end of a row. */
 export function TimeAgo({children}: {children: React.ReactNode}) {
   return <span className={'flex-shrink-0 text-label text-neutral-500'}>{children}</span>;
 }
@@ -127,5 +126,37 @@ export function FlowFragment({steps}: {steps: {icon: React.ElementType; label: s
         </React.Fragment>
       ))}
     </div>
+  );
+}
+
+/**
+ * A single-choice list as the dashboard draws one: a filled radio and a tinted
+ * row on the picked option, a title and, where it adds something, one line of detail.
+ */
+export function ChoiceList({options}: {options: {title: string; detail?: string; selected?: boolean}[]}) {
+  return (
+    <UICard className={'p-1.5'}>
+      {options.map(option => (
+        <div
+          key={option.title}
+          className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${option.selected ? 'bg-neutral-100' : ''}`}
+        >
+          <span
+            aria-hidden
+            className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border ${
+              option.selected ? 'border-neutral-900 bg-neutral-900' : 'border-neutral-300'
+            }`}
+          >
+            {option.selected && <Check className={'h-2.5 w-2.5 text-white'} strokeWidth={3} />}
+          </span>
+          <span className={'min-w-0'}>
+            <span className={'block truncate text-ui font-semibold text-neutral-900'}>{option.title}</span>
+            {option.detail && (
+              <span className={'block truncate text-label tabular-nums text-neutral-500'}>{option.detail}</span>
+            )}
+          </span>
+        </div>
+      ))}
+    </UICard>
   );
 }
