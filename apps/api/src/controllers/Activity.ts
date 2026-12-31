@@ -1,8 +1,10 @@
 import type {NextFunction, Request, Response} from 'express';
 import {ActivityType} from '@plunk/types';
+import {type FieldError, ValidationError} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {ActivityService} from '../services/ActivityService.js';
+import {parseDateParam, parseDateRangeParams} from '../utils/dateParam.js';
 import {parseIntParam} from '../utils/intParam.js';
 import {routeParam} from '../utils/routeParam.js';
 import {Controller, Get, Middleware} from '../utils/routing.js';
@@ -29,8 +31,25 @@ export class Activity {
     const limit = parseIntParam(req.query.limit, {default: 50, max: 100});
     const cursor = req.query.cursor as string | undefined;
     const contactId = req.query.contactId as string | undefined;
-    const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
-    const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+
+    const errors: FieldError[] = [];
+    const startDate = parseDateParam(req.query.startDate, 'startDate', errors);
+    const endDate = parseDateParam(req.query.endDate, 'endDate', errors);
+    if (cursor) {
+      const [rawTimestamp] = cursor.split('_');
+      const timestamp = rawTimestamp && /^-?\d+$/.test(rawTimestamp) ? Number(rawTimestamp) : Number.NaN;
+      if (!Number.isFinite(timestamp) || Number.isNaN(new Date(timestamp).getTime())) {
+        errors.push({
+          field: 'cursor',
+          message: 'cursor must be a valid pagination cursor',
+          code: 'invalid_cursor',
+          received: cursor,
+        });
+      }
+    }
+    if (errors.length > 0) {
+      throw new ValidationError(errors);
+    }
 
     // Parse types filter (comma-separated)
     let types: ActivityType[] | undefined;
@@ -67,8 +86,7 @@ export class Activity {
   @Middleware([requireAuth, requirePermission('emails', 'read'), requireEmailVerified])
   public async getStats(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
-    const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+    const {startDate, endDate} = parseDateRangeParams(req.query);
 
     const stats =
       req.query.emailsOnly === 'true'

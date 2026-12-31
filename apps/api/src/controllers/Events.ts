@@ -5,6 +5,7 @@ import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {ContactService} from '../services/ContactService.js';
 import {EventService} from '../services/EventService.js';
+import {parseDateRangeParams} from '../utils/dateParam.js';
 import {parseIntParam} from '../utils/intParam.js';
 import {routeParam} from '../utils/routeParam.js';
 import {Controller, Delete, Get, Middleware, Post} from '../utils/routing.js';
@@ -74,8 +75,7 @@ export class Events {
   @Middleware([requireAuth, requirePermission('events', 'read'), requireEmailVerified])
   public async stats(req: Request, res: Response, _next: NextFunction) {
     const auth = res.locals.auth;
-    const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
-    const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+    const {startDate, endDate} = parseDateRangeParams(req.query);
 
     const stats = await EventService.getEventStats(auth.projectId, startDate, endDate);
 
