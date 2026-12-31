@@ -84,6 +84,11 @@ echo "📋 Starting services with PM2..."
 
 # Create PM2 ecosystem file with environment variables
 cat > /tmp/ecosystem.config.js << PMEOF
+const disabled = {
+  smtp: '${DISABLE_SMTP:-}' === 'true',
+  wiki: '${DISABLE_WIKI}' === 'true'
+};
+
 module.exports = {
   apps: [
     {
@@ -109,7 +114,7 @@ module.exports = {
         API_URI: '${API_URI}',
         DASHBOARD_URI: '${DASHBOARD_URI}',
         LANDING_URI: '${LANDING_URI}',
-        WIKI_URI: '${WIKI_URI}'
+        WIKI_URI: '${API_WIKI_URI}'
       }
     },
     {
@@ -125,7 +130,7 @@ module.exports = {
         API_URI: '${API_URI}',
         DASHBOARD_URI: '${DASHBOARD_URI}',
         LANDING_URI: '${LANDING_URI}',
-        WIKI_URI: '${WIKI_URI}'
+        WIKI_URI: '${API_WIKI_URI}'
       }
     },
     {
@@ -140,8 +145,8 @@ module.exports = {
         NODE_ENV: 'production',
         API_URI: '${API_URI}',
         SMTP_DOMAIN: '${SMTP_DOMAIN:-}',
-        PORT_SECURE: '465',
-        PORT_SUBMISSION: '587',
+        PORT_SECURE: '${SMTP_LISTEN_PORT_SECURE:-465}',
+        PORT_SUBMISSION: '${SMTP_LISTEN_PORT_SUBMISSION:-587}',
         MAX_RECIPIENTS: '${MAX_RECIPIENTS:-5}',
         CERT_PATH: '/certs',
         ACME_JSON_PATH: '/certs/acme.json'
@@ -194,7 +199,7 @@ module.exports = {
       watch: false,
       env: {
         NODE_ENV: 'production',
-        PORT: 1000,
+        PORT: ${WIKI_PORT},
         HOSTNAME: '0.0.0.0',
         API_URI: '${API_URI}',
         DASHBOARD_URI: '${DASHBOARD_URI}',
@@ -202,7 +207,7 @@ module.exports = {
         WIKI_URI: '${WIKI_URI}'
       }
     }
-  ]
+  ].filter(app => !disabled[app.name])
 };
 PMEOF
 
@@ -214,7 +219,9 @@ echo "🌐 Your Plunk instance will be available at:"
 echo "   API: http://${API_DOMAIN}"
 echo "   Dashboard: http://${DASHBOARD_DOMAIN}"
 echo "   Landing: http://${LANDING_DOMAIN}"
-echo "   Docs: http://${WIKI_DOMAIN}"
+if [ "$DISABLE_WIKI" != "true" ]; then
+    echo "   Docs: http://${WIKI_DOMAIN}"
+fi
 echo ""
 echo "🚀 Starting all services..."
 echo ""
