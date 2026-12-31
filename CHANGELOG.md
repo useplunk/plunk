@@ -1,5 +1,71 @@
 # Changelog
 
+## [0.22.0](https://github.com/useplunk/plunk/compare/v0.21.0...v0.22.0) (2026-12-31)
+
+
+### Features
+
+* **api:** keep the attachments of received emails ([b2d0aa7](https://github.com/useplunk/plunk/commit/b2d0aa7260a73ee2537d10730fcb48dca4853ca4))
+* **api:** keep the attachments of received emails ([6ccaf4a](https://github.com/useplunk/plunk/commit/6ccaf4adab42d6e1ab07fb4db64be91e13cd1419))
+* **api:** let templates, campaigns and single sends override the tracking mode ([5fdb69f](https://github.com/useplunk/plunk/commit/5fdb69f7b5748c0b437ca1842e97155a890352b5))
+* **api:** receive emails up to 40 MB through S3 ([0d84b0b](https://github.com/useplunk/plunk/commit/0d84b0b6b933b1480ff7276c469d2df3dfc7e626))
+* **api:** receive emails up to 40 MB through S3 ([df41373](https://github.com/useplunk/plunk/commit/df41373556baa723062f9ecf56dcb97f34afa2fc))
+* guide new projects from adding a domain to their first send ([96fe8c2](https://github.com/useplunk/plunk/commit/96fe8c21aac6128dbe8c6fa50a1f0ddc7bdab6c6))
+* **i18n:** 10 more languages, regional locales, right-to-left Arabic and a searchable picker ([56593f5](https://github.com/useplunk/plunk/commit/56593f538e35b4bcc8fff49b46813d475d6be1df))
+* **i18n:** add 10 languages and a searchable language picker with SVG flags ([1dd8f4f](https://github.com/useplunk/plunk/commit/1dd8f4fd11e8a85b2f0f244fafbec6837f375b0f))
+* lead a verified domain straight to the first send ([4caf64d](https://github.com/useplunk/plunk/commit/4caf64dd14b920c3e559d41951527685ed75383d))
+* make Marketing only track by template and campaign type ([e158baf](https://github.com/useplunk/plunk/commit/e158baf7ce548d0e20d67bbc5a325ed90c432f6d))
+* passkeys and security keys as a second factor ([22c7446](https://github.com/useplunk/plunk/commit/22c744689fd0053524275000f3da068dbeffca50))
+* passkeys and security keys as a second factor ([2a7aab0](https://github.com/useplunk/plunk/commit/2a7aab0160d1d60bfa34379ddf4e31aca2e6b9d9))
+* per-template, per-campaign and per-send tracking overrides ([d133284](https://github.com/useplunk/plunk/commit/d13328403d5f484aa46c24dcf5531c2de06c49e9))
+* record whether each email was tracked and base open and click rates on it ([4808f29](https://github.com/useplunk/plunk/commit/4808f29f8c124d1a8f71184ccef2f5cdc906dacd))
+* show which DNS records of a pending domain are in place ([c401cc7](https://github.com/useplunk/plunk/commit/c401cc7d76192cdce1b288d723661618b2ce0bfa))
+* **web:** add the sending domain and its DNS records inside onboarding ([759490b](https://github.com/useplunk/plunk/commit/759490b58948fa39d51c02ab5316628ecd68a50d))
+* **web:** have the AI app start with the sending domain ([24d7f8d](https://github.com/useplunk/plunk/commit/24d7f8d936ac260c63c70522fe1012dc98b13d49))
+* **web:** open and click tracking select on the template and campaign editors ([1efddec](https://github.com/useplunk/plunk/commit/1efddec804dbac53811e03486c08df9187e0a0b7))
+* **web:** set up a project through an AI app in the onboarding ([39dd744](https://github.com/useplunk/plunk/commit/39dd744e057fe1be629ecfba1f875100d296a2d5))
+* **web:** turn the setup banner into a one-line guide ([7167f5d](https://github.com/useplunk/plunk/commit/7167f5d964dbf97ac159de79cbec769ba7b17311))
+
+
+### Bug Fixes
+
+* **api:** match email addresses literally ([55a30ed](https://github.com/useplunk/plunk/commit/55a30edf1a11770b70a0d3b3251e034c6aa4447e))
+* **api:** match email addresses literally ([4039bab](https://github.com/useplunk/plunk/commit/4039babaf10e8e7961de4d178e5f035d1cd3fbee))
+* **api:** validate date and cursor query params in activity and events controllers ([ae3d96d](https://github.com/useplunk/plunk/commit/ae3d96d9781b8350f521cef9da595532f14bfd06))
+* **i18n:** lay out Arabic pages and email footers right to left ([1dd8f4f](https://github.com/useplunk/plunk/commit/1dd8f4fd11e8a85b2f0f244fafbec6837f375b0f))
+* **i18n:** match regional locales such as fr-FR, and fall back to the project's language ([1dd8f4f](https://github.com/useplunk/plunk/commit/1dd8f4fd11e8a85b2f0f244fafbec6837f375b0f))
+* **mcp:** find a contact by its exact email in one request ([c9199ce](https://github.com/useplunk/plunk/commit/c9199ce274c528bebac3336d675c02e32147dab7))
+* **mcp:** find a contact by its exact email in one request ([068473c](https://github.com/useplunk/plunk/commit/068473c5804851dc55ccbb8fedfc2578c3506a2b)), refs [#690](https://github.com/useplunk/plunk/issues/690)
+* resolve template fields with spaces in any language ([78af842](https://github.com/useplunk/plunk/commit/78af842a51f6e5c85a1a5773b8ae44aa352e2312))
+* resolve template fields with spaces in any language ([bbd64ee](https://github.com/useplunk/plunk/commit/bbd64ee8348a923c38b5593b954e599b7f36de44))
+* **web:** make searchable dropdowns look and behave like Select ([c528ec0](https://github.com/useplunk/plunk/commit/c528ec0c91e2362ea27326d58819df4fa89dec09))
+* **web:** make searchable dropdowns look and behave like Select ([fbe1782](https://github.com/useplunk/plunk/commit/fbe17824a2c75cc904935b4fcf4d45c4de892cc6))
+
+
+### Performance Improvements
+
+* load the dashboard's figures without counting events ([2dbc348](https://github.com/useplunk/plunk/commit/2dbc348156939d4cfbbd9723eddb22a1d879ef8f))
+
+
+### Code Refactoring
+
+* **api:** move the cleanup of old job schedules out of registration ([c3e0288](https://github.com/useplunk/plunk/commit/c3e028857af77fdb83bb6cb73469d2dc2a749c9f))
+* **api:** read route parameters through one helper, let Express 5 catch route errors ([016f076](https://github.com/useplunk/plunk/commit/016f0762db3d2d09721c65850e1d38f2e955b650))
+* **api:** run on Express 5 with our own controller decorators ([88f7f9c](https://github.com/useplunk/plunk/commit/88f7f9cb117c953c61dc2f6490586cfef3287899))
+* **api:** share date param parsing with analytics ([a0a47a6](https://github.com/useplunk/plunk/commit/a0a47a6b20bb708c4be5cfe1a71738e84ddd1b03))
+* **db:** split the Prisma client setup into one file per concern ([8a9cd9d](https://github.com/useplunk/plunk/commit/8a9cd9d4d2526081980edcac43f7c8d1367d3e6a))
+* **landing:** reuse the navbar's GitHub mark ([595f8dc](https://github.com/useplunk/plunk/commit/595f8dc09d4fddab71b6744a8ff933ee11e428b1))
+* **web:** calm the type selector and warnings in the email form ([9c54721](https://github.com/useplunk/plunk/commit/9c5472172b04cbe4e436c000ea0e85fedfcd5366))
+* **web:** give the list table types their own file, say what the canvas padding is ([7917b50](https://github.com/useplunk/plunk/commit/7917b502752615635f6fbc4a934e6cdc18d0b483))
+* **web:** give the tracking override its own row in the email settings ([332ad71](https://github.com/useplunk/plunk/commit/332ad71e9273351067fb786ca5052795adb6631b))
+* **web:** give two-factor authentication its own section on the account page ([2955c46](https://github.com/useplunk/plunk/commit/2955c46e9a76ec5f8901e4421bc94d753bcaf436))
+* **wiki:** keep the code highlighting options in one file, tested as used ([8ba01e4](https://github.com/useplunk/plunk/commit/8ba01e483cdd0ae06db57a3acdd8338bc7946fc7))
+
+
+### Documentation
+
+* add larger inbound email, per-email tracking and AI app onboarding to the changelog ([3d008d6](https://github.com/useplunk/plunk/commit/3d008d6b28abbda0cf2edbaa51971a7c83a337ac))
+
 ## [0.21.0](https://github.com/useplunk/plunk/compare/v0.20.0...v0.21.0) (2026-12-23)
 
 
