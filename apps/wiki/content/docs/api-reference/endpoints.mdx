@@ -21,7 +21,7 @@ The `/v1/*` endpoints are designed for use from your applications and accept sim
 
 | Method | Path                                  | Description                                                                                  |
 | ------ | ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| GET    | `/contacts`                           | List contacts. Supports `search` (by email substring), `limit`, `cursor`.                    |
+| GET    | `/contacts`                           | List contacts. Supports `email` (exact), `search` (by email substring), `limit`, `cursor`.   |
 | POST   | `/contacts`                           | Create or upsert a contact by email. Returns `_meta.isNew` and `_meta.isUpdate`.             |
 | GET    | `/contacts/:id`                       | Get a single contact.                                                                        |
 | PATCH  | `/contacts/:id`                       | Update a contact's email, subscription state, or `data` fields.                              |

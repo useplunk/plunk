@@ -35,8 +35,9 @@ const contactRef = {
  * and removes the chance of it patching whichever row happened to come back
  * first from a substring search.
  *
- * `GET /contacts?search=` is a substring match, so a search for "bo@x.com" also
- * matches "bo@x.com.au". The exact (case-insensitive) match is therefore picked
+ * `email` is an exact filter, but self-hosted APIs older than it ignore the
+ * parameter. `search` is sent along for those: it is a substring match, so
+ * "bo@x.com" also matches "bo@x.com.au", and the exact match is therefore picked
  * out of the page rather than trusting position.
  */
 export async function resolveContact(
@@ -51,24 +52,24 @@ export async function resolveContact(
     return {id, label: id};
   }
 
-  if (!email) {
+  const normalised = email?.trim().toLowerCase();
+
+  if (!normalised) {
     return {error: 'One of id or email is required.'};
   }
 
-  const normalised = email.trim().toLowerCase();
-
   const result = await client.request<ContactList>({
     path: '/contacts',
-    query: {search: normalised, limit: 100},
+    query: {email: normalised, search: normalised, limit: 100},
   });
 
   const match = (result.data as Contact[]).find((contact) => contact.email?.toLowerCase() === normalised);
 
   if (!match) {
-    // hasMore means the exact address could still be on a later page; say so
-    // rather than reporting a definite "no such contact".
+    // Only an API without the exact filter can return a full page here. The address
+    // could still be on a later one, so don't report a definite "no such contact".
     const caveat = result.hasMore
-      ? ' The search returned a full page, so it may exist under a different case or with surrounding whitespace.'
+      ? ' Too many addresses contain it to check them all, so it may still exist: page through plunk_list_contacts with this email as `search`.'
       : '';
 
     return {error: `No contact found with email "${email}".${caveat}`};

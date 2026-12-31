@@ -371,6 +371,59 @@ describe('addressing contacts by email', () => {
     await close();
   });
 
+  it('asks the API for the exact email, with the substring search as fallback', async () => {
+    const queries: Record<string, string>[] = [];
+
+    mockApi((url) => {
+      const {pathname, searchParams} = new URL(url);
+
+      if (pathname === '/contacts') {
+        queries.push(Object.fromEntries(searchParams));
+        return json({data: [{id: 'right', email: 'an@example.com'}], cursor: null, hasMore: false, total: 1});
+      }
+
+      return json({id: 'right', email: 'an@example.com'});
+    });
+
+    const {client, close} = await connect(baseConfig);
+    const result = await client.callTool({name: 'plunk_get_contact', arguments: {email: ' An@Example.com '}});
+
+    expect(result.isError).toBeFalsy();
+    expect(queries).toEqual([{email: 'an@example.com', search: 'an@example.com', limit: '100'}]);
+
+    await close();
+  });
+
+  it('says the contact may still exist when an older API returns a full page of near-misses', async () => {
+    const methods: (string | undefined)[] = [];
+
+    mockApi((_url, init) => {
+      methods.push(init?.method);
+      return json({data: [{id: 'wrong', email: 'dan@example.com'}], cursor: 'next', hasMore: true, total: 101});
+    });
+
+    const {client, close} = await connect(baseConfig);
+    const result = await client.callTool({name: 'plunk_unsubscribe_contact', arguments: {email: 'an@example.com'}});
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('may still exist');
+    expect(methods).toEqual(['GET']);
+
+    await close();
+  });
+
+  it('rejects a blank email without calling the API', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch');
+
+    const {client, close} = await connect(baseConfig);
+    const result = await client.callTool({name: 'plunk_get_contact', arguments: {email: '  '}});
+
+    expect(result.isError).toBe(true);
+    expect(spy).not.toHaveBeenCalled();
+
+    await close();
+  });
+
   it('reports a missing email without patching anything', async () => {
     mockApi((url) => {
       if (url.includes('/contacts?')) {

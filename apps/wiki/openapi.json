@@ -1472,6 +1472,14 @@
             "description": "Case-insensitive substring match on email."
           },
           {
+            "name": "email",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Exact, case-insensitive match on email. Returns at most one contact and takes precedence over `search`."
+          },
+          {
             "name": "subscribed",
             "in": "query",
             "schema": {

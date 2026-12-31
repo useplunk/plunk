@@ -105,6 +105,18 @@ describe('ContactService - Duplicate Prevention & Data Merging', () => {
       expect(found?.id).toBe(created.id);
     });
 
+    it('should list only the exact email, ahead of newer addresses that contain it', async () => {
+      const oldest = await ContactService.create(projectId, {email: 'an@example.com'});
+      await ContactService.create(projectId, {email: 'dan@example.com'});
+      await ContactService.create(projectId, {email: 'ryan@example.com'});
+
+      const page = await ContactService.list(projectId, 1, undefined, 'an@example.com', {email: ' AN@Example.com '});
+
+      expect(page.data.map(c => c.id)).toEqual([oldest.id]);
+      expect(page.total).toBe(1);
+      expect(page.hasMore).toBe(false);
+    });
+
     it('should match case-insensitively in bulk lookup and echo original input', async () => {
       await ContactService.create(projectId, {email: 'known@example.com'});
 
