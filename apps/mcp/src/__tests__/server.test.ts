@@ -371,6 +371,60 @@ describe('addressing contacts by email', () => {
     await close();
   });
 
+  it('follows search cursors until it finds the exact email and patches only that contact', async () => {
+    const calls: {method?: string; path: string; query: Record<string, string>}[] = [];
+
+    mockApi((url, init) => {
+      const {pathname, searchParams} = new URL(url);
+      calls.push({method: init?.method, path: pathname, query: Object.fromEntries(searchParams)});
+
+      if (pathname === '/contacts') {
+        const match = searchParams.get('cursor') === 'next';
+        const contact = match ? {id: 'right', email: 'an@example.com'} : {id: 'wrong', email: 'dan@example.com'};
+
+        return json({data: [contact], cursor: match ? 'last' : 'next', hasMore: true, total: match ? 0 : 3});
+      }
+
+      return json({id: 'right', email: 'an@example.com', subscribed: false});
+    });
+
+    const {client, close} = await connect(baseConfig);
+    const result = await client.callTool({
+      name: 'plunk_unsubscribe_contact',
+      arguments: {email: ' An@Example.com '},
+    });
+
+    expect(result.isError).toBeFalsy();
+    expect(calls).toEqual([
+      {method: 'GET', path: '/contacts', query: {search: 'an@example.com', limit: '100'}},
+      {method: 'GET', path: '/contacts', query: {search: 'an@example.com', limit: '100', cursor: 'next'}},
+      {method: 'PATCH', path: '/contacts/right', query: {}},
+    ]);
+
+    await close();
+  });
+
+  it('stops without writing if a search cursor repeats', async () => {
+    const methods: (string | undefined)[] = [];
+
+    mockApi((_url, init) => {
+      methods.push(init?.method);
+      return json({data: [], cursor: 'stuck', hasMore: methods.length < 3, total: 3});
+    });
+
+    const {client, close} = await connect(baseConfig);
+    const result = await client.callTool({
+      name: 'plunk_subscribe_contact',
+      arguments: {email: 'an@example.com'},
+    });
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('incomplete');
+    expect(methods).toEqual(['GET', 'GET']);
+
+    await close();
+  });
+
   it('reports a missing email without patching anything', async () => {
     mockApi((url) => {
       if (url.includes('/contacts?')) {

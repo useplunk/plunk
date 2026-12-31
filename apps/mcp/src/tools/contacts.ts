@@ -5,7 +5,7 @@ import type {PlunkClient} from '../client.js';
 import {errorResult, jsonResult, paginationHint, register, runTool, type ToolContext} from './shared.js';
 
 interface ContactList {
-  data: unknown[];
+  data: Contact[];
   cursor: string | null;
   hasMore: boolean;
   total: number;
@@ -37,7 +37,7 @@ const contactRef = {
  *
  * `GET /contacts?search=` is a substring match, so a search for "bo@x.com" also
  * matches "bo@x.com.au". The exact (case-insensitive) match is therefore picked
- * out of the page rather than trusting position.
+ * by checking each page until a match is found or the search is exhausted.
  */
 export async function resolveContact(
   client: PlunkClient,
@@ -51,30 +51,36 @@ export async function resolveContact(
     return {id, label: id};
   }
 
-  if (!email) {
+  const normalised = email?.trim().toLowerCase();
+  if (!normalised) {
     return {error: 'One of id or email is required.'};
   }
 
-  const normalised = email.trim().toLowerCase();
+  const seen = new Set<string>();
+  let cursor: string | undefined;
 
-  const result = await client.request<ContactList>({
-    path: '/contacts',
-    query: {search: normalised, limit: 100},
-  });
+  while (true) {
+    const result = await client.request<ContactList>({
+      path: '/contacts',
+      query: {search: normalised, limit: 100, cursor},
+    });
 
-  const match = (result.data as Contact[]).find((contact) => contact.email?.toLowerCase() === normalised);
+    const match = result.data.find((contact) => contact.email?.toLowerCase() === normalised);
+    if (match) {
+      return {id: match.id, label: match.email};
+    }
 
-  if (!match) {
-    // hasMore means the exact address could still be on a later page; say so
-    // rather than reporting a definite "no such contact".
-    const caveat = result.hasMore
-      ? ' The search returned a full page, so it may exist under a different case or with surrounding whitespace.'
-      : '';
+    if (!result.hasMore) {
+      return {error: `No contact found with email "${email}".`};
+    }
 
-    return {error: `No contact found with email "${email}".${caveat}`};
+    if (!result.cursor || seen.has(result.cursor)) {
+      return {error: 'Contact search incomplete. The API returned a missing or repeated cursor.'};
+    }
+
+    cursor = result.cursor;
+    seen.add(cursor);
   }
-
-  return {id: match.id, label: match.email};
 }
 
 export function registerContactTools(ctx: ToolContext, client: PlunkClient): void {
