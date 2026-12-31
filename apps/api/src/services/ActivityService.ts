@@ -129,9 +129,7 @@ export class ActivityService {
     let cursorId: string | undefined;
     if (cursor) {
       const [timestamp, id] = cursor.split('_');
-      const parsed = timestamp && /^-?\d+$/.test(timestamp) ? Number(timestamp) : Number.NaN;
-      cursorTimestamp =
-        Number.isFinite(parsed) && !Number.isNaN(new Date(parsed).getTime()) ? new Date(parsed) : undefined;
+      cursorTimestamp = timestamp ? new Date(parseInt(timestamp)) : undefined;
       cursorId = id;
     }
 

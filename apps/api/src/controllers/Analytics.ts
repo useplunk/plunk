@@ -5,6 +5,7 @@ import {type FieldError, ValidationError} from '../exceptions/index.js';
 import {requireAuth, requireEmailVerified} from '../middleware/auth.js';
 import {requirePermission} from '../middleware/permissions.js';
 import {type AnalyticsQuery, AnalyticsService} from '../services/AnalyticsService.js';
+import {parseDateParam} from '../utils/dateParam.js';
 import {Controller, Get, Middleware} from '../utils/routing.js';
 
 const STREAMS: AnalyticsStream[] = ['ALL', 'TRANSACTIONAL', 'CAMPAIGN', 'WORKFLOW'];
@@ -24,19 +25,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function parseQuery(req: Request, res: Response): AnalyticsQuery {
   const errors: FieldError[] = [];
 
-  const parseDate = (field: 'from' | 'to'): Date | undefined => {
-    const raw = req.query[field];
-    if (raw === undefined || raw === '') return undefined;
-    const date = new Date(String(raw));
-    if (Number.isNaN(date.getTime())) {
-      errors.push({field, message: `${field} must be an ISO date`, code: 'invalid_date', received: raw});
-      return undefined;
-    }
-    return date;
-  };
-
-  const to = parseDate('to') ?? new Date();
-  let from = parseDate('from') ?? new Date(to.getTime() - AnalyticsService.DEFAULT_RANGE_DAYS * DAY_MS);
+  const to = parseDateParam(req.query.to, 'to', errors) ?? new Date();
+  let from =
+    parseDateParam(req.query.from, 'from', errors) ??
+    new Date(to.getTime() - AnalyticsService.DEFAULT_RANGE_DAYS * DAY_MS);
 
   if (from >= to) {
     errors.push({field: 'from', message: 'from must be before to', code: 'invalid_range'});
