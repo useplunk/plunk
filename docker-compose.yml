@@ -136,6 +136,10 @@ services:
       # Nginx configuration
       NGINX_PORT: ${NGINX_PORT:-80}
 
+      # Documentation site: the port it listens on inside the container, or true to leave it out
+      WIKI_PORT: ${WIKI_PORT:-}
+      DISABLE_WIKI: ${DISABLE_WIKI:-}
+
       # Domain configuration (subdomain-based routing)
       # Each service gets its own subdomain
       API_DOMAIN: ${API_DOMAIN:-api.localhost}
@@ -203,10 +207,14 @@ services:
       # If using PEM files, SMTP_DOMAIN is optional
       SMTP_DOMAIN: ${SMTP_DOMAIN:-}
       SMTP_ENABLED: ${SMTP_ENABLED:-}
+      DISABLE_SMTP: ${DISABLE_SMTP:-}
       MAX_RECIPIENTS: ${MAX_RECIPIENTS:-}
       # The host ports mapped below, so the dashboard shows the ones clients connect to
       PORT_SECURE: ${PORT_SECURE:-465}
       PORT_SUBMISSION: ${PORT_SUBMISSION:-587}
+      # The ports the relay listens on inside the container
+      SMTP_LISTEN_PORT_SECURE: ${SMTP_LISTEN_PORT_SECURE:-465}
+      SMTP_LISTEN_PORT_SUBMISSION: ${SMTP_LISTEN_PORT_SUBMISSION:-587}
 
       # Platform emails
       PLUNK_API_KEY: ${PLUNK_API_KEY:-}
@@ -266,8 +274,8 @@ services:
 
     ports:
       # SMTP ports (for email relay)
-      - "${PORT_SECURE:-465}:465"    # SMTPS (implicit TLS)
-      - "${PORT_SUBMISSION:-587}:587"    # SMTP Submission (STARTTLS)
+      - "${PORT_SECURE:-465}:${SMTP_LISTEN_PORT_SECURE:-465}"    # SMTPS (implicit TLS)
+      - "${PORT_SUBMISSION:-587}:${SMTP_LISTEN_PORT_SUBMISSION:-587}"    # SMTP Submission (STARTTLS)
       # Optional: Expose individual service ports for debugging
       # - "8080:8080"  # API
       # - "3000:3000"  # Web

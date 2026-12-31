@@ -134,9 +134,12 @@ export const TRACKING_TOGGLE_ENABLED = SES_CONFIGURATION_SET_NO_TRACKING !== '';
 export const SMTP_DOMAIN = validateEnv('SMTP_DOMAIN', 'localhost');
 export const SMTP_PORT_SECURE = Number(validateEnv('PORT_SECURE', '465'));
 export const SMTP_PORT_SUBMISSION = Number(validateEnv('PORT_SUBMISSION', '587'));
+// The Docker image starts without the SMTP relay when this is true (default: false)
+const DISABLE_SMTP = process.env.DISABLE_SMTP === 'true';
 // Enable SMTP features only when explicitly enabled via env or when a non-default domain is configured
 export const SMTP_ENABLED =
-  process.env.SMTP_ENABLED === 'true' || (SMTP_DOMAIN !== 'localhost' && NODE_ENV !== 'development');
+  !DISABLE_SMTP &&
+  (process.env.SMTP_ENABLED === 'true' || (SMTP_DOMAIN !== 'localhost' && NODE_ENV !== 'development'));
 
 export const PLUNK_API_KEY = validateEnv('PLUNK_API_KEY', '');
 export const PLUNK_FROM_ADDRESS = validateEnv('PLUNK_FROM_ADDRESS', '');

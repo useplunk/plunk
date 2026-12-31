@@ -31,7 +31,7 @@ Set your subdomains here. The application automatically derives all internal and
 | `API_URI`          | No       | Full address of the API. Defaults to `API_DOMAIN` with the protocol above.                                            | `https://api.yourdomain.com` |
 | `DASHBOARD_URI`    | No       | Full address of the dashboard. Defaults to `DASHBOARD_DOMAIN`.                                                        | `https://app.yourdomain.com` |
 | `LANDING_URI`      | No       | Full address of the landing page. Defaults to `LANDING_DOMAIN`.                                                       | `https://www.yourdomain.com` |
-| `WIKI_URI`         | No       | Full address of the documentation site. Defaults to `WIKI_DOMAIN`.                                                    | `https://docs.yourdomain.com` |
+| `WIKI_URI`         | No       | Full address of the documentation site. Defaults to `WIKI_DOMAIN`, or to Plunk's own docs with `DISABLE_WIKI`.       | `https://docs.yourdomain.com` |
 | `MCP_URI`          | No       | Address where AI apps connect to Plunk by signing in, at `/mcp`. Use the API address, or a subdomain of the same domain that also points to this container. Off when unset. Changing it disconnects every app. | `https://api.yourdomain.com` |
 
 ## AWS SES
@@ -118,6 +118,9 @@ The optional SMTP relay lets you send emails through Plunk via the SMTP protocol
 | `SMTP_ENABLED`    | No       | Explicitly enable SMTP features in the UI. Automatically enabled when `SMTP_DOMAIN` is set to a non-localhost value in production. | `false`     |
 | `PORT_SECURE`     | No       | Host port for SMTPS (implicit TLS), also shown in the dashboard. | `465`       |
 | `PORT_SUBMISSION` | No       | Host port for SMTP submission (STARTTLS), also shown in the dashboard. | `587`       |
+| `SMTP_LISTEN_PORT_SECURE` | No | Port the relay listens on for SMTPS inside the container. See [Ports below 1024](/self-hosting/docker#ports-below-1024). | `465` |
+| `SMTP_LISTEN_PORT_SUBMISSION` | No | Port the relay listens on for SMTP submission inside the container. | `587` |
+| `DISABLE_SMTP`    | No       | Set to `true` to run without the SMTP relay. This also hides SMTP in the dashboard, whatever `SMTP_ENABLED` says. | `false`     |
 | `MAX_RECIPIENTS`  | No       | Maximum number of recipients per email sent over SMTP. | `5`         |
 
 ## OAuth
@@ -240,7 +243,9 @@ Variables for unusual deployments. The defaults work for the standard Docker Com
 
 | Variable     | Required | Description                                                                                                              | Default |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `NGINX_PORT` | No       | Port the bundled Nginx listens on inside the container. Point your reverse proxy at it. | `80`    |
+| `NGINX_PORT` | No       | Port the bundled Nginx listens on inside the container. Point your reverse proxy at it. Can't be `3000`, `4000`, `8080` or `WIKI_PORT`, which the apps behind Nginx use. | `80`    |
+| `WIKI_PORT` | No | Port the documentation site listens on inside the container, behind Nginx. | `1000` |
+| `DISABLE_WIKI` | No | Set to `true` to run without the documentation site. `WIKI_DOMAIN` then returns 404, and links to the docs go to `https://docs.useplunk.com` unless you set `WIKI_URI`. | `false` |
 | `REQUEST_LOGGING` | No | Set to `false` to stop writing every API request to the database request log. | `true` |
 
 ## Phishing Detection

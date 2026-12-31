@@ -21,6 +21,8 @@ export LANDING_DOMAIN="${LANDING_DOMAIN:-www.localhost}"
 export WIKI_DOMAIN="${WIKI_DOMAIN:-docs.localhost}"
 export SMTP_DOMAIN="${SMTP_DOMAIN:-smtp.localhost}"
 export NGINX_PORT="${NGINX_PORT:-80}"
+export WIKI_PORT="${WIKI_PORT:-1000}"
+export DISABLE_WIKI="${DISABLE_WIKI:-false}"
 export USE_HTTPS="${USE_HTTPS:-false}"
 
 # Determine protocol based on USE_HTTPS
@@ -48,12 +50,20 @@ strip_trailing_slashes() {
 export API_URI="$(strip_trailing_slashes "${API_URI:-${PROTOCOL}://${API_DOMAIN}}")"
 export DASHBOARD_URI="$(strip_trailing_slashes "${DASHBOARD_URI:-${PROTOCOL}://${DASHBOARD_DOMAIN}}")"
 export LANDING_URI="$(strip_trailing_slashes "${LANDING_URI:-${PROTOCOL}://${LANDING_DOMAIN}}")"
-export WIKI_URI="$(strip_trailing_slashes "${WIKI_URI:-${PROTOCOL}://${WIKI_DOMAIN}}")"
+if [ "$DISABLE_WIKI" = "true" ] && [ -z "$WIKI_URI" ]; then
+    # Documentation links go to Plunk's own docs. The API allows credentialed requests from its
+    # WIKI_URI, so it must not get that address.
+    export WIKI_URI="https://docs.useplunk.com"
+    API_WIKI_URI=""
+else
+    export WIKI_URI="$(strip_trailing_slashes "${WIKI_URI:-${PROTOCOL}://${WIKI_DOMAIN}}")"
+    API_WIKI_URI="$WIKI_URI"
+fi
 
 # Generate nginx configuration from template
 echo "📝 Generating nginx configuration..."
 
-envsubst '${NGINX_PORT} ${API_DOMAIN} ${DASHBOARD_DOMAIN} ${LANDING_DOMAIN} ${WIKI_DOMAIN} ${SMTP_DOMAIN}' \
+envsubst '${NGINX_PORT} ${WIKI_PORT} ${DISABLE_WIKI} ${API_DOMAIN} ${DASHBOARD_DOMAIN} ${LANDING_DOMAIN} ${WIKI_DOMAIN} ${SMTP_DOMAIN}' \
     < /app/docker/nginx/nginx.conf.template \
     > "${NGINX_CONF_D}/plunk.conf"
 

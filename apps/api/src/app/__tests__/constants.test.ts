@@ -69,3 +69,24 @@ describe('URI constants trailing-slash normalization', () => {
     expect(constants.WIKI_URI).toBe('');
   });
 });
+
+describe('SMTP_ENABLED', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('is on when a domain is set or SMTP_ENABLED is true', async () => {
+    expect((await loadConstants({SMTP_DOMAIN: 'smtp.example.com'})).SMTP_ENABLED).toBe(true);
+    expect((await loadConstants({SMTP_DOMAIN: '', SMTP_ENABLED: 'true'})).SMTP_ENABLED).toBe(true);
+  });
+
+  it('is off with DISABLE_SMTP, whatever the other settings say', async () => {
+    const constants = await loadConstants({
+      SMTP_DOMAIN: 'smtp.example.com',
+      SMTP_ENABLED: 'true',
+      DISABLE_SMTP: 'true',
+    });
+
+    expect(constants.SMTP_ENABLED).toBe(false);
+  });
+});

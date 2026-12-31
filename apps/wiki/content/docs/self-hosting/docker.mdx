@@ -57,6 +57,23 @@ If you bring your own database instead of the bundled one, it needs PostgreSQL 1
 
 The compose file publishes the SMTP, Minio and ntfy ports on the host. Nginx is not published, because it's meant to sit behind a reverse proxy on the same Docker network: point the proxy at port 80 of the `plunk` container, or add `"80:80"` to its `ports` to serve it directly. Postgres and Redis stay inside the Docker network.
 
+### Ports below 1024
+
+The container runs as a non-root user. Docker lets it open ports below 1024, but some platforms, such as AWS Fargate, do not: Nginx, the SMTP relay and the documentation site then fail with `EACCES: permission denied`. Move them to higher ports there:
+
+```bash
+NGINX_PORT="8000"
+WIKI_PORT="8001"
+SMTP_LISTEN_PORT_SECURE="8465"
+SMTP_LISTEN_PORT_SUBMISSION="8587"
+```
+
+`NGINX_PORT` can't be `8080`, `3000` or `4000`: the API, the dashboard and the landing page listen on those. `PORT_SECURE` and `PORT_SUBMISSION` stay the ports your mail clients connect to.
+
+### Turning off SMTP or the docs
+
+Set `DISABLE_SMTP="true"` or `DISABLE_WIKI="true"` to run without the SMTP relay or the documentation site. Without the documentation site, links to the docs go to `https://docs.useplunk.com`.
+
 ## Health check
 
 The API exposes a health endpoint at `/health` for orchestrators (Docker Compose, Kubernetes, load balancers):
