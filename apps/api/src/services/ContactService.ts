@@ -36,14 +36,23 @@ export class ContactService {
    * filters would overlap and the dashboard's counts would not add up.
    *
    * Falls back to the legacy `subscribed` boolean when no status is given.
+   *
+   * `email` is an exact match and wins over `search`. Emails are stored normalized, so it is a
+   * plain equality on the `(projectId, email)` index rather than an ILIKE scan.
    */
   public static buildFilterWhere(
     projectId: string,
-    filter: {search?: string; status?: ContactSubscriptionStatus; subscribed?: boolean} = {},
+    filter: {email?: string; search?: string; status?: ContactSubscriptionStatus; subscribed?: boolean} = {},
   ): Prisma.ContactWhereInput {
+    const emailWhere = filter.email
+      ? {email: this.normalizeEmail(filter.email)}
+      : filter.search
+        ? {email: {contains: filter.search, mode: 'insensitive' as const}}
+        : {};
+
     return {
       projectId,
-      ...(filter.search ? {email: {contains: filter.search, mode: 'insensitive' as const}} : {}),
+      ...emailWhere,
       ...this.buildStatusWhere(filter.status, filter.subscribed),
     };
   }
@@ -85,6 +94,8 @@ export class ContactService {
     cursor?: string,
     search?: string,
     options?: {
+      /** Exact email match. Takes precedence over `search`. */
+      email?: string;
       /**
        * Filter by subscription state, including the derived `snoozed` state.
        * The `subscribed` and `unsubscribed` branches are backed by the
@@ -101,7 +112,12 @@ export class ContactService {
       dir?: 'asc' | 'desc';
     },
   ): Promise<CursorPaginatedResponse<Contact>> {
-    const where = this.buildFilterWhere(projectId, {search, status: options?.status, subscribed: options?.subscribed});
+    const where = this.buildFilterWhere(projectId, {
+      email: options?.email,
+      search,
+      status: options?.status,
+      subscribed: options?.subscribed,
+    });
 
     // The chosen sort column leads; `id` is always the stable tiebreaker the
     // cursor (`{id}`) keys off, so keyset pagination stays correct under any

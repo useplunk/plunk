@@ -55,6 +55,7 @@ export class Contacts {
     const limit = parseIntParam(req.query.limit, {default: 20, max: 100});
     const cursor = req.query.cursor as string | undefined;
     const search = req.query.search as string | undefined;
+    const email = typeof req.query.email === 'string' ? req.query.email : undefined;
 
     // Optional status facet and column sort (?sort=email|createdAt&dir=asc|desc). Anything
     // else falls back to the default newest-first ordering with no status filter.
@@ -72,6 +73,7 @@ export class Contacts {
     const dir = dirParam === 'asc' ? 'asc' : dirParam === 'desc' ? 'desc' : undefined;
 
     const result = await ContactService.list(auth.projectId, limit, cursor, search, {
+      email,
       status,
       subscribed,
       sort,
