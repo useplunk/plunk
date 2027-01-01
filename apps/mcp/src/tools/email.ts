@@ -2,7 +2,7 @@ import * as z from 'zod';
 
 import type {PlunkClient} from '../client.js';
 
-import {jsonResult, register, requireConfirmation, runTool, type ToolContext} from './shared.js';
+import {idempotencyKeyInput, jsonResult, register, requireConfirmation, runTool, type ToolContext} from './shared.js';
 
 /** Above this many recipients a single send is treated as a bulk action. */
 const BULK_RECIPIENT_THRESHOLD = 1;
@@ -114,10 +114,11 @@ export function registerEmailTools(ctx: ToolContext, client: PlunkClient): void 
           .optional()
           .describe('Set the subscription state of the recipient contact as part of this send.'),
         delivery: delivery.optional(),
+        idempotencyKey: idempotencyKeyInput('send'),
       }),
       annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true},
     },
-    async ({to, subject, body, template, from, reply, data, subscribed, delivery}, context) =>
+    async ({to, subject, body, template, from, reply, data, subscribed, delivery, idempotencyKey}, context) =>
       runTool(async () => {
         if (!template && (!subject || !body)) {
           return {
@@ -157,6 +158,7 @@ export function registerEmailTools(ctx: ToolContext, client: PlunkClient): void 
           method: 'POST',
           path: '/v1/send',
           body: {to, subject, body, template, from, reply, data, subscribed, delivery},
+          idempotencyKey,
         });
 
         return jsonResult(

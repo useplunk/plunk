@@ -236,3 +236,17 @@ export function paginationHint(hasMore: boolean, cursor: string | null | undefin
 export function pageHint(page: number, totalPages: number): string {
   return page < totalPages ? `\n\nMore results exist. For the next page, pass page=${page + 1}.` : '';
 }
+
+/** Optional `Idempotency-Key` input (same limits the API enforces), sent as a header rather than in the body. */
+export function idempotencyKeyInput(what: string) {
+  return z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[\x20-\x7E]+$/, 'Use printable ASCII characters only.')
+    .optional()
+    .describe(
+      `Optional key that makes this ${what} safe to retry. If the reply is lost, call again with the SAME key: ` +
+        `the API refuses the repeat (409) instead of doing it twice. Use a fresh key for each distinct ${what}.`,
+    );
+}
