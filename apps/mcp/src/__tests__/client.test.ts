@@ -30,6 +30,16 @@ describe('PlunkClient', () => {
     expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer sk_test');
   });
 
+  it('sends Idempotency-Key only when one is given', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}', {status: 200}));
+
+    await client().request({method: 'POST', path: '/v1/send', body: {}, idempotencyKey: 'k-1'});
+    await client().request({method: 'POST', path: '/v1/send', body: {}});
+
+    expect((spy.mock.calls[0]![1]?.headers as Record<string, string>)['Idempotency-Key']).toBe('k-1');
+    expect(spy.mock.calls[1]![1]?.headers as Record<string, string>).not.toHaveProperty('Idempotency-Key');
+  });
+
   it('omits empty query parameters rather than sending blanks', async () => {
     const spy = mockFetch(200, {ok: true});
 

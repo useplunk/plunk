@@ -32,6 +32,8 @@ interface RequestOptions {
   body?: unknown;
   /** Use the public key instead of the secret key (only `/v1/track` needs this). */
   usePublicKey?: boolean;
+  /** Sent as the `Idempotency-Key` header so a retried request is refused instead of repeated. */
+  idempotencyKey?: string;
 }
 
 export class PlunkClient {
@@ -49,7 +51,7 @@ export class PlunkClient {
     return Boolean(this.credentials().publicKey);
   }
 
-  async request<T = unknown>({method = 'GET', path, query, body, usePublicKey}: RequestOptions): Promise<T> {
+  async request<T = unknown>({method = 'GET', path, query, body, usePublicKey, idempotencyKey}: RequestOptions): Promise<T> {
     const url = new URL(`${this.apiUrl}${path}`);
 
     for (const [key, value] of Object.entries(query ?? {})) {
@@ -77,6 +79,7 @@ export class PlunkClient {
         headers: {
           ...this.headers,
           ...(project.projectId ? {'X-Project-Id': project.projectId} : {}),
+          ...(idempotencyKey ? {'Idempotency-Key': idempotencyKey} : {}),
           Authorization: `Bearer ${key}`,
           'Content-Type': 'application/json',
           'User-Agent': 'plunk-mcp',

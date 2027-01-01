@@ -228,6 +228,27 @@ describe('tool behaviour', () => {
     await close();
   });
 
+  it('forwards idempotencyKey as an Idempotency-Key header, not in the body', async () => {
+    const seen: {headers: Record<string, string>; body: Record<string, unknown>}[] = [];
+
+    mockApi((_url, init) => {
+      seen.push({headers: init?.headers as Record<string, string>, body: JSON.parse(String(init?.body))});
+      return json({success: true});
+    });
+
+    const {client, close} = await connect(baseConfig);
+    const args = {to: 'ada@example.com', subject: 's', body: 'b'};
+
+    await client.callTool({name: 'plunk_send_email', arguments: {...args, idempotencyKey: 'order-42'}});
+    await client.callTool({name: 'plunk_send_email', arguments: args});
+
+    expect(seen[0]!.headers['Idempotency-Key']).toBe('order-42');
+    expect(seen[0]!.body).not.toHaveProperty('idempotencyKey');
+    expect(seen[1]!.headers).not.toHaveProperty('Idempotency-Key');
+
+    await close();
+  });
+
   it('rejects a SEGMENT campaign with no segmentId', async () => {
     const {client, close} = await connect(baseConfig);
 

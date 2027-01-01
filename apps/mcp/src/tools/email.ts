@@ -114,10 +114,20 @@ export function registerEmailTools(ctx: ToolContext, client: PlunkClient): void 
           .optional()
           .describe('Set the subscription state of the recipient contact as part of this send.'),
         delivery: delivery.optional(),
+        idempotencyKey: z
+          .string()
+          .min(1)
+          .max(255)
+          .regex(/^[\x20-\x7E]+$/, 'Use printable ASCII characters only.')
+          .optional()
+          .describe(
+            'Optional key that makes this send safe to retry. If the reply is lost, call again with the SAME key: ' +
+              'the API refuses the repeat (409) instead of sending a second email. Use a fresh key for each distinct email.',
+          ),
       }),
       annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true},
     },
-    async ({to, subject, body, template, from, reply, data, subscribed, delivery}, context) =>
+    async ({to, subject, body, template, from, reply, data, subscribed, delivery, idempotencyKey}, context) =>
       runTool(async () => {
         if (!template && (!subject || !body)) {
           return {
@@ -157,6 +167,7 @@ export function registerEmailTools(ctx: ToolContext, client: PlunkClient): void 
           method: 'POST',
           path: '/v1/send',
           body: {to, subject, body, template, from, reply, data, subscribed, delivery},
+          idempotencyKey,
         });
 
         return jsonResult(
