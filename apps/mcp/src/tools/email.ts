@@ -2,7 +2,7 @@ import * as z from 'zod';
 
 import type {PlunkClient} from '../client.js';
 
-import {jsonResult, register, requireConfirmation, runTool, type ToolContext} from './shared.js';
+import {idempotencyKeyInput, jsonResult, register, requireConfirmation, runTool, type ToolContext} from './shared.js';
 
 /** Above this many recipients a single send is treated as a bulk action. */
 const BULK_RECIPIENT_THRESHOLD = 1;
@@ -114,16 +114,7 @@ export function registerEmailTools(ctx: ToolContext, client: PlunkClient): void 
           .optional()
           .describe('Set the subscription state of the recipient contact as part of this send.'),
         delivery: delivery.optional(),
-        idempotencyKey: z
-          .string()
-          .min(1)
-          .max(255)
-          .regex(/^[\x20-\x7E]+$/, 'Use printable ASCII characters only.')
-          .optional()
-          .describe(
-            'Optional key that makes this send safe to retry. If the reply is lost, call again with the SAME key: ' +
-              'the API refuses the repeat (409) instead of sending a second email. Use a fresh key for each distinct email.',
-          ),
+        idempotencyKey: idempotencyKeyInput('send'),
       }),
       annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true},
     },

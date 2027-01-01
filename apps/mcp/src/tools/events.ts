@@ -2,7 +2,7 @@ import * as z from 'zod';
 
 import type {PlunkClient} from '../client.js';
 
-import {jsonResult, register, runTool, type ToolContext} from './shared.js';
+import {idempotencyKeyInput, jsonResult, register, runTool, type ToolContext} from './shared.js';
 
 export function registerEventTools(ctx: ToolContext, client: PlunkClient): void {
   register(
@@ -37,10 +37,15 @@ export function registerEventTools(ctx: ToolContext, client: PlunkClient): void 
           .record(z.string(), z.unknown())
           .optional()
           .describe('Custom fields to store on the contact, e.g. {"plan":"pro"}.'),
+        idempotencyKey: idempotencyKeyInput('event').describe(
+          'Optional key that makes this tracking call safe to retry. If the reply is lost, call again with the SAME key: ' +
+            'the API refuses the repeat (409) instead of recording the event twice. Only applies when a public key is ' +
+            'configured; the secret-key fallback (contact upsert + event) does not support it. Use a fresh key for each distinct event.',
+        ),
       }),
       annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true},
     },
-    async ({event, email, subscribed, data}) =>
+    async ({event, email, subscribed, data, idempotencyKey}) =>
       runTool(async () => {
         // `/v1/track` takes an email and upserts the contact, but it is the one
         // endpoint that requires the public key. With only a secret key we have
@@ -52,6 +57,7 @@ export function registerEventTools(ctx: ToolContext, client: PlunkClient): void 
             path: '/v1/track',
             body: {event, email, subscribed, data},
             usePublicKey: true,
+            idempotencyKey,
           });
 
           return jsonResult(`Tracked "${event}" for ${email}.`, result);

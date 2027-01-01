@@ -350,6 +350,27 @@ describe('tool behaviour', () => {
 
     await close();
   });
+
+  it('forwards idempotencyKey to /v1/track as a header when a public key is configured', async () => {
+    const seen: {headers: Record<string, string>; body: Record<string, unknown>}[] = [];
+
+    mockApi((_url, init) => {
+      seen.push({headers: init?.headers as Record<string, string>, body: JSON.parse(String(init?.body))});
+      return json({ok: true});
+    });
+
+    const {client, close} = await connect({...baseConfig, publicKey: 'pk_test'});
+    const args = {event: 'user.signup', email: 'ada@example.com'};
+
+    await client.callTool({name: 'plunk_track_event', arguments: {...args, idempotencyKey: 'signup-42'}});
+    await client.callTool({name: 'plunk_track_event', arguments: args});
+
+    expect(seen[0]!.headers['Idempotency-Key']).toBe('signup-42');
+    expect(seen[0]!.body).not.toHaveProperty('idempotencyKey');
+    expect(seen[1]!.headers).not.toHaveProperty('Idempotency-Key');
+
+    await close();
+  });
 });
 
 describe('addressing contacts by email', () => {
