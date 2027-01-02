@@ -152,6 +152,15 @@ describe('WorkflowService', () => {
       expect(result.data.every(w => w.name.toLowerCase().includes('welcome'))).toBe(true);
     });
 
+    it('should take an underscore in the search query literally', async () => {
+      await factories.createWorkflow({projectId, name: 'spring_sale'});
+      await factories.createWorkflow({projectId, name: 'spring sale'});
+
+      const result = await WorkflowService.list(projectId, 1, 20, 'spring_sale');
+
+      expect(result.data.map(w => w.name)).toEqual(['spring_sale']);
+    });
+
     it('should include step and execution counts', async () => {
       const workflow = await factories.createWorkflow({projectId});
       const contact = await factories.createContact({projectId});

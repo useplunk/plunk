@@ -7,6 +7,7 @@ import type {z} from 'zod';
 import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
+import {escapeLike} from '../utils/likePattern.js';
 import type {ListSort} from '../utils/listSort.js';
 import {buildEmailFieldsUpdate} from '../utils/modelUpdate.js';
 import {DomainService} from './DomainService.js';
@@ -28,9 +29,9 @@ export class TemplateService {
       ...(search
         ? {
             OR: [
-              {name: {contains: search, mode: 'insensitive' as const}},
-              {description: {contains: search, mode: 'insensitive' as const}},
-              {subject: {contains: search, mode: 'insensitive' as const}},
+              {name: {contains: escapeLike(search), mode: 'insensitive' as const}},
+              {description: {contains: escapeLike(search), mode: 'insensitive' as const}},
+              {subject: {contains: escapeLike(search), mode: 'insensitive' as const}},
             ],
           }
         : {}),
