@@ -27,6 +27,10 @@ const STORED: Array<[label: string, value: unknown]> = [
   ['"2024-03-10T12:00Z"', '2024-03-10T12:00:00.000Z'],
   ['"2024-03-11T12:00Z"', '2024-03-11T12:00:00.000Z'],
   ['array', ['premium', 'x']],
+  ['"a_b"', 'a_b'],
+  ['"axb"', 'axb'],
+  ['"50%"', '50%'],
+  ['"a\\b"', 'a\\b'],
 ];
 
 const EXPECTED: unknown[] = [
@@ -43,6 +47,10 @@ const EXPECTED: unknown[] = [
   false,
   '2024-03-10',
   '2024-03-11',
+  // LIKE's special characters
+  'a_b',
+  '%',
+  '\\',
 ];
 
 const CASES = COMPARISON_OPERATORS.flatMap(operator =>
@@ -97,6 +105,8 @@ describe('condition conformance: segment SQL and workflow conditions', () => {
     ['notEquals', 'premium-2@example.com'],
     ['contains', '@EXAMPLE'],
     ['notContains', 'PREMIUM'],
+    ['contains', 'A_B'],
+    ['notContains', 'A_B'],
   ] as const)('email column (no case): %s %s', async (operator, expected) => {
     const sql = await segmentMatches('email', operator, expected);
     const contacts = await getPrismaClient().contact.findMany({where: {projectId}, select: {id: true, email: true}});

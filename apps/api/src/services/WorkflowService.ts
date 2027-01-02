@@ -18,6 +18,7 @@ import {toPrismaJson} from '../database/json.js';
 import type {ApiKeyDomainRestriction} from '../middleware/authContext.js';
 import {prisma} from '../database/prisma.js';
 import {BadRequest, ConflictError, HttpException} from '../exceptions/index.js';
+import {escapeLike} from '../utils/likePattern.js';
 import type {ListSort} from '../utils/listSort.js';
 
 import {ContactFieldService} from './ContactFieldService.js';
@@ -92,8 +93,8 @@ export class WorkflowService {
       ...(search
         ? {
             OR: [
-              {name: {contains: search, mode: 'insensitive' as const}},
-              {description: {contains: search, mode: 'insensitive' as const}},
+              {name: {contains: escapeLike(search), mode: 'insensitive' as const}},
+              {description: {contains: escapeLike(search), mode: 'insensitive' as const}},
             ],
           }
         : {}),

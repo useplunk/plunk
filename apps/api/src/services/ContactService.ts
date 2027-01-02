@@ -7,6 +7,7 @@ import signale from 'signale';
 import {toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
+import {escapeLike} from '../utils/likePattern.js';
 import {ContactFieldService} from './ContactFieldService.js';
 import {EventService} from './EventService.js';
 
@@ -47,7 +48,7 @@ export class ContactService {
     const emailWhere = filter.email
       ? {email: this.normalizeEmail(filter.email)}
       : filter.search
-        ? {email: {contains: filter.search, mode: 'insensitive' as const}}
+        ? {email: {contains: escapeLike(filter.search), mode: 'insensitive' as const}}
         : {};
 
     return {

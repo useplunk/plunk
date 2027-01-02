@@ -12,6 +12,7 @@ import type {CampaignBatchJobData} from '../jobs/jobData.js';
 import {prisma} from '../database/prisma.js';
 import {redis} from '../database/redis.js';
 import {ErrorCode, HttpException} from '../exceptions/index.js';
+import {escapeLike} from '../utils/likePattern.js';
 import type {ListSort} from '../utils/listSort.js';
 import {buildEmailFieldsUpdate} from '../utils/modelUpdate.js';
 
@@ -207,9 +208,9 @@ export class CampaignService {
       ...(search
         ? {
             OR: [
-              {name: {contains: search, mode: 'insensitive' as const}},
-              {subject: {contains: search, mode: 'insensitive' as const}},
-              {from: {contains: search, mode: 'insensitive' as const}},
+              {name: {contains: escapeLike(search), mode: 'insensitive' as const}},
+              {subject: {contains: escapeLike(search), mode: 'insensitive' as const}},
+              {from: {contains: escapeLike(search), mode: 'insensitive' as const}},
             ],
           }
         : {}),

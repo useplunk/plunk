@@ -73,4 +73,11 @@ describe('Bulk contact actions - select all matching', () => {
     expect(await emailsFor({status: 'snoozed'}, [sleeping.id])).toEqual([]);
     expect(await emailsFor({})).toEqual(['active@example.com', 'left@example.com', 'sleeping@example.com']);
   });
+
+  it('takes an underscore in the search literally', async () => {
+    await factories.createContact({projectId, email: 'jane_doe@example.com'});
+    await factories.createContact({projectId, email: 'jane.doe@example.com'});
+
+    expect(await emailsFor({search: 'Jane_Doe'})).toEqual(['jane_doe@example.com']);
+  });
 });

@@ -269,6 +269,15 @@ describe('CampaignService', () => {
       expect(result.data).toHaveLength(2);
       expect(result.data.every(c => c.status === CampaignStatus.DRAFT)).toBe(true);
     });
+
+    it('should take an underscore in the search query literally', async () => {
+      await factories.createCampaign({projectId, name: 'spring_sale'});
+      await factories.createCampaign({projectId, name: 'spring sale'});
+
+      const result = await CampaignService.list(projectId, {search: 'spring_sale'});
+
+      expect(result.data.map(c => c.name)).toEqual(['spring_sale']);
+    });
   });
 
   describe('get', () => {

@@ -230,6 +230,33 @@ describe('SegmentService - Comprehensive Operator Tests', () => {
         expect(result.data).toHaveLength(1);
         expect(result.data[0].id).toBe(gmailUser.id);
       });
+
+      it.each([
+        ['email', 'jane_'],
+        ['data.sku', 'A_1'],
+        ['data.discount', '50%'],
+      ])('should take LIKE wildcards in a value literally (%s, %s)', async (field, value) => {
+        const match = await factories.createContact({
+          projectId,
+          email: 'jane_doe@example.com',
+          data: {sku: 'A_10', discount: '50% off'},
+        });
+        const similar = await factories.createContact({
+          projectId,
+          email: 'jane.doe@example.com',
+          data: {sku: 'AB10', discount: '500 off'},
+        });
+
+        const contains = await factories.createSegment(projectId, {filters: [{field, operator: 'contains', value}]});
+        const notContains = await factories.createSegment(projectId, {
+          filters: [{field, operator: 'notContains', value}],
+        });
+
+        const included = await SegmentService.getContacts(projectId, contains.id);
+        const excluded = await SegmentService.getContacts(projectId, notContains.id);
+        expect(included.data.map(c => c.id)).toEqual([match.id]);
+        expect(excluded.data.map(c => c.id)).toEqual([similar.id]);
+      });
     });
 
     describe('notContains operator', () => {

@@ -22,6 +22,7 @@ import type {z} from 'zod';
 import {fromPrismaJson, fromPrismaJsonOptional, toPrismaJson} from '../database/json.js';
 import {prisma} from '../database/prisma.js';
 import {HttpException} from '../exceptions/index.js';
+import {escapeLike} from '../utils/likePattern.js';
 
 import {ContactService} from './ContactService.js';
 import {EventService} from './EventService.js';
@@ -906,9 +907,9 @@ export class SegmentService {
       case 'notEquals':
         return {AND: [exists, {NOT: equalsClause()}]};
       case 'contains':
-        return {data: {path, string_contains: String(value)}};
+        return {data: {path, string_contains: escapeLike(String(value))}};
       case 'notContains':
-        return {NOT: {data: {path, string_contains: String(value)}}};
+        return {NOT: {data: {path, string_contains: escapeLike(String(value))}}};
       case 'greaterThan':
         return {data: {path, gt: value as Prisma.InputJsonValue}};
       case 'lessThan':
@@ -932,9 +933,8 @@ export class SegmentService {
   }
 
   private static buildStringFieldCondition(field: 'email', operator: string, value: unknown): Prisma.ContactWhereInput {
-    // Prisma runs an insensitive `equals` as ILIKE without escaping, so `_` and `%` would act as
-    // wildcards. Kept as ILIKE, not `in`, because contacts_email_trgm_idx cannot serve LOWER().
-    const literal = String(value).replace(/[\\%_]/g, '\\$&');
+    // Kept as ILIKE, not `in`, because contacts_email_trgm_idx cannot serve LOWER().
+    const literal = escapeLike(String(value));
 
     switch (operator) {
       case 'equals':
@@ -942,9 +942,9 @@ export class SegmentService {
       case 'notEquals':
         return {NOT: {[field]: {equals: literal, mode: 'insensitive'}}};
       case 'contains':
-        return {[field]: {contains: String(value), mode: 'insensitive'}};
+        return {[field]: {contains: literal, mode: 'insensitive'}};
       case 'notContains':
-        return {NOT: {[field]: {contains: String(value), mode: 'insensitive'}}};
+        return {NOT: {[field]: {contains: literal, mode: 'insensitive'}}};
       default:
         throw new HttpException(400, `Unsupported operator for string field: ${operator}`);
     }

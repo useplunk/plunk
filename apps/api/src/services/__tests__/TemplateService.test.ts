@@ -119,6 +119,15 @@ describe('TemplateService', () => {
       expect(result.data.every(t => t.name.toLowerCase().includes('welcome'))).toBe(true);
     });
 
+    it('should take an underscore in the search query literally', async () => {
+      await factories.createTemplate({projectId, name: 'spring_sale'});
+      await factories.createTemplate({projectId, name: 'spring sale'});
+
+      const result = await TemplateService.list(projectId, 1, 20, 'spring_sale');
+
+      expect(result.data.map(t => t.name)).toEqual(['spring_sale']);
+    });
+
     it('should filter templates by search query (description)', async () => {
       await prisma.template.create({
         data: {
